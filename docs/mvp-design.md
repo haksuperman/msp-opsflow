@@ -50,3 +50,24 @@ Invalid AI output or unavailable inference falls back to a manual draft path.
 - Turning on sandbox writes makes one issue; confirm no customer-facing notification.
 - A stale/unassigned fixture enters a read-only digest; human staff decide subsequent action.
 - A backup restores application state with the retained encryption key.
+
+## Future: existing JSM as an intake source
+
+Keep the internal Jira space as the system of record for OpsFlow-managed issues.
+An approved event from the existing JSM help desk can later create or link an
+internal issue. JSM is a source, not a write destination. Preserve a stable,
+private source-ID-to-issue mapping. Do not change JSM status, post public comments,
+or notify a customer. When the same request arrives in both Gmail and JSM, reuse an
+explicit source link if available; otherwise surface it for manual review rather
+than merging based on similar text. Verify event authenticity and restrict the
+source scope before enabling this integration.
+
+## Intake edge cases
+
+- Poll both read and unread email. Test by opening a synthetic message before its
+  first poll; changing read status must not determine whether OpsFlow captures it.
+  Confirm that a reply in the same thread neither creates another issue nor posts a comment.
+- Simulate a sandbox issue created successfully with its response dropped. It
+  must enter reconciliation. An immediate empty Jira search does not prove that
+  create failed; search may lag. Never issue a second create based on that alone.
+  See [Jira search consistency](https://developer.atlassian.com/cloud/jira/platform/search-and-reconcile/).

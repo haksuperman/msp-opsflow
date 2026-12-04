@@ -37,7 +37,7 @@ Use one VM and one PostgreSQL instance for the pilot. Keep the n8n application d
 | 4 | Gmail intake and Jira dry run, then gated sandbox writes |
 | 5 | Internal manual capture |
 | 6 | Read-only monitoring, draft assistance and internal briefs |
-| 7 | Company mail, optional inbound Chat and additional mappings |
+| 7 | Company mail, optional inbound Chat, source-only JSM intake and additional mappings |
 | 8 | Explore Oracle Support Request integration |
 
 Kubernetes, Redis, GPUs, RAG, multi-node workers and a custom UI are out of scope for the MVP.
