@@ -4,7 +4,7 @@
 
 A self-hosted workflow automation project for managed service provider (MSP) engineers. OpsFlow captures support requests that arrive outside a service desk, prepares Jira Cloud issues, and surfaces follow-up work in a separate internal Jira space. It can coexist with Jira Service Management (JSM) but does not write to JSM, replace the customer portal, or inspect customer cloud resources.
 
-**Status: Phase 2 pilot setup.** The repository includes design, preflight checks, synthetic fixtures, and a Compose bootstrap. End-to-end deployment, workflows, integrations and AI inference have not been verified.
+**Status: Phase 2 pilot verified.** n8n and PostgreSQL are running in a private pilot. A same-host restore drill verified sign-in with the existing owner account in a separate Compose project. Intake workflows, external integrations, and AI inference are not yet verified.
 
 ## MVP
 
@@ -47,6 +47,7 @@ Kubernetes, Redis, GPUs, RAG, multi-node workers and a custom UI are out of scop
 ## Repository guide
 
 - [Phase 0 preflight](docs/phase-0-preflight.md)
+- [Phase 2 pilot backup and restore drill](docs/phase-2-restore-drill.md)
 - [Design decisions and MVP tests](docs/mvp-design.md)
 - [Public repository security rules](SECURITY.md)
 - [`deploy/prepare-pilot.sh`](deploy/prepare-pilot.sh): generates the private pilot Compose files without starting containers
@@ -62,7 +63,7 @@ Never commit real mail, customer identifiers, private endpoints, credential mate
 
 OpsFlow는 MSP(매니지드 서비스 제공업체) 엔지니어를 위한 셀프 호스팅 업무 자동화 프로젝트예요. 헬프데스크 밖에서 들어온 기술지원 요청을 모아 Jira Cloud 이슈 초안을 만들고, 별도 내부 Jira 스페이스에서 후속 조치가 필요한 업무를 확인할 수 있게 합니다. 기존 고객용 Jira Service Management(JSM) 포털은 그대로 유지합니다. OpsFlow는 JSM에 직접 기록하거나 고객사 클라우드 리소스를 조회하지 않습니다.
 
-**현재 상태: Phase 2 파일 준비.** 저장소에는 설계, 사전 점검표, 가상 테스트 데이터, Compose 설정 생성 스크립트가 있습니다. 실제 배포 및 워크플로와 외부 서비스·AI 연동은 아직 검증하지 않았습니다.
+**현재 상태: Phase 2 파일럿 검증 완료.** 비공개 파일럿 환경에서 n8n과 PostgreSQL을 띄웠습니다. 같은 VM의 별도 Compose 프로젝트에서 백업을 복원하고 기존 Owner 계정으로 로그인하는 것까지 확인했습니다. 요청 접수 워크플로, 외부 서비스 연동, AI 호출은 아직 검증하지 않았습니다.
 
 ### MVP 범위
 
@@ -96,6 +97,7 @@ AI 호출은 버전이 지정된 입력·출력 형식을 사용하는 n8n 공�
 ### 저장소 안내
 
 - [Phase 0 사전 점검표](docs/phase-0-preflight.md)
+- [Phase 2 백업·복원 가이드](docs/phase-2-restore-drill.md#한국어)
 - [설계 결정 및 MVP 테스트 기준](docs/mvp-design.md)
 - [공개 저장소 보안 규칙](SECURITY.md)
 - [`deploy/prepare-pilot.sh`](deploy/prepare-pilot.sh): 컨테이너를 시작하지 않고 비공개 배포에 필요한 Compose 설정을 생성
