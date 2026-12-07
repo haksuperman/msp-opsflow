@@ -1,95 +1,46 @@
-# MVP design
+# Single-customer MVP design
 
-## Intake and deduplication
+## 1. Preflight
 
-Normalize email and form submissions to a shared schema. Routing is based on an
-approved mapping, not an AI guess. An unknown mapping or ambiguous thread goes to
-manual review. Keep quoted replies, signatures and attachments out of inference in
-the pilot. Treat message text and model output as untrusted data. Validate length,
-allowed fields and routing independently of the model.
+- Reuse the original private n8n/PostgreSQL Compose project, not the restore drill. See the [restore drill](phase-2-restore-drill.md) for how the two deployments differ.
+- Prepare an internal Jira test space for requests and, when testing SR sync, a separate internal SR test space. Use a service account restricted to the relevant test space. Confirm create metadata, required fields, reporter, visibility, and notification recipients with test accounts before enabling writes.
+- Configure a single synthetic customer and one fixed destination. Future customers use the same request space and a single-select Customer field. A filter is not a permission boundary.
 
-### Groupware mailbox (POP3 with TLS)
+## 2. Engineer-initiated intake
 
-Use scheduled polling, not an IMAP session or push trigger. Start with a dedicated,
-approved test mailbox and synthetic mail. A small server-side adapter should
-validate TLS certificates, use UIDL to discover messages, and retrieve only
-eligible unseen messages using RETR. Never send DELE. Verify that server-side
-retention keeps the original in the mailbox independently of the client.
-Require stable UIDL across sessions, a permitted non-interactive authentication
-method, and connectivity from the workload before enabling collection. No UIDL
-or unstable UIDL is a rollout blocker, not a reason to silently fall back to a
-message sequence number. Do not pass full mail through a public webhook or logs.
+`Internal form → validate → AI draft → revalidate → dry run or gated test create`
 
-On initial enrollment, record existing UIDLs as the starting boundary without
-retrieving or processing the backlog. Persist each eligible new message with a
-unique key (source, mailbox alias, POP3 UIDL). Do not persist POP3 sequence
-numbers as identities. Continue checking visible unseen UIDLs after reconnect
-so messages received while the collector was down can be picked up. Use an
-independent idempotency key for manual form submissions.
+Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
-Resolve the customer via approved mapping and classify message type separately.
-A verified routine notice is not a Jira candidate. A new, mapped customer
-support request may become a draft. An ambiguous customer, a forwarded notice
-with a possible request, or a reply without an unambiguous issue link requires
-manual review. POP3 has no provider thread ID: treat Message-ID, In-Reply-To and
-References as correlation hints, not unique delivery IDs or proof of identity.
-Never auto-create another issue from an uncertain reply. Never write back to
-the mailbox or automatically add a Jira comment.
+AI suggests a bounded title, issue type, and summary, with missing information flagged. The caller sets customer and target space from configuration and independently validates required fields. Unclear requests, possible duplicates, and invalid/unavailable inference go to a manual review path rather than automatic issue creation.
 
-A dry run produces a preview without any create call. For sandbox writes, reserve a
-stable correlation identifier and a single durable claim before attempting create.
-Store the returned Jira issue key when the outcome is known. If Jira may have accepted
-the request but the response was lost, mark it as unknown and reconcile via the
-correlation identifier before retrying. Do not auto-repeat an ambiguous create.
-No cross-system exactly-once guarantee is asserted.
+The default dry run never calls Jira create. Once explicitly enabled, a separate sandbox write path reserves a durable unique submission ID in the OpsFlow database before attempting create. Include the correlation ID in Jira and store the returned issue key. If a response is lost after a possible write, mark the outcome unknown and reconcile by correlation ID before retrying; do not blindly retry an ambiguous create or claim exactly-once delivery across systems.
 
-## Jira and notifications
+## 3. Customer issue follow-up
 
-Use the Jira Cloud issue API with a dedicated internal Jira space and internal
-reporter. Use a separate internal test space for the pilot. Do not write to JSM.
-Confirm space rules, issue visibility, and notification behavior using test accounts
-before writes. Do not create, share or alter any customer-facing requests.
+- Track assignee, status, last meaningful progress, next action, next check date, and the party being waited on. Use Jira views and scheduled rules to surface unassigned work, overdue checks, and no meaningful progress for a configurable period (initial test: seven days). Automation edits and SR sync must not reset the progress clock.
+- Honor a recorded reply commitment or next check date. Before the due date, a legitimate waiting state is not evidence of inaction.
+- AI can suggest next actor, action, evidence, and next check based on the selected issue's approved context. If evidence is incomplete, ask for verification instead of asserting a missing action. Suppress duplicate reminders for the same unresolved interval. Only approved internal recipients receive alerts.
+- Later, compare authorized historical cases or approved anonymized summaries, distinguishing similarities from evidence of the same cause. A human owns customer communications, transitions, and closure.
 
-Monitor issues using read operations. Clarify whether “stale” means no human update
-rather than any change to Jira's updated timestamp. Start with one configurable
-inactive threshold, unassigned cases, and one internal digest; add email/Jira status
-comparison after mappings are reliable.
+## 4. Oracle SR sync and follow-up
 
-## AI sub-workflow
+- Independently preflight `ListIncidents` / `GetIncident` with the actual approved read-only identity for one tenancy. Verify visibility of metadata and of timestamped conversation history separately; metadata access alone is not evidence of conversation access.
+- A scheduled Python job using the OCI SDK writes approved metadata (SR number, title if approved, Oracle status, update time, source link) to a separate internal Jira SR space. Upsert by tenancy + SR number; track progress and failures independently. Do not infer closure from an absent record or failed poll. Do not copy attachments, modify Oracle, or auto-close a linked customer issue. Engineers link related Jira records after verifying the customer.
+- In a separate n8n review workflow, a new reply or a due check can trigger analysis of approved conversation excerpts and linked Jira progress. Suggest MSP action, wait with a next-check date, vendor follow-up after an agreed deadline (or team-defined threshold), or manual verification. Quote or reference the evidence, not just the current Oracle status. If automated conversation access is unavailable, keep metadata sync and test the review via approved, manually supplied excerpts.
+- Customer-facing JSM remains unchanged. A later source-only integration may bring selected JSM requests into the internal Jira issue space.
 
-Inputs: version, operation (initially draft_issue), opaque correlation ID, and
-sanitized text. Outputs: version, status, bounded summary and description draft,
-and non-sensitive provider metadata. Caller revalidates the output and owns all
-Jira write decisions. Route and credentials are never selected by the model.
-Invalid AI output or unavailable inference falls back to a manual draft path.
+## 5. Acceptance checks
 
-## Acceptance cases for later phases
+| Case | Expected result |
+| --- | --- |
+| Synthetic email, messenger (Google Chat, KakaoTalk, SMS, and another service), and phone inputs | Each validates into the same internal test space and fixed customer. |
+| Dry run, invalid AI response, or uncertain duplicate | No automatic Jira create. |
+| Replayed submission or lost create response | One issue for the same submission; unknown outcome reconciled before retry. |
+| Only automation updated an eight-day-old issue | It remains eligible for follow-up; an agreed future check is respected. |
+| SR reread, source state changes, or poll fails | One Jira SR per source key; known changes sync; failure never implies closure. |
+| Oracle requests logs vs. misses a promised reply | Suggest MSP preparation vs. vendor follow-up; do not send a reply. |
+| Missing evidence or inaccessible SR conversation | Flag for review or use the approved manual-input path. |
+| Public export or logs | No client identifiers, raw messages, secrets, attachments, or execution data. |
 
-- First approved test message produces a draft; dry run creates no Jira issue and sends no notification.
-- Replay, concurrent workers and follow-up emails produce no second issue.
-- Unknown mapping and malformed model output do not create issues.
-- Ambiguous Jira response is held for reconciliation, not retried blindly.
-- Turning on sandbox writes makes one issue; confirm no customer-facing notification.
-- A stale/unassigned fixture enters a read-only digest; human staff decide subsequent action.
-- A backup restores application state with the retained encryption key.
-
-## Future: existing JSM as an intake source
-
-Keep the internal Jira space as the system of record for OpsFlow-managed issues.
-An approved event from the existing JSM help desk can later create or link an
-internal issue. JSM is a source, not a write destination. Preserve a stable,
-private source-ID-to-issue mapping. Do not change JSM status, post public comments,
-or notify a customer. When the same request arrives through both email and JSM, reuse an
-explicit source link if available; otherwise surface it for manual review rather
-than merging based on similar text. Verify event authenticity and restrict the
-source scope before enabling this integration.
-
-## Intake edge cases
-
-- Reconnect twice and check that a synthetic message retains its UIDL and original server copy.
-- Verify that initial enrollment does not ingest old mail, and that mail received during a polling outage is picked up once.
-- Exercise new customer request, routine provider notice, forwarded notice with a possible request, and an existing-issue reply. Only the eligible new request should become an automatic draft candidate. No test sends a Jira comment.
-- Simulate a sandbox issue created successfully with its response dropped. It
-  must enter reconciliation. An immediate empty Jira search does not prove that
-  create failed; search may lag. Never issue a second create based on that alone.
-  See [Jira search consistency](https://developer.atlassian.com/cloud/jira/platform/search-and-reconcile/).
+Keep AI provider inputs versioned and limited to approved data. The model has no write access. Deployment instructions and restore evidence remain historical; this document is not evidence of live integrations.

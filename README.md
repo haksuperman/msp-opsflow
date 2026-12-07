@@ -2,107 +2,51 @@
 
 [English](#opsflow) · [한국어](#한국어)
 
-A self-hosted workflow automation project for managed service provider (MSP) engineers. OpsFlow captures support requests that arrive outside a service desk, prepares Jira Cloud issues, and surfaces follow-up work in a separate internal Jira space. It can coexist with Jira Service Management (JSM) but does not write to JSM, replace the customer portal, or inspect customer cloud resources.
+OpsFlow helps an MSP team turn support requests from email, messaging (for example, Google Chat, KakaoTalk, or SMS), and phone calls into internal Jira Cloud work items and manage follow-up there. Jira remains the team's system of record.
 
-**Status: Phase 2 pilot verified.** n8n and PostgreSQL are running in a private pilot. A same-host restore drill verified sign-in with the existing owner account in a separate Compose project. Intake workflows, external integrations, and AI inference are not yet verified.
+**Status: Phase 2 pilot verified.** A private OCI pilot runs n8n and PostgreSQL. A same-host restore drill verified owner sign-in in a separate Compose project. Intake, Jira writes, AI inference, and Oracle SR integration are planned, not verified.
 
-## MVP
+## Single-customer pilot
 
-1. Poll an approved test groupware mailbox over POP3 with TLS, leaving server copies in place. Classify the customer and message type before drafting an issue. Only eligible first requests become draft candidates; follow-ups do not write to Jira.
-2. Let engineers capture calls and other requests through a simple internal form. Use the same validation and Jira draft path for both sources.
-3. Start with one test customer mapping and an internal Jira sandbox. Dry run is the default and never writes to Jira. A separate enablement step controls sandbox writes.
-4. Read Jira to flag unassigned and stale cases. Digest alerts go only to an approved internal destination. AI can draft text and suggest actions, not apply transitions, close issues, or contact customers.
+- **Intake:** Engineers paste the relevant email or message text, or enter call notes. The pilot customer and destination space are fixed in configuration. AI suggests a title, request type, and summary. Validated submissions may create an issue in the internal Jira test space only after test writes are explicitly enabled. Unclear or potentially duplicate submissions require review.
+- **Issue management:** Use one internal request and issue space with a single-select Customer field, not one space per customer. Jira tracks owner, status, last meaningful progress, next action, and next check. Shared views surface unassigned, overdue, and stalled cases; AI can propose follow-up based on evidence.
+- **Oracle support requests (SRs):** A separate read-only workflow syncs approved tenancy SR metadata to a second internal Jira space. Engineers can link a synced SR to a customer issue. Where authorized conversation history is available, AI can suggest either an MSP action or a vendor follow-up. It does not decide based on the Oracle status alone.
+- **Deferred:** Automatic mailbox and messaging ingestion and inbound integration from the existing customer-facing JSM help desk. JSM remains the customer-facing system; a later integration can bring eligible JSM requests into internal Jira without replacing the portal or writing back to it.
 
-## Architecture
+## Architecture and rollout
 
-```text
-Test groupware mailbox (POP3/TLS) / Internal form
-            |
-            v
-n8n on one OCI Compute VM (Docker Compose)
-    |-- PostgreSQL (separate databases and roles)
-    |-- Internal Jira Cloud test space
-    |-- Internal digest destination
-    +-- AI inference sub-workflow -> OCI Generative AI (planned first)
-```
-
-Use one VM and one PostgreSQL instance for the pilot. Keep the n8n application database and the OpsFlow business database separate, with distinct connection roles. AI calls will use a shared n8n sub-workflow with a small, versioned input/output contract; providers have no Jira credentials or write tools. OCI Generative AI is the first planned provider. OpenAI, Bedrock, Azure OpenAI, Vertex AI and local models are future considerations, not supported integrations.
-
-## Roadmap
-
-| Phase | Scope |
+| Step | Planned outcome |
 | --- | --- |
-| 0 | Initialize repository and check prerequisites |
-| 1 | Set up an approved OCI VM and private network access |
-| 2 | Deploy n8n and PostgreSQL; test backup and restore |
-| 3 | Validate POP3/TLS, Jira and AI independently with synthetic input |
-| 4 | POP3 intake, classification and Jira dry run, then gated sandbox writes |
-| 5 | Internal manual capture |
-| 6 | Read-only monitoring, draft assistance and internal briefs |
-| 7 | Optional inbound Chat, source-only JSM intake and additional mappings |
-| 8 | Explore Oracle Support Request integration |
+| 1. Test setup | Reuse the existing private OCI VM and n8n pilot; prepare an internal Jira test space and synthetic data. |
+| 2. Intake | Run a no-write preview, then enable a guarded Jira create for synthetic requests from all three sources. |
+| 3. Follow-up | Validate team views, inactivity and promised-response checks, and evidence-based suggestions. |
+| 4. SR integration | Check actual read permissions in parallel with intake; sync one approved tenancy and verify links and follow-up separately. |
+| Later | Add customers and approved inbound sources, including JSM. |
 
-Kubernetes, Redis, GPUs, RAG, multi-node workers and a custom UI are out of scope for the MVP.
+Use Docker Compose and a single PostgreSQL instance with distinct n8n and OpsFlow databases and roles. Start intake and review in separate n8n workflows; run the SR sync as an independent scheduled Python/OCI SDK job. Use a shared, versioned AI interface, with OCI Generative AI as the planned first provider subject to data and region approval. Models have no Jira credentials, write tools, or authority to contact customers or vendors. No new VM, separate UI service, Kubernetes, or vector store is required for the pilot.
 
 ## Repository guide
 
-- [Phase 0 preflight](docs/phase-0-preflight.md)
-- [Phase 2 pilot backup and restore drill](docs/phase-2-restore-drill.md)
-- [Design decisions and MVP tests](docs/mvp-design.md)
-- [Public repository security rules](SECURITY.md)
-- [`deploy/prepare-pilot.sh`](deploy/prepare-pilot.sh): generates the private pilot Compose files without starting containers
-- `db/`, `workflows/`: reserved for later phases
-- `fixtures/`: synthetic examples only
-- `.env.example`: safe placeholder settings, not a deployment contract
-
-Never commit real mail, customer identifiers, private endpoints, credential material, workflow execution data or screenshots from an internal system.
-
----
+- [Phase 0 preflight](docs/phase-0-preflight.md) and [Phase 2 backup and restore drill](docs/phase-2-restore-drill.md) retain the setup and verification history.
+- [MVP design and acceptance checks](docs/mvp-design.md) describes the current plan.
+- [Public repository security rules](SECURITY.md) apply to code, docs, screenshots, workflow exports, and logs. Use only synthetic examples and placeholder configuration.
+- [Pilot setup script](deploy/prepare-pilot.sh) generates the private pilot Compose files; do not rerun it just to start the next phase.
 
 ## 한국어
 
-OpsFlow는 MSP(매니지드 서비스 제공업체) 엔지니어를 위한 셀프 호스팅 업무 자동화 프로젝트예요. 헬프데스크 밖에서 들어온 기술지원 요청을 모아 Jira Cloud 이슈 초안을 만들고, 별도 내부 Jira 스페이스에서 후속 조치가 필요한 업무를 확인할 수 있게 합니다. 기존 고객용 Jira Service Management(JSM) 포털은 그대로 유지합니다. OpsFlow는 JSM에 직접 기록하거나 고객사 클라우드 리소스를 조회하지 않습니다.
+OpsFlow는 메일·메신저(Google Chat, 카카오톡, 문자 등)·유선으로 들어온 MSP 요청을 내부 Jira Cloud에 등록하고, 이후 진행 상황과 다음 조치를 팀이 관리하는 시스템입니다. 업무 기록의 기준은 Jira입니다.
 
-**현재 상태: Phase 2 파일럿 검증 완료.** 비공개 파일럿 환경에서 n8n과 PostgreSQL을 띄웠습니다. 같은 VM의 별도 Compose 프로젝트에서 백업을 복원하고 기존 Owner 계정으로 로그인하는 것까지 확인했습니다. 요청 접수 워크플로, 외부 서비스 연동, AI 호출은 아직 검증하지 않았습니다.
+**현재 상태: Phase 2 검증 완료.** Private OCI VM에서 n8n과 PostgreSQL을 구성하고, 같은 VM의 별도 Compose 프로젝트에서 복원 후 Owner 로그인을 확인했습니다. 접수·Jira 쓰기·AI·Oracle SR 연동은 계획 단계입니다.
 
-### MVP 범위
+### 고객사 한 곳으로 시작
 
-1. 승인된 그룹웨어 테스트 사서함을 POP3/TLS로 주기 조회하고 원본은 서버에 남깁니다. 고객사와 메일 유형을 따로 분류해 조건이 맞는 첫 기술지원 요청만 Jira 초안 후보로 만들고, 후속 답장은 자동 반영하지 않습니다.
-2. 전화나 기타 경로로 들어온 요청은 엔지니어가 내부 폼에 등록합니다. 이메일과 내부 폼 모두 동일한 검증과 Jira 초안 작성 절차를 거칩니다.
-3. 가상 고객사 한 곳과 내부 Jira 테스트 스페이스로 시작합니다. 기본은 Jira에 아무것도 쓰지 않는 드라이런이며, 테스트 스페이스에 실제 이슈를 만들려면 별도로 활성화해야 합니다.
-4. Jira를 읽어 담당자 미지정이나 장기간 업데이트가 없는 이슈를 찾고, 승인된 내부 채널에만 브리핑을 보냅니다. AI는 초안과 후속 조치를 제안할 수 있지만, 이슈 상태를 바꾸거나 종료하거나 고객에게 연락하지 않습니다.
+1. **접수:** 엔지니어가 메일·메신저 내용을 붙여넣거나 통화 내용을 입력합니다. 고객사와 대상 스페이스는 설정에서 고정합니다. AI는 제목·유형·요약을 제안합니다. 기본은 쓰기 없는 드라이런이며, 검증을 통과한 건만 테스트 쓰기를 명시적으로 켠 뒤 등록합니다.
+2. **이슈 관리:** 고객사마다 스페이스를 만들지 않고, 내부 요청·이슈 스페이스 하나에서 `고객사` 단일 선택 필드로 구분합니다. 미배정·확인일 경과·실질 진행 없음은 팀 공용 목록에 표시합니다. AI는 기록을 근거로 다음 조치를 제안하고 실제 처리와 종료는 담당자가 결정합니다.
+3. **Oracle SR:** 승인된 테넌시의 SR을 읽기 전용으로 조회해 별도 내부 Jira SR 스페이스에 동기화합니다. 관련 요청 이슈와는 담당자가 Jira 링크로 연결합니다. 허용된 대화가 있으면 MSP가 자료를 준비해야 하는지, 벤더 회신을 기다리거나 재문의해야 하는지 제안합니다. SR 상태만으로 결정하지 않고 Oracle에 자동 회신하지 않습니다.
+4. **이번 범위 제외:** 메일·메신저 자동 수집과 기존 고객용 JSM 연동은 미룹니다. 고객사 확대 시 기존 JSM 요청을 내부 Jira에 등록하는 입력 연동을 추가하며, 고객용 포털은 유지하고 JSM에 쓰지 않습니다.
 
-### 구성
+### 구축 순서
 
-서울 리전의 OCI Compute VM 한 대에서 Docker Compose로 n8n과 PostgreSQL을 운영할 계획입니다. PostgreSQL 인스턴스는 하나지만 n8n 운영 DB와 OpsFlow 업무 DB는 분리하고, 접속 역할도 각각 둡니다. n8n은 내부 Jira 테스트 스페이스와 승인된 내부 브리핑 채널에 연결합니다.
+기존 VM의 원본 n8n과 내부 Jira 테스트 스페이스를 확인합니다. 가상 요청 드라이런과 테스트 등록을 먼저 검증하고, Jira 팀 공용 목록과 AI 후속 제안을 붙입니다. SR 조회 권한과 대화 접근 범위는 병행 확인하되 접수 검증을 막지 않습니다.
 
-AI 호출은 버전이 지정된 입력·출력 형식을 사용하는 n8n 공통 서브워크플로로 분리합니다. 첫 연동 대상은 시카고 리전의 OCI Generative AI입니다. AI에는 Jira 인증 정보나 쓰기 권한을 주지 않습니다. OpenAI, Bedrock, Azure OpenAI, Vertex AI, 로컬 모델은 추후 검토 대상이며 아직 지원하지 않습니다.
-
-### 로드맵
-
-| 단계 | 작업 범위 |
-| --- | --- |
-| 0 | 저장소 초기화 및 구축 전 점검 |
-| 1 | 승인된 OCI VM과 프라이빗 네트워크 접속 구성 |
-| 2 | n8n·PostgreSQL 배포 및 백업·복원 검증 |
-| 3 | 가상 데이터로 POP3/TLS, Jira, AI를 각각 검증 |
-| 4 | POP3 요청 접수·분류를 드라이런으로 검증한 뒤 명시적으로 활성화한 경우에만 테스트 이슈 생성 |
-| 5 | 전화·기타 요청을 위한 내부 등록 폼 |
-| 6 | 읽기 전용 이슈 모니터링, 초안 작성 지원, 내부 브리핑 |
-| 7 | 선택적 Google Chat 접수, 기존 JSM을 입력 전용으로 연동, 고객사 매핑 확대 |
-| 8 | Oracle Support Request(SR) 연동 검토 |
-
-기존 JSM 연동은 MVP 이후입니다. 고객 요청은 기존 JSM에서 접수하되, 연동 후 내부 업무는 별도 Jira 이슈로 생성하거나 연결해 관리합니다. Kubernetes, Redis, GPU, RAG, 다중 노드 워커, 별도 UI는 MVP 범위에서 제외합니다.
-
-### 저장소 안내
-
-- [Phase 0 사전 점검표](docs/phase-0-preflight.md)
-- [Phase 2 백업·복원 가이드](docs/phase-2-restore-drill.md#한국어)
-- [설계 결정 및 MVP 테스트 기준](docs/mvp-design.md)
-- [공개 저장소 보안 규칙](SECURITY.md)
-- [`deploy/prepare-pilot.sh`](deploy/prepare-pilot.sh): 컨테이너를 시작하지 않고 비공개 배포에 필요한 Compose 설정을 생성
-- `db/`, `workflows/`: 후속 단계에서 사용할 디렉터리
-- `fixtures/`: 가상 테스트 예시만 포함
-- `.env.example`: 예시 설정값이며, 그대로 배포하기 위한 설정은 아님
-
-실제 이메일 원문, 고객 식별 정보, 내부 주소, 인증 정보, 워크플로 실행 데이터, 사내 시스템 화면 캡처는 공개 저장소에 커밋하지 않습니다.
+기존 OCI VM과 Docker Compose를 재사용하고, n8n 운영 DB와 OpsFlow 업무 DB는 역할과 함께 분리합니다. SR 동기화는 별도 Python 예약 작업으로 실행합니다. 공개 저장소에는 가상 예시만 두며, 실제 고객 데이터·인증 정보·내부 설정이나 실행 기록은 올리지 않습니다.
