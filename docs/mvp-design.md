@@ -10,7 +10,7 @@
 
 `Internal form → validate → AI draft → revalidate → dry run or gated test create`
 
-Input: stable submission ID, channel (`email`, `google_chat`, or `phone`), and selected free text. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No mailbox/Chat polling and no JSM writes.
+Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
 AI suggests a bounded title, issue type, and summary, with missing information flagged. The caller sets customer and target space from configuration and independently validates required fields. Unclear requests, possible duplicates, and invalid/unavailable inference go to a manual review path rather than automatic issue creation.
 
@@ -34,7 +34,7 @@ The default dry run never calls Jira create. Once explicitly enabled, a separate
 
 | Case | Expected result |
 | --- | --- |
-| Synthetic email, Google Chat, and phone input | Each validates into the same internal test space and fixed customer. |
+| Synthetic email, messenger (Google Chat, KakaoTalk, SMS, and another service), and phone inputs | Each validates into the same internal test space and fixed customer. |
 | Dry run, invalid AI response, or uncertain duplicate | No automatic Jira create. |
 | Replayed submission or lost create response | One issue for the same submission; unknown outcome reconciled before retry. |
 | Only automation updated an eight-day-old issue | It remains eligible for follow-up; an agreed future check is respected. |
