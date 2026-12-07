@@ -1,5 +1,7 @@
 # Single-customer MVP design
 
+See the [phased OCI rollout plan](oci-rollout-plan.md) for deployment order, exit criteria and the Korean guide.
+
 ## 1. Preflight
 
 - Reuse the original private n8n/PostgreSQL Compose project, not the restore drill. See the [restore drill](phase-2-restore-drill.md) for how the two deployments differ.
@@ -8,17 +10,17 @@
 
 ## 2. Engineer-initiated intake
 
-`Internal form → validate → AI draft → revalidate → dry run or gated test create`
+`Internal form → validate → AI draft → validate → editable preview and human approval → revalidate → dry run or gated test create`
 
 Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
-AI suggests a bounded title, issue type, and summary, with missing information flagged. The caller sets customer and target space from configuration and independently validates required fields. Unclear requests, possible duplicates, and invalid/unavailable inference go to a manual review path rather than automatic issue creation.
+Use one structured inference call. AI suggests a bounded title, issue type, and summary, with supporting excerpts and missing information flagged. The caller sets customer and target space from configuration and independently validates required fields. Unclear requests, possible duplicates, and invalid/unavailable inference go to a manual review path rather than automatic issue creation.
 
-The default dry run never calls Jira create. Once explicitly enabled, a separate sandbox write path reserves a durable unique submission ID in the OpsFlow database before attempting create. Include the correlation ID in Jira and store the returned issue key. If a response is lost after a possible write, mark the outcome unknown and reconcile by correlation ID before retrying; do not blindly retry an ambiguous create or claim exactly-once delivery across systems.
+The default dry run never calls Jira create. Only after human approval and when explicitly enabled, a separate sandbox write path reserves a durable unique submission ID in the OpsFlow database before attempting create. Include the correlation ID in Jira and store the returned issue key. If a response is lost after a possible write, mark the outcome unknown and reconcile by correlation ID before retrying; do not blindly retry an ambiguous create or claim exactly-once delivery across systems.
 
 ## 3. Customer issue follow-up
 
-- Track assignee, status, last meaningful progress, next action, next check date, and the party being waited on. Use Jira views and scheduled rules to surface unassigned work, overdue checks, and no meaningful progress for a configurable period (initial test: seven days). Automation edits and SR sync must not reset the progress clock.
+- Record actual customer replies (time, channel and summary). Track assignee, status, last meaningful progress, next action, next check date, and the party being waited on. Use Jira views and scheduled rules to surface unassigned work, overdue checks, and no meaningful progress for a configurable period (initial test: seven days). Automation edits and SR sync must not reset the progress clock. Request and SR clocks run separately, including for unlinked items. If both linked records need action, combine the alert, not the clocks or Jira statuses.
 - Honor a recorded reply commitment or next check date. Before the due date, a legitimate waiting state is not evidence of inaction.
 - AI can suggest next actor, action, evidence, and next check based on the selected issue's approved context. If evidence is incomplete, ask for verification instead of asserting a missing action. Suppress duplicate reminders for the same unresolved interval. Only approved internal recipients receive alerts.
 - Later, compare authorized historical cases or approved anonymized summaries, distinguishing similarities from evidence of the same cause. A human owns customer communications, transitions, and closure.
@@ -38,6 +40,7 @@ The default dry run never calls Jira create. Once explicitly enabled, a separate
 | Dry run, invalid AI response, or uncertain duplicate | No automatic Jira create. |
 | Replayed submission or lost create response | One issue for the same submission; unknown outcome reconciled before retry. |
 | Only automation updated an eight-day-old issue | It remains eligible for follow-up; an agreed future check is respected. |
+| Only one linked record needs follow-up | Notify only for that record. Neither record resets the other's timer. |
 | SR reread, source state changes, or poll fails | One Jira SR per source key; known changes sync; failure never implies closure. |
 | Oracle requests logs vs. misses a promised reply | Suggest MSP preparation vs. vendor follow-up; do not send a reply. |
 | Missing evidence or inaccessible SR conversation | Flag for review or use the approved manual-input path. |
