@@ -2,11 +2,11 @@
 
 [English](#opsflow-phased-oci-rollout) · [한국어](#한국어)
 
-This is an implementation plan, not deployment evidence. Start with one pilot customer and the existing private OCI Compute instance. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
+This plan distinguishes confirmed synthetic checks from remaining work; it is not evidence of a production rollout. Start with one pilot customer and the existing private OCI Compute instance. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
 
 ## Phase 0–2: retain the verified baseline
 
-Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a restore drill; Jira writes, AI extraction, live alerts and SR access are not yet verified.
+Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a restore drill. Later pilot results are listed under Phase 4 and Phase 5A.
 
 ## Phase 3: prepare the private pilot
 
@@ -19,18 +19,24 @@ Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a rest
 
 ## Phase 4: build a no-write intake preview
 
-- Use the existing n8n Form Trigger and a Form page for preview/edit. The engineer chooses email, messaging (optional platform, e.g. SMS or KakaoTalk), or phone, then pastes selected text or types a call note. No monitoring, forwarding, mailbox access or customer-facing JSM automation is required.
-- Start with a stub, then use one structured call via HTTP Request to an approved model. A candidate is OCI Generative AI Responses API in a data-owner-approved region, using a dedicated GenAI project and scoped credentials. Verify model availability, schema support and Korean extraction quality in the tenancy before use. No LangGraph, additional web service, retrieval system, model tools or chat memory is needed for the MVP.
-- Use a versioned schema for title, category, affected service, symptom, observed time, impact, request, supporting excerpts and unknowns. No inferred cause, priority or assignee. JavaScript validation checks schema, excerpts and required fields, maps to allowlisted Jira field/option IDs, and fixes pilot customer and destination outside the model. Route multiple requests, uncertain duplicates, missing required evidence or invalid output to review. Leave optional unknowns blank. Revalidate edits after approval; model output and pasted messages cannot authorize writes.
-- Test 15–20 synthetic inputs in Korean across sources, including ambiguity, duplicate candidates, and model failure. Record per-field agreement and review edit rates. Wrong destinations, fabricated facts, or unauthorized/duplicate writes block rollout.
+- An engineer selects email, messaging, or phone and pastes the selected text or writes call notes. The Form Trigger does not monitor mailboxes, forward messages, or write to the existing customer-facing JSM.
+- One OCI Generative AI chat-completions request proposes a title, a customer and contact when explicit in the source, and up to four labeled summary bullets. The AI picks labels appropriate to the content rather than always returning symptom and request fields. Summaries use concise Korean operational prose and must not invent causes, impact, dates, or owners. Unclear customer and contact fields remain unfilled for review.
+- Read Jira create metadata before rendering the review form. Jira defines the available customer and origin selections for the configured target project and issue type. The reviewer confirms those values and edits each AI-proposed bullet in its own field. Optional unknowns are not guessed. This preview makes no Jira write until the reviewer submits.
+- Test 15–20 synthetic Korean inputs, including different intake types, missing evidence, ambiguous customers and model failure. Record review edits and field agreement. Do not start real-data use until processing region, retention, execution history, backups and access are approved.
 
-**Exit:** a reviewer can edit a grounded preview and the workflow makes zero Jira create calls.
+**Verified:** A synthetic request was reviewed and the final Jira create succeeded with the variable-bullet workflow in test mode. The broader accuracy and malformed-input suite is pending.
 
 ## Phase 5A: create test issues after review
 
-Enable only the sandbox write gate. After human approval and server-side revalidation, reserve a stable unique submission ID in the OpsFlow database, then call Jira REST v3. Build the description as Atlassian Document Format where required and return the issue key/link. Track pending, succeeded, failed and unknown outcomes. Preserve the same ID on replay, use an allowed Jira correlation marker, and reconcile uncertain creates before any retry; an empty search immediately after a timeout is not proof of no write. Keep distinct but similar submissions reviewable rather than silently merging them.
+**Verified with synthetic data**
 
-In request Jira, record actual customer replies (time, channel and summary), assignee, progress and next promised update or check. Test simultaneous replay and simulated lost create responses. **Exit:** one approved synthetic submission produces one issue link; dry runs, unapproved submissions and unresolved creates never trigger a second write.
+1. Submitting the second form creates one test issue. A human-edited title was reflected in Jira. The workflow resolves the approved customer and origin options from Jira create metadata rather than hard-coding customer option IDs. Customer contact is proposed from explicit source text and reviewed. The inbound channel comes from the first form when the origin is a customer request; proactive notices can leave that field blank. The review date defaults to the first form's submission day in the configured business timezone and can be corrected to the actual case start.
+2. The Jira description uses ADF bullets from the reviewed items and a separate block for the selected source text with line breaks intact. Original formatting, tables, images, and automated attachment upload are deferred.
+3. PostgreSQL reserves the intake ID before POST. An existing ID was tested on the no-write branch; a new ID followed the write branch. A successful create was verified to store the Jira key and mark the record succeeded. The same intake ID is written to a dedicated Jira correlation field, not to the description. The secondary assignee remains optional.
+
+**Still to do before Phase 5A is complete:** Verify the final variable-bullet output across more than one intake type. Exercise concurrent claims and an uncertain result in which Jira may have created an issue but the key was not recorded. Preserve the intake ID across the guarded retry path rather than reconstructing it from a new n8n execution. Find the matching issue by correlation ID, confirm an exact match, and attach the existing Jira key to the pending record. Keep raw POST retries disabled; one empty JQL result does not prove that Jira did not create an issue. A separately submitted similar request has a new intake ID and is not automatically merged.
+
+**Exit:** One approved synthetic submission produces one Jira issue. Preview-only, repeated IDs, and unresolved create outcomes do not generate another issue.
 
 ## Phase 5B: test independent follow-up clocks
 
@@ -59,7 +65,7 @@ Validate a single customer using approved data and access. Turn on rule-based re
 
 ## Phase 8: expand after the pilot
 
-Add configuration for more customers in the same spaces and review visibility before enabling each one. Add JSM as a *source only* with origin-ID deduplication; the existing help desk stays customer-facing. Consider automated mail or messenger ingestion and approved anonymized case matching only as separately scoped extensions.
+Add configuration for more customers in the same spaces and review visibility before enabling each one. Add JSM as a *source only* with origin-ID deduplication; the existing help desk stays customer-facing. Consider approved anonymized case matching only as a separately scoped extension.
 
 References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network/Tasks/NATgateway.htm), [n8n Form](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.form/), [n8n execution settings](https://docs.n8n.io/hosting/configuration/environment-variables/executions/), [OCI Responses API](https://docs.oracle.com/en-us/iaas/Content/generative-ai/responses-api.htm), [Jira create API](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), [Jira search reconciliation](https://developer.atlassian.com/cloud/jira/platform/search-and-reconcile/), [Oracle Support IAM](https://docs.oracle.com/en-us/iaas/Content/GSG/support/policy-reference.htm).
 
@@ -69,7 +75,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 0–2: 완료된 기반 유지
 
-승인된 기존 파일럿을 재사용합니다. n8n·PostgreSQL 구성과 복원 테스트까지 확인했고 실제 접수·Jira 쓰기·AI·SR은 미검증입니다.
+승인된 기존 파일럿을 재사용합니다. Phase 2에서 n8n·PostgreSQL 구성과 복원 테스트를 확인했습니다. 이후 검증 결과는 Phase 4와 Phase 5A에 따로 기록합니다.
 
 ### Phase 3: OCI 관리 테넌시 사전 준비
 
@@ -82,16 +88,24 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 4: 붙여넣기 → 분석 → 수정 가능한 미리보기
 
-- 메일·Google Chat·카카오톡·문자 등의 필요한 부분을 복사하거나 유선 메모를 작성합니다. 자동 메일 수집은 하지 않습니다. 기존 n8n의 Form Trigger와 다음 Form 화면으로 입력·검토를 구현합니다.
-- 먼저 가상 응답을 연결하고, 이후 승인된 OCI GenAI 후보에 정형 JSON을 한 번 요청합니다. 제목·유형·대상·증상·발생 시각·영향·요청사항·근거·미확인 정보를 추출합니다. 모르는 값, 원인, 우선순위 또는 담당자를 지어내지 않습니다.
-- JavaScript 검증 단계에서 원문 근거·필수 값·허용된 Jira 옵션을 확인합니다. 고객사와 목적지는 설정에서 고정합니다. 여러 요청이 섞이거나 중복·근거가 불명확하면 자동으로 등록하지 않고 검토로 보냅니다. 수정·승인 후에도 다시 검증합니다.
-- 가상 한국어 사례 15~20건으로 필드별 일치율과 수정률을 확인합니다. **완료 기준:** 정확한 미리보기를 수정할 수 있고 Jira 생성 호출은 0건입니다.
+- 엔지니어가 접수 경로를 고르고 메일·메신저의 필요한 텍스트나 통화 메모를 붙여넣습니다. 메일함 자동 수집·전달 및 고객용 JSM 쓰기는 하지 않습니다.
+- OCI GenAI의 채팅 완성 요청 한 번으로 제목, 원문에 명시된 고객사·고객담당자, 내용에 맞는 요약 불릿을 최대 네 개 제안합니다. 고정된 증상·요청사항을 강제하지 않습니다. 내부 운영 메모 문체로 요약하고, 확인되지 않은 원인·영향·날짜·담당자는 추측하지 않습니다.
+- Jira 생성 메타데이터를 검토 전에 조회해 고객사·발생 경로 드롭다운을 구성합니다. 담당자는 값을 확인하고 AI가 제안한 불릿을 항목별로 수정합니다. 확인되지 않은 값은 추정하지 않으며, 두 번째 폼을 제출하기 전에는 Jira에 쓰지 않습니다.
+- 한국어 가상 입력 15~20건으로 채널별 입력, 근거 누락, 모호한 고객사, 모델 오류와 수정률을 확인합니다. 실제 데이터는 처리 리전·보존·실행 기록·백업·접근 권한 검토 후에만 사용합니다.
+
+**검증 결과:** 가상 요청으로 가변 불릿을 사용하는 최종 흐름에서 검토 후 테스트 Jira 등록을 확인했습니다. 다양한 사례의 정확도와 비정상 입력 검증은 남았습니다.
 
 ### Phase 5A: 승인한 건만 테스트 Jira에 등록
 
-테스트 쓰기를 명시적으로 열어 승인 건만 등록합니다. PostgreSQL에서 접수 ID를 선점한 뒤 Jira REST를 호출하고 결과 링크를 돌려줍니다. 응답이 끊겨 이미 생성됐을 수도 있으면 결과 미확정으로 남기고 조회로 대조합니다. 첫 검색에 안 나온다고 새 티켓을 만들지 않습니다. 요청 이슈에는 실제 고객 답변 시각·채널·요약과 다음 약속/확인일을 기록합니다.
+**가상 데이터로 확인한 내용**
 
-**완료 기준:** 승인된 동일 접수의 재전송에도 Jira 한 건만 생성되며, 드라이런이나 미승인 건은 0건입니다.
+1. 검토 폼을 제출하면 테스트 Jira에 등록되고, 검토자가 수정한 제목이 반영됩니다. 고객사·발생 경로는 Jira 생성 메타데이터에서 실제 선택지를 찾아 연결합니다. 고객담당자는 원문 근거를 AI가 추출하고 사람이 확인합니다. 요청접수채널은 고객 요청일 때만 첫 폼의 선택을 매핑하고, 선제 안내에는 비울 수 있습니다. 시작일은 첫 폼 제출일(업무 시간대)을 기본값으로 채우되 실제 시작일로 수정할 수 있습니다.
+2. 설명 상단에는 검토한 항목을 각각 불릿으로 넣고, 아래에는 붙여넣은 원문과 줄바꿈을 따로 보존합니다. 원본 서식·표·이미지 보존과 자동 첨부는 보류합니다.
+3. Jira POST 전에 PostgreSQL에서 접수 ID를 선점합니다. 기존 ID에서 Jira 미호출, 새 ID에서 등록, 성공 시 이슈 키 저장과 성공 상태를 확인했습니다. 같은 접수 ID는 설명이 아니라 Jira의 별도 대조 필드에도 저장합니다. 부 담당자는 선택입니다.
+
+**남은 검증:** 서로 다른 입력 유형의 최종 불릿 결과, 동시 선점, Jira는 생성했을 수 있는데 키를 저장하지 못한 상황을 시험합니다. 새 n8n 실행 번호로 접수 ID를 다시 만들지 말고, 기존 ID를 가진 경로에서만 복구합니다. 대조 필드의 값이 정확히 일치하는 Jira 이슈를 찾으면 기존 DB행에 그 키를 연결합니다. raw POST 자동 재시도는 끈 채로 두고, JQL에서 한 번 찾지 못했다고 생성되지 않았다고 판단하지 않습니다. 별도 제출된 유사 건은 다른 접수 ID라 자동으로 합치지 않습니다.
+
+**완료 기준:** 승인된 동일 접수는 테스트 Jira에 한 건만 생성되며, 미승인·이미 처리된 접수·결과가 미확정인 건은 추가 쓰기를 하지 않습니다.
 
 ### Phase 5B: 두 후속 관리 기준을 가상 데이터로 검증
 
