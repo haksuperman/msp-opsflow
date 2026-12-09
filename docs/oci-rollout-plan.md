@@ -6,7 +6,7 @@ This is an implementation plan, not deployment evidence. Start with one pilot cu
 
 ## Phase 0–2: retain the verified baseline
 
-Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a restore drill; Jira writes, AI extraction, live alerts and SR access are not yet verified.
+Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a restore drill. Later pilot results are listed under Phase 4 and Phase 5A.
 
 ## Phase 3: prepare the private pilot
 
@@ -24,9 +24,15 @@ Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a rest
 - Use a versioned schema for title, category, affected service, symptom, observed time, impact, request, supporting excerpts and unknowns. No inferred cause, priority or assignee. JavaScript validation checks schema, excerpts and required fields, maps to allowlisted Jira field/option IDs, and fixes pilot customer and destination outside the model. Route multiple requests, uncertain duplicates, missing required evidence or invalid output to review. Leave optional unknowns blank. Revalidate edits after approval; model output and pasted messages cannot authorize writes.
 - Test 15–20 synthetic inputs in Korean across sources, including ambiguity, duplicate candidates, and model failure. Record per-field agreement and review edit rates. Wrong destinations, fabricated facts, or unauthorized/duplicate writes block rollout.
 
+**Verified (2026-12-09):** One synthetic request reached the editable review form through OCI Generative AI. The review form returned the engineer’s edited values. The broader 15–20 case evaluation remains open.
+
 **Exit:** a reviewer can edit a grounded preview and the workflow makes zero Jira create calls.
 
 ## Phase 5A: create test issues after review
+
+**Verified (2026-12-09):** A standalone n8n HTTP Request created one synthetic Jira issue using a fixed JSON body. Jira displayed the summary, description, customer, customer contact, start date, and origin. An optional secondary assignee and the inbound request channel were left unset for the proactive notice.
+
+**Next:** Connect Jira creation after the editable review form in test mode. Change the draft title during review and verify the Jira issue uses the submitted title. Then test the approval gate, duplicate submissions and uncertain create responses. The standalone POST does not complete Phase 5A.
 
 Enable only the sandbox write gate. After human approval and server-side revalidation, reserve a stable unique submission ID in the OpsFlow database, then call Jira REST v3. Build the description as Atlassian Document Format where required and return the issue key/link. Track pending, succeeded, failed and unknown outcomes. Preserve the same ID on replay, use an allowed Jira correlation marker, and reconcile uncertain creates before any retry; an empty search immediately after a timeout is not proof of no write. Keep distinct but similar submissions reviewable rather than silently merging them.
 
@@ -69,7 +75,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 0–2: 완료된 기반 유지
 
-승인된 기존 파일럿을 재사용합니다. n8n·PostgreSQL 구성과 복원 테스트까지 확인했고 실제 접수·Jira 쓰기·AI·SR은 미검증입니다.
+승인된 기존 파일럿을 재사용합니다. Phase 2에서 n8n·PostgreSQL 구성과 복원 테스트를 확인했습니다. 이후 검증 결과는 Phase 4와 Phase 5A에 따로 기록합니다.
 
 ### Phase 3: OCI 관리 테넌시 사전 준비
 
@@ -85,9 +91,17 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - 메일·Google Chat·카카오톡·문자 등의 필요한 부분을 복사하거나 유선 메모를 작성합니다. 자동 메일 수집은 하지 않습니다. 기존 n8n의 Form Trigger와 다음 Form 화면으로 입력·검토를 구현합니다.
 - 먼저 가상 응답을 연결하고, 이후 승인된 OCI GenAI 후보에 정형 JSON을 한 번 요청합니다. 제목·유형·대상·증상·발생 시각·영향·요청사항·근거·미확인 정보를 추출합니다. 모르는 값, 원인, 우선순위 또는 담당자를 지어내지 않습니다.
 - JavaScript 검증 단계에서 원문 근거·필수 값·허용된 Jira 옵션을 확인합니다. 고객사와 목적지는 설정에서 고정합니다. 여러 요청이 섞이거나 중복·근거가 불명확하면 자동으로 등록하지 않고 검토로 보냅니다. 수정·승인 후에도 다시 검증합니다.
-- 가상 한국어 사례 15~20건으로 필드별 일치율과 수정률을 확인합니다. **완료 기준:** 정확한 미리보기를 수정할 수 있고 Jira 생성 호출은 0건입니다.
+- 가상 한국어 사례 15~20건으로 필드별 일치율과 수정률을 확인합니다.
+
+**검증 결과 (2026-12-09):** 가상 요청 한 건이 OCI GenAI를 거쳐 수정 가능한 검토 폼에 표시됐고, 검토자가 바꾼 값이 폼 출력에 반영됐습니다. 15~20건의 정확도 검증은 남아 있습니다.
+
+**완료 기준:** 정확한 미리보기를 수정할 수 있고 Jira 생성 호출은 0건입니다.
 
 ### Phase 5A: 승인한 건만 테스트 Jira에 등록
+
+**검증 결과 (2026-12-09):** n8n의 별도 HTTP Request에서 고정 JSON으로 가상 Jira 이슈 한 건을 등록했습니다. Jira 화면에서 요약, 설명, 고객사, 고객담당자, 시작일, 발생 경로를 확인했습니다. 선제 안내 사례라 부 담당자와 요청접수채널은 비워 두었습니다.
+
+**다음 단계:** 검토 폼 뒤에 Jira 등록을 연결하고 테스트 모드에서 검토자가 수정한 제목이 실제 Jira에 들어가는지 확인합니다. 이후 승인 조건, 재전송 중복 방지, 생성 응답이 끊겼을 때의 대조를 검증합니다. 단독 POST 성공만으로 Phase 5A가 완료된 것은 아닙니다.
 
 테스트 쓰기를 명시적으로 열어 승인 건만 등록합니다. PostgreSQL에서 접수 ID를 선점한 뒤 Jira REST를 호출하고 결과 링크를 돌려줍니다. 응답이 끊겨 이미 생성됐을 수도 있으면 결과 미확정으로 남기고 조회로 대조합니다. 첫 검색에 안 나온다고 새 티켓을 만들지 않습니다. 요청 이슈에는 실제 고객 답변 시각·채널·요약과 다음 약속/확인일을 기록합니다.
 
