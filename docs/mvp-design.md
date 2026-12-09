@@ -8,15 +8,15 @@ See the [phased OCI rollout plan](oci-rollout-plan.md) for deployment order, exi
 
 - Reuse the original private n8n/PostgreSQL Compose project, not the restore drill. See the [restore drill](phase-2-restore-drill.md) for how the two deployments differ.
 - Prepare an internal Jira test space for requests and, when testing SR sync, a separate internal SR test space. Use a service account restricted to the relevant test space. Confirm create metadata, required fields, reporter, visibility, and notification recipients with test accounts before enabling writes.
-- Configure a single synthetic customer and one fixed destination. Future customers use the same request space and a single-select Customer field. A filter is not a permission boundary.
+- Keep one configured test destination and one customer in the live pilot scope. Synthetic cases may exercise multiple Customer options from Jira create metadata. A filter is not a permission boundary.
 
 ## 2. Engineer-initiated intake
 
-`Internal form → validate → AI draft → validate → editable preview and human approval → revalidate → dry run or gated test create`
+`Internal form → AI draft → Jira metadata → editable review → validate fields → reserve intake ID → test Jira create → save Jira key`
 
 Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
-Use one structured inference call. AI suggests a bounded title, issue type, and summary, with supporting excerpts and missing information flagged. The caller sets customer and target space from configuration and independently validates required fields. Unclear requests, possible duplicates, and invalid/unavailable inference go to a manual review path rather than automatic issue creation.
+Use one structured inference call. AI proposes a title, explicitly stated customer and contact, and a variable list of labeled bullets; each bullet is independently editable in the review form. No fixed symptom/request pair is required. A missing or ambiguous customer is not guessed, and the AI does not choose the destination. Load current Customer and origin options from Jira create metadata. Use the opening submission date in the business timezone as an editable default, not a planned maintenance date. Preserve selected source text separately in the issue description. Direct attachment ingestion and inline media conversion are deferred.
 
 The default dry run never calls Jira create. Only after human approval and when explicitly enabled, a separate sandbox write path reserves a durable unique submission ID in the OpsFlow database before attempting create. Include the correlation ID in Jira and store the returned issue key. If a response is lost after a possible write, mark the outcome unknown and reconcile by correlation ID before retrying; do not blindly retry an ambiguous create or claim exactly-once delivery across systems.
 
@@ -38,7 +38,8 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 | Case | Expected result |
 | --- | --- |
-| Synthetic email, messenger (Google Chat, KakaoTalk, SMS, and another service), and phone inputs | Each validates into the same internal test space and fixed customer. |
+| Synthetic email, messenger (Google Chat, KakaoTalk, SMS, and another service), and phone inputs | Same fixed test destination, with a reviewer-confirmed customer from Jira's option list. |
+| Customer request vs. proactive OCI notice | The intake channel is written only for customer requests; summary bullet labels follow the content. |
 | Dry run, invalid AI response, or uncertain duplicate | No automatic Jira create. |
 | Replayed submission or lost create response | One issue for the same submission; unknown outcome reconciled before retry. |
 | Only automation updated an eight-day-old issue | It remains eligible for follow-up; an agreed future check is respected. |
@@ -60,15 +61,15 @@ Keep AI provider inputs versioned and limited to approved data. The model has no
 
 - 복원 테스트 프로젝트가 아니라 원본 n8n·PostgreSQL Compose 프로젝트를 사용합니다. 차이는 [복원 검증 문서](phase-2-restore-drill.md#한국어)에 있습니다.
 - 내부 Jira 요청 테스트 스페이스를 준비하고, SR 동기화용 테스트 스페이스는 별도로 둡니다. 서비스 계정은 필요한 테스트 스페이스에만 권한을 부여합니다. 쓰기 전 테스트 계정으로 생성 메타데이터·필수 필드·보고자·열람 범위·알림 수신자를 확인합니다.
-- 가상 고객 한 곳과 고정 목적지로 시작합니다. 이후에도 같은 요청 스페이스에서 고객사 단일 선택 필드로 구분합니다. 필터는 접근 권한을 대신하지 않습니다.
+- 테스트 목적지는 하나로 고정하고 실제 파일럿은 고객사 한 곳으로 제한합니다. 가상 시험에서는 Jira 생성 메타데이터에 있는 여러 고객사 옵션을 사용할 수 있습니다. 필터는 접근 권한을 대신하지 않습니다.
 
 ### 2. 엔지니어가 시작하는 접수
 
-`내부 폼 → 입력 검증 → AI 초안 → 출력 검증 → 수정 가능한 미리보기 및 사람 승인 → 재검증 → 드라이런 또는 제한된 테스트 등록`
+`내부 폼 → AI 초안 → Jira 메타데이터 조회 → 검토 폼 → 등록값 검증 → 접수 ID 선점 → 테스트 Jira 등록 → Jira 키 저장`
 
 입력은 재시도에도 유지되는 접수 ID, 유입 구분(`email`, `messaging`, `phone`), 선택한 원문 또는 통화 메모입니다. 메신저는 Google Chat·카카오톡·문자 등의 플랫폼을 선택 항목으로 기록할 수 있습니다. 초기에는 첨부, 인용된 이전 대화, 서명을 제외합니다. 가상 입력과 모의 응답으로 시작한 뒤 승인된 모델을 검증합니다. 자동 수집·메일 전달·JSM 쓰기는 하지 않습니다.
 
-AI는 한 번의 구조화된 호출로 제목·이슈 유형·요약·원문 근거·미확인 정보를 제안합니다. 고객사와 대상 스페이스는 워크플로 설정에서 고정하고 필수 항목은 코드로 검증합니다. 불명확한 요청, 중복 가능성이 있는 건, 모델 응답 실패는 수동 검토로 보냅니다.
+AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·고객담당자, 내용에 맞는 요약 불릿을 제안합니다. 증상·요청사항 두 항목을 강제하지 않고, 검토 폼에서 각 불릿을 따로 수정할 수 있습니다. 불명확한 고객사는 추측하지 않으며 AI가 등록 목적지를 정하지 않습니다. 고객사·발생 경로는 Jira 생성 메타데이터의 선택지를 사용합니다. 시작일은 업무 시간대 기준 첫 폼 제출일을 기본값으로 두되 검토자가 수정합니다. 붙여넣은 원문은 Jira 설명 아래에 별도로 보존하고 자동 첨부와 인라인 이미지 변환은 보류합니다.
 
 기본 드라이런은 Jira를 생성하지 않습니다. 담당자가 승인하고 테스트 쓰기를 명시적으로 켠 경우에만 OpsFlow DB에서 고유 접수 ID를 선점한 뒤 등록을 시도합니다. Jira에는 대조용 ID를 남기고 반환된 이슈 키를 저장합니다. Jira가 요청을 처리했을 가능성이 있는데 응답을 받지 못했다면 결과를 미확정으로 두고 대조한 뒤에만 재시도합니다. 시스템 간 정확히 한 번 전달된다고 가정하지 않습니다.
 
@@ -90,7 +91,8 @@ AI는 한 번의 구조화된 호출로 제목·이슈 유형·요약·원문 �
 
 | 사례 | 기대 결과 |
 | --- | --- |
-| 가상 메일·메신저·통화 메모 입력 | 모두 같은 테스트 스페이스와 고정 고객으로 검증합니다. |
+| 가상 메일·메신저·통화 메모 입력 | 같은 테스트 목적지에 등록하고 Jira 선택지에서 고객사를 확인합니다. |
+| 고객 요청과 OCI 선제 안내 비교 | 고객 요청일 때만 요청접수채널을 넣고, 내용에 맞게 요약 불릿 항목을 바꿉니다. |
 | 드라이런, 잘못된 AI 응답, 불명확한 중복 | Jira를 자동 생성하지 않습니다. |
 | 동일 접수 재전송 또는 생성 응답 유실 | 동일 접수당 이슈 한 건만 허용하고 결과 미확정 시 대조부터 합니다. |
 | 오래된 이슈에 자동화 갱신만 있음 | 후속 확인 대상으로 남고, 아직 유효한 약속은 지킵니다. |
