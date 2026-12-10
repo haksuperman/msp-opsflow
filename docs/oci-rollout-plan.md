@@ -6,7 +6,23 @@ This plan distinguishes confirmed synthetic checks from remaining work; it is no
 
 ## Phase 0–2: retain the verified baseline
 
-Reuse the approved pilot deployment. Phase 2 verified n8n, PostgreSQL and a restore drill. Later pilot results are listed under Phase 4 and Phase 5A.
+These phases record what was done before the intake workflow was built. Reuse the existing pilot; do not repeat provisioning or restore just to continue.
+
+### Phase 0: repository and preflight
+
+- **Completed:** Set up the repository scaffold and documented the single-customer pilot, the public repository boundary, and preflight checks for OCI regions and capacity, private networking, Jira Cloud, GenAI, and database recovery.
+- **Scope:** This was design and preflight documentation, not production resource provisioning, connector testing, or approval to process real customer data. See the [Phase 0 checklist](phase-0-preflight.md).
+
+### Phase 1: private OCI Compute and access
+
+- **Completed:** Prepared the pilot on a private OCI Compute VM and verified operator access through the authorized Bastion/SSH path. The n8n editor was reached over local forwarding rather than by publishing a service port.
+- **Scope:** This confirmed the pilot operator's access only. Access for a second engineer and approval for external connectivity remain Phase 3 checks.
+
+### Phase 2: n8n, PostgreSQL, and restore drill
+
+- **Completed:** Ran n8n and PostgreSQL with Docker Compose on the private VM, separated the n8n and OpsFlow databases, and set up the original n8n Owner account.
+- **Verified:** Restored database dumps and n8n data to a separate Compose project on the same VM, checked readiness for both instances, and signed in to the restored instance with the existing Owner account. The original pilot remained separate. See the [restore drill procedure](phase-2-restore-drill.md) and [recorded result](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7).
+- **Not verified by this drill:** Recovery on another host or decryption and reuse of real connector credentials. See Phases 4 and 5A for later intake and test Jira verification.
 
 ## Phase 3: prepare the private pilot
 
@@ -75,7 +91,23 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 0–2: 완료된 기반 유지
 
-승인된 기존 파일럿을 재사용합니다. Phase 2에서 n8n·PostgreSQL 구성과 복원 테스트를 확인했습니다. 이후 검증 결과는 Phase 4와 Phase 5A에 따로 기록합니다.
+요청 접수 워크플로를 만들기 전에 완료한 작업입니다. 다음 단계를 진행하기 위해 기존 파일럿을 재구축하거나 복원할 필요는 없습니다.
+
+#### Phase 0: 저장소와 사전 점검
+
+- **완료:** 저장소 초기 구조를 만들고, 한 고객사 파일럿의 범위와 공개 저장소 보안 기준을 정리했습니다. OCI 리전·용량, 사설 네트워크, Jira Cloud, GenAI, DB 백업·복구의 사전 점검 항목도 문서화했습니다.
+- **확인 범위:** 설계와 사전 점검 기준을 정한 단계입니다. 운영 리소스 배포, 연동 동작 시험, 실제 고객 데이터 처리 승인을 뜻하지 않습니다. [Phase 0 사전 점검](phase-0-preflight.md#한국어)을 참고하세요.
+
+#### Phase 1: OCI 사설 VM과 접속 경로
+
+- **완료:** 사설 OCI Compute VM에 파일럿 환경을 준비하고, 승인된 Bastion·SSH 경로로 운영자 접속을 확인했습니다. n8n 편집기는 서비스 포트를 공개하지 않고 로컬 포트 포워딩으로 접속했습니다.
+- **확인 범위:** 파일럿 운영자의 접속만 확인했습니다. 두 번째 엔지니어의 접근과 외부 연동 경로 승인은 Phase 3에서 확인합니다.
+
+#### Phase 2: n8n·PostgreSQL 구성과 복원 시험
+
+- **완료:** 사설 VM에서 Docker Compose로 n8n·PostgreSQL을 띄우고, n8n과 OpsFlow의 DB를 분리했습니다. 원본 n8n Owner 계정도 만들었습니다.
+- **검증:** 같은 VM의 별도 Compose 프로젝트에 DB 덤프와 n8n 데이터를 복원했습니다. 원본과 복원본의 응답 상태를 확인하고, 복원본에서 기존 Owner 계정으로 로그인했습니다. [복원 절차](phase-2-restore-drill.md#한국어)와 [검증 기록](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7)을 참고하세요.
+- **이 시험에서 미검증:** 다른 호스트에서의 재해 복구와 실제 연동 인증 정보의 복호화·재사용. 접수와 Jira 테스트 등록 결과는 이후 Phase 4와 5A에 기록합니다.
 
 ### Phase 3: OCI 관리 테넌시 사전 준비
 
