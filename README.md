@@ -13,7 +13,7 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 
 **Status:** Synthetic requests have passed through OCI Generative AI, editable review, and creation in test Jira (Phase 5A). The form uses Jira's current customer options, proposes case-specific summary bullets, and keeps the pasted text separate. PostgreSQL blocks a repeated intake ID and records the Jira key on success. Recovery after an uncertain create, Oracle SR sync, and Slack follow-up are not yet verified. The pilot does not monitor inboxes or send customer or vendor replies.
 
-**Start here:** Open the [OCI rollout plan](docs/oci-rollout-plan.md), start at Phase 3 for a fresh setup, or resume at [Phase 5A](docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) to verify recovery without creating a duplicate.
+**Start here:** Open the [OCI rollout plan](docs/oci-rollout-plan.md), review Phases 0–2 for a fresh setup, or resume at [Phase 5A](docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) to verify recovery without creating a duplicate.
 
 ## 한국어
 
@@ -23,7 +23,7 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 
 **현재 상태:** 가상 요청을 OCI GenAI로 분석하고 사람이 검토한 뒤 테스트 Jira에 등록하는 흐름을 확인했습니다(Phase 5A). 고객사 선택지는 Jira에서 읽고, 요청에 맞는 요약 불릿과 붙여넣은 원문을 구분합니다. PostgreSQL에서 동일 접수 ID의 중복 등록을 막고 성공 시 Jira 이슈 키를 저장합니다. 생성 결과 유실 후 복구, Oracle SR 동기화, Slack 후속 알림은 아직 검증하지 않았습니다. 메일함을 감시하거나 고객·벤더에게 자동으로 답장하지 않습니다.
 
-**시작하기:** 새로 구축한다면 [OCI 구축 계획 한국어판](docs/oci-rollout-plan.md#한국어)의 Phase 3부터 확인합니다. 기존 파일럿에서 이어가려면 [Phase 5A](docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에서 가상 데이터로 생성 결과 유실 시 중복 없이 복구하는지 확인합니다.
+**시작하기:** 새로 구축한다면 [OCI 구축 계획 한국어판](docs/oci-rollout-plan.md#한국어)에서 Phase 0~2부터 확인합니다. 기존 파일럿에서 이어가려면 [Phase 5A](docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에서 가상 데이터로 생성 결과 유실 시 중복 없이 복구하는지 확인합니다.
 
 ## Documentation / 문서
 
