@@ -16,6 +16,7 @@
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
   const $ = sel => document.querySelector(sel);
+  const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const state = { input: null, draft: null, submitting: false, locked: false };
 
   // ---------- 공통 ----------
@@ -32,7 +33,14 @@
     $("#page-lead").textContent = lead;
     $("#page-lead").hidden = !lead;
     for (const id of ["input", "review", "result"]) {
-      $("#view-" + id).hidden = id !== view;
+      const el = $("#view-" + id);
+      const entering = id === view && el.hidden;
+      el.hidden = id !== view;
+      if (entering) {
+        el.classList.remove("is-entering");
+        void el.offsetWidth;
+        el.classList.add("is-entering");
+      }
     }
     const order = ["input", "review", "result"];
     document.querySelectorAll(".steps li").forEach(li => {
@@ -41,7 +49,7 @@
       li.classList.toggle("is-current", i === cur);
       li.classList.toggle("is-done", i < cur);
     });
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: REDUCED_MOTION ? "auto" : "smooth" });
   }
 
   function setError(scope, name, message) {
@@ -255,8 +263,10 @@
     return node;
   }
 
+  const liveBullets = () => [...bulletsEl.children].filter(li => !li.classList.contains("is-removing"));
+
   function syncBulletTools() {
-    const items = [...bulletsEl.children];
+    const items = liveBullets();
     items.forEach((li, i) => {
       li.querySelector('[data-act="up"]').disabled = i === 0;
       li.querySelector('[data-act="down"]').disabled = i === items.length - 1;
@@ -268,8 +278,11 @@
   }
 
   $("#btn-add-bullet").addEventListener("click", () => {
-    if (bulletsEl.children.length >= LIMITS.bulletsMax) return;
-    addBullet().querySelector("input").focus();
+    if (liveBullets().length >= LIMITS.bulletsMax) return;
+    const li = addBullet();
+    li.classList.add("is-adding");
+    li.addEventListener("animationend", () => li.classList.remove("is-adding"), { once: true });
+    li.querySelector("input").focus();
     syncBulletTools();
   });
 
@@ -277,11 +290,40 @@
     const btn = e.target.closest("button[data-act]");
     if (!btn || btn.disabled) return;
     const li = btn.closest(".bullet");
-    if (btn.dataset.act === "remove") li.remove();
-    if (btn.dataset.act === "up" && li.previousElementSibling) li.previousElementSibling.before(li);
-    if (btn.dataset.act === "down" && li.nextElementSibling) li.nextElementSibling.after(li);
+    if (btn.dataset.act === "remove") {
+      if (bulletsEl.querySelectorAll(".bullet:not(.is-removing)").length <= LIMITS.bulletsMin) return;
+      if (REDUCED_MOTION) { li.remove(); syncBulletTools(); return; }
+      li.classList.add("is-removing");
+      syncBulletTools();
+      li.addEventListener("animationend", () => {
+        const others = [...bulletsEl.children].filter(x => x !== li);
+        flip(others, () => li.remove());
+        syncBulletTools();
+      }, { once: true });
+      return;
+    }
+    const items = [...bulletsEl.children];
+    flip(items, () => {
+      if (btn.dataset.act === "up" && li.previousElementSibling) li.previousElementSibling.before(li);
+      if (btn.dataset.act === "down" && li.nextElementSibling) li.nextElementSibling.after(li);
+    });
+    btn.focus();
     syncBulletTools();
   });
+
+  // 순서가 바뀌거나 항목이 빠질 때 다른 항목이 제자리로 부드럽게 이동하게 한다(FLIP).
+  function flip(items, change) {
+    const before = new Map(items.map(el => [el, el.getBoundingClientRect().top]));
+    change();
+    if (REDUCED_MOTION) return;
+    for (const el of items) {
+      if (!el.isConnected) continue;
+      const dy = before.get(el) - el.getBoundingClientRect().top;
+      if (!dy) continue;
+      el.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }],
+        { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }
 
   function collectReview() {
     return {
@@ -293,7 +335,7 @@
       contact: $("#f-contact").value.trim(),
       origin: $("#f-origin").value,
       start_date: $("#f-start-date").value,
-      bullets: [...bulletsEl.children].map(li => ({
+      bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
       }))
@@ -324,7 +366,7 @@
   }
 
   function showErrors(errors) {
-    const items = [...bulletsEl.children];
+    const items = liveBullets();
     for (const [key, msg] of Object.entries(errors)) {
       const m = /^bullets\.(\d+)\.(label|text)$/.exec(key);
       if (m && items[+m[1]]) {

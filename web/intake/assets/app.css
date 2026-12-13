@@ -337,3 +337,27 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
   .compose-foot { flex-direction: column; align-items: stretch; }
   .brand-sep, .brand-sub { display: none; }
 }
+
+/* ---------- 움직임: 사용자의 동작에 답할 때만, 짧고 작게 ---------- */
+:root { --ease-out: cubic-bezier(.2, .8, .2, 1); }
+.view.is-entering { animation: view-in .28s var(--ease-out) both; }
+.view.is-entering .panel + .panel { animation: view-in .28s .05s var(--ease-out) both; }
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.btn, .icon-btn { transition: background-color .15s, border-color .15s, color .15s, transform .08s; }
+.channel-body .ico { transition: background-color .18s, color .18s; }
+.steps .dot { transition: background-color .3s, border-color .3s, color .3s, box-shadow .3s; }
+.steps li + li::before { transition: background-color .4s; }
+.bullet.is-adding { animation: item-in .22s var(--ease-out) both; }
+.bullet.is-removing { animation: item-out .16s ease-in both; pointer-events: none; }
+.error:not(:empty), .hint:not([hidden]), .alert:not([hidden]) { animation: fade-in .18s ease-out both; }
+.loading:not([hidden]) { animation: fade-in .2s ease-out both; }
+.submit-status { transition: color .2s; }
+
+@keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes item-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes item-out { to { opacity: 0; transform: scale(.98); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .view.is-entering, .view.is-entering .panel + .panel, .bullet.is-adding, .bullet.is-removing { animation: none !important; }
+  .btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: none; }
+}
