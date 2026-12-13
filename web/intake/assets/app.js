@@ -668,10 +668,10 @@
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
     } else if (res.http === 409 && data.status === "duplicate") {
       renderResult("info", "i", "이미 접수된 요청입니다",
-        "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira의 ‘OpsFlow 접수 ID’ 필드로 기존 이슈를 찾으세요.", data);
+        "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 접수 ID(" + (data.intake_id || payload.intake_id) + ")로 검색해 기존 이슈를 확인하세요.", data);
     } else {
       renderResult("danger", "?", "등록 결과를 확인하지 못했습니다",
-        "Jira 이슈가 만들어졌을 수 있습니다. 다시 등록하지 말고, Jira의 ‘OpsFlow 접수 ID’ 필드에서 아래 접수 ID로 이슈가 있는지 먼저 확인하세요." +
+        "Jira 이슈가 만들어졌을 수 있습니다. 다시 등록하지 말고, Jira에서 접수 ID(" + payload.intake_id + ")로 검색해 이미 등록됐는지 먼저 확인하세요." +
         (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (응답 시간 초과)" : " (연결 실패)"),
         { intake_id: payload.intake_id });
     }
