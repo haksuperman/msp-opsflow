@@ -173,7 +173,7 @@
                 <input id="f-start-date" name="start_date" type="hidden">
                 <div class="datefield">
                   <div class="date-trigger">
-                    <input type="text" class="date-entry" id="start-date-entry" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 2026.12.11 또는 2026-12-11" aria-describedby="start-date-hint">
+                    <input type="text" class="date-entry" id="start-date-entry" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 2026-12-11" aria-describedby="start-date-hint">
                     <button type="button" class="date-open" id="start-date-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="달력에서 고르기">
                       <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>
                     </button>
@@ -236,12 +236,11 @@
           </div>
           <div class="result-key-actions">
             <button type="button" class="btn ghost small-btn" id="btn-copy-key"><svg class="ico"><use href="#i-copy"/></svg><span id="btn-copy-text">키 복사</span></button>
-            <a class="btn ghost small-btn" id="btn-open-jira" target="_blank" rel="noopener noreferrer" hidden><svg class="ico"><use href="#i-open"/></svg><span>Jira에서 열기</span></a>
+            <a class="btn primary small-btn" id="btn-open-jira" target="_blank" rel="noopener noreferrer" hidden><svg class="ico"><use href="#i-open"/></svg><span>Jira에서 열기</span></a>
           </div>
         </div>
         <dl class="result-summary" id="result-summary"></dl>
         <div class="result-foot">
-          <p id="result-note"></p>
           <button type="button" class="btn primary" id="btn-new"><span>새 요청 접수</span></button>
         </div>
       </div>

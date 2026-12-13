@@ -274,10 +274,10 @@
     const d = isoToDate(iso);
     return d.getUTCFullYear() + "년 " + (d.getUTCMonth() + 1) + "월 " + d.getUTCDate() + "일 (" + WEEKDAYS[d.getUTCDay()] + ")";
   }
-  // 입력칸 표시: 2026.12.11 (목)
+  // 입력칸 표시: 2026-12-11 (목)
   function formatEntry(iso) {
     const d = isoToDate(iso);
-    return iso.replace(/-/g, ".") + " (" + WEEKDAYS[d.getUTCDay()] + ")";
+    return iso + " (" + WEEKDAYS[d.getUTCDay()] + ")";
   }
 
   // 키보드 입력을 날짜로 바꿉니다. 받는 형식: 20261211, 2026.12.11, 2026-12-11, 2026/12/11,
@@ -293,7 +293,7 @@
     else if ((m2 = t.match(/^(\d{4})[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, y, m, d] = m2;
     else if ((m2 = t.match(/^(\d{2})(\d{2})$/))) [, m, d] = m2;
     else if ((m2 = t.match(/^(\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, m, d] = m2;
-    else return { error: "날짜를 알아볼 수 없습니다. 2026.12.11이나 2026-12-11처럼 입력하세요." };
+    else return { error: "날짜를 알아볼 수 없습니다. 2026-12-11처럼 입력하세요." };
     m = +m; d = +d;
     if (!y) {
       y = +today.slice(0, 4);
@@ -702,22 +702,39 @@
     const key = data.jira_key || "";
     // Jira 키가 없으면(중복·결과 불명확) 접수 ID를 대신 크게 보여 준다.
     $("#result-key-label").textContent = key ? "Jira 이슈 키" : "접수 ID";
-    $("#result-key").textContent = key || intakeId;
+    const keyEl = $("#result-key");
+    keyEl.textContent = "";
+    const browseUrl = key && /^https:\/\//.test(config.jiraBrowseBase)
+      ? config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key)
+      : "";
+    if (browseUrl) {
+      // 이슈 키 자체도 Jira 이슈로 가는 링크로 둡니다.
+      const link = document.createElement("a");
+      link.href = browseUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = key;
+      link.title = "Jira에서 열기";
+      keyEl.appendChild(link);
+    } else {
+      keyEl.textContent = key || intakeId;
+    }
     $("#btn-copy-text").textContent = key ? "키 복사" : "접수 ID 복사";
     $("#btn-copy-key").classList.remove("done");
     const open = $("#btn-open-jira");
-    if (key && /^https:\/\//.test(config.jiraBrowseBase)) {
-      open.href = config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key);
+    const newBtn = $("#btn-new");
+    if (browseUrl) {
+      // 링크가 있으면 「Jira에서 열기」가 다음 할 일이므로 진한 버튼, 「새 요청 접수」는 보조 버튼으로 둡니다.
+      open.href = browseUrl;
       open.hidden = false;
+      newBtn.className = "btn ghost";
     } else {
       open.removeAttribute("href");
       open.hidden = true;
+      newBtn.className = "btn primary";
     }
 
     renderSummary(state.lastPayload, key ? intakeId : "");
-    $("#result-note").textContent = kind === "ok"
-      ? "원문은 이슈 설명 맨 아래에 그대로 남았습니다."
-      : "아래는 이번에 제출한 내용입니다.";
     show("result", [title, body]);
   }
 
@@ -751,6 +768,32 @@
       ul.append(li);
     }
     add("요약 항목", ul, true);
+
+    // 상세 내용(원문): 길면 4줄만 보이고 펼쳐 볼 수 있습니다.
+    const wrap = document.createElement("div");
+    wrap.className = "source-block";
+    const box = document.createElement("div");
+    box.className = "source-text";
+    const text = document.createElement("p");
+    text.className = "source-lines is-clamped";
+    text.id = "result-source-text";
+    text.textContent = p.source_text || "";
+    box.append(text);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "source-toggle";
+    toggle.setAttribute("aria-controls", text.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.textContent = "전체 보기";
+    toggle.hidden = true;
+    toggle.addEventListener("click", () => {
+      const open = text.classList.toggle("is-clamped") === false;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "접기" : "전체 보기";
+    });
+    wrap.append(box, toggle);
+    add("상세 내용(원문)", wrap, true);
+    requestAnimationFrame(() => { toggle.hidden = text.scrollHeight <= text.clientHeight + 1; });
   }
 
   $("#btn-copy-key").addEventListener("click", async () => {
