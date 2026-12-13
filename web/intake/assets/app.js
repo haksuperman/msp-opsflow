@@ -735,9 +735,6 @@
     }
 
     renderSummary(state.lastPayload, key ? intakeId : "");
-    $("#result-note").textContent = kind === "ok"
-      ? "원문은 이슈 설명 맨 아래에 그대로 남았습니다."
-      : "아래는 이번에 제출한 내용입니다.";
     show("result", [title, body]);
   }
 
@@ -771,6 +768,32 @@
       ul.append(li);
     }
     add("요약 항목", ul, true);
+
+    // 상세 내용(원문): 길면 4줄만 보이고 펼쳐 볼 수 있습니다.
+    const wrap = document.createElement("div");
+    wrap.className = "source-block";
+    const box = document.createElement("div");
+    box.className = "source-text";
+    const text = document.createElement("p");
+    text.className = "source-lines is-clamped";
+    text.id = "result-source-text";
+    text.textContent = p.source_text || "";
+    box.append(text);
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "source-toggle";
+    toggle.setAttribute("aria-controls", text.id);
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.textContent = "전체 보기";
+    toggle.hidden = true;
+    toggle.addEventListener("click", () => {
+      const open = text.classList.toggle("is-clamped") === false;
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.textContent = open ? "접기" : "전체 보기";
+    });
+    wrap.append(box, toggle);
+    add("상세 내용(원문)", wrap, true);
+    requestAnimationFrame(() => { toggle.hidden = text.scrollHeight <= text.clientHeight + 1; });
   }
 
   $("#btn-copy-key").addEventListener("click", async () => {
