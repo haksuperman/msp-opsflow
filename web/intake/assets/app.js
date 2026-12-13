@@ -245,6 +245,13 @@
     el.textContent = missing ? "입력할 항목 " + missing + "개 남음" : "등록할 준비가 됐습니다";
     el.classList.toggle("ready", !missing);
   }
+  // 값을 고치면 그 칸의 오류 안내를 바로 지웁니다.
+  function clearFieldError(e) {
+    const name = e.target && e.target.name;
+    if (name && e.target.value) setError(formReview, name, "");
+  }
+  formReview.addEventListener("input", clearFieldError);
+  formReview.addEventListener("change", clearFieldError);
   formReview.addEventListener("input", updateSubmitStatus);
   formReview.addEventListener("change", updateSubmitStatus);
 
