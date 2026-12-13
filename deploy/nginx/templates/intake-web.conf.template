@@ -1,0 +1,60 @@
+# OpsFlow 고객 요청 접수 웹 (intake-web)
+# nginx 공식 이미지는 /etc/nginx/templates/*.template의 ${환경 변수}를 시작할 때 치환한다.
+# 필요한 환경 변수(.env에만 보관, Git에 올리지 않음):
+#   OPSFLOW_INTAKE_WEBHOOK_KEY  n8n Webhook Header Auth 값
+#   OPSFLOW_JIRA_BROWSE_BASE    결과 화면 링크용 Jira 주소(https://<사이트>/browse/). 비워도 됨
+# n8n 편집기, /rest, /webhook-test 등은 이 서버로 노출하지 않는다.
+
+server {
+    listen 8080;
+    server_name _;
+    server_tokens off;
+
+    root /usr/share/nginx/html;
+    charset utf-8;
+    client_max_body_size 256k;
+
+    add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "no-referrer" always;
+    add_header Cache-Control "no-store" always;
+
+    location = / {
+        try_files /index.html =404;
+    }
+
+    location = /assets/config.js {
+        default_type application/javascript;
+        return 200 'window.OPSFLOW_CONFIG = { jiraBrowseBase: "${OPSFLOW_JIRA_BROWSE_BASE}" };\n';
+    }
+
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    location = /api/intake/v1/draft {
+        limit_except POST { deny all; }
+        proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/draft;
+        proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 130s;
+        proxy_send_timeout 30s;
+    }
+
+    location = /api/intake/v1/submit {
+        limit_except POST { deny all; }
+        proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/submit;
+        proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 90s;
+        proxy_send_timeout 30s;
+    }
+
+    location / {
+        return 404;
+    }
+}

@@ -1,0 +1,37 @@
+# Intake web
+
+[English](#intake-web) · [한국어](#한국어)
+
+Static page that replaces the two n8n forms for customer request intake (IN-01 to IN-07). The page holds no secrets and calls only two same-origin paths. nginx (`intake-web`) forwards them to n8n webhooks and adds the webhook header; the n8n editor, `/rest` and test webhooks are not served.
+
+| Page path | n8n workflow | n8n webhook path |
+| --- | --- | --- |
+| `POST /api/intake/v1/draft` | `opsflow-intake-draft-api` | `opsflow/intake/v1/draft` |
+| `POST /api/intake/v1/submit` | `opsflow-intake-submit-api` | `opsflow/intake/v1/submit` |
+
+- **Draft request:** `source_channel` (`email`, `messaging`, `phone`), `source_text`. **Response:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft` (`title`, `customer` or empty, `customer_suggested`, `contact`, `bullets[]`), `options` (`customers`, `origins` from Jira create metadata), `defaults.start_date`.
+- **Submit request:** `intake_id`, `source_channel`, `source_text`, `title`, `customer`, `contact`, `origin`, `start_date`, `bullets[]` (1–4 `{label, text}`). **Response:** `200 created` or `200 created_unrecorded` with `jira_key`, `409 duplicate`, `400 invalid` with field errors. Any other result is shown as unknown and the page does not resend it (IN-08).
+- n8n validates every value again and maps customer and origin names to Jira option IDs from current metadata.
+- Configuration comes from environment variables in the private `.env`: `OPSFLOW_INTAKE_WEBHOOK_KEY` and optional `OPSFLOW_JIRA_BROWSE_BASE`. See [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template).
+- `?mock=1` shows the page with synthetic responses and makes no API call.
+
+Status: page and nginx configuration checked locally against a mock API. Not yet deployed or verified on the pilot VM.
+
+---
+
+## 한국어
+
+고객 요청 접수용 n8n 폼 두 개를 대신하는 정적 웹 페이지입니다(IN-01~IN-07). 페이지에는 비밀값이 없고 같은 출처의 경로 두 개만 호출합니다. nginx(`intake-web`)가 이 경로를 n8n Webhook으로 넘기면서 Webhook 인증 헤더를 붙입니다. n8n 편집기, `/rest`, 테스트 Webhook은 이 서버로 열리지 않습니다.
+
+| 웹 경로 | n8n 워크플로 | n8n Webhook 경로 |
+| --- | --- | --- |
+| `POST /api/intake/v1/draft` | `opsflow-intake-draft-api` | `opsflow/intake/v1/draft` |
+| `POST /api/intake/v1/submit` | `opsflow-intake-submit-api` | `opsflow/intake/v1/submit` |
+
+- **초안 요청:** `source_channel`(`email`, `messaging`, `phone`), `source_text`. **응답:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft`(`title`, `customer` 또는 빈 값, `customer_suggested`, `contact`, `bullets[]`), `options`(Jira 생성 메타데이터의 `customers`, `origins`), `defaults.start_date`.
+- **등록 요청:** `intake_id`, `source_channel`, `source_text`, `title`, `customer`, `contact`, `origin`, `start_date`, `bullets[]`(1~4개 `{label, text}`). **응답:** `200 created` 또는 `200 created_unrecorded`(+`jira_key`), `409 duplicate`, `400 invalid`(+필드별 오류). 그 밖의 결과는 확인 필요로 표시하고 페이지에서 다시 보내지 않습니다(IN-08).
+- n8n이 모든 값을 다시 검증하고, 고객사·발생 경로 이름을 현재 메타데이터의 Jira 옵션 ID로 바꿉니다.
+- 설정은 비공개 `.env`의 환경 변수로 넣습니다: `OPSFLOW_INTAKE_WEBHOOK_KEY`, 선택 항목 `OPSFLOW_JIRA_BROWSE_BASE`. [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template)를 참고하세요.
+- `?mock=1`로 열면 API를 호출하지 않고 가상 응답으로 화면을 확인할 수 있습니다.
+
+상태: 모의 API로 화면과 nginx 설정을 로컬에서 확인했습니다. 파일럿 VM 배포와 실제 검증은 아직 하지 않았습니다.
