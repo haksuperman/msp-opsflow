@@ -574,9 +574,9 @@
 
   // 서버(n8n) 검증 오류는 화면 용어에 맞춘 문구로 보여 준다. 모르는 키는 서버 문구를 그대로 쓴다.
   const MSG = {
-    intake_id: "접수 ID가 올바르지 않습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
-    source_channel: "접수 경로가 없습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
-    source_text: "상세 내용이 비었거나 30,000자를 넘습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
+    intake_id: "접수 ID가 올바르지 않습니다. 「이전」을 눌러 초안을 다시 만드세요.",
+    source_channel: "접수 경로가 없습니다. 「이전」을 눌러 초안을 다시 만드세요.",
+    source_text: "상세 내용이 비었거나 30,000자를 넘습니다. 「이전」을 눌러 초안을 다시 만드세요.",
     title: "제목을 입력하세요. 255자까지 쓸 수 있습니다.",
     customer: "고객사를 선택하세요.",
     contact: "고객담당자를 입력하세요.",
@@ -677,9 +677,15 @@
     }
   });
 
+  // 「이전」: 검토 화면에서 고친 내용은 버리고, 접수 경로와 원문은 그대로 둔 채 1단계로 돌아갑니다.
   $("#btn-restart").addEventListener("click", () => {
-    if (!confirmDiscard()) return;
-    resetAll();
+    if (!window.confirm("검토 화면에서 고친 내용은 사라지고, 붙여넣은 원문은 그대로 남습니다. 이전 화면으로 갈까요? Jira에는 아무것도 등록되지 않습니다.")) return;
+    state.draft = null;
+    state.locked = false;
+    state.lastPayload = null;
+    clearErrors(formInput);
+    $("#draft-alert").hidden = true;
+    show("input");
   });
 
   // ---------- 3. 결과 ----------
@@ -829,12 +835,6 @@
     clearErrors(formInput);
     $("#draft-alert").hidden = true;
     show("input");
-  }
-
-  function confirmDiscard() {
-    return !$("#view-review").hidden
-      ? window.confirm("검토 중인 내용을 버리고 처음부터 다시 할까요? Jira에는 아무것도 등록되지 않습니다.")
-      : true;
   }
 
   window.addEventListener("beforeunload", e => {
