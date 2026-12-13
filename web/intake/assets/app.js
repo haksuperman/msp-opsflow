@@ -88,15 +88,6 @@
     }
   }
 
-  function formatKst(iso) {
-    const d = new Date(iso);
-    if (Number.isNaN(d.getTime())) return iso || "";
-    return new Intl.DateTimeFormat("ko-KR", {
-      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
-      hour: "2-digit", minute: "2-digit", hour12: false
-    }).format(d) + " KST";
-  }
-
   function bindCounter(input, counter, limit) {
     const update = () => {
       counter.textContent = input.value.length.toLocaleString("ko-KR");
@@ -187,7 +178,6 @@
     $("#review-channel").textContent = SOURCE_KIND[state.input.source_channel] || "원문";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
-    $("#review-submitted-at").textContent = formatKst(d.submitted_at);
     $("#review-source").textContent = state.input.source_text;
 
     const draft = d.draft || {};
