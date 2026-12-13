@@ -22,6 +22,9 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3.2v3.4M16 3.2v3.4"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
@@ -167,8 +170,34 @@
                 <p class="error" data-error-for="origin"></p>
               </div>
               <div class="field">
-                <label class="label" for="f-start-date">시작일</label>
-                <input id="f-start-date" name="start_date" type="date">
+                <label class="label" id="start-date-label" for="start-date-entry">시작일</label>
+                <input id="f-start-date" name="start_date" type="hidden">
+                <div class="datefield">
+                  <div class="date-trigger">
+                    <input type="text" class="date-entry" id="start-date-entry" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 2026.12.11 또는 1211" aria-describedby="start-date-hint">
+                    <button type="button" class="date-open" id="start-date-btn" aria-haspopup="dialog" aria-expanded="false" aria-label="달력에서 고르기">
+                      <svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg>
+                    </button>
+                  </div>
+                  <div class="datepicker" id="start-date-picker" role="dialog" aria-modal="false" aria-labelledby="dp-title" hidden>
+                    <div class="dp-head">
+                      <button type="button" class="dp-nav" data-dp="prev" aria-label="이전 달"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg></button>
+                      <p class="dp-title" id="dp-title" aria-live="polite"></p>
+                      <button type="button" class="dp-nav" data-dp="next" aria-label="다음 달"><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg></button>
+                    </div>
+                    <div class="dp-grid" role="grid" aria-labelledby="dp-title">
+                      <div class="dp-row dp-week" role="row">
+                        <span role="columnheader" class="sun">일</span><span role="columnheader">월</span><span role="columnheader">화</span><span role="columnheader">수</span><span role="columnheader">목</span><span role="columnheader">금</span><span role="columnheader" class="sat">토</span>
+                      </div>
+                      <div id="dp-days"></div>
+                    </div>
+                    <div class="dp-foot">
+                      <button type="button" class="dp-quick" data-dp="today">오늘</button>
+                      <button type="button" class="dp-quick" data-dp="yesterday">어제</button>
+                      <span class="dp-note">오늘 이후는 고를 수 없습니다.</span>
+                    </div>
+                  </div>
+                </div>
                 <p class="hint" id="start-date-hint">고객이 연락했거나 우리가 먼저 연락한 날입니다.</p>
                 <p class="error" data-error-for="start_date"></p>
               </div>

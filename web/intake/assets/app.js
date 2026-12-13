@@ -195,7 +195,7 @@
     title.dispatchEvent(new Event("input"));
     $("#f-contact").value = draft.contact || "";
     const startDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "";
-    $("#f-start-date").value = startDate;
+    setStartDate(startDate, false);
     const startHint = $("#start-date-hint");
     if (startDate) {
       startHint.className = "hint";
@@ -254,6 +254,206 @@
   formReview.addEventListener("change", clearFieldError);
   formReview.addEventListener("input", updateSubmitStatus);
   formReview.addEventListener("change", updateSubmitStatus);
+
+  // ---------- 시작일 날짜 선택 ----------
+  // 값은 숨은 입력(#f-start-date)에 YYYY-MM-DD로 두고, 화면에는 「2026년 12월 11일 (목)」으로 보여 줍니다.
+  const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+  const dp = {
+    input: $("#f-start-date"),
+    btn: $("#start-date-btn"),
+    entry: $("#start-date-entry"),
+    panel: $("#start-date-picker"),
+    title: $("#dp-title"),
+    days: $("#dp-days"),
+    view: null,   // 보고 있는 달의 1일 (UTC Date)
+    focus: null   // 키보드 초점 날짜 (YYYY-MM-DD)
+  };
+  const isoToDate = iso => new Date(iso + "T00:00:00Z");
+  const dateToIso = d => d.toISOString().slice(0, 10);
+  const addDays = (iso, n) => { const d = isoToDate(iso); d.setUTCDate(d.getUTCDate() + n); return dateToIso(d); };
+  const addMonths = (iso, n) => {
+    const d = isoToDate(iso), day = d.getUTCDate();
+    d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + n);
+    const last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate();
+    d.setUTCDate(Math.min(day, last));
+    return dateToIso(d);
+  };
+  const todayKst = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+  function formatDateKo(iso) {
+    const d = isoToDate(iso);
+    return d.getUTCFullYear() + "년 " + (d.getUTCMonth() + 1) + "월 " + d.getUTCDate() + "일 (" + WEEKDAYS[d.getUTCDay()] + ")";
+  }
+  // 입력칸 표시: 2026.12.11 (목)
+  function formatEntry(iso) {
+    const d = isoToDate(iso);
+    return iso.replace(/-/g, ".") + " (" + WEEKDAYS[d.getUTCDay()] + ")";
+  }
+
+  // 키보드 입력을 날짜로 바꿉니다. 받는 형식: 20261211, 2026.12.11, 2026-12-11, 2026/12/11,
+  // 2026년 12월 11일, 12.11, 12/11, 1211, 12월 11일, 오늘, 어제. 연도가 없으면 오늘보다 늦지 않은 가장 가까운 해로 봅니다.
+  function parseEntry(text) {
+    const t = String(text || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, "").trim();
+    if (!t) return { iso: "" };
+    const today = todayKst();
+    if (t === "오늘") return { iso: today };
+    if (t === "어제") return { iso: addDays(today, -1) };
+    let y, m, d, m2;
+    if ((m2 = t.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, m, d] = m2;
+    else if ((m2 = t.match(/^(\d{4})[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, y, m, d] = m2;
+    else if ((m2 = t.match(/^(\d{2})(\d{2})$/))) [, m, d] = m2;
+    else if ((m2 = t.match(/^(\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, m, d] = m2;
+    else return { error: "날짜를 알아볼 수 없습니다. 2026.12.11이나 1211처럼 입력하세요." };
+    m = +m; d = +d;
+    if (!y) {
+      y = +today.slice(0, 4);
+      const pad = n => String(n).padStart(2, "0");
+      if (y + "-" + pad(m) + "-" + pad(d) > today) y -= 1;
+    }
+    const date = new Date(Date.UTC(+y, m - 1, d));
+    if (date.getUTCFullYear() !== +y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) {
+      return { error: "없는 날짜입니다. 월과 일을 확인하세요." };
+    }
+    const iso = dateToIso(date);
+    if (iso > today) return { error: "시작일은 오늘보다 늦을 수 없습니다." };
+    return { iso };
+  }
+
+  function commitEntry() {
+    const r = parseEntry(dp.entry.value);
+    if (r.error) {
+      dp.input.value = "";
+      setError(formReview, "start_date", r.error);
+      updateSubmitStatus();
+      return false;
+    }
+    if (r.iso !== dp.input.value || dp.entry.value !== (r.iso ? formatEntry(r.iso) : "")) setStartDate(r.iso, true);
+    return true;
+  }
+
+  function setStartDate(iso, notify) {
+    dp.input.value = iso || "";
+    dp.entry.value = iso ? formatEntry(iso) : "";
+    if (notify) {
+      // 사람이 고른 날짜이므로 「원문에서 찾은 날짜」 안내를 기본 안내로 돌립니다.
+      const hint = $("#start-date-hint");
+      hint.className = "hint";
+      hint.textContent = "고객이 연락했거나 우리가 먼저 연락한 날입니다.";
+      dp.input.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+  }
+
+  function renderPicker() {
+    const today = todayKst();
+    const y = dp.view.getUTCFullYear(), m = dp.view.getUTCMonth();
+    dp.title.textContent = y + "년 " + (m + 1) + "월";
+    dp.panel.querySelector('[data-dp="next"]').disabled = dateToIso(new Date(Date.UTC(y, m + 1, 1))) > today;
+    const start = new Date(Date.UTC(y, m, 1 - new Date(Date.UTC(y, m, 1)).getUTCDay()));
+    dp.days.textContent = "";
+    for (let w = 0; w < 6; w++) {
+      const row = document.createElement("div");
+      row.className = "dp-row";
+      row.setAttribute("role", "row");
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start); d.setUTCDate(start.getUTCDate() + w * 7 + i);
+        const iso = dateToIso(d);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dp-day";
+        b.setAttribute("role", "gridcell");
+        b.dataset.date = iso;
+        b.textContent = d.getUTCDate();
+        b.setAttribute("aria-label", formatDateKo(iso) + (iso === today ? ", 오늘" : ""));
+        if (d.getUTCMonth() !== m) b.classList.add("is-outside");
+        if (iso === today) b.classList.add("is-today");
+        if (iso === dp.input.value) b.setAttribute("aria-selected", "true");
+        if (iso > today) b.disabled = true;
+        b.tabIndex = iso === dp.focus ? 0 : -1;
+        row.appendChild(b);
+      }
+      dp.days.appendChild(row);
+    }
+  }
+
+  function moveFocus(iso) {
+    const today = todayKst();
+    if (iso > today) iso = today;
+    dp.focus = iso;
+    const d = isoToDate(iso);
+    if (d.getUTCFullYear() !== dp.view.getUTCFullYear() || d.getUTCMonth() !== dp.view.getUTCMonth()) {
+      dp.view = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    }
+    renderPicker();
+    const cell = dp.days.querySelector('[data-date="' + iso + '"]');
+    if (cell) cell.focus();
+  }
+
+  function openPicker() {
+    const base = dp.input.value || todayKst();
+    const d = isoToDate(base);
+    dp.view = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    dp.focus = base;
+    dp.panel.hidden = false;
+    dp.btn.setAttribute("aria-expanded", "true");
+    renderPicker();
+    const cell = dp.days.querySelector('[data-date="' + base + '"]');
+    if (cell) cell.focus();
+    document.addEventListener("pointerdown", onOutside, true);
+  }
+
+  function closePicker(returnFocus) {
+    if (dp.panel.hidden) return;
+    dp.panel.hidden = true;
+    dp.btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", onOutside, true);
+    if (returnFocus) dp.entry.focus();
+  }
+
+  function onOutside(e) {
+    if (!dp.panel.contains(e.target) && !dp.btn.contains(e.target)) closePicker(false);
+  }
+
+  function pick(iso) {
+    setStartDate(iso, true);
+    closePicker(true);
+  }
+
+  dp.btn.addEventListener("click", () => {
+    if (!dp.panel.hidden) return closePicker(true);
+    commitEntry();
+    openPicker();
+  });
+  dp.entry.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); commitEntry(); }
+    else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); commitEntry(); openPicker(); }
+  });
+  dp.entry.addEventListener("blur", () => { if (dp.panel.hidden) commitEntry(); });
+  dp.entry.addEventListener("focus", () => dp.entry.select());
+  dp.panel.addEventListener("click", e => {
+    const day = e.target.closest(".dp-day");
+    if (day && !day.disabled) return pick(day.dataset.date);
+    const act = e.target.closest("[data-dp]");
+    if (!act) return;
+    const kind = act.dataset.dp;
+    if (kind === "today") return pick(todayKst());
+    if (kind === "yesterday") return pick(addDays(todayKst(), -1));
+    const step = kind === "prev" ? -1 : 1;
+    dp.view = new Date(Date.UTC(dp.view.getUTCFullYear(), dp.view.getUTCMonth() + step, 1));
+    dp.focus = dateToIso(dp.view);
+    renderPicker();
+  });
+  dp.panel.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); return closePicker(true); }
+    const day = e.target.closest(".dp-day");
+    if (!day) return;
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key in moves) { e.preventDefault(); return moveFocus(addDays(day.dataset.date, moves[e.key])); }
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      return moveFocus(addMonths(day.dataset.date, e.key === "PageUp" ? -1 : 1));
+    }
+    if (e.key === "Home") { e.preventDefault(); return moveFocus(addDays(day.dataset.date, -isoToDate(day.dataset.date).getUTCDay())); }
+    if (e.key === "End") { e.preventDefault(); return moveFocus(addDays(day.dataset.date, 6 - isoToDate(day.dataset.date).getUTCDay())); }
+  });
 
   function updateOriginHint() {
     const hint = $("#origin-hint");
@@ -431,7 +631,7 @@
         alert.hidden = false;
       }
     }
-    const first = formReview.querySelector(".is-invalid input, .is-invalid select, .is-invalid textarea, input.is-invalid, textarea.is-invalid");
+    const first = formReview.querySelector('.is-invalid input:not([type="hidden"]), .is-invalid select, .is-invalid textarea, input.is-invalid, textarea.is-invalid');
     if (first) first.focus();
   }
 
