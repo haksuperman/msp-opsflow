@@ -112,8 +112,9 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 
 /* 필드 공통 */
 .field { margin: 0; padding: 0; border: 0; min-width: 0; }
+.label-note { margin-left: 4px; font-size: 12px; font-weight: 500; color: var(--text-3); }
 .label { display: block; margin: 0 0 8px; padding: 0; font-size: 14px; font-weight: 600; color: var(--text); }
-input[type="text"], input[type="date"], select, textarea {
+input[type="text"], input[type="date"], input[type="datetime-local"], select, textarea {
   width: 100%;
   padding: 11px 14px;
   border: 1px solid var(--line-strong);

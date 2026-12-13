@@ -161,16 +161,24 @@
           <div class="group">
             <div class="row">
               <div class="field">
-                <label class="label" for="f-origin">발생 경로</label>
-                <div class="select"><select id="f-origin" name="origin"></select></div>
-                <p class="hint" id="origin-hint" hidden></p>
-                <p class="error" data-error-for="origin"></p>
+                <label class="label" for="f-requested-at">고객 요청 일시 <span class="label-note">KST</span></label>
+                <input id="f-requested-at" name="requested_at" type="datetime-local" step="60">
+                <p class="hint" id="requested-at-hint"></p>
+                <p class="error" data-error-for="requested_at"></p>
               </div>
               <div class="field">
                 <label class="label" for="f-start-date">시작일</label>
                 <input id="f-start-date" name="start_date" type="date">
-                <p class="hint">기본값은 원문을 제출한 날(KST)입니다. 실제 시작일과 다르면 고치세요.</p>
+                <p class="hint">기본값은 고객 요청 일시의 날짜입니다. 실제 시작일과 다르면 고치세요.</p>
                 <p class="error" data-error-for="start_date"></p>
+              </div>
+            </div>
+            <div class="row">
+              <div class="field">
+                <label class="label" for="f-origin">발생 경로</label>
+                <div class="select"><select id="f-origin" name="origin"></select></div>
+                <p class="hint" id="origin-hint" hidden></p>
+                <p class="error" data-error-for="origin"></p>
               </div>
             </div>
           </div>

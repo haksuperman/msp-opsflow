@@ -89,6 +89,16 @@
     }
   }
 
+  // KST 기준 "YYYY-MM-DDTHH:mm" (datetime-local 입력값 형식)
+  function kstLocal(date) {
+    const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+    }).formatToParts(date).map(p => [p.type, p.value]));
+    return parts.year + "-" + parts.month + "-" + parts.day + "T" + parts.hour + ":" + parts.minute;
+  }
+  const LOCAL_DT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+
   function formatKst(iso) {
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return iso || "";
@@ -195,7 +205,16 @@
     title.value = draft.title || "";
     title.dispatchEvent(new Event("input"));
     $("#f-contact").value = draft.contact || "";
-    $("#f-start-date").value = (d.defaults && d.defaults.start_date) || "";
+    const requestedAt = LOCAL_DT.test(draft.requested_at || "") ? draft.requested_at : "";
+    const reqInput = $("#f-requested-at");
+    reqInput.value = requestedAt;
+    reqInput.max = kstLocal(new Date());
+    $("#requested-at-hint").textContent = requestedAt
+      ? "원문에서 찾은 일시입니다. 원문과 맞는지 확인하세요."
+      : "원문에서 일시를 찾지 못했습니다. 고객이 요청한 날짜와 시각을 입력하세요.";
+    $("#requested-at-hint").className = requestedAt ? "hint" : "hint warn";
+    state.startDateTouched = false;
+    $("#f-start-date").value = requestedAt ? requestedAt.slice(0, 10) : ((d.defaults && d.defaults.start_date) || "");
 
     const options = d.options || {};
     fillSelect($("#f-customer"), options.customers, draft.customer, "고객사 선택");
@@ -232,12 +251,17 @@
     if (!p.contact) missing++;
     if (!p.origin) missing++;
     if (!p.start_date) missing++;
+    if (!p.requested_at) missing++;
     missing += p.bullets.filter(b => !b.label || !b.text).length;
     const el = $("#submit-status");
     el.textContent = missing ? "입력할 항목 " + missing + "개 남음" : "등록할 준비가 됐습니다";
     el.classList.toggle("ready", !missing);
   }
   formReview.addEventListener("input", updateSubmitStatus);
+  // 값을 고치면 그 필드의 오류 표시를 지운다.
+  formReview.addEventListener("input", e => {
+    if (e.target.name) setError(formReview, e.target.name, "");
+  });
   formReview.addEventListener("change", updateSubmitStatus);
 
   function updateOriginHint() {
@@ -255,6 +279,16 @@
     }
   }
   $("#f-origin").addEventListener("change", updateOriginHint);
+  // 시작일을 직접 고치기 전까지는 고객 요청 일시의 날짜를 따라간다.
+  $("#f-start-date").addEventListener("input", () => { state.startDateTouched = true; });
+  $("#f-requested-at").addEventListener("input", e => {
+    const v = e.target.value;
+    if (LOCAL_DT.test(v) && !state.startDateTouched) $("#f-start-date").value = v.slice(0, 10);
+    if (LOCAL_DT.test(v)) {
+      $("#requested-at-hint").textContent = "고객이 요청한 시각(KST)입니다. 등록 시각은 따로 기록됩니다.";
+      $("#requested-at-hint").className = "hint";
+    }
+  });
   $("#f-customer").addEventListener("change", e => {
     if (e.target.value) $("#customer-hint").hidden = true;
   });
@@ -338,6 +372,7 @@
       customer: $("#f-customer").value,
       contact: $("#f-contact").value.trim(),
       origin: $("#f-origin").value,
+      requested_at: $("#f-requested-at").value,
       start_date: $("#f-start-date").value,
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
@@ -354,6 +389,8 @@
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
+    if (!LOCAL_DT.test(p.requested_at)) errors.requested_at = "고객 요청 일시를 입력하세요.";
+    else if (p.requested_at > kstLocal(new Date(Date.now() + 5 * 60000))) errors.requested_at = "고객 요청 일시가 현재보다 미래입니다.";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start_date)) errors.start_date = "시작일을 입력하세요.";
     if (p.bullets.length < LIMITS.bulletsMin || p.bullets.length > LIMITS.bulletsMax) {
       errors.bullets = MSG.bullets;
@@ -379,6 +416,7 @@
     contact: "고객담당자를 입력하세요.",
     origin: "발생 경로를 선택하세요.",
     start_date: "시작일을 YYYY-MM-DD 형식으로 입력하세요.",
+    requested_at: "고객 요청 일시를 입력하세요. 현재보다 미래일 수 없습니다.",
     bullets: "요약 항목은 1~4개여야 합니다.",
     bulletLabel: "항목 이름이 비었거나, 다른 항목과 같거나, 쓸 수 없는 이름(제목·고객사 등)입니다.",
     bulletText: "항목 내용을 입력하세요."
@@ -537,6 +575,7 @@
     add("제목", p.title, true);
     add("고객사", p.customer);
     add("고객담당자", p.contact);
+    add("고객 요청 일시", p.requested_at ? p.requested_at.replace("T", " ") + " KST" : "");
     add("시작일", p.start_date);
     add("발생 경로", p.origin);
     const isCustomer = p.origin === CUSTOMER_REQUEST_ORIGIN;
@@ -613,6 +652,7 @@
           customer: "B고객사",
           customer_suggested: "B고객사",
           contact: "김가상",
+          requested_at: kstLocal(new Date(Date.now() - 3 * 3600000)),
           bullets: [
             { label: "현상", text: "테스트 VM 접속이 오후부터 느려짐" },
             { label: "요청사항", text: "원인 확인을 요청함" }
