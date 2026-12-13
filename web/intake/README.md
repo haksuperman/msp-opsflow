@@ -14,8 +14,9 @@ Static page that replaces the two n8n forms for customer request intake (IN-01 t
 - n8n validates every value again and maps customer and origin names to Jira option IDs from current metadata.
 - Configuration comes from environment variables in the private `.env`: `OPSFLOW_INTAKE_WEBHOOK_KEY` and optional `OPSFLOW_JIRA_BROWSE_BASE`. See [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template).
 - `?mock=1` shows the page with synthetic responses and makes no API call.
+- Fonts are served from this page only: Pretendard Variable (SIL Open Font License 1.1, see `assets/fonts/Pretendard-LICENSE.txt`). No CDN or external font is loaded.
 
-Status: page and nginx configuration checked locally against a mock API. Not yet deployed or verified on the pilot VM.
+Status: first version deployed on the pilot VM with synthetic data; one browser submission created a test issue. The remaining browser scenarios are pending.
 
 ---
 
@@ -33,5 +34,6 @@ Status: page and nginx configuration checked locally against a mock API. Not yet
 - n8n이 모든 값을 다시 검증하고, 고객사·발생 경로 이름을 현재 메타데이터의 Jira 옵션 ID로 바꿉니다.
 - 설정은 비공개 `.env`의 환경 변수로 넣습니다: `OPSFLOW_INTAKE_WEBHOOK_KEY`, 선택 항목 `OPSFLOW_JIRA_BROWSE_BASE`. [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template)를 참고하세요.
 - `?mock=1`로 열면 API를 호출하지 않고 가상 응답으로 화면을 확인할 수 있습니다.
+- 글꼴은 이 서버에서만 제공합니다: Pretendard Variable(SIL Open Font License 1.1, `assets/fonts/Pretendard-LICENSE.txt`). CDN이나 외부 글꼴은 불러오지 않습니다.
 
-상태: 모의 API로 화면과 nginx 설정을 로컬에서 확인했습니다. 파일럿 VM 배포와 실제 검증은 아직 하지 않았습니다.
+상태: 첫 버전을 파일럿 VM에 올려 가상 데이터로 브라우저 등록 1건을 확인했습니다. 나머지 브라우저 시나리오는 아직 검증하지 않았습니다.

@@ -19,7 +19,18 @@
   const state = { input: null, draft: null, submitting: false, locked: false };
 
   // ---------- 공통 ----------
-  function show(view) {
+  const HEADLINES = {
+    input: ["받은 요청을 붙여넣으세요", "AI가 제목과 요약을 정리한 초안을 만듭니다. 검토하기 전에는 Jira에 아무것도 등록되지 않습니다."],
+    review: ["초안을 확인하고 고쳐 주세요", "AI가 채운 값은 제안일 뿐입니다. 원문과 비교해 고친 내용 그대로 Jira에 등록됩니다."],
+    result: ["등록 결과", ""]
+  };
+  const CHANNEL_ICON = { email: "#i-mail", messaging: "#i-chat", phone: "#i-phone" };
+
+  function show(view, headline) {
+    const [title, lead] = headline || HEADLINES[view];
+    $("#page-title").textContent = title;
+    $("#page-lead").textContent = lead;
+    $("#page-lead").hidden = !lead;
     for (const id of ["input", "review", "result"]) {
       $("#view-" + id).hidden = id !== view;
     }
@@ -164,7 +175,8 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    $("#review-channel").textContent = d.source_channel || CHANNEL_LABEL[state.input.source_channel] || "";
+    $("#review-channel").textContent = (d.source_channel || CHANNEL_LABEL[state.input.source_channel] || "") + "로 받음";
+    $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-submitted-at").textContent = formatKst(d.submitted_at);
     $("#review-source").textContent = state.input.source_text;
@@ -198,7 +210,26 @@
     items.slice(0, LIMITS.bulletsMax).forEach(b => addBullet(b.label, b.text));
     syncBulletTools();
     setSubmitEnabled(true);
+    updateSubmitStatus();
   }
+
+  // 필수값이 몇 개 남았는지 등록 버튼 옆에 보여 준다.
+  function updateSubmitStatus() {
+    if (!state.draft) return;
+    const p = collectReview();
+    let missing = 0;
+    if (!p.title) missing++;
+    if (!p.customer) missing++;
+    if (!p.contact) missing++;
+    if (!p.origin) missing++;
+    if (!p.start_date) missing++;
+    missing += p.bullets.filter(b => !b.label || !b.text).length;
+    const el = $("#submit-status");
+    el.textContent = missing ? "입력할 항목 " + missing + "개 남음" : "등록할 준비가 됐습니다";
+    el.classList.toggle("ready", !missing);
+  }
+  formReview.addEventListener("input", updateSubmitStatus);
+  formReview.addEventListener("change", updateSubmitStatus);
 
   function updateOriginHint() {
     const hint = $("#origin-hint");
@@ -232,6 +263,8 @@
       li.querySelector('[data-act="remove"]').disabled = items.length <= LIMITS.bulletsMin;
     });
     $("#btn-add-bullet").disabled = items.length >= LIMITS.bulletsMax;
+    $("#bullet-count").textContent = items.length + " / " + LIMITS.bulletsMax;
+    updateSubmitStatus();
   }
 
   $("#btn-add-bullet").addEventListener("click", () => {
@@ -363,10 +396,11 @@
   });
 
   // ---------- 3. 결과 ----------
+  const RESULT_ICON = { ok: "#i-check", info: "#i-info", warn: "#i-alert", danger: "#i-question" };
   function renderResult(kind, icon, title, body, data) {
     const card = $("#result-card");
-    card.className = "card narrow result " + kind;
-    $("#result-icon").textContent = icon;
+    card.className = "panel result " + kind;
+    $("#result-icon-use").setAttribute("href", RESULT_ICON[kind] || "#i-info");
     $("#result-title").textContent = title;
     $("#result-body").textContent = body;
     $("#result-intake-id").textContent = data.intake_id || (state.draft && state.draft.intake_id) || "";

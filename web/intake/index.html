@@ -4,183 +4,234 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <title>OpsFlow · 고객 요청 접수</title>
+  <title>OpsFlow 고객 요청 접수</title>
+  <link rel="preload" href="assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/app.css">
   <script src="assets/config.js" defer></script>
   <script src="assets/app.js" defer></script>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">OF</span>
-      <div>
-        <div class="brand-name">OpsFlow</div>
-        <div class="brand-sub">고객 요청 접수</div>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-mail" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M20 12a7.5 7.5 0 0 1-11 6.6L4 20l1.4-4.6A7.5 7.5 0 1 1 20 12Z"/><path d="M9 11h6M9 14h4"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M6.6 3.5h2.6l1.5 4-2 1.3a11 11 0 0 0 6.5 6.5l1.3-2 4 1.5v2.6a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.4a2.5 2.5 0 1 1 3.3 2.4c-.6.2-.9.7-.9 1.3v.6M12 16.6v.1"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.5 5.9-2.3 6.5-6.5Z"/><path d="M18.5 15.5c.3 1.6.9 2.2 2.5 2.5-1.6.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5Z"/></symbol>
+  </svg>
+
+  <header class="band">
+    <div class="band-inner">
+      <div class="bar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true"><svg><use href="#i-spark"/></svg></span>
+          <span class="brand-name">OpsFlow</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">고객 요청 접수</span>
+        </div>
+        <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
+      </div>
+
+      <ol class="steps" aria-label="진행 단계">
+        <li data-step="input" class="is-current"><span class="dot">1</span><span class="step-text">원문 입력</span></li>
+        <li data-step="review"><span class="dot">2</span><span class="step-text">검토·수정</span></li>
+        <li data-step="result"><span class="dot">3</span><span class="step-text">Jira 등록</span></li>
+      </ol>
+
+      <div class="headline">
+        <h1 id="page-title">받은 요청을 붙여넣으세요</h1>
+        <p id="page-lead">AI가 제목과 요약을 정리한 초안을 만듭니다. 검토하기 전에는 Jira에 아무것도 등록되지 않습니다.</p>
       </div>
     </div>
-    <ol class="steps" aria-label="진행 단계">
-      <li data-step="input" class="is-current"><span>1</span>원문 입력</li>
-      <li data-step="review"><span>2</span>검토·수정</li>
-      <li data-step="result"><span>3</span>등록 결과</li>
-    </ol>
-    <span id="mock-badge" class="mock-badge" hidden>미리보기 모드 · 가상 응답</span>
   </header>
 
   <main>
     <!-- 1. 원문 입력 -->
     <section id="view-input" class="view">
-      <div class="card narrow">
-        <h1>원문 붙여넣기</h1>
-        <p class="lead">고객에게 받은 메일·메신저 내용이나 통화 메모를 붙여넣으면 AI가 검토용 초안을 만듭니다. 이 단계에서는 Jira에 아무것도 등록하지 않습니다.</p>
-
-        <form id="form-input" novalidate>
-          <fieldset class="field">
-            <legend>접수 경로 <em>필수</em></legend>
-            <div class="segmented" role="radiogroup">
-              <label><input type="radio" name="source_channel" value="email" required><span>메일</span></label>
-              <label><input type="radio" name="source_channel" value="messaging"><span>메신저</span></label>
-              <label><input type="radio" name="source_channel" value="phone"><span>유선</span></label>
-            </div>
-            <p class="error" data-error-for="source_channel"></p>
-          </fieldset>
-
-          <div class="field">
-            <label for="source_text">상세 내용 <em>필수</em></label>
-            <textarea id="source_text" name="source_text" rows="14" maxlength="30000"
-              placeholder="메일 본문, 메신저 대화, 통화 메모를 그대로 붙여넣으세요. 서명·이전 인용 대화는 빼 주세요."></textarea>
-            <div class="field-foot">
-              <p class="error" data-error-for="source_text"></p>
-              <span class="counter"><span id="source_count">0</span> / 30,000자</span>
-            </div>
+      <form id="form-input" class="panel compose" novalidate>
+        <fieldset class="field">
+          <legend class="label">어디로 받은 요청인가요?</legend>
+          <div class="channels" role="radiogroup">
+            <label class="channel">
+              <input type="radio" name="source_channel" value="email" required>
+              <span class="channel-body">
+                <svg class="ico"><use href="#i-mail"/></svg>
+                <span class="channel-name">메일</span>
+                <span class="channel-desc">본문만 복사해서 붙여넣기</span>
+              </span>
+            </label>
+            <label class="channel">
+              <input type="radio" name="source_channel" value="messaging">
+              <span class="channel-body">
+                <svg class="ico"><use href="#i-chat"/></svg>
+                <span class="channel-name">메신저</span>
+                <span class="channel-desc">관련 대화만 골라 붙여넣기</span>
+              </span>
+            </label>
+            <label class="channel">
+              <input type="radio" name="source_channel" value="phone">
+              <span class="channel-body">
+                <svg class="ico"><use href="#i-phone"/></svg>
+                <span class="channel-name">유선</span>
+                <span class="channel-desc">통화 내용을 메모로 작성</span>
+              </span>
+            </label>
           </div>
+          <p class="error" data-error-for="source_channel"></p>
+        </fieldset>
 
-          <div class="actions">
-            <button type="submit" class="btn primary" id="btn-draft">AI 초안 만들기</button>
+        <div class="field">
+          <label class="label" for="source_text">요청 내용</label>
+          <div class="textarea-wrap">
+            <textarea id="source_text" name="source_text" rows="13" maxlength="30000"
+              placeholder="받은 내용을 그대로 붙여넣으세요.&#10;서명, 이전 인용 대화, 첨부 안내 문구는 빼는 것이 좋습니다."></textarea>
+            <span class="counter in-box"><span id="source_count">0</span> / 30,000자</span>
           </div>
-        </form>
+          <p class="error" data-error-for="source_text"></p>
+        </div>
 
-        <div id="draft-loading" class="loading" hidden>
-          <div class="spinner" aria-hidden="true"></div>
-          <div>
-            <strong>AI 초안을 만드는 중입니다</strong>
-            <p>보통 10~30초 걸립니다. 경과 <span id="draft-elapsed">0</span>초</p>
+        <div class="compose-foot">
+          <p class="note">고객사와 담당자는 원문에 적힌 경우에만 채워집니다.</p>
+          <button type="submit" class="btn primary" id="btn-draft">
+            <svg class="ico"><use href="#i-spark"/></svg><span>초안 만들기</span>
+          </button>
+        </div>
+
+        <div id="draft-loading" class="loading" hidden role="status">
+          <div class="pulse" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="loading-text">
+            <strong>원문을 읽고 초안을 만들고 있습니다</strong>
+            <span>보통 10~30초 걸립니다 · <span id="draft-elapsed">0</span>초 경과</span>
           </div>
         </div>
-        <div id="draft-alert" class="alert danger" hidden></div>
-      </div>
+        <div id="draft-alert" class="alert danger" hidden role="alert"></div>
+      </form>
     </section>
 
     <!-- 2. 검토·수정 -->
     <section id="view-review" class="view" hidden>
-      <div class="review-grid">
-        <aside class="card source-card">
-          <div class="card-head">
-            <h2>붙여넣은 원문</h2>
-            <span class="chip" id="review-channel"></span>
+      <div class="review">
+        <aside class="panel source">
+          <div class="source-head">
+            <span class="source-channel"><svg class="ico" id="review-channel-icon"><use href="#i-mail"/></svg><span id="review-channel"></span></span>
+            <span class="source-time" id="review-submitted-at"></span>
           </div>
-          <dl class="meta">
-            <div><dt>접수 ID</dt><dd id="review-intake-id" class="mono"></dd></div>
-            <div><dt>제출 시각</dt><dd id="review-submitted-at"></dd></div>
-          </dl>
-          <pre id="review-source" class="source"></pre>
-          <p class="hint">원문은 수정하지 않고 Jira 설명 하단에 그대로 보존됩니다.</p>
+          <div class="source-body" id="review-source"></div>
+          <div class="source-foot">
+            <span>접수 ID</span><code id="review-intake-id"></code>
+          </div>
+          <p class="source-note">원문은 고치지 않고 Jira 설명 맨 아래에 그대로 남습니다.</p>
         </aside>
 
-        <div class="card">
-          <div class="card-head">
-            <h2>Jira 등록 내용 검토</h2>
-            <span class="chip ai">AI 초안 · 사람이 확인 후 등록</span>
-          </div>
-
-          <form id="form-review" novalidate>
+        <form id="form-review" class="panel editor" novalidate>
+          <div class="group">
             <div class="field">
-              <label for="f-title">제목 <em>필수</em></label>
-              <input id="f-title" name="title" type="text" maxlength="255" autocomplete="off">
+              <label class="label" for="f-title">제목</label>
+              <input id="f-title" class="input-title" name="title" type="text" maxlength="255" autocomplete="off">
               <div class="field-foot">
                 <p class="error" data-error-for="title"></p>
                 <span class="counter"><span id="title_count">0</span> / 255</span>
               </div>
             </div>
+          </div>
 
+          <div class="group">
+            <h2 class="group-title">고객</h2>
             <div class="row">
               <div class="field">
-                <label for="f-customer">고객사 <em>필수</em></label>
-                <select id="f-customer" name="customer"></select>
-                <p class="hint" id="customer-hint" hidden></p>
+                <label class="label" for="f-customer">고객사</label>
+                <div class="select"><select id="f-customer" name="customer"></select></div>
+                <p class="hint warn" id="customer-hint" hidden></p>
                 <p class="error" data-error-for="customer"></p>
               </div>
               <div class="field">
-                <label for="f-contact">고객담당자 <em>필수</em></label>
-                <input id="f-contact" name="contact" type="text" maxlength="100" autocomplete="off">
+                <label class="label" for="f-contact">고객담당자</label>
+                <input id="f-contact" name="contact" type="text" maxlength="100" autocomplete="off" placeholder="이름">
                 <p class="error" data-error-for="contact"></p>
               </div>
             </div>
+          </div>
 
+          <div class="group">
+            <h2 class="group-title">분류와 일정</h2>
             <div class="row">
               <div class="field">
-                <label for="f-origin">발생 경로 <em>필수</em></label>
-                <select id="f-origin" name="origin"></select>
+                <label class="label" for="f-origin">발생 경로</label>
+                <div class="select"><select id="f-origin" name="origin"></select></div>
                 <p class="hint" id="origin-hint" hidden></p>
                 <p class="error" data-error-for="origin"></p>
               </div>
               <div class="field">
-                <label for="f-start-date">시작일 <em>필수</em></label>
+                <label class="label" for="f-start-date">시작일</label>
                 <input id="f-start-date" name="start_date" type="date">
-                <p class="hint">기본값은 원문 제출일(KST)입니다. 실제 시작일과 다르면 고쳐 주세요.</p>
+                <p class="hint">원문을 제출한 날(KST)이 기본값입니다.</p>
                 <p class="error" data-error-for="start_date"></p>
               </div>
             </div>
+          </div>
 
-            <div class="field">
-              <div class="bullets-head">
-                <span class="label">요약 불릿 <em>필수 · 1~4개</em></span>
-                <button type="button" class="btn ghost small" id="btn-add-bullet">+ 불릿 추가</button>
-              </div>
-              <ol id="bullets" class="bullets"></ol>
-              <p class="error" data-error-for="bullets"></p>
-              <p class="hint">한국어 운영 메모 문체(~함/~임)로, 끝에 마침표 없이 적습니다.</p>
+          <div class="group last">
+            <div class="group-head">
+              <h2 class="group-title">요약 <span class="group-count" id="bullet-count"></span></h2>
+              <button type="button" class="btn quiet small" id="btn-add-bullet">
+                <svg class="ico"><use href="#i-plus"/></svg><span>항목 추가</span>
+              </button>
             </div>
+            <ol id="bullets" class="bullets"></ol>
+            <p class="error" data-error-for="bullets"></p>
+            <p class="hint">운영 메모 문체(~함, ~임)로, 끝에 마침표 없이 적습니다.</p>
+          </div>
 
-            <div class="alert danger" id="review-alert" hidden></div>
+          <div class="alert danger" id="review-alert" hidden role="alert"></div>
 
-            <div class="actions split">
-              <button type="button" class="btn ghost" id="btn-restart">처음으로</button>
-              <button type="submit" class="btn primary" id="btn-submit">Jira에 등록</button>
-            </div>
-          </form>
-        </div>
+          <div class="submit-bar">
+            <button type="button" class="btn ghost" id="btn-restart">처음부터 다시</button>
+            <span class="submit-status" id="submit-status"></span>
+            <button type="submit" class="btn primary" id="btn-submit"><span>Jira에 등록</span></button>
+          </div>
+        </form>
       </div>
     </section>
 
     <!-- 3. 결과 -->
     <section id="view-result" class="view" hidden>
-      <div class="card narrow result" id="result-card">
-        <div class="result-icon" id="result-icon" aria-hidden="true"></div>
-        <h1 id="result-title"></h1>
-        <p id="result-body" class="lead"></p>
-        <dl class="meta">
-          <div><dt>접수 ID</dt><dd id="result-intake-id" class="mono"></dd></div>
-          <div id="result-key-row" hidden><dt>Jira 키</dt><dd><a id="result-key" class="mono" target="_blank" rel="noopener noreferrer"></a></dd></div>
-        </dl>
-        <div class="actions">
-          <button type="button" class="btn primary" id="btn-new">새 요청 접수</button>
+      <div class="panel result" id="result-card">
+        <div class="result-icon" aria-hidden="true"><svg class="ico"><use id="result-icon-use" href="#i-check"/></svg></div>
+        <h2 id="result-title"></h2>
+        <p id="result-body"></p>
+        <div class="result-keys">
+          <div class="key-block" id="result-key-row" hidden>
+            <span>Jira 이슈</span>
+            <a id="result-key" target="_blank" rel="noopener noreferrer"></a>
+          </div>
+          <div class="key-block">
+            <span>접수 ID</span>
+            <code id="result-intake-id"></code>
+          </div>
         </div>
+        <button type="button" class="btn primary" id="btn-new"><span>새 요청 접수</span></button>
       </div>
     </section>
   </main>
 
   <template id="tpl-bullet">
     <li class="bullet">
-      <div class="bullet-label">
-        <input type="text" maxlength="24" aria-label="불릿 이름" placeholder="예: 현상">
-        <div class="bullet-tools">
-          <button type="button" class="icon" data-act="up" aria-label="위로">↑</button>
-          <button type="button" class="icon" data-act="down" aria-label="아래로">↓</button>
-          <button type="button" class="icon danger" data-act="remove" aria-label="삭제">✕</button>
-        </div>
+      <div class="bullet-main">
+        <input type="text" class="bullet-label" maxlength="24" aria-label="요약 항목 이름" placeholder="항목 이름">
+        <textarea rows="2" class="bullet-text" aria-label="요약 내용" placeholder="내용"></textarea>
+        <p class="error"></p>
       </div>
-      <textarea rows="2" aria-label="불릿 내용" placeholder="내용"></textarea>
-      <p class="error"></p>
+      <div class="bullet-tools">
+        <button type="button" class="icon-btn" data-act="up" aria-label="위로 이동"><svg class="ico"><use href="#i-up"/></svg></button>
+        <button type="button" class="icon-btn" data-act="down" aria-label="아래로 이동"><svg class="ico"><use href="#i-down"/></svg></button>
+        <button type="button" class="icon-btn danger" data-act="remove" aria-label="항목 삭제"><svg class="ico"><use href="#i-x"/></svg></button>
+      </div>
     </li>
   </template>
 </body>
