@@ -14,6 +14,8 @@ See the [phased OCI rollout plan](oci-rollout-plan.md) for deployment order, exi
 
 `Internal form → AI draft → Jira metadata → editable review → validate fields → reserve intake ID → test Jira create → save Jira key`
 
+The form is a static [intake web page](../web/intake/README.md) served by an `intake-web` nginx service in the pilot Compose project and bound to the VM's loopback address. Engineers reach it through the same approved SSH forwarding as the n8n editor. nginx forwards only `/api/intake/v1/draft` and `/api/intake/v1/submit` to two n8n webhook workflows (`opsflow-intake-draft-api`, `opsflow-intake-submit-api`) and adds a header credential kept in the private `.env`. The draft API returns the AI draft, the current Customer and origin choices, the default start date and the intake ID. The submit API validates every field again, resolves option IDs from current Jira metadata, reserves the intake ID and creates the issue. The page never resends a submission whose outcome is unknown.
+
 Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
 Use one structured inference call. AI proposes a title, explicitly stated customer and contact, and a variable list of labeled bullets; each bullet is independently editable in the review form. No fixed symptom/request pair is required. A missing or ambiguous customer is not guessed, and the AI does not choose the destination. Load current Customer and origin options from Jira create metadata. Use the opening submission date in the business timezone as an editable default, not a planned maintenance date. Preserve selected source text separately in the issue description. Direct attachment ingestion and inline media conversion are deferred.
@@ -66,6 +68,8 @@ Keep AI provider inputs versioned and limited to approved data. The model has no
 ### 2. 엔지니어가 시작하는 접수
 
 `내부 폼 → AI 초안 → Jira 메타데이터 조회 → 검토 폼 → 등록값 검증 → 접수 ID 선점 → 테스트 Jira 등록 → Jira 키 저장`
+
+폼은 파일럿 Compose 프로젝트의 `intake-web` nginx 서비스가 제공하는 정적 [접수 웹](../web/intake/README.md#한국어)이며, VM의 루프백 주소에만 열립니다. 엔지니어는 n8n 편집기와 같은 승인된 SSH 포워딩으로 접속합니다. nginx는 `/api/intake/v1/draft`, `/api/intake/v1/submit` 두 경로만 n8n Webhook 워크플로(`opsflow-intake-draft-api`, `opsflow-intake-submit-api`)로 넘기고, 비공개 `.env`에 둔 헤더 인증값을 붙입니다. 초안 API는 AI 초안, 현재 고객사·발생 경로 선택지, 시작일 기본값, 접수 ID를 돌려줍니다. 등록 API는 모든 값을 다시 검증하고, 현재 Jira 메타데이터로 옵션 ID를 찾고, 접수 ID를 선점한 뒤 이슈를 만듭니다. 결과가 불명확한 제출은 웹에서 다시 보내지 않습니다.
 
 입력은 재시도에도 유지되는 접수 ID, 유입 구분(`email`, `messaging`, `phone`), 선택한 원문 또는 통화 메모입니다. 메신저는 Google Chat·카카오톡·문자 등의 플랫폼을 선택 항목으로 기록할 수 있습니다. 초기에는 첨부, 인용된 이전 대화, 서명을 제외합니다. 가상 입력과 모의 응답으로 시작한 뒤 승인된 모델을 검증합니다. 자동 수집·메일 전달·JSM 쓰기는 하지 않습니다.
 

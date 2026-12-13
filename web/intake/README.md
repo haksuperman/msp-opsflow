@@ -16,7 +16,7 @@ Static page that replaces the two n8n forms for customer request intake (IN-01 t
 - `?mock=1` shows the page with synthetic responses and makes no API call.
 - Fonts are served from this page only: Pretendard Variable (SIL Open Font License 1.1, see `assets/fonts/Pretendard-LICENSE.txt`). No CDN or external font is loaded.
 
-Status: first version deployed on the pilot VM with synthetic data; one browser submission created a test issue. The remaining browser scenarios are pending.
+Status: deployed on the pilot VM and checked with synthetic data. See the [rollout plan, Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) for what was verified, what was only checked visually, and what remains.
 
 ---
 
@@ -36,4 +36,4 @@ Status: first version deployed on the pilot VM with synthetic data; one browser 
 - `?mock=1`로 열면 API를 호출하지 않고 가상 응답으로 화면을 확인할 수 있습니다.
 - 글꼴은 이 서버에서만 제공합니다: Pretendard Variable(SIL Open Font License 1.1, `assets/fonts/Pretendard-LICENSE.txt`). CDN이나 외부 글꼴은 불러오지 않습니다.
 
-상태: 첫 버전을 파일럿 VM에 올려 가상 데이터로 브라우저 등록 1건을 확인했습니다. 나머지 브라우저 시나리오는 아직 검증하지 않았습니다.
+상태: 파일럿 VM에 반영해 가상 데이터로 확인했습니다. 확인한 것, 육안으로만 확인한 것, 남은 것은 [구축 계획 Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)를 참고하세요.

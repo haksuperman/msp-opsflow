@@ -50,6 +50,20 @@ These phases record what was done before the intake workflow was built. Reuse th
 2. The Jira description uses ADF bullets from the reviewed items and a separate block for the selected source text with line breaks intact. Original formatting, tables, images, and automated attachment upload are deferred.
 3. PostgreSQL reserves the intake ID before POST. An existing ID was tested on the no-write branch; a new ID followed the write branch. A successful create was verified to store the Jira key and mark the record succeeded. The same intake ID is written to a dedicated Jira correlation field, not to the description. The secondary assignee remains optional.
 
+**Intake web replacing the n8n forms (2026-12-13, synthetic data)**
+
+| Check | Result |
+| --- | --- |
+| Draft and submit webhooks called directly on the VM | Verified: draft returned title, bullets, Customer and origin choices and the KST start date; submit returned 400 with field errors for an invalid request, 200 with a new test issue, and 409 for the same intake ID without a second issue. |
+| Webhook header credential | Verified: 403 without the header, 200 with it. |
+| nginx paths and exposure | Verified: page and assets 200; editor, `/rest` and test-webhook paths 404; the service listens only on `127.0.0.1:8080`. |
+| Browser submission through SSH forwarding | Verified: one customer request created one test issue. |
+| Other channels, OCI notice, missing customer, bullet editing rules, long multi-line text, double-clicked submit | Operator-reported pass by visual check in the browser; individual evidence not recorded. |
+| Submit with a Customer value not in Jira | Partly verified: HTTP 500 returned. That no issue or intake claim was created follows from node order (option lookup runs before the claim) and was not checked separately. |
+| Model error or timeout, second engineer's access | Not verified. |
+
+**Next for the intake web:** return 400 instead of 500 when a Customer or origin value no longer matches Jira, so the page can show a field error rather than an unknown outcome. Design team access (for example an internal load balancer with SSO) before more engineers use the page; the pilot keeps SSH forwarding. Recovery after an uncertain create stays on hold as described below.
+
 **Still to do before Phase 5A is complete:** Verify the final variable-bullet output across more than one intake type. Exercise concurrent claims and an uncertain result in which Jira may have created an issue but the key was not recorded. Preserve the intake ID across the guarded retry path rather than reconstructing it from a new n8n execution. Find the matching issue by correlation ID, confirm an exact match, and attach the existing Jira key to the pending record. Keep raw POST retries disabled; one empty JQL result does not prove that Jira did not create an issue. A separately submitted similar request has a new intake ID and is not automatically merged.
 
 **Exit:** One approved synthetic submission produces one Jira issue. Preview-only, repeated IDs, and unresolved create outcomes do not generate another issue.
@@ -134,6 +148,20 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 1. 검토 폼을 제출하면 테스트 Jira에 등록되고, 검토자가 수정한 제목이 반영됩니다. 고객사·발생 경로는 Jira 생성 메타데이터에서 실제 선택지를 찾아 연결합니다. 고객담당자는 원문 근거를 AI가 추출하고 사람이 확인합니다. 요청접수채널은 고객 요청일 때만 첫 폼의 선택을 매핑하고, 선제 안내에는 비울 수 있습니다. 시작일은 첫 폼 제출일(업무 시간대)을 기본값으로 채우되 실제 시작일로 수정할 수 있습니다.
 2. 설명 상단에는 검토한 항목을 각각 불릿으로 넣고, 아래에는 붙여넣은 원문과 줄바꿈을 따로 보존합니다. 원본 서식·표·이미지 보존과 자동 첨부는 보류합니다.
 3. Jira POST 전에 PostgreSQL에서 접수 ID를 선점합니다. 기존 ID에서 Jira 미호출, 새 ID에서 등록, 성공 시 이슈 키 저장과 성공 상태를 확인했습니다. 같은 접수 ID는 설명이 아니라 Jira의 별도 대조 필드에도 저장합니다. 부 담당자는 선택입니다.
+
+**n8n 폼을 대신하는 접수 웹 (2026-12-13, 가상 데이터)**
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| VM에서 초안·등록 Webhook 직접 호출 | 확인: 초안 API가 제목, 불릿, 고객사·발생 경로 선택지, KST 시작일을 반환함. 등록 API는 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 테스트 이슈 1건, 같은 접수 ID 재전송에 409를 반환하고 이슈를 추가로 만들지 않음 |
+| Webhook 헤더 인증 | 확인: 헤더가 없으면 403, 있으면 200 |
+| nginx 경로와 노출 범위 | 확인: 페이지와 정적 파일은 200, 편집기·`/rest`·테스트 Webhook 경로는 404, 서비스는 `127.0.0.1:8080`에서만 수신 |
+| SSH 포워딩을 거친 브라우저 등록 | 확인: 고객 요청 1건이 테스트 이슈 1건으로 생성됨 |
+| 다른 접수 경로, OCI 공지, 고객사 미명시, 요약 항목 편집 규칙, 여러 줄 긴 원문, 등록 버튼 연타 | 운영자가 브라우저에서 육안으로 통과를 확인함. 건별 증거는 기록하지 않음 |
+| Jira에 없는 고객사 값으로 등록 | 일부 확인: HTTP 500 반환. 이슈와 접수 ID 선점이 생기지 않는 것은 노드 순서(선택지 대조가 선점보다 먼저)에 따른 것이며 따로 확인하지 않음 |
+| 모델 오류·시간 초과, 두 번째 엔지니어 접근 | 미검증 |
+
+**접수 웹의 다음 과제:** 고객사·발생 경로 값이 Jira와 맞지 않을 때 500 대신 400을 돌려줘서, 화면이 결과 불명확이 아니라 필드 오류로 보여 주게 합니다. 사용자가 늘기 전에 팀 접근 방식(예: 내부 로드밸런서 + SSO)을 설계합니다. 파일럿은 SSH 포워딩을 유지합니다. 생성 결과 미확정 시 복구는 아래와 같이 보류 상태입니다.
 
 **남은 검증:** 서로 다른 입력 유형의 최종 불릿 결과, 동시 선점, Jira는 생성했을 수 있는데 키를 저장하지 못한 상황을 시험합니다. 새 n8n 실행 번호로 접수 ID를 다시 만들지 말고, 기존 ID를 가진 경로에서만 복구합니다. 대조 필드의 값이 정확히 일치하는 Jira 이슈를 찾으면 기존 DB행에 그 키를 연결합니다. raw POST 자동 재시도는 끈 채로 두고, JQL에서 한 번 찾지 못했다고 생성되지 않았다고 판단하지 않습니다. 별도 제출된 유사 건은 다른 접수 ID라 자동으로 합치지 않습니다.
 
