@@ -21,7 +21,7 @@
   // ---------- 공통 ----------
   const HEADLINES = {
     input: ["원문을 붙여넣으세요", "접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
-    review: ["초안을 확인하고 고쳐 주세요", "AI가 채운 값은 제안입니다. 원문과 비교해 고친 값 그대로 Jira에 등록됩니다."],
+    review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
   const CHANNEL_ICON = { email: "#i-mail", messaging: "#i-chat", phone: "#i-phone" };
@@ -153,7 +153,7 @@
     }
     const alert = $("#draft-alert");
     alert.textContent = res.aborted
-      ? "초안 응답이 130초 안에 오지 않았습니다. 입력한 내용은 그대로 있으니 잠시 후 「초안 만들기」를 다시 누르세요. Jira에는 아무것도 등록되지 않았습니다."
+      ? "초안 응답이 2분 넘게 오지 않았습니다. 입력한 내용은 그대로 있으니 잠시 후 「초안 만들기」를 다시 누르세요. Jira에는 아무것도 등록되지 않았습니다."
       : "초안을 만들지 못했습니다" + (res.http ? "(HTTP " + res.http + ")" : "(연결 실패)") +
         ". 입력한 내용은 그대로 있으니 다시 시도하세요. 계속 실패하면 OpsFlow 담당자에게 알리세요. Jira에는 아무것도 등록되지 않았습니다.";
     alert.hidden = false;
@@ -183,7 +183,8 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    $("#review-channel").textContent = (CHANNEL_LABEL[state.input.source_channel] || d.source_channel || "") + "로 받음";
+    const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모" };
+    $("#review-channel").textContent = SOURCE_KIND[state.input.source_channel] || "원문";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-submitted-at").textContent = formatKst(d.submitted_at);
