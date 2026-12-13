@@ -1,0 +1,173 @@
+# OpsFlow requirements
+
+[English](#opsflow-requirements) · [한국어](#한국어)
+
+This document is the living statement of what OpsFlow must achieve. It records goals, scope and rules, not verification results. See the [OCI rollout plan](oci-rollout-plan.md) for phase order, exit criteria and what has actually been verified, and the [MVP design](mvp-design.md) for workflow details. When requirements change, update this document first and add an entry to the [change log](#change-log).
+
+Requirement IDs (for example `SR-03`) stay stable once published. Retire a requirement by marking it as withdrawn rather than reusing its ID.
+
+## Purpose
+
+Customer requests and next actions are scattered across individual inboxes, messengers and call notes. OpsFlow brings them into internal Jira Cloud so that an MSP team can pick up each case without missing who owes the next action.
+
+## Scope
+
+| Area | Phases | Current priority |
+| --- | --- | --- |
+| 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
+| 2. Follow-up reminders | 5B | On hold |
+| 3. Oracle SR archive | 6 | **Current priority** |
+| 4. Pilot and expansion | 7–8 | Not started |
+
+Priority and status here are a summary. The rollout plan is the record of what was verified.
+
+### 1. Customer request intake
+
+- **IN-01** An engineer pastes selected email or messenger text, or writes call notes, into an internal form. OpsFlow does not monitor mailboxes, forward messages or send replies.
+- **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank.
+- **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
+- **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
+- **IN-05** The inbound channel is separate from the origin and is set from the first form only for customer requests. The start date defaults to the first form's submission date in the business timezone and is editable. Customer contact is required text; a secondary participant is optional.
+- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables, original formatting and attachments are later requirements.
+- **IN-07** Each submission has an intake ID. The ID is reserved in PostgreSQL before the Jira create call, stored in a dedicated Jira field, and linked to the returned Jira key. A repeated ID never creates another issue.
+- **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue whose intake ID matches exactly and link it before any retry. A single empty search does not prove that no issue was created.
+- **IN-09** The existing customer-facing JSM and portal stay unchanged.
+
+### 2. Follow-up reminders
+
+- **FU-01** Customer-response due dates and SR next-action due dates are calculated separately.
+- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies (initially seven days of inactivity).
+- **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
+- **FU-04** If both linked records need action, one internal notification shows the two actions. Unlinked records are tracked on their own.
+- **FU-05** Repeated runs do not send duplicate reminders for the same open action.
+
+### 3. Oracle SR archive
+
+- **SR-01** Sync the SR list, detail and full conversation of one approved OCI tenancy, as seen in the OCI Console Support menu, one way into a separate internal Jira SR space.
+- **SR-02** The Jira SR space is an internal archive and a link target for customer request issues. Live checking, replies and status changes are done by operators directly in My Oracle Support (MOS). No writes from Jira to MOS and no status propagation to customer requests.
+- **SR-03** Preserve each conversation message as close to the original as possible: full body, order, original author and original timestamp. No AI summary or excerpt replaces the original.
+- **SR-04** Verify separately what the API actually provides for attachments, images and tables. Record each item as matched, not provided or not verified.
+- **SR-05** Syncing metadata alone does not complete this area. If the original conversation cannot be retrieved, report it and get the owner's decision before narrowing the scope. If only text bodies are available, a text archive that includes the MOS link is an option for the owner to decide.
+- **SR-06** One SR maps to one Jira issue, keyed by tenancy plus SR number. One source message maps to one Jira comment, deduplicated by the source activity ID.
+- **SR-07** Process messages of the same SR in order. Different SRs may run in limited parallel.
+- **SR-08** Do not assume Jira system fields can hold the original author or time. Show the importing account and time separately from the original author and time.
+- **SR-09** Never treat a failed or missing poll result as closure or deletion.
+- **SR-10** Prefer an initial backfill plus periodic incremental sync over real-time sync. Do not rely only on an update-time filter until it is confirmed that ordinary replies change it.
+- **SR-11** PostgreSQL keeps mapping, checkpoints and retry state, not a second copy of conversation bodies.
+- **SR-12** Round-trip test files, long bodies, line breaks, Korean text and duplicates with synthetic data. Never truncate silently.
+- **SR-13** Run as a Python/OCI SDK service separate from n8n, with a dedicated read-only identity. Compare running it on a separate server with running it as an independent service in the existing pilot Docker Compose.
+- **SR-14** Verify read-only access first in a development environment. Do not deploy the service, create Jira issues or start a bulk backfill until that check passes and the owner approves.
+
+### 4. Pilot and expansion
+
+- **PX-01** Run a limited pilot with one approved customer before expanding.
+- **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only.
+- **PX-03** Jira creation, SR sync and notifications can each be paused independently.
+- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID.
+
+## Principles
+
+- **PR-01** The customer request Jira and the SR Jira are separate spaces connected only by links. Neither closes the other or resets the other's due dates. An SR reply does not mean the customer was answered.
+- **PR-02** Engineers own customer and vendor communication, status changes and closure. AI proposes; it does not act.
+- **PR-03** The public repository holds only synthetic data and publishable documents. See [SECURITY.md](../SECURITY.md).
+- **PR-04** Real data is used only after customer and company approval covers processing region, storage, retention and access.
+- **PR-05** The n8n editor, forms and database are not exposed publicly.
+
+## Out of scope
+
+- Automatic mailbox or messenger ingestion, automatic replies to customers or vendors
+- Writes to MOS or to the customer-facing JSM
+- Automatic closure or status propagation between the two Jira spaces
+
+## Change log
+
+| Date | Change |
+| --- | --- |
+| 2026-12-13 | First version. Consolidated goals from the handover notes, including the full-conversation goal for the Phase 6 SR archive. The rollout plan's Phase 6 section still describes metadata-first sync and will be aligned separately. |
+
+---
+
+## 한국어
+
+이 문서는 OpsFlow가 달성해야 할 목표와 범위, 원칙을 계속 관리하는 요구사항 문서입니다. 검증 결과를 기록하는 곳은 아닙니다. 단계 순서와 완료 기준, 실제로 검증한 내용은 [OCI 구축 계획](oci-rollout-plan.md#한국어)을, 워크플로 세부 설계는 [MVP 설계](mvp-design.md#한국어)를 참고하세요. 요구사항이 바뀌면 이 문서를 먼저 고치고 [변경 이력](#변경-이력)에 남깁니다.
+
+요구사항 ID(예: `SR-03`)는 한 번 공개하면 바꾸지 않습니다. 더 이상 쓰지 않는 항목은 ID를 재사용하지 않고 폐기로 표시합니다.
+
+### 목적
+
+고객 요청과 다음 조치가 개인 메일함·메신저·통화 메모에 흩어져 있으면 누가 다음 조치를 해야 하는지 놓치기 쉽습니다. OpsFlow는 이를 내부 Jira Cloud로 모아 MSP 팀이 누락 없이 이어받게 합니다.
+
+### 범위
+
+| 영역 | Phase | 현재 우선순위 |
+| --- | --- | --- |
+| 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
+| 2. 지연 알림 | 5B | 보류 |
+| 3. Oracle SR 아카이브 | 6 | **현재 우선순위** |
+| 4. 파일럿과 확장 | 7~8 | 미착수 |
+
+이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
+
+#### 1. 고객 요청 접수
+
+- **IN-01** 엔지니어가 선택한 메일·메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 메일함 자동 수집, 전달, 자동 답장은 하지 않습니다.
+- **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다.
+- **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
+- **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
+- **IN-05** 요청접수채널은 발생 경로와 별개이며, 고객 요청일 때만 첫 폼의 선택을 사용합니다. 시작일은 업무 시간대 기준 첫 폼 제출일이 기본값이고 수정할 수 있습니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
+- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식·첨부는 이후 요구사항입니다.
+- **IN-07** 제출마다 접수 ID를 둡니다. Jira 생성 호출 전에 PostgreSQL에서 선점하고, Jira의 별도 필드에도 저장하며, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다.
+- **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 접수 ID가 정확히 일치하는 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
+- **IN-09** 기존 고객용 JSM과 포털은 그대로 유지합니다.
+
+#### 2. 지연 알림
+
+- **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다.
+- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값(초기 7일 무진행)을 적용합니다.
+- **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
+- **FU-04** 연결된 두 건이 모두 조치가 필요하면 내부 알림 하나에 조치 두 개를 표시합니다. 연결되지 않은 건도 각각 추적합니다.
+- **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다.
+
+#### 3. Oracle SR 아카이브
+
+- **SR-01** 승인된 OCI 테넌시 한 곳의 Support 메뉴에서 보이는 SR 목록·상세·대화 전체를 별도 내부 Jira SR 스페이스로 단방향 동기화합니다.
+- **SR-02** Jira SR 스페이스는 팀 내부 아카이브이자 고객 요청 Jira에서 링크로 참고하는 곳입니다. 실시간 확인, 실제 답변, 상태 변경은 운영자가 MOS(My Oracle Support)에서 직접 합니다. Jira → MOS 쓰기와 고객 요청 상태 연동은 하지 않습니다.
+- **SR-03** 대화 메시지는 본문 전체, 순서, 원 작성자, 원 시각을 가능한 원형 그대로 보존합니다. AI 요약이나 발췌로 원문을 대신하지 않습니다.
+- **SR-04** 첨부·이미지·표는 API가 실제로 어디까지 제공하는지 별도로 검증하고, 항목마다 일치 / 미제공 / 미검증으로 기록합니다.
+- **SR-05** 메타데이터만 들어간 상태는 완료가 아닙니다. 원문을 확보하지 못하면 범위를 줄이기 전에 소유자에게 알리고 결정을 받습니다. 본문만 가능한 경우 MOS 링크를 포함한 텍스트 보관안은 소유자가 결정합니다.
+- **SR-06** SR 하나는 Jira 이슈 하나이며 테넌시 + SR 번호로 매핑합니다. 원본 메시지 하나는 Jira 댓글 하나이며 원본 활동 ID로 중복을 막습니다.
+- **SR-07** 같은 SR 안의 메시지는 순서대로 처리합니다. 다른 SR은 필요하면 제한된 병렬로 처리합니다.
+- **SR-08** Jira 시스템 필드에 원 작성자·시각을 넣을 수 있다고 가정하지 않습니다. 가져온 계정·시각과 원본 작성자·시각을 구분해 표시합니다.
+- **SR-09** 조회 실패나 누락을 종료 또는 삭제로 해석하지 않습니다.
+- **SR-10** 실시간보다 초기 백필 + 주기적 증분 동기화를 우선 검토합니다. 일반 답변이 목록의 갱신 시각을 실제로 바꾸는지 확인하기 전에는 시간 필터만 믿지 않습니다.
+- **SR-11** PostgreSQL에는 매핑, 체크포인트, 재처리 상태만 두고 대화 원문을 중복 저장하지 않습니다.
+- **SR-12** 파일, 긴 본문, 줄바꿈, 한국어, 중복을 가상 데이터로 왕복 검증합니다. 조용히 잘라내지 않습니다.
+- **SR-13** n8n과 분리된 Python/OCI SDK 서비스로 전용 읽기 전용 계정을 사용합니다. 별도 서버에 올리는 방안과 기존 파일럿 Docker Compose의 독립 서비스로 올리는 방안을 비교합니다.
+- **SR-14** 개발 환경에서 읽기 전용 조회를 먼저 확인합니다. 그 확인과 소유자 승인 전에는 서비스 배포, Jira 생성, 대량 백필을 시작하지 않습니다.
+
+#### 4. 파일럿과 확장
+
+- **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
+- **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다.
+- **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
+- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다.
+
+### 원칙
+
+- **PR-01** 고객 요청 Jira와 SR Jira는 별도 스페이스이며 링크로만 연결합니다. 서로 자동으로 종료하거나 기한을 초기화하지 않습니다. SR에 답변이 왔다고 고객 응대가 끝난 것은 아닙니다.
+- **PR-02** 고객·벤더 응대, 상태 변경, 종료는 엔지니어가 합니다. AI는 제안만 하고 실행하지 않습니다.
+- **PR-03** 공개 저장소에는 가상 데이터와 공개 가능한 문서만 둡니다. [SECURITY.md](../SECURITY.md#한국어)를 따릅니다.
+- **PR-04** 실데이터는 고객·회사 승인과 처리 리전·저장·보존·열람 권한 확인 후에만 사용합니다.
+- **PR-05** n8n 편집기, 폼, DB를 외부에 공개하지 않습니다.
+
+### 범위 밖
+
+- 메일함·메신저 자동 수집, 고객·벤더 자동 답장
+- MOS 또는 고객용 JSM에 쓰기
+- 두 Jira 스페이스 사이의 자동 종료나 상태 연동
+
+### 변경 이력
+
+| 날짜 | 변경 |
+| --- | --- |
+| 2026-12-13 | 최초 작성. 인수인계 메모의 목표를 정리하고 Phase 6 SR 아카이브의 대화 원문 보존 목표를 반영함. 구축 계획의 Phase 6은 아직 메타데이터 우선 동기화로 적혀 있어 별도로 맞출 예정. |
