@@ -9,7 +9,7 @@ Static page that replaces the two n8n forms for customer request intake (IN-01 t
 | `POST /api/intake/v1/draft` | `opsflow-intake-draft-api` | `opsflow/intake/v1/draft` |
 | `POST /api/intake/v1/submit` | `opsflow-intake-submit-api` | `opsflow/intake/v1/submit` |
 
-- **Draft request:** `source_channel` (`email`, `messaging`, `phone`), `source_text`. **Response:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft` (`title`, `customer` or empty, `customer_suggested`, `contact`, `bullets[]`), `options` (`customers`, `origins` from Jira create metadata), `defaults.start_date`.
+- **Draft request:** `source_channel` (`email`, `messaging`, `phone`), `source_text`. **Response:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft` (`title`, `customer` or empty, `customer_suggested`, `contact`, `start_date` (`YYYY-MM-DD` only when the source text states the first-contact day, otherwise empty), `bullets[]`), `options` (`customers`, `origins` from Jira create metadata). `defaults.start_date` is no longer used by the page.
 - **Submit request:** `intake_id`, `source_channel`, `source_text`, `title`, `customer`, `contact`, `origin`, `start_date`, `bullets[]` (1–4 `{label, text}`). **Response:** `200 created` or `200 created_unrecorded` with `jira_key`, `409 duplicate`, `400 invalid` with field errors. Any other result is shown as unknown and the page does not resend it (IN-08).
 - n8n validates every value again and maps customer and origin names to Jira option IDs from current metadata.
 - Configuration comes from environment variables in the private `.env`: `OPSFLOW_INTAKE_WEBHOOK_KEY` and optional `OPSFLOW_JIRA_BROWSE_BASE`. See [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template).
@@ -29,7 +29,7 @@ Status: deployed on the pilot VM and checked with synthetic data. See the [rollo
 | `POST /api/intake/v1/draft` | `opsflow-intake-draft-api` | `opsflow/intake/v1/draft` |
 | `POST /api/intake/v1/submit` | `opsflow-intake-submit-api` | `opsflow/intake/v1/submit` |
 
-- **초안 요청:** `source_channel`(`email`, `messaging`, `phone`), `source_text`. **응답:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft`(`title`, `customer` 또는 빈 값, `customer_suggested`, `contact`, `bullets[]`), `options`(Jira 생성 메타데이터의 `customers`, `origins`), `defaults.start_date`.
+- **초안 요청:** `source_channel`(`email`, `messaging`, `phone`), `source_text`. **응답:** `status: "ok"`, `intake_id`, `submitted_at`, `source_channel`, `draft`(`title`, `customer` 또는 빈 값, `customer_suggested`, `contact`, `start_date`(원문에 첫 연락일이 분명할 때만 `YYYY-MM-DD`, 아니면 빈 값), `bullets[]`), `options`(Jira 생성 메타데이터의 `customers`, `origins`). 페이지는 더 이상 `defaults.start_date`를 쓰지 않습니다.
 - **등록 요청:** `intake_id`, `source_channel`, `source_text`, `title`, `customer`, `contact`, `origin`, `start_date`, `bullets[]`(1~4개 `{label, text}`). **응답:** `200 created` 또는 `200 created_unrecorded`(+`jira_key`), `409 duplicate`, `400 invalid`(+필드별 오류). 그 밖의 결과는 확인 필요로 표시하고 페이지에서 다시 보내지 않습니다(IN-08).
 - n8n이 모든 값을 다시 검증하고, 고객사·발생 경로 이름을 현재 메타데이터의 Jira 옵션 ID로 바꿉니다.
 - 설정은 비공개 `.env`의 환경 변수로 넣습니다: `OPSFLOW_INTAKE_WEBHOOK_KEY`, 선택 항목 `OPSFLOW_JIRA_BROWSE_BASE`. [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template)를 참고하세요.

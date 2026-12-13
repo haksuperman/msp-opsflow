@@ -41,7 +41,7 @@ The default dry run never calls Jira create. Only after human approval and when 
 | Case | Expected result |
 | --- | --- |
 | Synthetic email, messenger (Google Chat, KakaoTalk, SMS, and another service), and phone inputs | Same fixed test destination, with a reviewer-confirmed customer from Jira's option list. |
-| Customer request vs. proactive OCI notice | The intake channel is written only for customer requests; summary bullet labels follow the content. |
+| Customer request vs. proactive OCI notice | The communication channel is written for both; the origin shows who made first contact. Summary bullet labels follow the content. |
 | Dry run, invalid AI response, or uncertain duplicate | No automatic Jira create. |
 | Replayed submission or lost create response | One issue for the same submission; unknown outcome reconciled before retry. |
 | Only automation updated an eight-day-old issue | It remains eligible for follow-up; an agreed future check is respected. |
@@ -96,7 +96,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 | 사례 | 기대 결과 |
 | --- | --- |
 | 가상 메일·메신저·통화 메모 입력 | 같은 테스트 목적지에 등록하고 Jira 선택지에서 고객사를 확인합니다. |
-| 고객 요청과 OCI 선제 안내 비교 | 고객 요청일 때만 요청접수채널을 넣고, 내용에 맞게 요약 불릿 항목을 바꿉니다. |
+| 고객 요청과 OCI 선제 안내 비교 | 두 경우 모두 소통 채널을 넣고, 누가 먼저 연락했는지는 발생 경로로 구분합니다. 요약 불릿 항목은 내용에 맞게 바꿉니다. |
 | 드라이런, 잘못된 AI 응답, 불명확한 중복 | Jira를 자동 생성하지 않습니다. |
 | 동일 접수 재전송 또는 생성 응답 유실 | 동일 접수당 이슈 한 건만 허용하고 결과 미확정 시 대조부터 합니다. |
 | 오래된 이슈에 자동화 갱신만 있음 | 후속 확인 대상으로 남고, 아직 유효한 약속은 지킵니다. |

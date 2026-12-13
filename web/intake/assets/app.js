@@ -11,7 +11,6 @@
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
   const TIMEOUT_MS = { draft: 130000, submit: 90000 };
   const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선" };
-  const CUSTOMER_REQUEST_ORIGIN = "고객 요청";
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
@@ -195,7 +194,16 @@
     title.value = draft.title || "";
     title.dispatchEvent(new Event("input"));
     $("#f-contact").value = draft.contact || "";
-    $("#f-start-date").value = (d.defaults && d.defaults.start_date) || "";
+    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "";
+    $("#f-start-date").value = startDate;
+    const startHint = $("#start-date-hint");
+    if (startDate) {
+      startHint.className = "hint";
+      startHint.textContent = "원문에서 찾은 날짜입니다. 고객이 연락했거나 우리가 먼저 연락한 날이 맞는지 확인하세요.";
+    } else {
+      startHint.className = "hint warn";
+      startHint.textContent = "원문에서 날짜를 찾지 못했습니다. 고객이 연락했거나 우리가 먼저 연락한 날을 입력하세요.";
+    }
 
     const options = d.options || {};
     fillSelect($("#f-customer"), options.customers, draft.customer, "고객사 선택");
@@ -237,6 +245,13 @@
     el.textContent = missing ? "입력할 항목 " + missing + "개 남음" : "등록할 준비가 됐습니다";
     el.classList.toggle("ready", !missing);
   }
+  // 값을 고치면 그 칸의 오류 안내를 바로 지웁니다.
+  function clearFieldError(e) {
+    const name = e.target && e.target.name;
+    if (name && e.target.value) setError(formReview, name, "");
+  }
+  formReview.addEventListener("input", clearFieldError);
+  formReview.addEventListener("change", clearFieldError);
   formReview.addEventListener("input", updateSubmitStatus);
   formReview.addEventListener("change", updateSubmitStatus);
 
@@ -244,11 +259,8 @@
     const hint = $("#origin-hint");
     const origin = $("#f-origin").value;
     const label = CHANNEL_LABEL[state.input ? state.input.source_channel : ""] || "";
-    if (origin === CUSTOMER_REQUEST_ORIGIN && label) {
-      hint.textContent = "요청접수채널은 접수 경로와 같은 ‘" + label + "’" + withRo(label) + " 함께 등록됩니다.";
-      hint.hidden = false;
-    } else if (origin) {
-      hint.textContent = "고객 요청이 아니므로 요청접수채널은 비워 둡니다.";
+    if (origin && label) {
+      hint.textContent = "소통 채널은 접수 경로와 같은 ‘" + label + "’" + withRo(label) + " 함께 등록됩니다.";
       hint.hidden = false;
     } else {
       hint.hidden = true;
@@ -378,7 +390,7 @@
     customer: "고객사를 선택하세요.",
     contact: "고객담당자를 입력하세요.",
     origin: "발생 경로를 선택하세요.",
-    start_date: "시작일을 YYYY-MM-DD 형식으로 입력하세요.",
+    start_date: "시작일을 입력하세요. 고객이 연락했거나 우리가 먼저 연락한 날입니다.",
     bullets: "요약 항목은 1~4개여야 합니다.",
     bulletLabel: "항목 이름이 비었거나, 다른 항목과 같거나, 쓸 수 없는 이름(제목·고객사 등)입니다.",
     bulletText: "항목 내용을 입력하세요."
@@ -539,8 +551,7 @@
     add("고객담당자", p.contact);
     add("시작일", p.start_date);
     add("발생 경로", p.origin);
-    const isCustomer = p.origin === CUSTOMER_REQUEST_ORIGIN;
-    add("요청접수채널", isCustomer ? CHANNEL_LABEL[p.source_channel] || "" : "비움", false, !isCustomer);
+    add("소통 채널", CHANNEL_LABEL[p.source_channel] || "");
     if (intakeId) add("접수 ID", intakeId);
     const ul = document.createElement("ul");
     for (const b of p.bullets) {
@@ -613,6 +624,7 @@
           customer: "B고객사",
           customer_suggested: "B고객사",
           contact: "김가상",
+          start_date: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date(Date.now() - 86400000)),
           bullets: [
             { label: "현상", text: "테스트 VM 접속이 오후부터 느려짐" },
             { label: "요청사항", text: "원인 확인을 요청함" }
