@@ -56,7 +56,7 @@
     <section id="view-input" class="view">
       <form id="form-input" class="panel compose" novalidate>
         <fieldset class="field">
-          <legend class="label">어디로 받은 요청인가요?</legend>
+          <legend class="label">접수 경로</legend>
           <div class="channels" role="radiogroup">
             <label class="channel">
               <input type="radio" name="source_channel" value="email" required>
@@ -87,17 +87,17 @@
         </fieldset>
 
         <div class="field">
-          <label class="label" for="source_text">요청 내용</label>
+          <label class="label" for="source_text">상세 내용</label>
           <div class="textarea-wrap">
             <textarea id="source_text" name="source_text" rows="13" maxlength="30000"
-              placeholder="받은 내용을 그대로 붙여넣으세요.&#10;서명, 이전 인용 대화, 첨부 안내 문구는 빼는 것이 좋습니다."></textarea>
+              placeholder="받은 내용을 그대로 붙여넣으세요.&#10;서명과 이전 대화 인용은 빼세요."></textarea>
             <span class="counter in-box"><span id="source_count">0</span> / 30,000자</span>
           </div>
           <p class="error" data-error-for="source_text"></p>
         </div>
 
         <div class="compose-foot">
-          <p class="note">고객사와 담당자는 원문에 적힌 경우에만 채워집니다.</p>
+          <p class="note">고객사와 고객담당자는 원문에 적혀 있을 때만 자동으로 채워집니다.</p>
           <button type="submit" class="btn primary" id="btn-draft">
             <svg class="ico"><use href="#i-spark"/></svg><span>초안 만들기</span>
           </button>
@@ -107,7 +107,7 @@
           <div class="pulse" aria-hidden="true"><span></span><span></span><span></span></div>
           <div class="loading-text">
             <strong>원문을 읽고 초안을 만들고 있습니다</strong>
-            <span>보통 10~30초 걸립니다 · <span id="draft-elapsed">0</span>초 경과</span>
+            <span>보통 10~30초 걸립니다. 지금 <span id="draft-elapsed">0</span>초째입니다.</span>
           </div>
         </div>
         <div id="draft-alert" class="alert danger" hidden role="alert"></div>
@@ -126,7 +126,7 @@
           <div class="source-foot">
             <span>접수 ID</span><code id="review-intake-id"></code>
           </div>
-          <p class="source-note">원문은 고치지 않고 Jira 설명 맨 아래에 그대로 남습니다.</p>
+          <p class="source-note">원문은 수정되지 않고 Jira 설명 맨 아래에 그대로 남습니다.</p>
         </aside>
 
         <form id="form-review" class="panel editor" novalidate>
@@ -170,7 +170,7 @@
               <div class="field">
                 <label class="label" for="f-start-date">시작일</label>
                 <input id="f-start-date" name="start_date" type="date">
-                <p class="hint">원문을 제출한 날(KST)이 기본값입니다.</p>
+                <p class="hint">기본값은 원문을 제출한 날(KST)입니다. 실제 시작일과 다르면 고치세요.</p>
                 <p class="error" data-error-for="start_date"></p>
               </div>
             </div>
@@ -178,14 +178,14 @@
 
           <div class="group last">
             <div class="group-head">
-              <h2 class="group-title">요약 <span class="group-count" id="bullet-count"></span></h2>
+              <h2 class="group-title">요약 항목 <span class="group-count" id="bullet-count"></span></h2>
               <button type="button" class="btn quiet small" id="btn-add-bullet">
                 <svg class="ico"><use href="#i-plus"/></svg><span>항목 추가</span>
               </button>
             </div>
             <ol id="bullets" class="bullets"></ol>
             <p class="error" data-error-for="bullets"></p>
-            <p class="hint">운영 메모 문체(~함, ~임)로, 끝에 마침표 없이 적습니다.</p>
+            <p class="hint">운영 메모 문체(~함, ~임)로 쓰고, 끝에 마침표를 찍지 않습니다.</p>
           </div>
 
           <div class="alert danger" id="review-alert" hidden role="alert"></div>
@@ -207,7 +207,7 @@
         <p id="result-body"></p>
         <div class="result-keys">
           <div class="key-block" id="result-key-row" hidden>
-            <span>Jira 이슈</span>
+            <span>Jira 이슈 키</span>
             <a id="result-key" target="_blank" rel="noopener noreferrer"></a>
           </div>
           <div class="key-block">
