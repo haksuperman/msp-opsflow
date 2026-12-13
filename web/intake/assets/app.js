@@ -16,12 +16,31 @@
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
   const $ = sel => document.querySelector(sel);
+  const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const state = { input: null, draft: null, submitting: false, locked: false };
 
   // ---------- 공통 ----------
-  function show(view) {
+  const HEADLINES = {
+    input: ["받은 요청을 붙여넣으세요", "AI가 제목과 요약 항목을 정리한 초안을 만듭니다. 검토를 마치고 등록하기 전에는 Jira에 아무것도 남지 않습니다."],
+    review: ["초안을 확인하고 고쳐 주세요", "AI가 채운 값은 제안입니다. 원문과 비교해 고친 값 그대로 Jira에 등록됩니다."],
+    result: ["등록 결과", ""]
+  };
+  const CHANNEL_ICON = { email: "#i-mail", messaging: "#i-chat", phone: "#i-phone" };
+
+  function show(view, headline) {
+    const [title, lead] = headline || HEADLINES[view];
+    $("#page-title").textContent = title;
+    $("#page-lead").textContent = lead;
+    $("#page-lead").hidden = !lead;
     for (const id of ["input", "review", "result"]) {
-      $("#view-" + id).hidden = id !== view;
+      const el = $("#view-" + id);
+      const entering = id === view && el.hidden;
+      el.hidden = id !== view;
+      if (entering) {
+        el.classList.remove("is-entering");
+        void el.offsetWidth;
+        el.classList.add("is-entering");
+      }
     }
     const order = ["input", "review", "result"];
     document.querySelectorAll(".steps li").forEach(li => {
@@ -30,7 +49,7 @@
       li.classList.toggle("is-current", i === cur);
       li.classList.toggle("is-done", i < cur);
     });
-    window.scrollTo({ top: 0 });
+    window.scrollTo({ top: 0, behavior: REDUCED_MOTION ? "auto" : "smooth" });
   }
 
   function setError(scope, name, message) {
@@ -101,9 +120,9 @@
     const text = sourceText.value;
     let ok = true;
     if (!channel) { setError(formInput, "source_channel", "접수 경로를 선택하세요."); ok = false; }
-    if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 붙여넣으세요."); ok = false; }
+    if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
-      setError(formInput, "source_text", "30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
+      setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
     }
     if (!ok) return;
 
@@ -134,9 +153,9 @@
     }
     const alert = $("#draft-alert");
     alert.textContent = res.aborted
-      ? "AI 초안 응답이 시간 안에 오지 않았습니다. 잠시 후 다시 시도하세요. Jira에는 아무것도 등록되지 않았습니다."
-      : "AI 초안을 만들지 못했습니다" + (res.http ? " (HTTP " + res.http + ")" : "") +
-        ". 원문은 그대로 남아 있으니 다시 시도하세요. Jira에는 아무것도 등록되지 않았습니다.";
+      ? "초안 응답이 130초 안에 오지 않았습니다. 입력한 내용은 그대로 있으니 잠시 후 「초안 만들기」를 다시 누르세요. Jira에는 아무것도 등록되지 않았습니다."
+      : "초안을 만들지 못했습니다" + (res.http ? "(HTTP " + res.http + ")" : "(연결 실패)") +
+        ". 입력한 내용은 그대로 있으니 다시 시도하세요. 계속 실패하면 OpsFlow 담당자에게 알리세요. Jira에는 아무것도 등록되지 않았습니다.";
     alert.hidden = false;
   });
 
@@ -164,7 +183,8 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    $("#review-channel").textContent = d.source_channel || CHANNEL_LABEL[state.input.source_channel] || "";
+    $("#review-channel").textContent = (d.source_channel || CHANNEL_LABEL[state.input.source_channel] || "") + "로 받음";
+    $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-submitted-at").textContent = formatKst(d.submitted_at);
     $("#review-source").textContent = state.input.source_text;
@@ -180,11 +200,11 @@
     fillSelect($("#f-customer"), options.customers, draft.customer, "고객사 선택");
     const hint = $("#customer-hint");
     if (!draft.customer && draft.customer_suggested) {
-      hint.textContent = "원문에서 ‘" + draft.customer_suggested + "’을(를) 찾았지만 Jira 선택지와 정확히 일치하지 않습니다. 직접 선택하세요.";
+      hint.textContent = "원문의 ‘" + draft.customer_suggested + "’" + josa(draft.customer_suggested, "과", "와") + " 정확히 일치하는 고객사가 목록에 없습니다. 목록에서 고르세요.";
       hint.className = "hint warn";
       hint.hidden = false;
     } else if (!draft.customer) {
-      hint.textContent = "원문에 고객사가 명시되지 않았습니다. 직접 선택하세요.";
+      hint.textContent = "원문에서 고객사를 찾지 못했습니다. 목록에서 고르세요.";
       hint.className = "hint warn";
       hint.hidden = false;
     } else {
@@ -198,23 +218,45 @@
     items.slice(0, LIMITS.bulletsMax).forEach(b => addBullet(b.label, b.text));
     syncBulletTools();
     setSubmitEnabled(true);
+    updateSubmitStatus();
   }
+
+  // 필수값이 몇 개 남았는지 등록 버튼 옆에 보여 준다.
+  function updateSubmitStatus() {
+    if (!state.draft) return;
+    const p = collectReview();
+    let missing = 0;
+    if (!p.title) missing++;
+    if (!p.customer) missing++;
+    if (!p.contact) missing++;
+    if (!p.origin) missing++;
+    if (!p.start_date) missing++;
+    missing += p.bullets.filter(b => !b.label || !b.text).length;
+    const el = $("#submit-status");
+    el.textContent = missing ? "입력할 항목 " + missing + "개 남음" : "등록할 준비가 됐습니다";
+    el.classList.toggle("ready", !missing);
+  }
+  formReview.addEventListener("input", updateSubmitStatus);
+  formReview.addEventListener("change", updateSubmitStatus);
 
   function updateOriginHint() {
     const hint = $("#origin-hint");
     const origin = $("#f-origin").value;
     const label = CHANNEL_LABEL[state.input ? state.input.source_channel : ""] || "";
     if (origin === CUSTOMER_REQUEST_ORIGIN && label) {
-      hint.textContent = "고객 요청이면 요청접수채널은 ‘" + label + "’(으)로 함께 등록됩니다.";
+      hint.textContent = "요청접수채널은 접수 경로와 같은 ‘" + label + "’" + withRo(label) + " 함께 등록됩니다.";
       hint.hidden = false;
     } else if (origin) {
-      hint.textContent = "고객 요청이 아니면 요청접수채널은 비워 둡니다.";
+      hint.textContent = "고객 요청이 아니므로 요청접수채널은 비워 둡니다.";
       hint.hidden = false;
     } else {
       hint.hidden = true;
     }
   }
   $("#f-origin").addEventListener("change", updateOriginHint);
+  $("#f-customer").addEventListener("change", e => {
+    if (e.target.value) $("#customer-hint").hidden = true;
+  });
 
   function addBullet(label = "", text = "") {
     const node = tplBullet.content.firstElementChild.cloneNode(true);
@@ -224,19 +266,26 @@
     return node;
   }
 
+  const liveBullets = () => [...bulletsEl.children].filter(li => !li.classList.contains("is-removing"));
+
   function syncBulletTools() {
-    const items = [...bulletsEl.children];
+    const items = liveBullets();
     items.forEach((li, i) => {
       li.querySelector('[data-act="up"]').disabled = i === 0;
       li.querySelector('[data-act="down"]').disabled = i === items.length - 1;
       li.querySelector('[data-act="remove"]').disabled = items.length <= LIMITS.bulletsMin;
     });
     $("#btn-add-bullet").disabled = items.length >= LIMITS.bulletsMax;
+    $("#bullet-count").textContent = items.length + " / " + LIMITS.bulletsMax;
+    updateSubmitStatus();
   }
 
   $("#btn-add-bullet").addEventListener("click", () => {
-    if (bulletsEl.children.length >= LIMITS.bulletsMax) return;
-    addBullet().querySelector("input").focus();
+    if (liveBullets().length >= LIMITS.bulletsMax) return;
+    const li = addBullet();
+    li.classList.add("is-adding");
+    li.addEventListener("animationend", () => li.classList.remove("is-adding"), { once: true });
+    li.querySelector("input").focus();
     syncBulletTools();
   });
 
@@ -244,11 +293,40 @@
     const btn = e.target.closest("button[data-act]");
     if (!btn || btn.disabled) return;
     const li = btn.closest(".bullet");
-    if (btn.dataset.act === "remove") li.remove();
-    if (btn.dataset.act === "up" && li.previousElementSibling) li.previousElementSibling.before(li);
-    if (btn.dataset.act === "down" && li.nextElementSibling) li.nextElementSibling.after(li);
+    if (btn.dataset.act === "remove") {
+      if (bulletsEl.querySelectorAll(".bullet:not(.is-removing)").length <= LIMITS.bulletsMin) return;
+      if (REDUCED_MOTION) { li.remove(); syncBulletTools(); return; }
+      li.classList.add("is-removing");
+      syncBulletTools();
+      li.addEventListener("animationend", () => {
+        const others = [...bulletsEl.children].filter(x => x !== li);
+        flip(others, () => li.remove());
+        syncBulletTools();
+      }, { once: true });
+      return;
+    }
+    const items = [...bulletsEl.children];
+    flip(items, () => {
+      if (btn.dataset.act === "up" && li.previousElementSibling) li.previousElementSibling.before(li);
+      if (btn.dataset.act === "down" && li.nextElementSibling) li.nextElementSibling.after(li);
+    });
+    btn.focus();
     syncBulletTools();
   });
+
+  // 순서가 바뀌거나 항목이 빠질 때 다른 항목이 제자리로 부드럽게 이동하게 한다(FLIP).
+  function flip(items, change) {
+    const before = new Map(items.map(el => [el, el.getBoundingClientRect().top]));
+    change();
+    if (REDUCED_MOTION) return;
+    for (const el of items) {
+      if (!el.isConnected) continue;
+      const dy = before.get(el) - el.getBoundingClientRect().top;
+      if (!dy) continue;
+      el.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }],
+        { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+    }
+  }
 
   function collectReview() {
     return {
@@ -260,7 +338,7 @@
       contact: $("#f-contact").value.trim(),
       origin: $("#f-origin").value,
       start_date: $("#f-start-date").value,
-      bullets: [...bulletsEl.children].map(li => ({
+      bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
       }))
@@ -277,21 +355,56 @@
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start_date)) errors.start_date = "시작일을 입력하세요.";
     if (p.bullets.length < LIMITS.bulletsMin || p.bullets.length > LIMITS.bulletsMax) {
-      errors.bullets = "요약 불릿은 1~4개여야 합니다.";
+      errors.bullets = MSG.bullets;
     }
     const seen = new Set();
     p.bullets.forEach((b, i) => {
       const key = b.label.replace(/\s+/g, "").toLowerCase();
-      if (!b.label) errors["bullets." + i + ".label"] = "불릿 이름을 입력하세요.";
-      else if (seen.has(key)) errors["bullets." + i + ".label"] = "같은 불릿 이름이 있습니다.";
-      else if (!b.text) errors["bullets." + i + ".text"] = "불릿 내용을 입력하세요.";
+      if (!b.label) errors["bullets." + i + ".label"] = "항목 이름을 입력하세요.";
+      else if (seen.has(key)) errors["bullets." + i + ".label"] = "같은 이름의 항목이 있습니다.";
+      else if (!b.text) errors["bullets." + i + ".text"] = "항목 내용을 입력하세요.";
       seen.add(key);
     });
     return errors;
   }
 
+  // 서버(n8n) 검증 오류는 화면 용어에 맞춘 문구로 보여 준다. 모르는 키는 서버 문구를 그대로 쓴다.
+  const MSG = {
+    intake_id: "접수 ID가 올바르지 않습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
+    source_channel: "접수 경로가 없습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
+    source_text: "상세 내용이 비었거나 30,000자를 넘습니다. 「처음부터 다시」를 눌러 새로 접수하세요.",
+    title: "제목을 입력하세요. 255자까지 쓸 수 있습니다.",
+    customer: "고객사를 선택하세요.",
+    contact: "고객담당자를 입력하세요.",
+    origin: "발생 경로를 선택하세요.",
+    start_date: "시작일을 YYYY-MM-DD 형식으로 입력하세요.",
+    bullets: "요약 항목은 1~4개여야 합니다.",
+    bulletLabel: "항목 이름이 비었거나, 다른 항목과 같거나, 쓸 수 없는 이름(제목·고객사 등)입니다.",
+    bulletText: "항목 내용을 입력하세요."
+  };
+
+  function serverMessage(key, fallback) {
+    const m = /^bullets\.\d+\.(label|text)$/.exec(key);
+    if (m) return m[1] === "label" ? MSG.bulletLabel : MSG.bulletText;
+    return MSG[key] || fallback;
+  }
+
+  // 받침에 따라 조사를 고른다. 한글이 아니면 두 형태를 함께 쓴다.
+  function josa(word, withFinal, withoutFinal) {
+    const code = String(word).charCodeAt(String(word).length - 1) - 0xac00;
+    if (Number.isNaN(code) || code < 0 || code > 11171) return withFinal + "/" + withoutFinal;
+    return code % 28 === 0 ? withoutFinal : withFinal;
+  }
+
+  function withRo(word) {
+    const code = word.charCodeAt(word.length - 1) - 0xac00;
+    if (code < 0 || code > 11171) return "(으)로";
+    const jong = code % 28;
+    return jong === 0 || jong === 8 ? "로" : "으로";
+  }
+
   function showErrors(errors) {
-    const items = [...bulletsEl.children];
+    const items = liveBullets();
     for (const [key, msg] of Object.entries(errors)) {
       const m = /^bullets\.(\d+)\.(label|text)$/.exec(key);
       if (m && items[+m[1]]) {
@@ -336,22 +449,24 @@
 
     const data = res.data || {};
     if (res.http === 400 && data.status === "invalid") {
-      showErrors(data.errors || {});
+      const mapped = {};
+      for (const [k, v] of Object.entries(data.errors || {})) mapped[k] = serverMessage(k, v);
+      showErrors(mapped);
       return;
     }
     // 여기부터는 Jira 생성이 시도됐을 수 있으므로 같은 화면에서 다시 보내지 않는다.
     state.locked = true;
     if (res.http === 200 && data.status === "created") {
-      renderResult("ok", "✓", "Jira에 등록했습니다", "등록된 이슈에서 담당자 배정과 다음 조치를 이어서 진행하세요.", data);
+      renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
     } else if (res.http === 200 && data.status === "created_unrecorded") {
-      renderResult("warn", "!", "Jira에는 등록됐지만 접수 기록 저장을 확인하지 못했습니다",
-        "이슈는 생성됐습니다. 같은 내용을 다시 접수하지 말고 관리자에게 접수 ID와 Jira 키를 알려 주세요.", data);
+      renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
+        "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
     } else if (res.http === 409 && data.status === "duplicate") {
       renderResult("info", "i", "이미 접수된 요청입니다",
-        "같은 접수 ID로 이미 등록을 시도했습니다. 새 이슈를 만들지 않았습니다. Jira에서 OpsFlow 접수 ID로 기존 이슈를 확인하세요.", data);
+        "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira의 ‘OpsFlow 접수 ID’ 필드로 기존 이슈를 찾으세요.", data);
     } else {
       renderResult("danger", "?", "등록 결과를 확인하지 못했습니다",
-        "Jira에 이슈가 생성됐을 수도 있습니다. 다시 등록하지 말고, Jira에서 아래 접수 ID로 이슈가 있는지 먼저 확인하세요." +
+        "Jira 이슈가 만들어졌을 수 있습니다. 다시 등록하지 말고, Jira의 ‘OpsFlow 접수 ID’ 필드에서 아래 접수 ID로 이슈가 있는지 먼저 확인하세요." +
         (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (응답 시간 초과)" : " (연결 실패)"),
         { intake_id: payload.intake_id });
     }
@@ -363,10 +478,11 @@
   });
 
   // ---------- 3. 결과 ----------
+  const RESULT_ICON = { ok: "#i-check", info: "#i-info", warn: "#i-alert", danger: "#i-question" };
   function renderResult(kind, icon, title, body, data) {
     const card = $("#result-card");
-    card.className = "card narrow result " + kind;
-    $("#result-icon").textContent = icon;
+    card.className = "panel result " + kind;
+    $("#result-icon-use").setAttribute("href", RESULT_ICON[kind] || "#i-info");
     $("#result-title").textContent = title;
     $("#result-body").textContent = body;
     $("#result-intake-id").textContent = data.intake_id || (state.draft && state.draft.intake_id) || "";
@@ -397,7 +513,7 @@
 
   function confirmDiscard() {
     return !$("#view-review").hidden
-      ? window.confirm("검토 중인 내용을 버리고 처음으로 돌아갈까요? Jira에는 등록되지 않습니다.")
+      ? window.confirm("검토 중인 내용을 버리고 처음부터 다시 할까요? Jira에는 아무것도 등록되지 않습니다.")
       : true;
   }
 
