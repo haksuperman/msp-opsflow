@@ -245,10 +245,10 @@
     const origin = $("#f-origin").value;
     const label = CHANNEL_LABEL[state.input ? state.input.source_channel : ""] || "";
     if (origin === CUSTOMER_REQUEST_ORIGIN && label) {
-      hint.textContent = "요청접수채널은 접수 경로와 같은 ‘" + label + "’" + withRo(label) + " 함께 등록됩니다.";
+      hint.textContent = "접수 채널은 접수 경로와 같은 ‘" + label + "’" + withRo(label) + " 함께 등록됩니다.";
       hint.hidden = false;
     } else if (origin) {
-      hint.textContent = "고객 요청이 아니므로 요청접수채널은 비워 둡니다.";
+      hint.textContent = "고객 요청이 아니므로 접수 채널은 비워 둡니다.";
       hint.hidden = false;
     } else {
       hint.hidden = true;
@@ -540,7 +540,7 @@
     add("시작일", p.start_date);
     add("발생 경로", p.origin);
     const isCustomer = p.origin === CUSTOMER_REQUEST_ORIGIN;
-    add("요청접수채널", isCustomer ? CHANNEL_LABEL[p.source_channel] || "" : "비움", false, !isCustomer);
+    add("접수 채널", isCustomer ? CHANNEL_LABEL[p.source_channel] || "" : "비움", false, !isCustomer);
     if (intakeId) add("접수 ID", intakeId);
     const ul = document.createElement("ul");
     for (const b of p.bullets) {
