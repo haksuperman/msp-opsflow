@@ -274,10 +274,10 @@
     const d = isoToDate(iso);
     return d.getUTCFullYear() + "년 " + (d.getUTCMonth() + 1) + "월 " + d.getUTCDate() + "일 (" + WEEKDAYS[d.getUTCDay()] + ")";
   }
-  // 입력칸 표시: 2026.12.11 (목)
+  // 입력칸 표시: 2026-12-11 (목)
   function formatEntry(iso) {
     const d = isoToDate(iso);
-    return iso.replace(/-/g, ".") + " (" + WEEKDAYS[d.getUTCDay()] + ")";
+    return iso + " (" + WEEKDAYS[d.getUTCDay()] + ")";
   }
 
   // 키보드 입력을 날짜로 바꿉니다. 받는 형식: 20261211, 2026.12.11, 2026-12-11, 2026/12/11,
@@ -293,7 +293,7 @@
     else if ((m2 = t.match(/^(\d{4})[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, y, m, d] = m2;
     else if ((m2 = t.match(/^(\d{2})(\d{2})$/))) [, m, d] = m2;
     else if ((m2 = t.match(/^(\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, m, d] = m2;
-    else return { error: "날짜를 알아볼 수 없습니다. 2026.12.11이나 2026-12-11처럼 입력하세요." };
+    else return { error: "날짜를 알아볼 수 없습니다. 2026-12-11처럼 입력하세요." };
     m = +m; d = +d;
     if (!y) {
       y = +today.slice(0, 4);
