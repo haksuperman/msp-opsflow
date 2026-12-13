@@ -27,7 +27,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank.
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
-- **IN-05** The inbound channel is separate from the origin and is set from the first form only for customer requests. The start date defaults to the first form's submission date in the business timezone and is editable. Customer contact is required text; a secondary participant is optional.
+- **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
 - **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables, original formatting and attachments are later requirements.
 - **IN-07** Each submission has an intake ID. The ID is reserved in PostgreSQL before the Jira create call, stored in a dedicated Jira field, and linked to the returned Jira key. A repeated ID never creates another issue.
 - **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue whose intake ID matches exactly and link it before any retry. A single empty search does not prove that no issue was created.
@@ -114,7 +114,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다.
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
-- **IN-05** 접수 채널은 발생 경로와 별개이며, 고객 요청일 때만 첫 폼의 선택을 사용합니다. 시작일은 업무 시간대 기준 첫 폼 제출일이 기본값이고 수정할 수 있습니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
+- **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
 - **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식·첨부는 이후 요구사항입니다.
 - **IN-07** 제출마다 접수 ID를 둡니다. Jira 생성 호출 전에 PostgreSQL에서 선점하고, Jira의 별도 필드에도 저장하며, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다.
 - **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 접수 ID가 정확히 일치하는 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
