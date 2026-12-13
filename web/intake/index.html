@@ -22,29 +22,30 @@
     <symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14 6-6 6 6"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 10 6 6 6-6"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
-    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3.5c.6 4.2 2.3 6 6.5 6.5-4.2.6-5.9 2.3-6.5 6.5-.6-4.2-2.3-5.9-6.5-6.5 4.2-.5 5.9-2.3 6.5-6.5Z"/><path d="M18.5 15.5c.3 1.6.9 2.2 2.5 2.5-1.6.3-2.2.9-2.5 2.5-.3-1.6-.9-2.2-2.5-2.5 1.6-.3 2.2-.9 2.5-2.5Z"/></symbol>
   </svg>
 
   <header class="band">
     <div class="band-inner">
       <div class="bar">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true"><svg><use href="#i-spark"/></svg></span>
+          <span class="brand-mark" aria-hidden="true">OF</span>
           <span class="brand-name">OpsFlow</span>
           <span class="brand-sep" aria-hidden="true"></span>
           <span class="brand-sub">고객 요청 접수</span>
         </div>
         <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
+        <ol class="steps" aria-label="진행 단계">
+          <li data-step="input" class="is-current"><span class="dot">1</span><span class="step-text">원문 입력</span></li>
+          <li data-step="review"><span class="dot">2</span><span class="step-text">검토·수정</span></li>
+          <li data-step="result"><span class="dot">3</span><span class="step-text">Jira 등록</span></li>
+        </ol>
       </div>
 
-      <ol class="steps" aria-label="진행 단계">
-        <li data-step="input" class="is-current"><span class="dot">1</span><span class="step-text">원문 입력</span></li>
-        <li data-step="review"><span class="dot">2</span><span class="step-text">검토·수정</span></li>
-        <li data-step="result"><span class="dot">3</span><span class="step-text">Jira 등록</span></li>
-      </ol>
-
       <div class="headline">
+        <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
         <h1 id="page-title">받은 요청을 붙여넣으세요</h1>
         <p id="page-lead">AI가 제목과 요약을 정리한 초안을 만듭니다. 검토하기 전에는 Jira에 아무것도 등록되지 않습니다.</p>
       </div>
@@ -99,7 +100,7 @@
         <div class="compose-foot">
           <p class="note">고객사와 고객담당자는 원문에 적혀 있을 때만 자동으로 채워집니다.</p>
           <button type="submit" class="btn primary" id="btn-draft">
-            <svg class="ico"><use href="#i-spark"/></svg><span>초안 만들기</span>
+            <span>초안 만들기</span>
           </button>
         </div>
 
@@ -142,7 +143,6 @@
           </div>
 
           <div class="group">
-            <h2 class="group-title">고객</h2>
             <div class="row">
               <div class="field">
                 <label class="label" for="f-customer">고객사</label>
@@ -159,7 +159,6 @@
           </div>
 
           <div class="group">
-            <h2 class="group-title">분류와 일정</h2>
             <div class="row">
               <div class="field">
                 <label class="label" for="f-origin">발생 경로</label>
@@ -202,20 +201,21 @@
     <!-- 3. 결과 -->
     <section id="view-result" class="view" hidden>
       <div class="panel result" id="result-card">
-        <div class="result-icon" aria-hidden="true"><svg class="ico"><use id="result-icon-use" href="#i-check"/></svg></div>
-        <h2 id="result-title"></h2>
-        <p id="result-body"></p>
-        <div class="result-keys">
-          <div class="key-block" id="result-key-row" hidden>
-            <span>Jira 이슈 키</span>
-            <a id="result-key" target="_blank" rel="noopener noreferrer"></a>
+        <div class="result-key">
+          <div class="result-key-text">
+            <span id="result-key-label">Jira 이슈 키</span>
+            <strong id="result-key"></strong>
           </div>
-          <div class="key-block">
-            <span>접수 ID</span>
-            <code id="result-intake-id"></code>
+          <div class="result-key-actions">
+            <button type="button" class="btn ghost small-btn" id="btn-copy-key"><svg class="ico"><use href="#i-copy"/></svg><span id="btn-copy-text">키 복사</span></button>
+            <a class="btn ghost small-btn" id="btn-open-jira" target="_blank" rel="noopener noreferrer" hidden><svg class="ico"><use href="#i-open"/></svg><span>Jira에서 열기</span></a>
           </div>
         </div>
-        <button type="button" class="btn primary" id="btn-new"><span>새 요청 접수</span></button>
+        <dl class="result-summary" id="result-summary"></dl>
+        <div class="result-foot">
+          <p id="result-note"></p>
+          <button type="button" class="btn primary" id="btn-new"><span>새 요청 접수</span></button>
+        </div>
       </div>
     </section>
   </main>

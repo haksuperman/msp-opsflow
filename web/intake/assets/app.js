@@ -32,6 +32,7 @@
     $("#page-title").textContent = title;
     $("#page-lead").textContent = lead;
     $("#page-lead").hidden = !lead;
+    if (view !== "result") $("#status-chip").hidden = true;
     for (const id of ["input", "review", "result"]) {
       const el = $("#view-" + id);
       const entering = id === view && el.hidden;
@@ -183,7 +184,7 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    $("#review-channel").textContent = (d.source_channel || CHANNEL_LABEL[state.input.source_channel] || "") + "로 받음";
+    $("#review-channel").textContent = (CHANNEL_LABEL[state.input.source_channel] || d.source_channel || "") + "로 받음";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-submitted-at").textContent = formatKst(d.submitted_at);
@@ -436,6 +437,7 @@
     $("#review-alert").hidden = true;
 
     const payload = collectReview();
+    state.lastPayload = payload;
     const errors = validateReview(payload);
     if (Object.keys(errors).length) { showErrors(errors); return; }
 
@@ -478,25 +480,97 @@
   });
 
   // ---------- 3. 결과 ----------
-  const RESULT_ICON = { ok: "#i-check", info: "#i-info", warn: "#i-alert", danger: "#i-question" };
-  function renderResult(kind, icon, title, body, data) {
-    const card = $("#result-card");
-    card.className = "panel result " + kind;
-    $("#result-icon-use").setAttribute("href", RESULT_ICON[kind] || "#i-info");
-    $("#result-title").textContent = title;
-    $("#result-body").textContent = body;
-    $("#result-intake-id").textContent = data.intake_id || (state.draft && state.draft.intake_id) || "";
+  const RESULT_STATUS = {
+    ok: ["#i-check", "등록 완료"],
+    warn: ["#i-alert", "확인 필요"],
+    info: ["#i-info", "중복 접수"],
+    danger: ["#i-question", "결과 확인 필요"]
+  };
+
+  function renderResult(kind, _icon, title, body, data) {
+    const [icon, label] = RESULT_STATUS[kind] || RESULT_STATUS.info;
+    const chip = $("#status-chip");
+    chip.className = "status-chip " + kind;
+    $("#status-chip-icon").setAttribute("href", icon);
+    $("#status-chip-text").textContent = label;
+    chip.hidden = false;
+
+    const intakeId = data.intake_id || (state.draft && state.draft.intake_id) || "";
     const key = data.jira_key || "";
-    $("#result-key-row").hidden = !key;
-    const link = $("#result-key");
-    link.textContent = key;
+    // Jira 키가 없으면(중복·결과 불명확) 접수 ID를 대신 크게 보여 준다.
+    $("#result-key-label").textContent = key ? "Jira 이슈 키" : "접수 ID";
+    $("#result-key").textContent = key || intakeId;
+    $("#btn-copy-text").textContent = key ? "키 복사" : "접수 ID 복사";
+    $("#btn-copy-key").classList.remove("done");
+    const open = $("#btn-open-jira");
     if (key && /^https:\/\//.test(config.jiraBrowseBase)) {
-      link.href = config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key);
+      open.href = config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key);
+      open.hidden = false;
     } else {
-      link.removeAttribute("href");
+      open.removeAttribute("href");
+      open.hidden = true;
     }
-    show("result");
+
+    renderSummary(state.lastPayload, key ? intakeId : "");
+    $("#result-note").textContent = kind === "ok"
+      ? "원문은 이슈 설명 맨 아래에 그대로 남았습니다."
+      : "아래는 이번에 제출한 내용입니다.";
+    show("result", [title, body]);
   }
+
+  function renderSummary(p, intakeId) {
+    const dl = $("#result-summary");
+    dl.replaceChildren();
+    if (!p) { dl.hidden = true; return; }
+    dl.hidden = false;
+    const add = (label, value, wide, muted) => {
+      const div = document.createElement("div");
+      if (wide) div.className = "wide";
+      const dt = document.createElement("dt");
+      dt.textContent = label;
+      const dd = document.createElement("dd");
+      if (value instanceof Node) dd.append(value); else dd.textContent = value;
+      if (muted) dd.className = "muted";
+      div.append(dt, dd);
+      dl.append(div);
+    };
+    add("제목", p.title, true);
+    add("고객사", p.customer);
+    add("고객담당자", p.contact);
+    add("시작일", p.start_date);
+    add("발생 경로", p.origin);
+    const isCustomer = p.origin === CUSTOMER_REQUEST_ORIGIN;
+    add("요청접수채널", isCustomer ? CHANNEL_LABEL[p.source_channel] || "" : "비움", false, !isCustomer);
+    if (intakeId) add("접수 ID", intakeId);
+    const ul = document.createElement("ul");
+    for (const b of p.bullets) {
+      const li = document.createElement("li");
+      li.textContent = b.label + ": " + b.text;
+      ul.append(li);
+    }
+    add("요약 항목", ul, true);
+  }
+
+  $("#btn-copy-key").addEventListener("click", async () => {
+    const text = $("#result-key").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents($("#result-key"));
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      document.execCommand("copy");
+      sel.removeAllRanges();
+    }
+    const btn = $("#btn-copy-key");
+    const span = $("#btn-copy-text");
+    const before = span.textContent;
+    btn.classList.add("done");
+    span.textContent = "복사했습니다";
+    setTimeout(() => { btn.classList.remove("done"); span.textContent = before; }, 1600);
+  });
 
   $("#btn-new").addEventListener("click", resetAll);
 
@@ -504,6 +578,7 @@
     state.input = null;
     state.draft = null;
     state.locked = false;
+    state.lastPayload = null;
     formInput.reset();
     sourceText.dispatchEvent(new Event("input"));
     clearErrors(formInput);
