@@ -702,16 +702,36 @@
     const key = data.jira_key || "";
     // Jira 키가 없으면(중복·결과 불명확) 접수 ID를 대신 크게 보여 준다.
     $("#result-key-label").textContent = key ? "Jira 이슈 키" : "접수 ID";
-    $("#result-key").textContent = key || intakeId;
+    const keyEl = $("#result-key");
+    keyEl.textContent = "";
+    const browseUrl = key && /^https:\/\//.test(config.jiraBrowseBase)
+      ? config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key)
+      : "";
+    if (browseUrl) {
+      // 이슈 키 자체도 Jira 이슈로 가는 링크로 둡니다.
+      const link = document.createElement("a");
+      link.href = browseUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = key;
+      link.title = "Jira에서 열기";
+      keyEl.appendChild(link);
+    } else {
+      keyEl.textContent = key || intakeId;
+    }
     $("#btn-copy-text").textContent = key ? "키 복사" : "접수 ID 복사";
     $("#btn-copy-key").classList.remove("done");
     const open = $("#btn-open-jira");
-    if (key && /^https:\/\//.test(config.jiraBrowseBase)) {
-      open.href = config.jiraBrowseBase.replace(/\/?$/, "/") + encodeURIComponent(key);
+    const newBtn = $("#btn-new");
+    if (browseUrl) {
+      // 링크가 있으면 「Jira에서 열기」가 다음 할 일이므로 진한 버튼, 「새 요청 접수」는 보조 버튼으로 둡니다.
+      open.href = browseUrl;
       open.hidden = false;
+      newBtn.className = "btn ghost";
     } else {
       open.removeAttribute("href");
       open.hidden = true;
+      newBtn.className = "btn primary";
     }
 
     renderSummary(state.lastPayload, key ? intakeId : "");

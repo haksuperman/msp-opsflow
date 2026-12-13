@@ -438,3 +438,9 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
   .datepicker { left: 0; right: auto; width: min(304px, calc(100vw - 40px)); transform-origin: top left; }
 }
 @media (prefers-reduced-motion: reduce) { .datepicker { animation: none; } }
+
+/* 결과: 이슈 키 링크와 Jira에서 열기 버튼 */
+.result-key-text strong a { color: inherit; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 5px; text-decoration-thickness: 2px; }
+.result-key-text strong a:hover { color: var(--accent); text-decoration-color: currentColor; }
+.result-key-text strong a:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+#btn-open-jira .ico { fill: none; stroke: currentColor; }
