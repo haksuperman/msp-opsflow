@@ -105,7 +105,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Business-day count and per-customer grouping in the Code node | Verified in n8n: one A고객사 item with 20 issues, 9 unrouted B고객사 issues; Wednesday 12/9 updates count as three business days on Monday 12/14. |
 | `Jira - 후보 검색` with a scoped token | Verified after a first 401 "scope does not match"; the credential that passed is not yet recorded. |
 | Sending alerts and writing `alert_sent` and `alert_run` | Verified: first run posted one message (candidates 23, sent 20, unmapped 9, failed 0); a second run posted nothing and recorded `sent 0` (before the change to a daily briefing). |
-| Daily briefing: every run posts again, history in `alert_sent` | Not verified. |
+| Daily briefing: every run posts again, history in `alert_sent` | Partly verified: a manual run posted `[OpsFlow] A고객사 미처리 이슈 브리핑 · 2026-12-15(화) 00:10 KST` in the expected format; a repeated post on the next run is not yet confirmed. |
 | Schedule, Publish, more than 100 results, holidays | Not verified. |
 
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
@@ -228,7 +228,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | Code 노드의 영업일 계산·고객사별 묶음 | n8n에서 확인: A고객사 항목 1개(20건), 경로 없는 B고객사 9건. 12/9(수) 업데이트는 12/14(월)에 3영업일 |
 | 범위 지정 토큰으로 `Jira - 후보 검색` | 확인: 첫 호출은 401 "scope does not match", 이후 통과. 통과한 자격 증명은 아직 기록하지 않음 |
 | 알림 전송, `alert_sent`·`alert_run` 기록 | 확인: 1회차 메시지 1건(후보 23, 기록 20, 경로 없음 9, 실패 0), 2회차는 전송 없이 `sent 0` 기록(아침 브리핑으로 바꾸기 전) |
-| 아침 브리핑: 매 실행 다시 전송, `alert_sent` 이력 | 미검증 |
+| 아침 브리핑: 매 실행 다시 전송, `alert_sent` 이력 | 일부 확인: 수동 실행으로 `[OpsFlow] A고객사 미처리 이슈 브리핑 · 2026-12-15(화) 00:10 KST`가 형식대로 도착. 다음 실행의 반복 전송은 아직 확인하지 않음 |
 | 예약, Publish, 100건 초과, 공휴일 | 미검증 |
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
