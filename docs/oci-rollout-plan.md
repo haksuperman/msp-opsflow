@@ -90,6 +90,8 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 - **Last update:** Jira's `updated` value, valid while n8n writes to Jira only at intake and alerts write only to Slack (FU-11). A dedicated integration account is not available; Jira calls use one person's API tokens through `https://api.atlassian.com/ex/jira/<cloud ID>/...`, which differs from the service-account assumption in the MVP design.
 - **Pilot setup:** the configuration is built as for production with synthetic issues. One synthetic customer (A고객사) is routed; B고객사 stays unrouted to exercise that path.
 
+**Build guide:** [Phase 5B step by step](phase-5b-followup-alert.md).
+
 **Adding a customer:** invite the `OpsFlow` app to the customer's internal channel, copy the channel ID from the channel details, find the customer's option ID in the Jira edit metadata (`/rest/api/3/issue/<key>/editmeta`, field `고객사`), then insert one `alert_route` row with `psql -n` and `\prompt` so the values stay out of shell history.
 
 **Verification record (2026-12-14, synthetic data)**
@@ -99,8 +101,8 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Both rules as JQL in Jira | Verified: 21 unassigned open requests and 10 with no update for three calendar days. Business days are counted in n8n. |
 | Alert tables in the OpsFlow database | Verified by the operator. |
 | Slack bot posts to the channel read from `alert_route` | Verified: one message delivered to the routed channel; the n8n footer is off. |
-| Business-day count, repeat keys and per-customer grouping in the Code node | Partly verified: run outside n8n with synthetic issues only (Friday update counts as one business day on Monday; Wednesday update as three). |
-| `Jira - 후보 검색` with a scoped token | Not verified: the first call returned 401 "scope does not match"; the credential and scopes are under review. |
+| Business-day count, repeat keys and per-customer grouping in the Code node | Verified in n8n: one A고객사 item with 20 issues, 9 unrouted B고객사 issues; Wednesday 12/9 updates count as three business days on Monday 12/14. |
+| `Jira - 후보 검색` with a scoped token | Verified after a first 401 "scope does not match"; the credential that passed is not yet recorded. |
 | Sending alerts, writing `alert_sent` and `alert_run`, schedule, Publish, more than 100 results, holidays | Not verified. |
 
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
@@ -208,6 +210,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **마지막 업데이트:** Jira의 `updated` 값입니다. n8n이 Jira에 쓰는 것이 접수 등록뿐이고 알림은 Slack에만 쓰는 동안 유효합니다(FU-11). 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰으로 `https://api.atlassian.com/ex/jira/<cloud ID>/...`를 통해 합니다. MVP 설계의 서비스 계정 전제와 다릅니다.
 - **파일럿 구성:** 데이터는 가상이지만 구성은 운영과 같게 만듭니다. 가상 고객사 A고객사 한 곳만 경로를 등록하고, B고객사는 경로 없음 처리를 확인하는 데 씁니다.
 
+**구성 가이드:** [Phase 5B 단계별 가이드](phase-5b-followup-alert.md#한국어)
+
 **고객사 추가 절차:** 고객사 내부 채널에 `OpsFlow` 앱을 초대하고, 채널 정보에서 채널 ID를 복사합니다. Jira 편집 메타데이터(`/rest/api/3/issue/<키>/editmeta`의 `고객사` 필드)에서 옵션 ID를 찾은 뒤, 값이 셸 기록에 남지 않게 `psql -n`과 `\prompt`로 `alert_route`에 한 줄을 추가합니다.
 
 **검증 기록 (2026-12-14, 가상 데이터)**
@@ -217,8 +221,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 두 규칙의 Jira JQL | 확인: 담당자 없는 미완료 21건, 3일(달력 기준) 업데이트 없음 10건. 영업일 계산은 n8n에서 합니다. |
 | OpsFlow DB 알림 테이블 생성 | 운영자가 확인함 |
 | `alert_route`에서 읽은 채널로 Slack 봇 전송 | 확인: 경로를 등록한 채널에 메시지 1건 도착, n8n 꼬리말 끔 |
-| Code 노드의 영업일 계산·재발송 키·고객사별 묶음 | 일부 확인: n8n 밖에서 가상 이슈로만 실행함(금요일 업데이트는 월요일에 1영업일, 수요일 업데이트는 3영업일) |
-| 범위 지정 토큰으로 `Jira - 후보 검색` | 미검증: 첫 호출이 401 "scope does not match". 자격 증명과 범위를 확인 중 |
+| Code 노드의 영업일 계산·재발송 키·고객사별 묶음 | n8n에서 확인: A고객사 항목 1개(20건), 경로 없는 B고객사 9건. 12/9(수) 업데이트는 12/14(월)에 3영업일 |
+| 범위 지정 토큰으로 `Jira - 후보 검색` | 확인: 첫 호출은 401 "scope does not match", 이후 통과. 통과한 자격 증명은 아직 기록하지 않음 |
 | 알림 전송, `alert_sent`·`alert_run` 기록, 예약, Publish, 100건 초과, 공휴일 | 미검증 |
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.

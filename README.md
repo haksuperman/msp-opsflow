@@ -32,6 +32,7 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 | [Requirements / 요구사항](docs/requirements.md) | Goals, scope, principles, and change log / 목표·범위·원칙과 변경 이력 |
 | [OCI rollout plan / 상세 구축 계획](docs/oci-rollout-plan.md) | Phase order, prerequisites, and exit criteria / 구축 순서·선행 조건·완료 기준 |
 | [MVP design / MVP 설계](docs/mvp-design.md) | Intake, SR sync, follow-up rules, and acceptance checks / 접수·SR·후속 관리 설계와 검증 사례 |
+| [Phase 5B follow-up alerts / 후속 알림 가이드](docs/phase-5b-followup-alert.md) | Step-by-step alert build / 후속 알림 구성 단계 |
 | [Phase 0 preflight / 사전 점검](docs/phase-0-preflight.md) | Initial environment and connectivity checks / 초기 환경·연결 점검 |
 | [Deployment / 배포](deploy/) · [Restore drill / 복원 검증](docs/phase-2-restore-drill.md) | Pilot deployment files and the Phase 2 restore record / 파일럿 배포 파일과 복원 검증 기록 |
 | [Security / 공개 저장소 보안 기준](SECURITY.md) | What is safe to publish / 공개 산출물과 고객 데이터의 경계 |
