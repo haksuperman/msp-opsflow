@@ -4,7 +4,7 @@
 
 Step-by-step build record for the request-side follow-up alerts. Decisions and the verification table live in the [rollout plan](oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks); requirements are FU-02, FU-07 and FU-09 to FU-11 in [requirements](requirements.md). Data is synthetic, but every component is named and configured as for production. Never put channel IDs, the Jira site address, cloud IDs or tokens in this repository.
 
-**Status (2026-12-14):** steps 1 to 7 done; step 8 in progress. See each step.
+**Status (2026-12-14):** steps 1 to 8 done; step 9 not started. See each step.
 
 ## 1. Check the rules in Jira (read only)
 
@@ -106,9 +106,21 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 - **Token note:** with a scoped token the first call returned 401 "scope does not match". Search needs the classic `read:jira-work` scope or the granular set `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`. Record here which credential and scopes passed.
 - **Result:** done. In n8n the Code node returned one A고객사 item (20 issues: 12 unassigned, 8 with no update for three business days) and 9 unrouted B고객사 issues. An issue that matches both rules is listed in both sections (owner decision, 2026-12-14). The credential that passed the search is not yet recorded.
 
-## 8. Send, record and schedule (in progress)
+## 8. Send and record
 
-Nodes: `If - 보낼 메시지 있음` → `Slack - 알림 전송` (On Error: Continue) → `Code - 기록 SQL 구성` ([`code-record-sql.js`](../workflows/opsflow-followup-alert/code-record-sql.js)) → `Postgres - 발송 기록 저장`. Connect the Slack node to the Code output, write `alert_sent` and `alert_run`, add the weekday 10:00 KST schedule, set `alert_setting.enabled = true`, and publish as `v1.0.0`. This section will be written when the steps are done.
+1. Replace the `Code - 알림 대상 계산` code with the current [`code-alert-targets.js`](../workflows/opsflow-followup-alert/code-alert-targets.js).
+2. After it add **If**, name `If - 보낼 메시지 있음`: value (expression) `{{ $json.channel_id }}`, operator **String → is not empty**.
+3. Connect `Slack - 알림 전송` to the **true** output. Channel By ID (expression) `{{ $json.channel_id }}`; Message Text (expression) `{{ $json.text }}`; **Settings → On Error → Continue**.
+4. After Slack add **Code**, name `Code - 기록 SQL 구성`, `Run Once for All Items`, content of [`code-record-sql.js`](../workflows/opsflow-followup-alert/code-record-sql.js). Connect the If **false** output to it as well.
+5. After it add **Postgres → Execute a SQL query**, name `Postgres - 발송 기록 저장`, query (expression) `{{ $json.sql }}`.
+6. **Execute workflow** twice and save.
+- **Message format:** a header line, then `[담당자 미배정]` and `[미업데이트 3영업일 경과]` sections with `- <issue key link> : <summary>`, up to ten lines each. An issue that matches both rules appears in both sections.
+- **Success:** the first run posts one message to the routed channel and writes `alert_run` with `failed 0`; the second run posts nothing (If → false) and writes a run with `sent 0`.
+- **Result:** done. First run: candidates 23, sent 20, unmapped 9, failed 0; links open Jira. Second run: no Slack message, run recorded.
+
+## 9. Schedule and publish (not started)
+
+Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 10:00 schedule in the `Asia/Seoul` time zone, set `alert_setting.enabled = true`, and publish as `v1.0.0`. This section will be completed after the first scheduled run.
 
 ---
 
@@ -116,7 +128,7 @@ Nodes: `If - 보낼 메시지 있음` → `Slack - 알림 전송` (On Error: Con
 
 요청 쪽 후속 알림을 구성한 순서를 단계별로 남긴 기록입니다. 결정 사항과 검증 표는 [구축 계획](oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증)에, 요구사항은 [요구사항](requirements.md#한국어)의 FU-02, FU-07, FU-09~11에 있습니다. 데이터는 가상이지만 모든 구성은 운영과 같은 이름과 설정으로 만듭니다. 채널 ID, Jira 사이트 주소, cloud ID, 토큰은 이 저장소에 넣지 않습니다.
 
-**상태 (2026-12-14):** 1~7단계 완료, 8단계 진행 중. 단계마다 결과를 적었습니다.
+**상태 (2026-12-14):** 1~8단계 완료, 9단계 미착수. 단계마다 결과를 적었습니다.
 
 ### 1. Jira에서 규칙 확인 (읽기만)
 
@@ -218,6 +230,18 @@ Nodes: `If - 보낼 메시지 있음` → `Slack - 알림 전송` (On Error: Con
 - **토큰 참고:** 범위 지정 토큰으로 처음 호출했을 때 401 "scope does not match"가 나왔습니다. 검색에는 Classic `read:jira-work` 또는 Granular `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`가 필요합니다. 통과한 자격 증명과 범위를 여기에 기록합니다.
 - **결과:** 완료. n8n에서 Code 노드가 A고객사 항목 하나(20건: 담당자 없음 12, 3영업일 업데이트 없음 8)와 경로 없는 B고객사 9건을 냈습니다. 두 규칙에 모두 걸린 이슈는 두 구역에 각각 적습니다(소유자 결정, 2026-12-14). 검색을 통과한 자격 증명은 아직 기록하지 않았습니다.
 
-### 8. 전송, 기록, 예약 (진행 중)
+### 8. 전송과 기록
 
-노드: `If - 보낼 메시지 있음` → `Slack - 알림 전송`(On Error: Continue) → `Code - 기록 SQL 구성`([`code-record-sql.js`](../workflows/opsflow-followup-alert/code-record-sql.js)) → `Postgres - 발송 기록 저장`. Slack 노드를 Code 출력에 연결하고, `alert_sent`와 `alert_run`을 기록하고, 평일 10시(KST) 예약을 추가한 뒤, `alert_setting.enabled = true`로 바꾸고 `v1.0.0`으로 Publish합니다. 이 단계를 마치면 여기에 적습니다.
+1. `Code - 알림 대상 계산` 코드를 현재 [`code-alert-targets.js`](../workflows/opsflow-followup-alert/code-alert-targets.js)로 바꿉니다.
+2. 그 뒤에 **If**를 추가하고 이름을 `If - 보낼 메시지 있음`으로 합니다. 값(Expression) `{{ $json.channel_id }}`, 연산자 **String → is not empty**.
+3. `Slack - 알림 전송`을 **true** 출력에 연결합니다. Channel By ID(Expression) `{{ $json.channel_id }}`, Message Text(Expression) `{{ $json.text }}`, **Settings → On Error → Continue**.
+4. Slack 뒤에 **Code**를 추가합니다. 이름 `Code - 기록 SQL 구성`, `Run Once for All Items`, 내용은 [`code-record-sql.js`](../workflows/opsflow-followup-alert/code-record-sql.js). If의 **false** 출력도 여기에 연결합니다.
+5. 그 뒤에 **Postgres → Execute a SQL query**를 추가합니다. 이름 `Postgres - 발송 기록 저장`, Query(Expression) `{{ $json.sql }}`.
+6. **Execute workflow**를 두 번 누르고 저장합니다.
+- **메시지 형식:** 머리글 한 줄, 그 아래 `[담당자 미배정]`과 `[미업데이트 3영업일 경과]` 구역에 `- <이슈 키 링크> : <제목>`을 구역마다 최대 10줄. 두 규칙에 모두 걸린 이슈는 두 구역에 모두 나옵니다.
+- **성공 기준:** 1회차는 등록된 채널에 메시지 하나를 보내고 `alert_run`에 `failed 0`을 남깁니다. 2회차는 아무것도 보내지 않고(If → false) `sent 0` 실행 기록을 남깁니다.
+- **결과:** 완료. 1회차: 후보 23, 기록 20, 경로 없음 9, 실패 0, 링크로 Jira가 열림. 2회차: Slack 메시지 없음, 실행 기록 저장.
+
+### 9. 예약과 Publish (미착수)
+
+`Postgres - 알림 설정 읽기` 뒤에 `If - 알림 켜짐`을 넣고, `Asia/Seoul` 시간대로 평일 10시 예약을 추가한 뒤, `alert_setting.enabled = true`로 바꾸고 `v1.0.0`으로 Publish합니다. 첫 예약 실행 뒤에 이 절을 완성합니다.

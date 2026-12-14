@@ -103,7 +103,8 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Slack bot posts to the channel read from `alert_route` | Verified: one message delivered to the routed channel; the n8n footer is off. |
 | Business-day count, repeat keys and per-customer grouping in the Code node | Verified in n8n: one A고객사 item with 20 issues, 9 unrouted B고객사 issues; Wednesday 12/9 updates count as three business days on Monday 12/14. |
 | `Jira - 후보 검색` with a scoped token | Verified after a first 401 "scope does not match"; the credential that passed is not yet recorded. |
-| Sending alerts, writing `alert_sent` and `alert_run`, schedule, Publish, more than 100 results, holidays | Not verified. |
+| Sending alerts and writing `alert_sent` and `alert_run` | Verified: first run posted one message (candidates 23, sent 20, unmapped 9, failed 0); a second run posted nothing and recorded `sent 0`. |
+| Schedule, Publish, more than 100 results, holidays | Not verified. |
 
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
 
@@ -223,7 +224,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | `alert_route`에서 읽은 채널로 Slack 봇 전송 | 확인: 경로를 등록한 채널에 메시지 1건 도착, n8n 꼬리말 끔 |
 | Code 노드의 영업일 계산·재발송 키·고객사별 묶음 | n8n에서 확인: A고객사 항목 1개(20건), 경로 없는 B고객사 9건. 12/9(수) 업데이트는 12/14(월)에 3영업일 |
 | 범위 지정 토큰으로 `Jira - 후보 검색` | 확인: 첫 호출은 401 "scope does not match", 이후 통과. 통과한 자격 증명은 아직 기록하지 않음 |
-| 알림 전송, `alert_sent`·`alert_run` 기록, 예약, Publish, 100건 초과, 공휴일 | 미검증 |
+| 알림 전송, `alert_sent`·`alert_run` 기록 | 확인: 1회차 메시지 1건(후보 23, 기록 20, 경로 없음 9, 실패 0), 2회차는 전송 없이 `sent 0` 기록 |
+| 예약, Publish, 100건 초과, 공휴일 | 미검증 |
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
