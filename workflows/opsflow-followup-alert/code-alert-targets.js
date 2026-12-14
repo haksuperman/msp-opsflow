@@ -40,7 +40,9 @@ const businessDaysBetween = (fromDay, toDay) => {
 };
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
-const today = kstDay(new Date());
+const now = new Date();
+const today = kstDay(now);
+const nowKst = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(11, 16);
 const byCustomer = new Map();
 const unmapped = [];
 let candidates = 0;
@@ -84,7 +86,7 @@ const run = { candidates, unmapped_count: unmapped.length, unmapped, today };
 const out = [];
 for (const c of byCustomer.values()) {
   const text = [
-    `*[OpsFlow] ${esc(c.route.name)} 아침 브리핑* (${today})`,
+    `*[OpsFlow] ${esc(c.route.name)} Jira 이슈 후속 확인 필요* (${today} ${nowKst} KST 기준)`,
     ...section('담당자 미배정', c.unassigned),
     ...section(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd),
   ].join('\n');
