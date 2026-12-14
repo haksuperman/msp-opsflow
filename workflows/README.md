@@ -4,8 +4,62 @@
 
 Only sanitized, inactive n8n exports belong here. No importable workflows are shipped yet. See the [MVP design](../docs/mvp-design.md) for workflow requirements and acceptance checks.
 
+## Naming
+
+| Object | Rule | Example |
+| --- | --- | --- |
+| Workflow | `opsflow-<area>-<function>` (kebab-case) | `opsflow-intake-draft-api`, `opsflow-intake-submit-api` |
+| Node | `<System> - <action>` | `Webhook - 초안 요청 수신`, `Jira - 담당자 그룹 조회`, `Code - 초안 응답 구성` |
+| Webhook path | `opsflow/<area>/v<major>/<action>` | `opsflow/intake/v1/draft` |
+| Web API path (nginx) | `/api/<area>/v<major>/<action>` | `/api/intake/v1/submit` |
+| Credential | `opsflow-<area>-<purpose>` | `opsflow-intake-webhook-key` |
+| Environment variable | `OPSFLOW_<AREA>_<PURPOSE>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
+| Jira group | `opsflow-<scope>-team` | `opsflow-oci-msp-team` (assignee dropdown members) |
+| New database objects | snake_case | `jira_submission_guard` |
+
+Existing workflows and database objects created before these rules keep their names.
+
+## Publish versions
+
+Every n8n **Publish** gets a version name and a change description.
+
+- **Version name:** `vX.Y.Z - <change summary>`, for example `v1.2.0 - 담당자 그룹 드롭다운 추가`.
+  - `X`: breaking change to the workflow's API contract (request or response fields the web depends on). Also bump the webhook path's `v<major>`.
+  - `Y`: new capability that stays compatible, such as a new node or a new response field.
+  - `Z`: fix or wording change with no new capability, such as a prompt tweak or a bug fix.
+- **Describe changes:** one line naming the nodes that changed and what changed, for example `Jira - 담당자 그룹 조회 추가, Code - 초안 응답 구성에 options.assignees 추가`.
+- Versions count per workflow. The draft and submit APIs keep separate numbers.
+- Never put tokens, keys, internal addresses or real customer data in the version name or description.
+
 ---
 
 ## 한국어
 
 이 디렉터리에는 민감 정보를 제거하고 비활성화한 n8n 워크플로 내보내기 파일만 둡니다. 현재 저장소에는 가져와 실행할 수 있는 워크플로 파일이 없습니다. 설계와 검증 기준은 [MVP 설계](../docs/mvp-design.md#한국어)를 참고하세요.
+
+### 이름 규칙
+
+| 대상 | 규칙 | 예 |
+| --- | --- | --- |
+| 워크플로 | `opsflow-<영역>-<기능>` (kebab-case) | `opsflow-intake-draft-api`, `opsflow-intake-submit-api` |
+| 노드 | `<시스템> - <동작>` | `Webhook - 초안 요청 수신`, `Jira - 담당자 그룹 조회`, `Code - 초안 응답 구성` |
+| Webhook 경로 | `opsflow/<영역>/v<주 버전>/<동작>` | `opsflow/intake/v1/draft` |
+| 웹 API 경로(nginx) | `/api/<영역>/v<주 버전>/<동작>` | `/api/intake/v1/submit` |
+| 자격 증명 | `opsflow-<영역>-<용도>` | `opsflow-intake-webhook-key` |
+| 환경 변수 | `OPSFLOW_<영역>_<용도>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
+| Jira 그룹 | `opsflow-<범위>-team` | `opsflow-oci-msp-team` (담당자 드롭다운 멤버) |
+| 새 DB 객체 | snake_case | `jira_submission_guard` |
+
+이 규칙 전에 만든 워크플로와 DB 객체는 이름을 바꾸지 않습니다.
+
+### Publish 버전
+
+n8n에서 **Publish**할 때마다 버전 이름과 변경 설명을 적습니다.
+
+- **Version name:** `vX.Y.Z - <변경 요약>`. 예: `v1.2.0 - 담당자 그룹 드롭다운 추가`
+  - `X`: 웹이 의존하는 요청·응답 필드가 호환되지 않게 바뀔 때. Webhook 경로의 `v<주 버전>`도 함께 올립니다.
+  - `Y`: 호환되는 기능 추가. 예: 노드 추가, 응답 필드 추가
+  - `Z`: 기능 추가 없는 수정. 예: 프롬프트 조정, 버그 수정, 문구 변경
+- **Describe changes:** 바뀐 노드와 내용을 한 줄로 적습니다. 예: `Jira - 담당자 그룹 조회 추가, Code - 초안 응답 구성에 options.assignees 추가`
+- 버전은 워크플로마다 따로 셉니다. 초안 API와 등록 API의 번호는 서로 다릅니다.
+- 버전 이름과 설명에는 토큰, 키, 내부 주소, 실제 고객 데이터를 넣지 않습니다.
