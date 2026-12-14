@@ -176,7 +176,7 @@
     if (people && people.length) {
       for (const u of people) add(u.account_id, u.name);
       hint.className = "hint";
-      hint.textContent = "Jira에서 이 프로젝트에 배정할 수 있는 사람만 보입니다. 아직 정하지 않았으면 「미배정」을 고르세요.";
+      hint.textContent = "팀 담당자 그룹에 있는 사람만 보입니다. 아직 정하지 않았으면 「미배정」을 고르세요.";
     } else {
       hint.className = "hint warn";
       hint.textContent = "Jira 담당자 목록을 불러오지 못했습니다. 「미배정」으로 등록하고 Jira에서 배정하세요.";
