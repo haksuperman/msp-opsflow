@@ -4,95 +4,131 @@
 
 ## Status and scope
 
-- **Verified (synthetic):** a draft with a title, variable bullets, Customer and origin options and the start date; the header credential (403 without it, 200 with it). Records are in the [rollout plan, Phase 4 and 5A](../oci-rollout-plan.md#phase-4-build-a-no-write-intake-preview).
-- **Not verified:** the 15–20 synthetic input suite, model error or timeout handling.
+- **Verified (synthetic):** the draft API returns a title, one to four bullets, Customer and origin options from Jira, the team assignee list, the contact (the sender, not the greeting's addressee) and a start date only when the source states it; 403 without the webhook header, 200 with it.
+- **Not verified:** the 15–20 synthetic input suite; model error or timeout handling.
 - The draft API makes no Jira write. Writing is [Phase 5A](phase-5a.md).
-- The workflow is not exported to this repository. Steps 4.3 to 4.5 name what each part does, but its real node settings are listed under *Not yet recorded*.
+- Node names, settings and code below are the ones built on the pilot, with real values replaced by placeholders. `Code - 초안 파싱` and two Jira URLs are reconstructed; each step says so.
 
 ## Before you start
 
-- Phase 3 steps 3.2 to 3.7 are done: the test space, fields, team group, scoped token and Cloud ID exist.
-- The webhook header value exists as `OPSFLOW_INTAKE_WEBHOOK_KEY` in the pilot's private `.env`. To create one, run `openssl rand -hex 32` on the VM and add the line by editing the file; do not echo it into shell history.
-- API contract: [intake web README](../../web/intake/README.md) (request and response fields).
+- Phase 3 is complete: the test space, fields, group, tokens and n8n credentials exist, and you have the IDs from steps 3.4 and 3.5.
+- Contract with the web page: [intake web README](../../web/intake/README.md).
+
+## Workflow at a glance
+
+`Webhook - 초안 요청 수신` → `Set - 입력 정규화` → `OCI GenAI - 초안 생성` → `Code - 초안 파싱` → `Jira - 생성 메타데이터 조회` → `Jira - 담당자 그룹 조회` → `Code - 초안 응답 구성` → `Respond - 초안 응답`
 
 ## Steps
 
-### 4.1 Create the header credential
+### 4.1 Create the webhook key and credential
 
-- **Where:** n8n → **Credentials** → **Add credential** → *Header Auth*.
-- **Do:** credential name `opsflow-intake-webhook-key`; **Name** `X-OpsFlow-Intake-Key`; **Value** the same value as `OPSFLOW_INTAKE_WEBHOOK_KEY`.
-- **Success:** the credential saves. Both intake workflows use it.
-- **If it fails:** a different value from `.env` gives 403 in 4.6.
-- **Source:** Recorded (header name in the [nginx template](../../deploy/nginx/templates/intake-web.conf.template); credential name in the [naming rules](../../workflows/README.md#naming)).
+- **Where:** VM shell in `<PILOT_DIR>`, then n8n → **Create Credential** → *Header Auth*.
+- **Do:** add the key to `.env` without printing it, then create the credential `opsflow-intake-webhook-key` with **Name** `X-OpsFlow-Intake-Key` and **Value** `<WEBHOOK_KEY>`.
+- **Paste:**
+
+  ```bash
+  sudo grep -q '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env || printf 'OPSFLOW_INTAKE_WEBHOOK_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -q '^OPSFLOW_JIRA_BROWSE_BASE=' .env || echo 'OPSFLOW_JIRA_BROWSE_BASE=' | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_INTAKE_WEBHOOK_KEY=\|^OPSFLOW_JIRA_BROWSE_BASE=' .env
+  ```
+
+- **Success:** the last command prints `2`; the credential saves.
+- **Source:** Recorded.
+
+> **Placeholder** `<WEBHOOK_KEY>`: show it only on your own screen with `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-` and copy it into the credential. Do not paste it into chat or files.
 
 ### 4.2 Create the workflow and webhook
 
 - **Where:** n8n → **Overview** → **Create workflow**.
-- **Do:** name the workflow `opsflow-intake-draft-api`. Add a **Webhook** node named `Webhook - 초안 요청 수신`:
-  - **HTTP Method:** `POST`
-  - **Path:** `opsflow/intake/v1/draft` (fixed text, not an Expression)
-  - **Authentication:** *Header Auth*, credential `opsflow-intake-webhook-key`
-  - **Respond:** *Using 'Respond to Webhook' Node*
-- **Success:** the node's production URL ends with `/webhook/opsflow/intake/v1/draft`.
-- **Source:** Recorded (path and workflow name); the Respond setting is reconstructed from the response codes the page expects.
+- **Do:** name `opsflow-intake-draft-api`, tags `opsflow`, `intake`, `api`. Add **Webhook**, named `Webhook - 초안 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/draft` (fixed text); **Authentication** *Header Auth*, credential `opsflow-intake-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+- **Success:** the production URL ends with `/webhook/opsflow/intake/v1/draft`.
+- **Source:** Recorded.
 
-### 4.3 Validate input and assign the intake ID
+### 4.3 Normalize the input
 
-- **Do:** accept only `source_channel` (`email`, `messaging`, `phone`) and non-empty `source_text`. Create the `intake_id` and `submitted_at` returned to the page.
-- **Success:** an invalid body gets a 400 response; a valid body continues.
-- **Source:** Recorded as a contract only ([intake web README](../../web/intake/README.md)). Node settings not recorded.
+- **Do:** add **Edit Fields (Set)**, named `Set - 입력 정규화`, mode *Manual Mapping*. Add three String fields; switch each value to **Expression** and paste:
+
+  | Field | Expression |
+  | --- | --- |
+  | `접수 경로` | `{{ ({ email: '메일', messaging: '메신저', phone: '유선' })[$json.body.source_channel] ?? '' }}` |
+  | `상세 내용` | `{{ $json.body.source_text ?? '' }}` |
+  | `submittedAt` | `{{ $now.setZone('Asia/Seoul').toISO() }}` |
+
+- **Success:** with a test event the node outputs the three keys.
+- **If it fails:** the labels must match the `소통 채널` options in Jira (`메일`, `메신저`, `유선`).
+- **Source:** Recorded.
 
 ### 4.4 Ask OCI Generative AI for the draft
 
-- **Do:** one chat request that returns a title, Customer and contact only when explicit in the source, a start date only when the source states it, and one to four labeled bullets in concise Korean. Unknown values stay empty.
-- **Success:** the node returns valid JSON with those keys for a synthetic input.
-- **If it fails:** a model error or timeout must not produce a draft that looks complete. This path is not verified.
-- **Source:** Recorded as a requirement ([IN-02](../requirements.md)). Endpoint, authentication, model and prompt not recorded.
+- **Do:** add **HTTP Request**, named `OCI GenAI - 초안 생성`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `<OCI_GENAI_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**. Paste the whole content of [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt). It asks `openai.gpt-oss-120b` for `title`, `customer_company`, `customer_contact` (the writer or sender, never the addressee in the greeting, CC or MSP staff), `start_date` (only when the source states the first-contact day) and one to four `bullet_points`.
+- **Success:** the preview under the field is not red, and a test run returns a chat completion whose message content is a JSON object with those keys.
+- **If it fails:** a red preview is an Expression syntax error. A 401 or 404 points to the URL or credential.
+- **Source:** Recorded (body); URL and authentication not recorded.
 
-### 4.5 Read Jira options and build the response
+> **Placeholders**
+> - `<OCI_GENAI_CHAT_URL>`: the chat endpoint in the existing node's **URL** field. The request body uses the OpenAI-compatible shape (`model`, `messages`), so the URL is the OCI Generative AI endpoint for that API in your inference region; see References.
+> - `<OCI_GENAI_CREDENTIAL>`: the existing node's **Authentication** and **Credential** fields (see [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
-- **Do:**
-  1. Read create metadata (see [Phase 3, step 3.4](phase-3.md#34-read-create-metadata)) and collect the `고객사` and `발생 경로` option names.
-  2. `Jira - 담당자 그룹 조회`: `GET https://api.atlassian.com/ex/jira/<cloud ID>/rest/api/3/group/member` for `opsflow-oci-msp-team`, with the read-only scoped credential. Keep active members only.
-  3. `Code - 초안 응답 구성` builds `status`, `intake_id`, `submitted_at`, `source_channel`, `draft`, and `options` (`customers`, `origins`, `assignees` or `null` if the group lookup failed); then **Respond to Webhook** returns it.
+### 4.5 Parse the model response
+
+- **Do:** add **Code**, named `Code - 초안 파싱`, *Run Once for All Items*, JavaScript. Paste [`code-draft-parse.js`](../../workflows/opsflow-intake-draft-api/code-draft-parse.js).
+- **Success:** output keys `submission_id` (`opsflow-<execution ID>`), `title`, `customer_company`, `customer_contact`, `start_date`, `bullet_points`.
+- **If it fails:** "AI 응답을 JSON으로 읽지 못했습니다" means the model answered with text that is not JSON; check the GenAI node's output.
+- **Source:** Reconstructed. The output keys are recorded (the next nodes read them); the original code was not kept.
+
+### 4.6 Read Jira create metadata
+
+- **Do:** add **HTTP Request**, named `Jira - 생성 메타데이터 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`; **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`.
+- **Success:** the output has a `fields` list with `고객사` and `발생 경로` and their `allowedValues`.
+- **If it fails:** 400 "cloudId or product name are not provided" means the Cloud ID is missing from the URL. 401 means the token or its scopes.
+- **Source:** Base URL recorded; the path is reconstructed from the Jira API.
+
+> **Placeholders** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<JIRA_CREDENTIAL>`: see [Phase 3, steps 3.2 to 3.8](phase-3.md#34-read-create-metadata-and-note-the-ids).
+
+### 4.7 Read the team group
+
+- **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`; credential `Atlassian-read:group`. **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
+- **Success:** **Execute step** shows a `values` list with each member's `accountId` and `displayName`.
+- **If it fails:** 401 "scope does not match": the token needs the granular scopes in [Phase 3, step 3.7](phase-3.md#37-create-the-api-tokens). 404: the group name is wrong. A failure here does not stop the draft; the page then offers only 「미배정」.
+- **Source:** Recorded.
+
+### 4.8 Build and return the response
+
+- **Do:** add **Code**, named `Code - 초안 응답 구성`, *Run Once for All Items*, JavaScript. Paste [`code-draft-response.js`](../../workflows/opsflow-intake-draft-api/code-draft-response.js) and replace `<CF_CUSTOMER>` and `<CF_ORIGIN>`. Then add **Respond to Webhook**, named `Respond - 초안 응답`: **Respond With** *First Incoming Item*, **Response Code** `200`.
 - **Success:** the response matches the draft response in the [intake web README](../../web/intake/README.md).
-- **Source:** Recorded (node names, endpoint and scopes in [workflows](../../workflows/README.md#jira-credentials); response fields in the intake web README). Other node names and settings not recorded.
+- **If it fails:** "Jira 선택지 목록을 찾지 못했습니다" means a field ID is wrong or the field is not on the create screen.
+- **Source:** Recorded (code, with field IDs replaced by placeholders).
 
-### 4.6 Publish and call it from the VM
+> **Placeholders** `<CF_CUSTOMER>`, `<CF_ORIGIN>`: the `fieldId` of `고객사` and `발생 경로` from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids).
 
-- **Where:** n8n editor → **Publish**, then VM shell.
-- **Do:** publish with a version name such as `v1.0.0 - 초안 API 최초 구성` ([publish rules](../../workflows/README.md#publish-versions)). Then call the production webhook twice, without and with the header. The key is read from `.env` into a variable and not printed.
+### 4.9 Publish and call it from the VM
+
+- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
+- **Do:** check the last version in the Publish timeline and publish, for example `v1.0.0 - 초안 API 최초 구성` ([publish rules](../../workflows/README.md#publish-versions)). Then call the production webhook without and with the header.
 - **Paste:**
 
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/draft
-  body='{"source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요."}'
-  curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d "$body"
-  key=$(sed -n 's/^OPSFLOW_INTAKE_WEBHOOK_KEY=//p' "$HOME/opsflow-pilot/.env")
-  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" -d "$body" | python3 -m json.tool
+  body='{"source_channel":"email","source_text":"안녕하십니까, 박가상님.\n가나테크 인프라팀 김예시입니다.\n12월 15일 백업 작업 일정 확인 부탁드립니다.\n김예시 드림"}'
+  curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d "$body"
+  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" -d "$body" | python3 -m json.tool --no-ensure-ascii
   unset key
   ```
 
-- **Success:** the first call prints `403`. The second prints JSON with `"status": "ok"`, an `intake_id`, a `draft` with a title and bullets, and `options.customers` from Jira.
-- **If it fails:**
-  - `404` with "webhook is not registered": the workflow is not published, or the path differs.
-  - `403` with the header: the credential value and `.env` differ.
-  - `500` or a timeout: open n8n → **Executions** and find the failed node.
-- **Source:** Recorded (403 and 200 results in the [rollout plan](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review)); the commands are reconstructed.
+- **Success:** `HTTP 403` first. The second call prints `"status": "ok"`, an `intake_id` like `opsflow-102`, `draft.contact` `김예시` (not `박가상`), `options.customers`, `options.origins` and `options.assignees`.
+- **If it fails:** 404 "webhook is not registered": not published or a different path. 403 with the header: the credential value differs from `.env`. 500: open **Executions** and find the red node.
+- **Source:** Recorded (results); synthetic text from the assignee work.
 
-### 4.7 Run the synthetic input suite (not verified)
+### 4.10 Run the synthetic input suite (not verified)
 
-- **Do:** prepare 15–20 synthetic Korean inputs covering email, messaging and phone, an OCI notice, a missing customer, an ambiguous customer, missing evidence and a model failure. For each, record expected and actual title, Customer, contact, start date, bullets and the edits a reviewer made.
-- **Success:** a table of agreement and edit counts, kept with the rollout plan's Phase 4 record.
+- **Do:** prepare 15–20 synthetic Korean inputs covering email, messaging and phone, an OCI notice, a missing or ambiguous customer, missing evidence and a model failure. For each, record expected and actual title, Customer, contact, start date and bullets, and what the reviewer changed.
+- **Success:** a table of agreement and edit counts in the rollout plan's Phase 4 record.
 - **Source:** Not done.
 
 ## Exit check
 
-The production draft webhook answers 403 without the header and a complete draft with Jira options with it, and nothing is written to Jira.
-
-## Not yet recorded
-
-- Validation and intake ID node settings, the OCI GenAI call (endpoint, authentication, model and prompt), the create-metadata node, and the full node order. Export the workflow from n8n (**⋯** → **Download**), remove credentials, pinned data and IDs, and add it to `workflows/` per the [workflows README](../../workflows/README.md).
+The production draft webhook answers 403 without the header and a complete draft with Jira options and the team list with it, and nothing is written to Jira.
 
 ---
 
@@ -100,92 +136,140 @@ The production draft webhook answers 403 without the header and a complete draft
 
 ### 상태와 범위
 
-- **검증(가상 데이터):** 제목, 가변 불릿, 고객사·발생 경로 선택지, 시작일을 담은 초안과 헤더 인증(헤더 없으면 403, 있으면 200). 기록은 [구축 계획 Phase 4·5A](../oci-rollout-plan.md#phase-4-붙여넣기--분석--수정-가능한-미리보기)에 있습니다.
+- **검증(가상 데이터):** 초안 API가 제목, 불릿 1~4개, Jira의 고객사·발생 경로 선택지, 팀 담당자 목록, 고객담당자(인사말의 받는 사람이 아니라 발신자), 원문에 적힌 경우에만 시작일을 돌려줍니다. 헤더 없으면 403, 있으면 200.
 - **미검증:** 가상 입력 15~20건 검증, 모델 오류·시간 초과 처리.
 - 초안 API는 Jira에 쓰지 않습니다. 쓰기는 [Phase 5A](phase-5a.md#한국어)입니다.
-- 워크플로는 이 저장소에 내보내지 않았습니다. 4.3~4.5는 각 부분이 하는 일을 적었고, 실제 노드 설정은 *아직 기록되지 않은 것*에 적었습니다.
+- 아래 노드 이름, 설정, 코드는 파일럿에 실제로 만든 것이고 실제 값만 자리표시자로 바꿨습니다. `Code - 초안 파싱`과 Jira URL 두 개는 재구성이며 각 단계에 표시했습니다.
 
 ### 시작 전에
 
-- Phase 3의 3.2~3.7을 마쳐 테스트 스페이스, 필드, 팀 그룹, 범위 지정 토큰, Cloud ID가 있습니다.
-- 파일럿의 비공개 `.env`에 Webhook 헤더 값 `OPSFLOW_INTAKE_WEBHOOK_KEY`가 있습니다. 새로 만들 때는 VM에서 `openssl rand -hex 32`로 만들고 편집기로 파일에 한 줄 추가합니다. echo로 셸 기록에 남기지 않습니다.
-- API 계약: [접수 웹 README](../../web/intake/README.md#한국어)(요청·응답 필드).
+- Phase 3을 마쳐 테스트 스페이스, 필드, 그룹, 토큰, n8n 자격 증명이 있고 3.4·3.5에서 ID를 적어 두었습니다.
+- 웹 페이지와의 계약: [접수 웹 README](../../web/intake/README.md#한국어).
+
+### 워크플로 한눈에 보기
+
+`Webhook - 초안 요청 수신` → `Set - 입력 정규화` → `OCI GenAI - 초안 생성` → `Code - 초안 파싱` → `Jira - 생성 메타데이터 조회` → `Jira - 담당자 그룹 조회` → `Code - 초안 응답 구성` → `Respond - 초안 응답`
 
 ### 단계
 
-#### 4.1 헤더 인증 자격 증명 만들기
+#### 4.1 Webhook 키와 자격 증명 만들기
 
-- **화면:** n8n → **Credentials** → **Add credential** → *Header Auth*.
-- **할 일:** 자격 증명 이름 `opsflow-intake-webhook-key`, **Name** `X-OpsFlow-Intake-Key`, **Value**는 `OPSFLOW_INTAKE_WEBHOOK_KEY`와 같은 값.
-- **성공 시:** 저장됩니다. 두 접수 워크플로가 함께 씁니다.
-- **실패 시 확인:** `.env`와 값이 다르면 4.6에서 403이 납니다.
-- **근거:** 기록됨(헤더 이름은 [nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 자격 증명 이름은 [이름 규칙](../../workflows/README.md#이름-규칙)).
+- **화면:** `<PILOT_DIR>`의 VM 셸, 이어서 n8n → **Create Credential** → *Header Auth*.
+- **할 일:** 화면에 출력하지 않고 `.env`에 키를 추가한 뒤, 자격 증명 `opsflow-intake-webhook-key`를 **Name** `X-OpsFlow-Intake-Key`, **Value** `<WEBHOOK_KEY>`로 만듭니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  sudo grep -q '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env || printf 'OPSFLOW_INTAKE_WEBHOOK_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -q '^OPSFLOW_JIRA_BROWSE_BASE=' .env || echo 'OPSFLOW_JIRA_BROWSE_BASE=' | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_INTAKE_WEBHOOK_KEY=\|^OPSFLOW_JIRA_BROWSE_BASE=' .env
+  ```
+
+- **성공 시:** 마지막 명령이 `2`를 출력하고 자격 증명이 저장됩니다.
+- **근거:** 기록됨.
+
+> **자리표시자** `<WEBHOOK_KEY>`: `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-`로 내 화면에서만 확인해 자격 증명에 복사합니다. 채팅이나 파일에 붙이지 않습니다.
 
 #### 4.2 워크플로와 Webhook 만들기
 
 - **화면:** n8n → **Overview** → **Create workflow**.
-- **할 일:** 워크플로 이름을 `opsflow-intake-draft-api`로 하고, **Webhook** 노드를 `Webhook - 초안 요청 수신`이라는 이름으로 추가합니다.
-  - **HTTP Method:** `POST`
-  - **Path:** `opsflow/intake/v1/draft` (Expression이 아닌 고정 값)
-  - **Authentication:** *Header Auth*, 자격 증명 `opsflow-intake-webhook-key`
-  - **Respond:** *Using 'Respond to Webhook' Node*
-- **성공 시:** 노드의 Production URL이 `/webhook/opsflow/intake/v1/draft`로 끝납니다.
-- **근거:** 기록됨(경로와 워크플로 이름). Respond 설정은 페이지가 기대하는 응답 코드를 바탕으로 재구성.
+- **할 일:** 이름 `opsflow-intake-draft-api`, 태그 `opsflow`, `intake`, `api`. **Webhook**을 `Webhook - 초안 요청 수신`이라는 이름으로 추가합니다: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/draft`(고정 값), **Authentication** *Header Auth*(`opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
+- **성공 시:** Production URL이 `/webhook/opsflow/intake/v1/draft`로 끝납니다.
+- **근거:** 기록됨.
 
-#### 4.3 입력 검증과 접수 ID 발급
+#### 4.3 입력 정리
 
-- **할 일:** `source_channel`(`email`, `messaging`, `phone`)과 비어 있지 않은 `source_text`만 받습니다. 페이지에 돌려줄 `intake_id`와 `submitted_at`을 만듭니다.
-- **성공 시:** 잘못된 본문은 400 응답, 올바른 본문은 다음 노드로 갑니다.
-- **근거:** 계약으로만 기록됨([접수 웹 README](../../web/intake/README.md#한국어)). 노드 설정은 기록하지 않았습니다.
+- **할 일:** **Edit Fields (Set)**를 `Set - 입력 정규화`라는 이름으로 추가하고 *Manual Mapping*으로 둡니다. String 필드 세 개를 만들고 값을 **Expression**으로 바꿔 붙여 넣습니다.
+
+  | 필드 | Expression |
+  | --- | --- |
+  | `접수 경로` | `{{ ({ email: '메일', messaging: '메신저', phone: '유선' })[$json.body.source_channel] ?? '' }}` |
+  | `상세 내용` | `{{ $json.body.source_text ?? '' }}` |
+  | `submittedAt` | `{{ $now.setZone('Asia/Seoul').toISO() }}` |
+
+- **성공 시:** 테스트 이벤트로 실행하면 세 키가 나옵니다.
+- **실패 시 확인:** 이 글자는 Jira `소통 채널` 선택지(`메일`, `메신저`, `유선`)와 같아야 합니다.
+- **근거:** 기록됨.
 
 #### 4.4 OCI Generative AI로 초안 만들기
 
-- **할 일:** 채팅 요청 한 번으로 제목, 원문에 명시된 경우에만 고객사·고객담당자, 원문에 적힌 경우에만 시작일, 간결한 한국어 불릿 1~4개(항목 이름 포함)를 받습니다. 모르는 값은 비워 둡니다.
-- **성공 시:** 가상 입력에 대해 그 키를 가진 올바른 JSON이 나옵니다.
-- **실패 시 확인:** 모델 오류나 시간 초과가 완성된 것처럼 보이는 초안을 만들면 안 됩니다. 이 경로는 미검증입니다.
-- **근거:** 요구사항으로 기록됨([IN-02](../requirements.md#1-고객-요청-접수)). 엔드포인트, 인증, 모델, 프롬프트는 기록하지 않았습니다.
+- **할 일:** **HTTP Request**를 `OCI GenAI - 초안 생성`이라는 이름으로 추가합니다: **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `<OCI_GENAI_CREDENTIAL>`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드. [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt) 전체를 붙여 넣습니다. `openai.gpt-oss-120b`에 `title`, `customer_company`, `customer_contact`(원문을 쓴 사람·발신자. 인사말의 받는 사람, 참조, MSP 직원은 제외), `start_date`(원문에 첫 연락일이 적힌 경우만), `bullet_points` 1~4개를 요청합니다.
+- **성공 시:** 칸 아래 미리보기가 빨간색이 아니고, 실행하면 메시지 내용이 위 키를 가진 JSON 객체인 채팅 응답이 나옵니다.
+- **실패 시 확인:** 미리보기가 빨간색이면 Expression 문법 오류입니다. 401·404는 URL이나 자격 증명 문제입니다.
+- **근거:** 기록됨(본문). URL과 인증은 기록하지 않았습니다.
 
-#### 4.5 Jira 선택지 읽고 응답 만들기
+> **자리표시자**
+> - `<OCI_GENAI_CHAT_URL>`: 기존 노드의 **URL** 칸에 있는 채팅 엔드포인트. 본문이 OpenAI 호환 형식(`model`, `messages`)이므로 추론 리전의 OCI Generative AI 해당 API 주소입니다. 참고 문서를 보세요.
+> - `<OCI_GENAI_CREDENTIAL>`: 기존 노드의 **Authentication**과 **Credential** 칸([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 참고).
 
-- **할 일:**
-  1. 생성 메타데이터를 읽어([Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽기)) `고객사`와 `발생 경로` 옵션 이름을 모읍니다.
-  2. `Jira - 담당자 그룹 조회`: 읽기 전용 범위 지정 자격 증명으로 `GET https://api.atlassian.com/ex/jira/<cloud ID>/rest/api/3/group/member`를 `opsflow-oci-msp-team`에 대해 호출하고, 활성 멤버만 남깁니다.
-  3. `Code - 초안 응답 구성`이 `status`, `intake_id`, `submitted_at`, `source_channel`, `draft`, `options`(`customers`, `origins`, `assignees`. 그룹 조회가 실패하면 `null`)를 만들고, **Respond to Webhook**이 돌려줍니다.
+#### 4.5 모델 응답 파싱
+
+- **할 일:** **Code**를 `Code - 초안 파싱`이라는 이름으로 추가하고 *Run Once for All Items*, JavaScript로 둡니다. [`code-draft-parse.js`](../../workflows/opsflow-intake-draft-api/code-draft-parse.js)를 붙여 넣습니다.
+- **성공 시:** 출력 키 `submission_id`(`opsflow-<실행 ID>`), `title`, `customer_company`, `customer_contact`, `start_date`, `bullet_points`.
+- **실패 시 확인:** "AI 응답을 JSON으로 읽지 못했습니다"는 모델이 JSON이 아닌 글을 돌려준 것입니다. GenAI 노드 출력을 봅니다.
+- **근거:** 재구성. 출력 키는 기록됨(다음 노드가 읽는 이름). 원래 코드는 남기지 않았습니다.
+
+#### 4.6 Jira 생성 메타데이터 조회
+
+- **할 일:** **HTTP Request**를 `Jira - 생성 메타데이터 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`, **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`.
+- **성공 시:** 출력의 `fields` 목록에 `고객사`, `발생 경로`와 `allowedValues`가 있습니다.
+- **실패 시 확인:** 400 "cloudId or product name are not provided"는 URL에 Cloud ID가 빠진 것입니다. 401은 토큰이나 범위 문제입니다.
+- **근거:** 기본 주소는 기록됨. 경로는 Jira API를 바탕으로 재구성.
+
+> **자리표시자** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<JIRA_CREDENTIAL>`: [Phase 3의 3.2~3.8](phase-3.md#34-생성-메타데이터-읽고-id-적기)을 참고하세요.
+
+#### 4.7 팀 그룹 조회
+
+- **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`, 자격 증명 `Atlassian-read:group`. **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
+- **성공 시:** **Execute step**을 누르면 `values` 목록에 멤버마다 `accountId`, `displayName`이 보입니다.
+- **실패 시 확인:** 401 "scope does not match": [Phase 3의 3.7](phase-3.md#37-api-토큰-만들기)의 Granular 범위가 필요합니다. 404: 그룹 이름이 틀렸습니다. 여기서 실패해도 초안은 만들어지고, 화면에는 「미배정」만 보입니다.
+- **근거:** 기록됨.
+
+#### 4.8 응답 만들고 돌려주기
+
+- **할 일:** **Code**를 `Code - 초안 응답 구성`이라는 이름으로 추가하고 *Run Once for All Items*, JavaScript로 둡니다. [`code-draft-response.js`](../../workflows/opsflow-intake-draft-api/code-draft-response.js)를 붙여 넣고 `<CF_CUSTOMER>`, `<CF_ORIGIN>`을 바꿉니다. 이어서 **Respond to Webhook**을 `Respond - 초안 응답`이라는 이름으로 추가합니다: **Respond With** *First Incoming Item*, **Response Code** `200`.
 - **성공 시:** 응답이 [접수 웹 README](../../web/intake/README.md#한국어)의 초안 응답과 같습니다.
-- **근거:** 기록됨(노드 이름, 엔드포인트, 범위는 [워크플로 문서](../../workflows/README.md#jira-자격-증명), 응답 필드는 접수 웹 README). 나머지 노드 이름과 설정은 기록하지 않았습니다.
+- **실패 시 확인:** "Jira 선택지 목록을 찾지 못했습니다"는 필드 ID가 틀렸거나 생성 화면에 필드가 없는 것입니다.
+- **근거:** 기록됨(코드, 필드 ID만 자리표시자로 바꿈).
 
-#### 4.6 Publish하고 VM에서 호출
+> **자리표시자** `<CF_CUSTOMER>`, `<CF_ORIGIN>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 적은 `고객사`, `발생 경로`의 `fieldId`.
 
-- **화면:** n8n 편집기 → **Publish**, 이어서 VM 셸.
-- **할 일:** `v1.0.0 - 초안 API 최초 구성`처럼 버전 이름을 붙여 Publish합니다([Publish 규칙](../../workflows/README.md#publish-버전)). 그다음 Production Webhook을 헤더 없이 한 번, 헤더와 함께 한 번 호출합니다. 키는 `.env`에서 변수로 읽고 화면에 출력하지 않습니다.
+#### 4.9 Publish하고 VM에서 호출
+
+- **화면:** n8n 편집기 → **Publish**, 이어서 `<PILOT_DIR>`의 VM 셸.
+- **할 일:** Publish 타임라인에서 직전 버전을 확인하고 `v1.0.0 - 초안 API 최초 구성`처럼 Publish합니다([Publish 규칙](../../workflows/README.md#publish-버전)). 그다음 Production Webhook을 헤더 없이, 헤더와 함께 호출합니다.
 - **붙여 넣을 내용:**
 
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/draft
-  body='{"source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요."}'
-  curl -sS -o /dev/null -w '%{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d "$body"
-  key=$(sed -n 's/^OPSFLOW_INTAKE_WEBHOOK_KEY=//p' "$HOME/opsflow-pilot/.env")
-  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" -d "$body" | python3 -m json.tool
+  body='{"source_channel":"email","source_text":"안녕하십니까, 박가상님.\n가나테크 인프라팀 김예시입니다.\n12월 15일 백업 작업 일정 확인 부탁드립니다.\n김예시 드림"}'
+  curl -sS -o /dev/null -w 'HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d "$body"
+  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" -d "$body" | python3 -m json.tool --no-ensure-ascii
   unset key
   ```
 
-- **성공 시:** 첫 호출은 `403`을 출력합니다. 두 번째는 `"status": "ok"`, `intake_id`, 제목과 불릿이 든 `draft`, Jira에서 읽은 `options.customers`가 있는 JSON을 출력합니다.
-- **실패 시 확인:**
-  - `404`와 "webhook is not registered": Publish하지 않았거나 경로가 다릅니다.
-  - 헤더를 넣었는데 `403`: 자격 증명 값과 `.env` 값이 다릅니다.
-  - `500` 또는 시간 초과: n8n → **Executions**에서 실패한 노드를 찾습니다.
-- **근거:** 기록됨(403·200 결과는 [구축 계획](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)). 명령은 재구성.
+- **성공 시:** 먼저 `HTTP 403`. 두 번째 호출은 `"status": "ok"`, `opsflow-102` 같은 `intake_id`, `draft.contact` `김예시`(`박가상` 아님), `options.customers`, `options.origins`, `options.assignees`를 출력합니다.
+- **실패 시 확인:** 404 "webhook is not registered": Publish하지 않았거나 경로가 다릅니다. 헤더를 넣었는데 403: 자격 증명 값이 `.env`와 다릅니다. 500: **Executions**에서 빨간 노드를 찾습니다.
+- **근거:** 기록됨(결과). 가상 원문은 담당자 작업 때 쓴 것입니다.
 
-#### 4.7 가상 입력 검증 (미검증)
+#### 4.10 가상 입력 검증 (미검증)
 
-- **할 일:** 메일·메신저·전화, OCI 공지, 고객사 없음, 모호한 고객사, 근거 누락, 모델 실패를 포함한 한국어 가상 입력 15~20건을 준비합니다. 건마다 제목, 고객사, 고객담당자, 시작일, 불릿의 기대값과 실제값, 검토자가 고친 내용을 적습니다.
+- **할 일:** 메일·메신저·전화, OCI 공지, 고객사 없음·모호함, 근거 누락, 모델 실패를 포함한 한국어 가상 입력 15~20건을 준비합니다. 건마다 제목, 고객사, 고객담당자, 시작일, 불릿의 기대값과 실제값, 검토자가 고친 내용을 적습니다.
 - **성공 시:** 일치율과 수정 건수 표가 구축 계획의 Phase 4 기록에 남습니다.
 - **근거:** 미실시.
 
 ### 완료 확인
 
-Production 초안 Webhook이 헤더 없이는 403, 헤더와 함께는 Jira 선택지를 담은 완전한 초안을 돌려주고, Jira에는 아무것도 쓰지 않습니다.
+Production 초안 Webhook이 헤더 없이는 403, 헤더와 함께는 Jira 선택지와 팀 목록을 담은 완전한 초안을 돌려주고, Jira에는 아무것도 쓰지 않습니다.
 
-### 아직 기록되지 않은 것
+---
 
-- 검증·접수 ID 노드 설정, OCI GenAI 호출(엔드포인트, 인증, 모델, 프롬프트), 생성 메타데이터 노드, 전체 노드 순서. n8n에서 워크플로를 내보내(**⋯** → **Download**) 자격 증명, 고정 데이터(pinned data), ID를 지운 뒤 [워크플로 문서](../../workflows/README.md#한국어)에 따라 `workflows/`에 추가합니다.
+**References / 참고 문서**
+
+- [n8n: Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)
+- [n8n: Respond to Webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/)
+- [n8n: HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
+- [n8n: Code node](https://docs.n8n.io/code/code-node/)
+- [OCI Generative AI documentation](https://docs.oracle.com/en-us/iaas/Content/generative-ai/home.htm)
+- [Jira REST API v3: Issues (create metadata)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/)
+- [Jira REST API v3: Groups (group members)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-groups/)

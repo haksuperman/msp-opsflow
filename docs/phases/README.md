@@ -14,7 +14,7 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 | 3 | [Prepare the private pilot](phase-3.md) | Partly verified | [Rollout plan, Phase 3](../oci-rollout-plan.md#phase-3-prepare-the-private-pilot) |
 | 4 | [No-write intake preview (draft API)](phase-4.md) | Partly verified | [Rollout plan, Phase 4](../oci-rollout-plan.md#phase-4-build-a-no-write-intake-preview) |
 | 5A | [Create test issues after review (submit API and intake web)](phase-5a.md) | Partly verified; recovery after an uncertain create on hold | [Rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review) |
-| 5B | `phase-5b.md`, written with the Phase 5B work in the same format | Building; current priority | [Rollout plan, Phase 5B](../oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks) |
+| 5B | Written with the Phase 5B work; moved here and aligned to this format after that work merges | Building; current priority | [Rollout plan, Phase 5B](../oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks) |
 | 6 | Not written | Not started | [Rollout plan, Phase 6](../oci-rollout-plan.md#phase-6-sync-one-approved-oracle-tenancy) |
 | 7–8 | Not written | Not started | [Rollout plan, Phases 7–8](../oci-rollout-plan.md#phase-7-approve-a-limited-live-pilot) |
 
@@ -32,16 +32,24 @@ Every guide uses the same sections, in this order.
    - **Paste:** the full text to paste, in a code block. In n8n, say whether a field is fixed text or an *Expression* (`{{ }}`); JSON bodies are checked with plain ASCII quotes.
    - **Success:** the exact output, status code or screen to expect.
    - **If it fails:** where to look first.
-   - **Source:** *Recorded* (from a verified run or a file in this repository) or *Reconstructed* (written afterwards from the design; confirm on the real screen before relying on it).
+   - **Source:** *Recorded* (from a verified run or a file in this repository) or *Reconstructed* (written afterwards from the design or the vendor documentation; confirm on the real screen before relying on it).
+   - **Placeholder callout:** directly under the step where a placeholder first appears, a `>` quote block says what each placeholder is and where to find the real value (screen, menu or command). Later steps link back to that step instead of repeating it. There is no separate placeholder table at the end.
 4. **Exit check:** how to tell the phase is complete.
-5. **Not yet recorded:** steps whose real settings are not in this repository, and where to find them next time.
+5. **Notes** (optional): anything that does not fit a step.
+6. **References:** after a `---` rule at the very end, a **References / 참고 문서** list of the official documentation and other links the guide relies on. Both languages share this one list.
+
+Code, SQL and request bodies that are longer than a few lines go into files under [`workflows/`](../../workflows/) or [`deploy/`](../../deploy/), and the step links to the file.
 
 ## Rules for every guide
 
-- Synthetic data only. Placeholders are written as `<what it is>` and each one says where to find the real value. Never replace a placeholder in this repository with a real ID, address, token, key or customer name.
+- Synthetic data only. Real values are written as upper-case placeholders such as `<JIRA_PROJECT_KEY>` or `<CLOUD_ID>`, each explained in a callout (see the format above). Never replace a placeholder in this repository with a real ID, address, token, key or customer name.
 - Do not run a step that changes an existing pilot (for example, re-running the preparation script or reinitializing the database) just to follow a guide. Guides marked *Done* are for a fresh setup or a rebuild.
 - n8n Publish versions follow [`vX.Y.Z - <change summary>`](../../workflows/README.md#publish-versions). Names follow the [naming rules](../../workflows/README.md#naming).
 - Record verification results in the rollout plan, not in the guide. A guide may link to them.
+
+## Keep guides current in every pull request
+
+A pull request that adds or changes an implementation or a setting (an n8n workflow, a Code node, SQL, Compose, nginx, OCI or Jira configuration) adds or updates the matching guide in this folder **in the same pull request**, in this format and in both languages. Choose the phase that fits; add a new step, or split a phase into a new guide (for example `phase-5b.md`) when the work does not fit an existing one. The [pull request template](../../.github/pull_request_template.md) has a checkbox for this.
 
 ---
 
@@ -59,7 +67,7 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 3 | [파일럿 사전 준비](phase-3.md#한국어) | 일부 검증 | [구축 계획 Phase 3](../oci-rollout-plan.md#phase-3-oci-관리-테넌시-사전-준비) |
 | 4 | [쓰기 없는 접수 미리보기(초안 API)](phase-4.md#한국어) | 일부 검증 | [구축 계획 Phase 4](../oci-rollout-plan.md#phase-4-붙여넣기--분석--수정-가능한-미리보기) |
 | 5A | [검토 후 테스트 이슈 등록(등록 API와 접수 웹)](phase-5a.md#한국어) | 일부 검증. 생성 결과 미확정 시 복구는 보류 | [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록) |
-| 5B | `phase-5b.md`. Phase 5B 작업에서 같은 형식으로 작성 | 구축 중, 현재 우선순위 | [구축 계획 Phase 5B](../oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증) |
+| 5B | Phase 5B 작업에서 작성. 그 작업이 머지된 뒤 이 폴더로 옮기고 이 형식에 맞춤 | 구축 중, 현재 우선순위 | [구축 계획 Phase 5B](../oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증) |
 | 6 | 미작성 | 미착수 | [구축 계획 Phase 6](../oci-rollout-plan.md#phase-6-승인된-테넌시-하나의-oracle-sr-동기화) |
 | 7–8 | 미작성 | 미착수 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
 
@@ -77,13 +85,28 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
    - **붙여 넣을 내용:** 붙여 넣을 전체 본문을 코드 블록으로. n8n에서는 고정 값인지 *Expression*(`{{ }}`)인지 밝히고, JSON 본문은 일반 따옴표로 문법을 확인합니다.
    - **성공 시:** 보일 출력, 상태 코드, 화면.
    - **실패 시 확인:** 먼저 볼 곳.
-   - **근거:** *기록됨*(검증한 실행이나 이 저장소의 파일) 또는 *재구성*(설계를 바탕으로 나중에 쓴 것. 실제 화면에서 확인한 뒤 사용).
+   - **근거:** *기록됨*(검증한 실행이나 이 저장소의 파일) 또는 *재구성*(설계나 공식 문서를 바탕으로 나중에 쓴 것. 실제 화면에서 확인한 뒤 사용).
+   - **자리표시자 콜아웃:** 자리표시자가 처음 나오는 단계 바로 아래에 `>` 인용 블록으로 무엇인지, 실제 값을 어디서(화면·메뉴·명령) 확인하는지 적습니다. 뒤 단계에서는 반복하지 않고 그 단계로 링크합니다. 맨 아래에 따로 자리표시자 표를 두지 않습니다.
 4. **완료 확인:** Phase를 마쳤는지 판단하는 방법.
-5. **아직 기록되지 않은 것:** 실제 설정이 이 저장소에 없는 단계와, 다음에 어디서 확인할지.
+5. **참고**(선택): 단계에 넣기 어려운 내용.
+6. **참고 문서:** 문서 맨 끝에 `---` 구분선을 두고, 그 아래 **References / 참고 문서** 목록에 가이드가 기댄 공식 문서와 참고 링크를 모읍니다. 한·영이 이 목록 하나를 같이 씁니다.
+
+몇 줄을 넘는 코드, SQL, 요청 본문은 [`workflows/`](../../workflows/)나 [`deploy/`](../../deploy/) 아래 파일로 두고 단계에서 그 파일로 링크합니다.
 
 ### 모든 가이드에 적용하는 규칙
 
-- 가상 데이터만 씁니다. 자리 표시는 `<무엇인지>`로 쓰고, 실제 값을 어디서 찾는지 함께 적습니다. 이 저장소에서 자리 표시를 실제 ID, 주소, 토큰, 키, 고객사 이름으로 바꾸지 않습니다.
+- 가상 데이터만 씁니다. 실제 값은 `<JIRA_PROJECT_KEY>`, `<CLOUD_ID>`처럼 대문자 자리표시자로 쓰고 콜아웃으로 설명합니다(위 형식 참고). 이 저장소에서 자리표시자를 실제 ID, 주소, 토큰, 키, 고객사 이름으로 바꾸지 않습니다.
 - 가이드를 따라 하려고 기존 파일럿을 바꾸는 단계(예: 준비 스크립트 재실행, DB 재초기화)를 실행하지 않습니다. *완료* Phase의 가이드는 새로 구축하거나 재구축할 때 씁니다.
 - n8n Publish 버전은 [`vX.Y.Z - <변경 요약>`](../../workflows/README.md#publish-버전) 형식을, 이름은 [이름 규칙](../../workflows/README.md#이름-규칙)을 따릅니다.
 - 검증 결과는 가이드가 아니라 구축 계획에 기록하고, 가이드에서는 링크만 겁니다.
+
+### 모든 PR에서 가이드 함께 갱신
+
+구현이나 설정(n8n 워크플로, Code 노드, SQL, Compose, nginx, OCI·Jira 설정)을 추가하거나 바꾸는 PR은 이 폴더의 해당 가이드를 **같은 PR에서** 이 형식과 한·영으로 추가·갱신합니다. 어느 Phase에 넣을지는 작업에 맞게 정하고, 기존 가이드에 맞지 않으면 단계를 추가하거나 새 가이드(예: `phase-5b.md`)로 나눕니다. [PR 템플릿](../../.github/pull_request_template.md)에 이 확인 항목이 있습니다.
+
+---
+
+**References / 참고 문서**
+
+- [GitHub Docs: Creating a pull request template](https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository)
+- [GitHub Docs: Basic writing and formatting syntax (quotes, links)](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax)

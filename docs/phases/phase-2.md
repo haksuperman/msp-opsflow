@@ -81,11 +81,11 @@
 
 Readiness passes, the two databases have separate owners, the Owner account exists, and the restore drill has passed and been stopped.
 
-## Not yet recorded
+## Notes
 
-- How Docker was installed on the VM; see [Phase 1](phase-1.md#not-yet-recorded).
-- The intake web (`intake-web` nginx service) was added to the Compose project later. Its service definition is not in this repository; see [Phase 5A](phase-5a.md#not-yet-recorded).
-- Whether the running n8n image is still the version in the script. Check with `sudo docker compose images`.
+- Docker is installed in [Phase 1, step 1.9](phase-1.md#19-install-docker-and-git).
+- The intake web (`intake-web`) is added to this Compose project later, with an override file; see [Phase 5A](phase-5a.md).
+- To check which n8n image is running, use `sudo docker compose images` (the pilot ran n8n 3.4.4).
 
 ---
 
@@ -170,8 +170,17 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 
 readiness가 통과하고, 두 DB의 소유자가 분리되어 있고, Owner 계정이 있으며, 복원 시험을 통과한 뒤 복원본을 중지했습니다.
 
-### 아직 기록되지 않은 것
+### 참고
 
-- VM의 Docker 설치 방법. [Phase 1](phase-1.md#아직-기록되지-않은-것)을 참고하세요.
-- 접수 웹(`intake-web` nginx 서비스)은 나중에 Compose 프로젝트에 추가했습니다. 그 서비스 정의는 이 저장소에 없습니다. [Phase 5A](phase-5a.md#아직-기록되지-않은-것)를 참고하세요.
-- 실행 중인 n8n 이미지가 스크립트의 버전과 같은지. `sudo docker compose images`로 확인합니다.
+- Docker 설치는 [Phase 1의 1.9](phase-1.md#19-docker와-git-설치)에 있습니다.
+- 접수 웹(`intake-web`)은 나중에 override 파일로 이 Compose 프로젝트에 추가합니다. [Phase 5A](phase-5a.md#한국어)를 참고하세요.
+- 실행 중인 n8n 이미지는 `sudo docker compose images`로 확인합니다(파일럿은 n8n 3.4.4).
+
+---
+
+**References / 참고 문서**
+
+- [n8n: Docker Compose installation](https://docs.n8n.io/deploy/host-n8n/install-options/install-using-docker-compose/)
+- [n8n: Encryption key](https://docs.n8n.io/hosting/configuration/configuration-examples/encryption-key/)
+- [PostgreSQL: pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html) · [pg_restore](https://www.postgresql.org/docs/17/app-pgrestore.html)
+- [Docker Compose CLI](https://docs.docker.com/reference/cli/docker/compose/)

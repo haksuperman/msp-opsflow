@@ -1,0 +1,70 @@
+// Code - Jira 등록 데이터 구성 (opsflow-intake-submit-api)
+// Mode: Run Once for All Items, Language: JavaScript
+// <JIRA_PROJECT_KEY>, <ISSUE_TYPE_ID>, <CF_*>: 테스트 Jira 값으로 바꾼다. 확인 위치는 docs/phases/phase-3.md 3.2~3.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
+// 업무 유형은 「작업」 하나만 쓴다. 보고자는 이 요청을 보내는 API 토큰의 계정으로 남는다.
+const FIELD = {
+  intakeId: "<CF_INTAKE_ID>",   // OpsFlow 접수 ID
+  startDate: "<CF_START_DATE>", // 시작일
+  contact: "<CF_CONTACT>",      // 고객담당자
+  customer: "<CF_CUSTOMER>",    // 고객사
+  channel: "<CF_CHANNEL>",      // 소통 채널
+  origin: "<CF_ORIGIN>"         // 발생 경로
+};
+
+const raw = $("Jira - 생성 메타데이터 조회").first().json;
+const meta = raw.body ?? raw;
+const list = meta.fields ?? meta.values ?? [];
+const fields = Array.isArray(list) ? list :
+  Object.entries(list).map(([key, field]) => ({ key, ...field }));
+
+const req = $("Code - 등록 요청 검증").first().json;
+const str = v => String(v ?? "").trim();
+const norm = v => str(v).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+
+function select(id, values) {
+  const field = fields.find(f => (f.fieldId ?? f.key) === id);
+  if (!field) {
+    throw new Error("Jira 필드를 찾지 못했습니다: " + id);
+  }
+  const wanted = values.map(norm).filter(Boolean);
+  const matches = (field.allowedValues ?? [])
+    .filter(o => !o.disabled && wanted.includes(norm(o.value)));
+  if (matches.length !== 1 || !matches[0].id) {
+    throw new Error("Jira 선택지를 하나로 확인하지 못했습니다: " + (field.name ?? id) + " / " + values[0]);
+  }
+  return { [id]: { id: String(matches[0].id) } };
+}
+
+const paragraph = text => ({ type: "paragraph", content: [{ type: "text", text }] });
+const bullet = (...content) => ({ type: "listItem", content });
+const lines = req.bullets.map(b => b.label + ": " + b.text);
+const channelAliases = { "메일": ["이메일", "Email"], "유선": ["전화", "유선 전화"] };
+
+const payload = {
+  project: { key: "<JIRA_PROJECT_KEY>" },
+  issuetype: { id: "<ISSUE_TYPE_ID>" },
+  summary: req.title,
+  description: {
+    type: "doc",
+    version: 1,
+    content: [{
+      type: "bulletList",
+      content: [
+        ...lines.map(line => bullet(paragraph(line))),
+        bullet(paragraph("본문"), {
+          type: "codeBlock",
+          content: [{ type: "text", text: req.source_text }]
+        })
+      ]
+    }]
+  },
+  [FIELD.intakeId]: req.intake_id,
+  [FIELD.startDate]: req.start_date,
+  [FIELD.contact]: req.contact,
+  ...select(FIELD.customer, [req.customer]),
+  ...select(FIELD.origin, [req.origin]),
+  ...select(FIELD.channel, [req.source_label, ...(channelAliases[req.source_label] ?? [])]),
+  ...(req.assignee_account_id ? { assignee: { accountId: req.assignee_account_id } } : {})
+};
+
+return [{ json: { fields: payload } }];

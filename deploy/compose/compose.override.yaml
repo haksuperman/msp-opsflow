@@ -1,0 +1,17 @@
+# OpsFlow 접수 웹(intake-web) 서비스. 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다.
+# 기존 compose.yaml은 고치지 않는다. 값은 같은 폴더의 비공개 .env에서 읽는다.
+services:
+  intake-web:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - n8n
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      OPSFLOW_INTAKE_WEBHOOK_KEY: ${OPSFLOW_INTAKE_WEBHOOK_KEY:?OPSFLOW_INTAKE_WEBHOOK_KEY is required}
+      OPSFLOW_JIRA_BROWSE_BASE: ${OPSFLOW_JIRA_BROWSE_BASE:-}
+      NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
+    volumes:
+      - ./intake-web/html:/usr/share/nginx/html:ro
+      - ./intake-web/templates:/etc/nginx/templates:ro
