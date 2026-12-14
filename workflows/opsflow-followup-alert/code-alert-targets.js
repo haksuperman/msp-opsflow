@@ -42,7 +42,9 @@ const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
 const now = new Date();
 const today = kstDay(now);
-const nowKst = new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(11, 16);
+const nowKstDate = new Date(now.getTime() + 9 * 3600 * 1000);
+const nowKst = nowKstDate.toISOString().slice(11, 16);
+const weekday = '일월화수목금토'[nowKstDate.getUTCDay()];
 const byCustomer = new Map();
 const unmapped = [];
 let candidates = 0;
@@ -86,7 +88,7 @@ const run = { candidates, unmapped_count: unmapped.length, unmapped, today };
 const out = [];
 for (const c of byCustomer.values()) {
   const text = [
-    `*[OpsFlow] ${esc(c.route.name)} Jira 이슈 후속 확인 필요* (${today} ${nowKst} KST 기준)`,
+    `*[OpsFlow] ${esc(c.route.name)} 미처리 이슈 브리핑* · ${today}(${weekday}) ${nowKst} KST`,
     ...section('담당자 미배정', c.unassigned),
     ...section(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd),
   ].join('\n');

@@ -115,7 +115,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 6. **Execute workflow** twice and save.
 - **Message format:** a header line, then `[담당자 미배정]` and `[미업데이트 3영업일 경과]` sections with `- <issue key link> : <summary>`, up to ten lines each. An issue that matches both rules appears in both sections.
 - **Daily briefing (2026-12-14):** every run posts every matching issue again, like a morning briefing. `alert_sent` keeps a send history per run, not a repeat filter.
-- **Success:** each run posts one message per routed customer, titled `[OpsFlow] <customer> Jira 이슈 후속 확인 필요 (<YYYY-MM-DD HH:mm> KST 기준)` (run time), and writes one `alert_run` row with `failed 0` plus its `alert_sent` history rows.
+- **Success:** each run posts one message per routed customer, titled `[OpsFlow] <customer> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST` (run time), and writes one `alert_run` row with `failed 0` plus its `alert_sent` history rows.
 - **Result:** delivery and recording done before the briefing change (first run: candidates 23, sent 20, unmapped 9, failed 0; links open Jira; a second run then posted nothing). The repeat-every-run behaviour is not yet verified.
 
 ## 9. Schedule and publish (not started)
@@ -239,7 +239,7 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
 6. **Execute workflow**를 두 번 누르고 저장합니다.
 - **메시지 형식:** 머리글 한 줄, 그 아래 `[담당자 미배정]`과 `[미업데이트 3영업일 경과]` 구역에 `- <이슈 키 링크> : <제목>`을 구역마다 최대 10줄. 두 규칙에 모두 걸린 이슈는 두 구역에 모두 나옵니다.
 - **아침 브리핑 (2026-12-14):** 실행할 때마다 조건에 걸린 이슈 전체를 다시 보냅니다. `alert_sent`는 재발송을 막는 표가 아니라 실행별 발송 이력입니다.
-- **성공 기준:** 실행마다 경로가 있는 고객사에 `[OpsFlow] <고객사> Jira 이슈 후속 확인 필요 (<YYYY-MM-DD HH:mm> KST 기준)`(실행 시각) 메시지를 하나씩 보내고, `alert_run` 한 줄(`failed 0`)과 그 실행의 `alert_sent` 이력을 남깁니다.
+- **성공 기준:** 실행마다 경로가 있는 고객사에 `[OpsFlow] <고객사> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST`(실행 시각) 메시지를 하나씩 보내고, `alert_run` 한 줄(`failed 0`)과 그 실행의 `alert_sent` 이력을 남깁니다.
 - **결과:** 브리핑 방식으로 바꾸기 전 전송과 기록은 완료(1회차: 후보 23, 기록 20, 경로 없음 9, 실패 0, 링크로 Jira가 열림. 이때 2회차는 전송 없음). 매 실행 반복 전송은 아직 검증하지 않았습니다.
 
 ### 9. 예약과 Publish (미착수)
