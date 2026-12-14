@@ -62,6 +62,16 @@ These phases record what was done before the intake workflow was built. Reuse th
 | Submit with a Customer value not in Jira | Partly verified: HTTP 500 returned. That no issue or intake claim was created follows from node order (option lookup runs before the claim) and was not checked separately. |
 | Model error or timeout, second engineer's access | Not verified. |
 
+**Assignee, contact and start date (2026-12-14, synthetic data)**
+
+| Check | Result |
+| --- | --- |
+| Assignee dropdown | Verified: the draft API lists only active members of the team Jira group, through a separate read-only scoped credential. See [Jira credentials](../workflows/README.md#jira-credentials). |
+| Assign on submit | Verified: a chosen team member became the Jira assignee; the reporter was unchanged. The submit API reads the group again and rejects anyone who is not an active member with a 400 field error. |
+| Submit with 「미배정」 | Not verified yet. |
+| Customer contact | Verified on one synthetic mail: the self-introduced sender was chosen, not the name in the greeting. |
+| Start date from the source text | Verified: a dated mail filled the date; a source without a date left it empty. |
+
 **Next for the intake web:** return 400 instead of 500 when a Customer or origin value no longer matches Jira, so the page can show a field error rather than an unknown outcome. Design team access (for example an internal load balancer with SSO) before more engineers use the page; the pilot keeps SSH forwarding. Recovery after an uncertain create stays on hold as described below.
 
 **Still to do before Phase 5A is complete:** Verify the final variable-bullet output across more than one intake type. Exercise concurrent claims and an uncertain result in which Jira may have created an issue but the key was not recorded. Preserve the intake ID across the guarded retry path rather than reconstructing it from a new n8n execution. Find the matching issue by correlation ID, confirm an exact match, and attach the existing Jira key to the pending record. Keep raw POST retries disabled; one empty JQL result does not prove that Jira did not create an issue. A separately submitted similar request has a new intake ID and is not automatically merged.
@@ -162,6 +172,16 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 다른 접수 경로, OCI 공지, 고객사 미명시, 요약 항목 편집 규칙, 여러 줄 긴 원문, 등록 버튼 연타 | 운영자가 브라우저에서 육안으로 통과를 확인함. 건별 증거는 기록하지 않음 |
 | Jira에 없는 고객사 값으로 등록 | 일부 확인: HTTP 500 반환. 이슈와 접수 ID 선점이 생기지 않는 것은 노드 순서(선택지 대조가 선점보다 먼저)에 따른 것이며 따로 확인하지 않음 |
 | 모델 오류·시간 초과, 두 번째 엔지니어 접근 | 미검증 |
+
+**담당자, 고객담당자, 시작일 (2026-12-14, 가상 데이터)**
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 담당자 드롭다운 | 확인: 초안 API가 별도의 읽기 전용 범위 지정 자격 증명으로 팀 Jira 그룹의 활성 멤버만 보여 줌. [Jira 자격 증명](../workflows/README.md#jira-자격-증명) 참고 |
+| 등록 시 담당자 배정 | 확인: 고른 팀원이 Jira 담당자로 들어가고 보고자는 바뀌지 않음. 등록 API는 그룹을 다시 조회하고, 활성 멤버가 아니면 400 필드 오류로 거부함 |
+| 「미배정」으로 등록 | 아직 미검증 |
+| 고객담당자 | 가상 메일 1건에서 확인: 인사말의 이름이 아니라 자기소개한 발신자를 고름 |
+| 원문에서 시작일 추출 | 확인: 날짜가 있는 메일은 채워지고, 날짜가 없는 원문은 비어 있음 |
 
 **접수 웹의 다음 과제:** 고객사·발생 경로 값이 Jira와 맞지 않을 때 500 대신 400을 돌려줘서, 화면이 결과 불명확이 아니라 필드 오류로 보여 주게 합니다. 사용자가 늘기 전에 팀 접근 방식(예: 내부 로드밸런서 + SSO)을 설계합니다. 파일럿은 SSH 포워딩을 유지합니다. 생성 결과 미확정 시 복구는 아래와 같이 보류 상태입니다.
 
