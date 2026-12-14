@@ -156,6 +156,37 @@
   const tplBullet = $("#tpl-bullet");
   bindCounter($("#f-title"), $("#title_count"), LIMITS.title);
 
+  // 담당자: Jira에서 배정 가능한 사용자 목록. 값은 Jira 계정 ID, 「미배정」은 UNASSIGNED.
+  const UNASSIGNED = "__unassigned__";
+  function fillAssignees(list) {
+    const select = $("#f-assignee");
+    const hint = $("#assignee-hint");
+    select.replaceChildren();
+    const add = (value, label) => {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      select.append(opt);
+    };
+    add("", "담당자 선택");
+    add(UNASSIGNED, "미배정 (나중에 배정)");
+    const people = Array.isArray(list)
+      ? list.filter(u => u && typeof u.account_id === "string" && u.account_id && typeof u.name === "string")
+      : null;
+    if (people && people.length) {
+      for (const u of people) add(u.account_id, u.name);
+      hint.className = "hint";
+      hint.textContent = "Jira에서 이 프로젝트에 배정할 수 있는 사람만 보입니다. 아직 정하지 않았으면 「미배정」을 고르세요.";
+    } else {
+      hint.className = "hint warn";
+      hint.textContent = "Jira 담당자 목록을 불러오지 못했습니다. 「미배정」으로 등록하고 Jira에서 배정하세요.";
+    }
+  }
+  function assigneeName(value) {
+    const opt = [...$("#f-assignee").options].find(o => o.value === value);
+    return value === UNASSIGNED ? "미배정" : opt ? opt.textContent : "";
+  }
+
   function fillSelect(select, values, selected, placeholder) {
     select.replaceChildren();
     const first = document.createElement("option");
@@ -211,6 +242,7 @@
       hint.hidden = true;
     }
     fillSelect($("#f-origin"), options.origins, "", "발생 경로 선택");
+    fillAssignees(options.assignees);
     updateOriginHint();
 
     bulletsEl.replaceChildren();
@@ -230,6 +262,7 @@
     if (!p.customer) missing++;
     if (!p.contact) missing++;
     if (!p.origin) missing++;
+    if (!$("#f-assignee").value) missing++;
     if (!p.start_date) missing++;
     missing += p.bullets.filter(b => !b.label || !b.text).length;
     const el = $("#submit-status");
@@ -541,6 +574,8 @@
       customer: $("#f-customer").value,
       contact: $("#f-contact").value.trim(),
       origin: $("#f-origin").value,
+      assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
+      assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
@@ -557,6 +592,7 @@
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
+    if (!$("#f-assignee").value) errors.assignee = "담당자를 고르세요. 아직 정하지 않았으면 「미배정」을 고르세요.";
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start_date)) errors.start_date = "시작일을 입력하세요.";
     if (p.bullets.length < LIMITS.bulletsMin || p.bullets.length > LIMITS.bulletsMax) {
       errors.bullets = MSG.bullets;
@@ -581,6 +617,7 @@
     customer: "고객사를 선택하세요.",
     contact: "고객담당자를 입력하세요.",
     origin: "발생 경로를 선택하세요.",
+    assignee_account_id: "고른 담당자를 Jira에서 배정할 수 없습니다. 담당자를 다시 고르세요.",
     start_date: "시작일을 입력하세요. 고객이 연락했거나 우리가 먼저 연락한 날입니다.",
     bullets: "요약 항목은 1~4개여야 합니다.",
     bulletLabel: "항목 이름이 비었거나, 다른 항목과 같거나, 쓸 수 없는 이름(제목·고객사 등)입니다.",
@@ -655,7 +692,9 @@
     const data = res.data || {};
     if (res.http === 400 && data.status === "invalid") {
       const mapped = {};
-      for (const [k, v] of Object.entries(data.errors || {})) mapped[k] = serverMessage(k, v);
+      for (const [k, v] of Object.entries(data.errors || {})) {
+        mapped[k === "assignee_account_id" ? "assignee" : k] = serverMessage(k, v);
+      }
       showErrors(mapped);
       return;
     }
@@ -765,6 +804,7 @@
     add("고객담당자", p.contact);
     add("시작일", p.start_date);
     add("발생 경로", p.origin);
+    add("담당자", p.assignee_name || "미배정");
     add("소통 채널", CHANNEL_LABEL[p.source_channel] || "");
     if (intakeId) add("접수 ID", intakeId);
     const ul = document.createElement("ul");
@@ -864,7 +904,11 @@
             { label: "요청사항", text: "원인 확인을 요청함" }
           ]
         },
-        options: { customers: ["A고객사", "B고객사"], origins: ["고객 요청", "OCI 공지·알람", "MSP 자체 발견"] },
+        options: {
+          customers: ["A고객사", "B고객사"],
+          origins: ["고객 요청", "OCI 공지·알람", "MSP 자체 발견"],
+          assignees: [{ account_id: "mock-1", name: "가상 엔지니어 1" }, { account_id: "mock-2", name: "가상 엔지니어 2" }]
+        },
         defaults: { start_date: new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date()) }
       } };
     }
