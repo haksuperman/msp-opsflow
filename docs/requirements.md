@@ -39,7 +39,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side (2026-12-14): three business days with no Jira update, excluding weekends and listed holidays.
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
 - **FU-04** If both linked records need action, one internal notification shows the two actions. Unlinked records are tracked on their own.
-- **FU-05** Repeated runs do not send duplicate reminders for the same open action.
+- **FU-05** Repeated runs do not send duplicate reminders for the same open action. *Exception (2026-12-14): the request-side alert is a daily morning briefing that intentionally lists every matching issue on each weekday run; `alert_sent` keeps the history.*
 - **FU-06** *Withdrawn (2026-12-14).* Next check dates are not normally recorded in Jira, so the passed-check rule was dropped. Replaced by FU-09.
 - **FU-07** A dedicated Slack app (OpsFlow) posts with a bot token (`chat:write`) to each customer's internal Slack channel, looked up by channel ID. There is no shared fallback channel. The bot token is kept only in an n8n credential, and channel IDs only in the private database, never in the repository, Jira or execution exports. *(Revised 2026-12-14; previously one test channel by webhook.)*
 - **FU-08** The request side is built and verified first, without the SR space. SR next-action clocks and grouped notifications for linked records (FU-01, FU-04) follow once the SR Jira space exists.
@@ -89,6 +89,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
 | 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
 | 2026-12-13 | First version. Consolidated goals from the handover notes, including the full-conversation goal for the Phase 6 SR archive. The rollout plan's Phase 6 section still describes metadata-first sync and will be aligned separately. |
@@ -134,7 +135,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽(2026-12-14): 주말과 등록된 공휴일을 뺀 3영업일 동안 Jira 업데이트가 없을 때.
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
 - **FU-04** 연결된 두 건이 모두 조치가 필요하면 내부 알림 하나에 조치 두 개를 표시합니다. 연결되지 않은 건도 각각 추적합니다.
-- **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다.
+- **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다. *예외(2026-12-14): 요청 쪽 알림은 평일 아침 브리핑으로, 실행마다 조건에 걸린 이슈 전체를 일부러 다시 보냅니다. `alert_sent`에 이력을 남깁니다.*
 - **FU-06** *폐기(2026-12-14).* Jira에 다음 확인일을 평소 기록하지 않아 확인일 경과 규칙을 뺐습니다. FU-09로 대체합니다.
 - **FU-07** 전용 Slack 앱(OpsFlow)이 봇 토큰(`chat:write`)으로 고객사별 내부 Slack 채널에 보내며, 채널은 채널 ID로 찾습니다. 공통 채널은 두지 않습니다. 봇 토큰은 n8n 자격 증명에만, 채널 ID는 비공개 DB에만 두고 저장소·Jira·실행 기록 내보내기에 넣지 않습니다. *(2026-12-14 수정, 이전에는 웹훅으로 테스트 채널 한 곳)*
 - **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 SR Jira 스페이스가 생긴 뒤 진행합니다.
@@ -184,6 +185,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |
 | 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |
 | 2026-12-13 | 최초 작성. 인수인계 메모의 목표를 정리하고 Phase 6 SR 아카이브의 대화 원문 보존 목표를 반영함. 구축 계획의 Phase 6은 아직 메타데이터 우선 동기화로 적혀 있어 별도로 맞출 예정. |

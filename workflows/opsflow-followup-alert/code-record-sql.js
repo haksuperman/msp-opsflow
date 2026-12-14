@@ -31,14 +31,17 @@ if (json.includes(TAG)) throw new Error('기록 데이터에 예약된 구분자
 
 const sql = [
   `WITH p AS (SELECT ${TAG}${json}${TAG}::jsonb AS j),`,
-  'ins AS (',
-  '  INSERT INTO alert_sent (issue_key, rule, basis)',
-  "  SELECT r->>'issue_key', r->>'rule', r->>'basis' FROM p, jsonb_array_elements(p.j->'records') r",
-  '  ON CONFLICT DO NOTHING RETURNING 1',
+  'r AS (',
+  '  INSERT INTO alert_run (candidates, sent, unmapped, failed, detail)',
+  "  SELECT (j->>'candidates')::int, jsonb_array_length(j->'records'), (j->>'unmapped')::int, (j->>'failed')::int, j->'detail' FROM p",
+  '  RETURNING run_id, candidates, sent, unmapped, failed',
+  '),',
+  's AS (',
+  '  INSERT INTO alert_sent (run_id, issue_key, rule, basis)',
+  "  SELECT r.run_id, x->>'issue_key', x->>'rule', x->>'basis' FROM r, p, jsonb_array_elements(p.j->'records') x",
+  '  RETURNING 1',
   ')',
-  'INSERT INTO alert_run (candidates, sent, unmapped, failed, detail)',
-  "SELECT (j->>'candidates')::int, (SELECT count(*) FROM ins), (j->>'unmapped')::int, (j->>'failed')::int, j->'detail' FROM p",
-  'RETURNING run_id, candidates, sent, unmapped, failed;',
+  'SELECT r.*, (SELECT count(*) FROM s) AS history_rows FROM r;',
 ].join('\n');
 
 return [{ json: { sql, failed } }];

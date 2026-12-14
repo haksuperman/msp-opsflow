@@ -1,11 +1,11 @@
-// OpsFlow 후속 알림 대상 계산 (n8n Code 노드, Run Once for All Items)
+// OpsFlow 아침 브리핑 대상 계산 (n8n Code 노드, Run Once for All Items)
+// 조건에 걸린 이슈 전체를 매 실행마다 다시 보냅니다(발송 이력은 alert_sent에 남김).
 const STALE_BUSINESS_DAYS = 3;
 const MAX_LINES = 10;
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
 const routes = new Map((setting.routes || []).map(r => [String(r.option_id), r]));
 const holidays = new Set(setting.holidays || []);
-const sentKeys = new Set(setting.sent_keys || []);
 const site = String(setting.jira_site_url || '').replace(/\/+$/, '');
 if (!/^https:\/\/[a-z0-9-]+\.atlassian\.net$/.test(site)) {
   throw new Error('alert_setting.jira_site_url이 비어 있거나 형식이 다릅니다. 예: https://회사.atlassian.net');
@@ -55,7 +55,7 @@ for (const issue of issues) {
   const hits = [];
   if (!f.assignee) hits.push({ rule: 'unassigned', basis: String(f.created) });
   if (idle >= STALE_BUSINESS_DAYS) hits.push({ rule: 'stale_3bd', basis: String(f.updated) });
-  const fresh = hits.filter(h => !sentKeys.has(`${issue.key}|${h.rule}|${h.basis}`));
+  const fresh = hits;
   if (!fresh.length) continue;
   candidates++;
 
@@ -84,7 +84,7 @@ const run = { candidates, unmapped_count: unmapped.length, unmapped, today };
 const out = [];
 for (const c of byCustomer.values()) {
   const text = [
-    `*[OpsFlow] ${esc(c.route.name)} 후속 확인 필요* (${today} 기준)`,
+    `*[OpsFlow] ${esc(c.route.name)} 아침 브리핑* (${today})`,
     ...section('담당자 미배정', c.unassigned),
     ...section(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd),
   ].join('\n');

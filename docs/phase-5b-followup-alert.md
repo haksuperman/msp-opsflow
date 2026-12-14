@@ -37,7 +37,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 ## 4. Create the alert tables
 
 1. SSH to the VM and `cd ~/opsflow-pilot`; check that `ls compose.yaml` shows the file.
-2. Apply [`db/migrations/0001_followup_alert.sql`](../db/migrations/0001_followup_alert.sql): paste its content into
+2. Apply [`db/migrations/0001_followup_alert.sql`](../db/migrations/0001_followup_alert.sql) and then [`0002_followup_alert_history.sql`](../db/migrations/0002_followup_alert_history.sql), pasting each file's content into
    ```
    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow <<'SQL'
    (file content)
@@ -75,8 +75,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
    ```
    SELECT s.enabled, s.jira_site_url,
      COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
-     COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
-     COALESCE((SELECT json_agg(issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE sent_at > now() - interval '180 days'), '[]'::json) AS sent_keys
+     COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
    FROM alert_setting s WHERE s.id = 1;
    ```
 4. Add **Slack → Send a message**, name `Slack - 알림 전송`: credential `opsflow-followup-slack-bot`, Send Message To `Channel`, Channel **By ID** with the expression `{{ $json.routes[0].channel_id }}` for this check, Message Type `Simple Text Message`, text `[OpsFlow] 알림 채널 연결 확인`, **Add option → Include Link to Workflow** off.
@@ -115,8 +114,9 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 5. After it add **Postgres → Execute a SQL query**, name `Postgres - 발송 기록 저장`, query (expression) `{{ $json.sql }}`.
 6. **Execute workflow** twice and save.
 - **Message format:** a header line, then `[담당자 미배정]` and `[미업데이트 3영업일 경과]` sections with `- <issue key link> : <summary>`, up to ten lines each. An issue that matches both rules appears in both sections.
-- **Success:** the first run posts one message to the routed channel and writes `alert_run` with `failed 0`; the second run posts nothing (If → false) and writes a run with `sent 0`.
-- **Result:** done. First run: candidates 23, sent 20, unmapped 9, failed 0; links open Jira. Second run: no Slack message, run recorded.
+- **Daily briefing (2026-12-14):** every run posts every matching issue again, like a morning briefing. `alert_sent` keeps a send history per run, not a repeat filter.
+- **Success:** each run posts one message per routed customer, titled `[OpsFlow] <customer> 아침 브리핑 (<date>)`, and writes one `alert_run` row with `failed 0` plus its `alert_sent` history rows.
+- **Result:** delivery and recording done before the briefing change (first run: candidates 23, sent 20, unmapped 9, failed 0; links open Jira; a second run then posted nothing). The repeat-every-run behaviour is not yet verified.
 
 ## 9. Schedule and publish (not started)
 
@@ -161,7 +161,7 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
 ### 4. 알림 테이블 만들기
 
 1. VM에 SSH로 접속해 `cd ~/opsflow-pilot`를 실행하고, `ls compose.yaml`로 파일을 확인합니다.
-2. [`db/migrations/0001_followup_alert.sql`](../db/migrations/0001_followup_alert.sql) 내용을 아래 명령의 `(파일 내용)` 자리에 붙여넣어 실행합니다.
+2. [`db/migrations/0001_followup_alert.sql`](../db/migrations/0001_followup_alert.sql), 이어서 [`0002_followup_alert_history.sql`](../db/migrations/0002_followup_alert_history.sql) 내용을 차례로 아래 명령의 `(파일 내용)` 자리에 붙여넣어 실행합니다.
    ```
    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow <<'SQL'
    (파일 내용)
@@ -199,8 +199,7 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
    ```
    SELECT s.enabled, s.jira_site_url,
      COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
-     COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
-     COALESCE((SELECT json_agg(issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE sent_at > now() - interval '180 days'), '[]'::json) AS sent_keys
+     COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
    FROM alert_setting s WHERE s.id = 1;
    ```
 4. **Slack → Send a message**를 추가하고 이름을 `Slack - 알림 전송`으로 합니다. Credential `opsflow-followup-slack-bot`, Send Message To `Channel`, Channel은 **By ID**에 Expression `{{ $json.routes[0].channel_id }}`(이 확인용), Message Type `Simple Text Message`, 텍스트 `[OpsFlow] 알림 채널 연결 확인`, **Add option → Include Link to Workflow**는 끕니다.
@@ -239,8 +238,9 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
 5. 그 뒤에 **Postgres → Execute a SQL query**를 추가합니다. 이름 `Postgres - 발송 기록 저장`, Query(Expression) `{{ $json.sql }}`.
 6. **Execute workflow**를 두 번 누르고 저장합니다.
 - **메시지 형식:** 머리글 한 줄, 그 아래 `[담당자 미배정]`과 `[미업데이트 3영업일 경과]` 구역에 `- <이슈 키 링크> : <제목>`을 구역마다 최대 10줄. 두 규칙에 모두 걸린 이슈는 두 구역에 모두 나옵니다.
-- **성공 기준:** 1회차는 등록된 채널에 메시지 하나를 보내고 `alert_run`에 `failed 0`을 남깁니다. 2회차는 아무것도 보내지 않고(If → false) `sent 0` 실행 기록을 남깁니다.
-- **결과:** 완료. 1회차: 후보 23, 기록 20, 경로 없음 9, 실패 0, 링크로 Jira가 열림. 2회차: Slack 메시지 없음, 실행 기록 저장.
+- **아침 브리핑 (2026-12-14):** 실행할 때마다 조건에 걸린 이슈 전체를 다시 보냅니다. `alert_sent`는 재발송을 막는 표가 아니라 실행별 발송 이력입니다.
+- **성공 기준:** 실행마다 경로가 있는 고객사에 `[OpsFlow] <고객사> 아침 브리핑 (<날짜>)` 메시지를 하나씩 보내고, `alert_run` 한 줄(`failed 0`)과 그 실행의 `alert_sent` 이력을 남깁니다.
+- **결과:** 브리핑 방식으로 바꾸기 전 전송과 기록은 완료(1회차: 후보 23, 기록 20, 경로 없음 9, 실패 0, 링크로 Jira가 열림. 이때 2회차는 전송 없음). 매 실행 반복 전송은 아직 검증하지 않았습니다.
 
 ### 9. 예약과 Publish (미착수)
 

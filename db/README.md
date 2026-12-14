@@ -7,6 +7,7 @@ Versioned migrations for the `opsflow` database live in `migrations/`. They are 
 | File | Purpose |
 | --- | --- |
 | [`0001_followup_alert.sql`](migrations/0001_followup_alert.sql) | Phase 5B follow-up alert tables |
+| [`0002_followup_alert_history.sql`](migrations/0002_followup_alert_history.sql) | `alert_sent` as per-run send history (daily briefing) |
 
 Migrations hold structure only, never channel IDs, site addresses or tokens. See the [Phase 2 restore drill](../docs/phase-2-restore-drill.md) for the pilot database and restore record. Never commit database dumps.
 
@@ -19,5 +20,6 @@ Migrations hold structure only, never channel IDs, site addresses or tokens. See
 | 파일 | 용도 |
 | --- | --- |
 | [`0001_followup_alert.sql`](migrations/0001_followup_alert.sql) | Phase 5B 후속 알림 테이블 |
+| [`0002_followup_alert_history.sql`](migrations/0002_followup_alert_history.sql) | 아침 브리핑용으로 `alert_sent`를 실행별 발송 이력으로 변경 |
 
 마이그레이션에는 구조만 두고 채널 ID, 사이트 주소, 토큰은 넣지 않습니다. 파일럿의 데이터베이스 구성과 복원 검증은 [Phase 2 복원 문서](../docs/phase-2-restore-drill.md#한국어)를 참고하세요. 데이터베이스 덤프는 커밋하지 않습니다.
