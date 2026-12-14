@@ -79,6 +79,10 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Yes | Yes | Both actions, grouped if linked |
 | No | No | No notification |
 
+**Order (2026-12-14):** at the owner's request, this phase now comes before Phase 6 and starts with the request side only. First flag unassigned open requests and requests whose next check date has passed, and post them to one approved internal Slack test channel from a scheduled n8n workflow, with a PostgreSQL record to prevent duplicates and a separate pause switch for notifications. The SR-side rows and linked grouping in the table above follow once the SR Jira space exists. Status: not started.
+
+Open decisions for the request side: which Jira field holds the next check date, and what counts as meaningful progress for the seven-day fallback (Jira's `updated` value also changes on bot edits, so it cannot be used as is).
+
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
 
 **Exit:** all four cases, an unlinked case, a future commitment and repeat checks pass without touching production.
@@ -172,6 +176,10 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 ### Phase 5B: 두 후속 관리 기준을 가상 데이터로 검증
 
 고객 응대 기한과 SR의 다음 조치 기한을 별도로 계산합니다. 약속한 기한을 우선하며, 필요 시 초기 기본값으로 7일을 적용합니다. Oracle이 오늘 답변했더라도 고객에게 답한 지 오래됐다면 고객 응대만 알립니다. 반대로 고객 안내는 했지만 벤더 약속이 지났다면 SR 쪽만 알립니다. 둘 다 늦으면 연결된 건에 한해 알림 하나에 조치 두 개를 표시하고 둘 다 정상이면 보내지 않습니다. 연결되지 않은 건도 추적합니다.
+
+**진행 순서 (2026-12-14):** 소유자 요청으로 이 단계를 Phase 6보다 먼저 진행하고, 요청 쪽부터 시작합니다. 먼저 담당자가 없는 미완료 요청과 다음 확인일이 지난 요청을 찾아, n8n 예약 워크플로에서 승인된 내부 Slack 테스트 채널 한 곳으로 보냅니다. 중복 발송은 PostgreSQL 기록으로 막고, 알림만 따로 멈출 수 있게 합니다. SR 쪽 기한과 연결 건 묶음 알림은 SR Jira 스페이스가 생긴 뒤 진행합니다. 상태: 미착수.
+
+요청 쪽 결정 대기: 다음 확인일을 어느 Jira 필드에 둘지, 7일 기본값에서 무엇을 실질 진행으로 볼지 정해야 합니다. Jira의 `updated` 값은 봇 수정에도 바뀌므로 그대로 쓸 수 없습니다.
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
