@@ -15,8 +15,8 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 2. Follow-up reminders | 5B | On hold |
-| 3. Oracle SR archive | 6 | **Current priority** |
+| 2. Follow-up reminders | 5B | **Current priority**, request side first; not started |
+| 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
@@ -40,6 +40,9 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
 - **FU-04** If both linked records need action, one internal notification shows the two actions. Unlinked records are tracked on their own.
 - **FU-05** Repeated runs do not send duplicate reminders for the same open action.
+- **FU-06** Open customer requests with no assignee, and requests whose recorded next check date has passed, are flagged from Jira fields. Which field holds the next check date is decided after checking the test space.
+- **FU-07** Notifications go to one approved internal Slack test channel. The webhook URL or token is kept only in n8n credentials or the private `.env`, never in the repository, Jira or execution exports.
+- **FU-08** The request side is built and verified first, without the SR space. SR next-action clocks and grouped notifications for linked records (FU-01, FU-04) follow once the SR Jira space exists.
 
 ### 3. Oracle SR archive
 
@@ -83,6 +86,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
 | 2026-12-13 | First version. Consolidated goals from the handover notes, including the full-conversation goal for the Phase 6 SR archive. The rollout plan's Phase 6 section still describes metadata-first sync and will be aligned separately. |
 
 ---
@@ -102,8 +106,8 @@ Priority and status here are a summary. The rollout plan is the record of what w
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 2. 지연 알림 | 5B | 보류 |
-| 3. Oracle SR 아카이브 | 6 | **현재 우선순위** |
+| 2. 지연 알림 | 5B | **현재 우선순위**, 요청 쪽부터. 미착수 |
+| 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
@@ -127,6 +131,9 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
 - **FU-04** 연결된 두 건이 모두 조치가 필요하면 내부 알림 하나에 조치 두 개를 표시합니다. 연결되지 않은 건도 각각 추적합니다.
 - **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다.
+- **FU-06** 담당자가 없는 미완료 고객 요청과 기록된 다음 확인일이 지난 요청을 Jira 필드로 찾습니다. 다음 확인일을 어느 필드에 둘지는 테스트 스페이스를 확인한 뒤 정합니다.
+- **FU-07** 알림은 승인된 내부 Slack 테스트 채널 한 곳으로 보냅니다. 웹훅 URL이나 토큰은 n8n Credential 또는 비공개 `.env`에만 두고 저장소·Jira·실행 기록 내보내기에 넣지 않습니다.
+- **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 SR Jira 스페이스가 생긴 뒤 진행합니다.
 
 #### 3. Oracle SR 아카이브
 
@@ -170,4 +177,5 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |
 | 2026-12-13 | 최초 작성. 인수인계 메모의 목표를 정리하고 Phase 6 SR 아카이브의 대화 원문 보존 목표를 반영함. 구축 계획의 Phase 6은 아직 메타데이터 우선 동기화로 적혀 있어 별도로 맞출 예정. |
