@@ -68,31 +68,25 @@ for (const issue of issues) {
   const c = byCustomer.get(optionId);
   for (const h of fresh) c.records.push({ issue_key: issue.key, rule: h.rule, basis: h.basis });
 
-  // 한 이슈는 한 줄만: 담당자 없음이 새로 걸리면 그 구역에, 아니면 업데이트 없음 구역에
-  const isStale = fresh.some(h => h.rule === 'stale_3bd');
-  const link = `<${site}/browse/${issue.key}|${issue.key}> ${esc(f.summary)}`;
-  if (fresh.some(h => h.rule === 'unassigned')) {
-    c.unassigned.push(link + (isStale ? ` · ${idle}영업일째 업데이트 없음` : ''));
-  } else {
-    c.stale_3bd.push(`${link} · 담당 ${esc(f.assignee ? f.assignee.displayName : '없음')} · ${idle}영업일째 업데이트 없음`);
-  }
+  // 두 조건에 모두 걸리면 두 구역에 각각 한 줄씩
+  const line = `<${site}/browse/${issue.key}|${issue.key}> : ${esc(f.summary)}`;
+  for (const h of fresh) c[h.rule].push(line);
 }
 
 const section = (title, list) => {
   if (!list.length) return [];
-  const lines = [`*${title} ${list.length}건*`, ...list.slice(0, MAX_LINES).map(line => `• ${line}`)];
-  if (list.length > MAX_LINES) lines.push(`• 외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`);
+  const lines = ['', `*[${title}]*`, ...list.slice(0, MAX_LINES).map(line => `- ${line}`)];
+  if (list.length > MAX_LINES) lines.push(`- 외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`);
   return lines;
 };
 
 const run = { candidates, unmapped_count: unmapped.length, unmapped, today };
 const out = [];
 for (const c of byCustomer.values()) {
-  const total = c.unassigned.length + c.stale_3bd.length;
   const text = [
-    `*[OpsFlow] ${esc(c.route.name)} 후속 확인 필요 ${total}건* (${today} 기준)`,
-    ...section('담당자 없음', c.unassigned),
-    ...section(`${STALE_BUSINESS_DAYS}영업일 이상 업데이트 없음`, c.stale_3bd),
+    `*[OpsFlow] ${esc(c.route.name)} 후속 확인 필요* (${today} 기준)`,
+    ...section('담당자 미배정', c.unassigned),
+    ...section(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd),
   ].join('\n');
   out.push({ json: {
     channel_id: c.route.channel_id,

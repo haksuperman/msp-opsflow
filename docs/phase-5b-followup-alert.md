@@ -104,7 +104,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 4. **Execute workflow**.
 - **Success:** the Code node returns one item per routed customer with `channel_id`, `text`, `records` and `run` (`run.unmapped` lists B고객사 issues), or one `skip: true` item.
 - **Token note:** with a scoped token the first call returned 401 "scope does not match". Search needs the classic `read:jira-work` scope or the granular set `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`. Record here which credential and scopes passed.
-- **Result:** done. In n8n the Code node returned one A고객사 item (20 issues: 12 unassigned, 8 with no update for three business days) and 9 unrouted B고객사 issues. An issue that matches both rules is listed once, under no assignee, and both rules are recorded. The credential that passed the search is not yet recorded.
+- **Result:** done. In n8n the Code node returned one A고객사 item (20 issues: 12 unassigned, 8 with no update for three business days) and 9 unrouted B고객사 issues. An issue that matches both rules is listed in both sections (owner decision, 2026-12-14). The credential that passed the search is not yet recorded.
 
 ## 8. Send, record and schedule (in progress)
 
@@ -216,7 +216,7 @@ Nodes: `If - 보낼 메시지 있음` → `Slack - 알림 전송` (On Error: Con
 4. **Execute workflow**.
 - **성공 기준:** Code 노드가 경로가 있는 고객사마다 항목 하나(`channel_id`, `text`, `records`, `run`, 그리고 `run.unmapped`에 B고객사 이슈)를 내거나, `skip: true` 항목 하나를 냅니다.
 - **토큰 참고:** 범위 지정 토큰으로 처음 호출했을 때 401 "scope does not match"가 나왔습니다. 검색에는 Classic `read:jira-work` 또는 Granular `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`가 필요합니다. 통과한 자격 증명과 범위를 여기에 기록합니다.
-- **결과:** 완료. n8n에서 Code 노드가 A고객사 항목 하나(20건: 담당자 없음 12, 3영업일 업데이트 없음 8)와 경로 없는 B고객사 9건을 냈습니다. 두 규칙에 모두 걸린 이슈는 담당자 없음 구역에 한 줄로만 적고, 기록은 두 규칙 모두 남깁니다. 검색을 통과한 자격 증명은 아직 기록하지 않았습니다.
+- **결과:** 완료. n8n에서 Code 노드가 A고객사 항목 하나(20건: 담당자 없음 12, 3영업일 업데이트 없음 8)와 경로 없는 B고객사 9건을 냈습니다. 두 규칙에 모두 걸린 이슈는 두 구역에 각각 적습니다(소유자 결정, 2026-12-14). 검색을 통과한 자격 증명은 아직 기록하지 않았습니다.
 
 ### 8. 전송, 기록, 예약 (진행 중)
 
