@@ -68,7 +68,7 @@ These phases record what was done before the intake workflow was built. Reuse th
 | --- | --- |
 | Assignee dropdown | Verified: the draft API lists only active members of the team Jira group, through a separate read-only scoped credential. See [Jira credentials](../workflows/README.md#jira-credentials). |
 | Assign on submit | Verified: a chosen team member became the Jira assignee; the reporter was unchanged. The submit API reads the group again and rejects anyone who is not an active member with a 400 field error. |
-| Submit with 「미배정」 | Not verified yet. |
+| Submit with 「미배정」 | Not verified (check skipped by the operator). |
 | Customer contact | Verified on one synthetic mail: the self-introduced sender was chosen, not the name in the greeting. |
 | Start date from the source text | Verified: a dated mail filled the date; a source without a date left it empty. |
 
@@ -179,7 +179,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | --- | --- |
 | 담당자 드롭다운 | 확인: 초안 API가 별도의 읽기 전용 범위 지정 자격 증명으로 팀 Jira 그룹의 활성 멤버만 보여 줌. [Jira 자격 증명](../workflows/README.md#jira-자격-증명) 참고 |
 | 등록 시 담당자 배정 | 확인: 고른 팀원이 Jira 담당자로 들어가고 보고자는 바뀌지 않음. 등록 API는 그룹을 다시 조회하고, 활성 멤버가 아니면 400 필드 오류로 거부함 |
-| 「미배정」으로 등록 | 아직 미검증 |
+| 「미배정」으로 등록 | 미검증 (확인 생략) |
 | 고객담당자 | 가상 메일 1건에서 확인: 인사말의 이름이 아니라 자기소개한 발신자를 고름 |
 | 원문에서 시작일 추출 | 확인: 날짜가 있는 메일은 채워지고, 날짜가 없는 원문은 비어 있음 |
 
