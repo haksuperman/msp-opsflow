@@ -31,6 +31,7 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 | --- | --- |
 | [Requirements / 요구사항](docs/requirements.md) | Goals, scope, principles, and change log / 목표·범위·원칙과 변경 이력 |
 | [OCI rollout plan / 상세 구축 계획](docs/oci-rollout-plan.md) | Phase order, prerequisites, and exit criteria / 구축 순서·선행 조건·완료 기준 |
+| [Phase guides / Phase별 가이드](docs/phases/README.md) | Step-by-step build for each phase / Phase별 단계 구성 가이드 |
 | [MVP design / MVP 설계](docs/mvp-design.md) | Intake, SR sync, follow-up rules, and acceptance checks / 접수·SR·후속 관리 설계와 검증 사례 |
 | [Phase 0 preflight / 사전 점검](docs/phase-0-preflight.md) | Initial environment and connectivity checks / 초기 환경·연결 점검 |
 | [Deployment / 배포](deploy/) · [Restore drill / 복원 검증](docs/phase-2-restore-drill.md) | Pilot deployment files and the Phase 2 restore record / 파일럿 배포 파일과 복원 검증 기록 |

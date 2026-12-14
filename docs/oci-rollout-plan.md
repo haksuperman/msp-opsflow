@@ -4,6 +4,8 @@
 
 This plan distinguishes confirmed synthetic checks from remaining work; it is not evidence of a production rollout. Start with one pilot customer and the existing private OCI Compute instance. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
 
+This plan records order, exit criteria and verification results. The step-by-step build for each phase (screens, fields, text to paste, expected results) is in the [phase guides](phases/README.md).
+
 ## Phase 0–2: retain the verified baseline
 
 These phases record what was done before the intake workflow was built. Reuse the existing pilot; do not repeat provisioning or restore just to continue.
@@ -108,6 +110,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 ## 한국어
 
 고객 요청과 실제 고객 응대는 *내부 Jira 요청 스페이스*에 기록합니다. Oracle SR은 승인된 테넌시에서 읽어 *별도 내부 Jira SR 스페이스*에 동기화합니다. 둘 다 자체적으로 관리하고 관련 건만 Jira에서 연결합니다. 연결했다고 해서 양쪽 상태나 후속 기한이 같이 바뀌지는 않습니다.
+
+이 문서는 순서, 완료 기준, 검증 결과를 기록합니다. Phase별 단계 구성(화면, 필드, 붙여 넣을 내용, 성공 시 결과)은 [Phase별 가이드](phases/README.md#한국어)에 있습니다.
 
 ### Phase 0–2: 완료된 기반 유지
 
