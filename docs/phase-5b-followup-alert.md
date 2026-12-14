@@ -120,7 +120,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 
 ## 9. Schedule and publish (not started)
 
-Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 10:00 schedule in the `Asia/Seoul` time zone, set `alert_setting.enabled = true`, and publish as `v1.0.0`. This section will be completed after the first scheduled run.
+Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:00 schedule (`Schedule - 평일 9시`, cron `0 9 * * 1-5`) in the `Asia/Seoul` time zone, set `alert_setting.enabled = true`, and publish as `v1.0.0`. This section will be completed after the first scheduled run.
 
 ---
 
@@ -244,4 +244,4 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 10:0
 
 ### 9. 예약과 Publish (미착수)
 
-`Postgres - 알림 설정 읽기` 뒤에 `If - 알림 켜짐`을 넣고, `Asia/Seoul` 시간대로 평일 10시 예약을 추가한 뒤, `alert_setting.enabled = true`로 바꾸고 `v1.0.0`으로 Publish합니다. 첫 예약 실행 뒤에 이 절을 완성합니다.
+`Postgres - 알림 설정 읽기` 뒤에 `If - 알림 켜짐`을 넣고, `Asia/Seoul` 시간대로 평일 9시 예약(`Schedule - 평일 9시`, cron `0 9 * * 1-5`)을 추가한 뒤, `alert_setting.enabled = true`로 바꾸고 `v1.0.0`으로 Publish합니다. 첫 예약 실행 뒤에 이 절을 완성합니다.

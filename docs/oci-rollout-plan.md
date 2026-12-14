@@ -86,7 +86,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 - **Rules:** an open request with no assignee, and an open request with no Jira update for three business days (weekends and listed holidays excluded). Next check dates are not normally used, so there is no passed-check rule. A two-business-day stage was considered and dropped.
 - **Delivery:** a dedicated Slack app, `OpsFlow`, posts with a `chat:write` bot token. Each run sends at most one message per customer to that customer's internal channel, looked up by channel ID; each section lists up to ten issues. There is no shared fallback channel. Unrouted customers, channels without the bot and send failures are recorded in the database and n8n executions only.
 - **Storage:** tables in the private OpsFlow database ([migration](../db/migrations/0001_followup_alert.sql)): `alert_setting` (on/off switch and Jira site for links), `alert_route` (customer option ID to channel ID), `alert_sent` (one row per issue, rule and basis time, to prevent repeats), `alert_run` (per-run counts) and `alert_holiday`.
-- **Workflow `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색` (`POST /rest/api/3/search/jql` with pagination) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → record sent and run rows. Schedule: weekdays at 10:00 KST.
+- **Workflow `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색` (`POST /rest/api/3/search/jql` with pagination) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → record sent and run rows. Schedule: weekdays at 09:00 KST.
 - **Last update:** Jira's `updated` value, valid while n8n writes to Jira only at intake and alerts write only to Slack (FU-11). A dedicated integration account is not available; Jira calls use one person's API tokens through `https://api.atlassian.com/ex/jira/<cloud ID>/...`, which differs from the service-account assumption in the MVP design.
 - **Pilot setup:** the configuration is built as for production with synthetic issues. One synthetic customer (A고객사) is routed; B고객사 stays unrouted to exercise that path.
 
@@ -207,7 +207,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **규칙:** 담당자가 없는 미완료 요청, 3영업일(주말과 등록된 공휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 다음 확인일은 평소 쓰지 않아 확인일 경과 규칙은 두지 않습니다. 2영업일 단계도 검토했지만 뺐습니다.
 - **전송:** 전용 Slack 앱 `OpsFlow`가 `chat:write` 봇 토큰으로 보냅니다. 실행마다 고객사별 내부 채널(채널 ID로 찾음)에 메시지를 최대 하나 보내고, 구역마다 최대 10건을 적습니다. 공통 채널은 두지 않습니다. 경로가 없는 고객사, 봇이 없는 채널, 전송 실패는 DB와 n8n 실행 기록에만 남깁니다.
 - **저장:** 비공개 OpsFlow DB의 테이블([마이그레이션](../db/migrations/0001_followup_alert.sql)): `alert_setting`(켜기 스위치, 링크용 Jira 사이트), `alert_route`(고객사 옵션 ID와 채널 ID), `alert_sent`(이슈·규칙·기준 시각별 한 줄로 재발송 방지), `alert_run`(실행별 건수), `alert_holiday`.
-- **워크플로 `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색`(`POST /rest/api/3/search/jql`, 페이지 처리) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → 발송·실행 기록 저장. 예약: 평일 오전 10시(KST).
+- **워크플로 `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색`(`POST /rest/api/3/search/jql`, 페이지 처리) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → 발송·실행 기록 저장. 예약: 평일 오전 9시(KST).
 - **마지막 업데이트:** Jira의 `updated` 값입니다. n8n이 Jira에 쓰는 것이 접수 등록뿐이고 알림은 Slack에만 쓰는 동안 유효합니다(FU-11). 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰으로 `https://api.atlassian.com/ex/jira/<cloud ID>/...`를 통해 합니다. MVP 설계의 서비스 계정 전제와 다릅니다.
 - **파일럿 구성:** 데이터는 가상이지만 구성은 운영과 같게 만듭니다. 가상 고객사 A고객사 한 곳만 경로를 등록하고, B고객사는 경로 없음 처리를 확인하는 데 씁니다.
 
