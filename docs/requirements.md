@@ -15,7 +15,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 2. Follow-up reminders | 5B | **Current priority**, request side first; not started |
+| 2. Follow-up reminders | 5B | **Current priority**, request side first; building, partly verified |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
 
@@ -36,13 +36,16 @@ Priority and status here are a summary. The rollout plan is the record of what w
 ### 2. Follow-up reminders
 
 - **FU-01** Customer-response due dates and SR next-action due dates are calculated separately.
-- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies (initially seven days of inactivity).
+- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side (2026-12-14): three business days with no Jira update, excluding weekends and listed holidays.
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
 - **FU-04** If both linked records need action, one internal notification shows the two actions. Unlinked records are tracked on their own.
 - **FU-05** Repeated runs do not send duplicate reminders for the same open action.
-- **FU-06** Open customer requests with no assignee, and requests whose recorded next check date has passed, are flagged from Jira fields. Which field holds the next check date is decided after checking the test space.
-- **FU-07** Notifications go to one approved internal Slack test channel. The webhook URL or token is kept only in n8n credentials or the private `.env`, never in the repository, Jira or execution exports.
+- **FU-06** *Withdrawn (2026-12-14).* Next check dates are not normally recorded in Jira, so the passed-check rule was dropped. Replaced by FU-09.
+- **FU-07** A dedicated Slack app (OpsFlow) posts with a bot token (`chat:write`) to each customer's internal Slack channel, looked up by channel ID. There is no shared fallback channel. The bot token is kept only in an n8n credential, and channel IDs only in the private database, never in the repository, Jira or execution exports. *(Revised 2026-12-14; previously one test channel by webhook.)*
 - **FU-08** The request side is built and verified first, without the SR space. SR next-action clocks and grouped notifications for linked records (FU-01, FU-04) follow once the SR Jira space exists.
+- **FU-09** The request side raises two rules: an open request with no assignee, and an open request with no Jira update for three business days.
+- **FU-10** Requests whose customer has no route, channels the bot cannot post to, and send failures are not posted to Slack. Each run records them in the private database and in n8n's execution list.
+- **FU-11** While n8n writes to Jira only when creating issues and alerts write only to Slack, Jira's `updated` value counts as the last update. If n8n starts writing to Jira (comments, sync), switch to the issue changelog and exclude writes that n8n recorded. A dedicated integration account is not available, so Jira calls use one person's API tokens and the account cannot tell people from automation.
 
 ### 3. Oracle SR archive
 
@@ -86,6 +89,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
 | 2026-12-13 | First version. Consolidated goals from the handover notes, including the full-conversation goal for the Phase 6 SR archive. The rollout plan's Phase 6 section still describes metadata-first sync and will be aligned separately. |
 
@@ -106,7 +110,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 2. 지연 알림 | 5B | **현재 우선순위**, 요청 쪽부터. 미착수 |
+| 2. 지연 알림 | 5B | **현재 우선순위**, 요청 쪽부터. 구축 중, 일부 검증 |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 
@@ -127,13 +131,16 @@ Priority and status here are a summary. The rollout plan is the record of what w
 #### 2. 지연 알림
 
 - **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다.
-- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값(초기 7일 무진행)을 적용합니다.
+- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽(2026-12-14): 주말과 등록된 공휴일을 뺀 3영업일 동안 Jira 업데이트가 없을 때.
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
 - **FU-04** 연결된 두 건이 모두 조치가 필요하면 내부 알림 하나에 조치 두 개를 표시합니다. 연결되지 않은 건도 각각 추적합니다.
 - **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다.
-- **FU-06** 담당자가 없는 미완료 고객 요청과 기록된 다음 확인일이 지난 요청을 Jira 필드로 찾습니다. 다음 확인일을 어느 필드에 둘지는 테스트 스페이스를 확인한 뒤 정합니다.
-- **FU-07** 알림은 승인된 내부 Slack 테스트 채널 한 곳으로 보냅니다. 웹훅 URL이나 토큰은 n8n Credential 또는 비공개 `.env`에만 두고 저장소·Jira·실행 기록 내보내기에 넣지 않습니다.
+- **FU-06** *폐기(2026-12-14).* Jira에 다음 확인일을 평소 기록하지 않아 확인일 경과 규칙을 뺐습니다. FU-09로 대체합니다.
+- **FU-07** 전용 Slack 앱(OpsFlow)이 봇 토큰(`chat:write`)으로 고객사별 내부 Slack 채널에 보내며, 채널은 채널 ID로 찾습니다. 공통 채널은 두지 않습니다. 봇 토큰은 n8n 자격 증명에만, 채널 ID는 비공개 DB에만 두고 저장소·Jira·실행 기록 내보내기에 넣지 않습니다. *(2026-12-14 수정, 이전에는 웹훅으로 테스트 채널 한 곳)*
 - **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 SR Jira 스페이스가 생긴 뒤 진행합니다.
+- **FU-09** 요청 쪽 규칙은 두 가지입니다. 담당자가 없는 미완료 요청, 3영업일 동안 Jira 업데이트가 없는 미완료 요청.
+- **FU-10** 경로가 등록되지 않은 고객사, 봇이 들어가 있지 않은 채널, 전송 실패는 Slack에 보내지 않고 실행마다 비공개 DB와 n8n 실행 목록에 기록합니다.
+- **FU-11** n8n이 Jira에 쓰는 것이 이슈 생성뿐이고 알림은 Slack에만 쓰는 동안에는 Jira의 `updated` 값을 마지막 업데이트로 봅니다. n8n이 Jira에 댓글·동기화 등을 쓰게 되면 변경 이력을 기준으로 바꾸고 n8n이 기록한 변경을 뺍니다. 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰을 쓰며, 계정으로는 사람과 자동화를 구분할 수 없습니다.
 
 #### 3. Oracle SR 아카이브
 
@@ -177,5 +184,6 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |
 | 2026-12-13 | 최초 작성. 인수인계 메모의 목표를 정리하고 Phase 6 SR 아카이브의 대화 원문 보존 목표를 반영함. 구축 계획의 Phase 6은 아직 메타데이터 우선 동기화로 적혀 있어 별도로 맞출 예정. |
