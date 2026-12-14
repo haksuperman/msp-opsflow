@@ -31,6 +31,13 @@ Every n8n **Publish** gets a version name and a change description.
 - Versions count per workflow. The draft and submit APIs keep separate numbers.
 - Never put tokens, keys, internal addresses or real customer data in the version name or description.
 
+## Jira credentials
+
+- Issue creation and create-metadata calls keep their existing credential.
+- `Jira - 담당자 그룹 조회` (`GET /rest/api/3/group/member`) uses a separate read-only credential. Its API token is a scoped token with the granular scopes `read:group:jira`, `read:user:jira` and `read:avatar:jira`. The classic `read:jira-user` scope was rejected with "scope does not match" (401).
+- Call scoped tokens through `https://api.atlassian.com/ex/jira/<cloud ID>/rest/api/3/...`, the same base URL as the other Jira nodes.
+- Give only the scopes each node needs. Keep tokens in n8n credentials, never in node fields, exports or this repository.
+
 ---
 
 ## 한국어
@@ -51,6 +58,13 @@ Every n8n **Publish** gets a version name and a change description.
 | 새 DB 객체 | snake_case | `jira_submission_guard` |
 
 이 규칙 전에 만든 워크플로와 DB 객체는 이름을 바꾸지 않습니다.
+
+### Jira 자격 증명
+
+- 이슈 생성과 생성 메타데이터 조회는 기존 자격 증명을 그대로 씁니다.
+- `Jira - 담당자 그룹 조회`(`GET /rest/api/3/group/member`)는 읽기 전용 자격 증명을 따로 씁니다. 이 API 토큰은 범위 지정 토큰이며 Granular 범위 `read:group:jira`, `read:user:jira`, `read:avatar:jira`를 줍니다. Classic 범위 `read:jira-user`로는 "scope does not match"(401)로 거부되었습니다.
+- 범위 지정 토큰은 다른 Jira 노드와 같은 `https://api.atlassian.com/ex/jira/<cloud ID>/rest/api/3/...` 주소로 호출합니다.
+- 노드마다 필요한 범위만 줍니다. 토큰은 n8n 자격 증명에만 두고 노드 입력값, 내보내기 파일, 이 저장소에는 넣지 않습니다.
 
 ### Publish 버전
 
