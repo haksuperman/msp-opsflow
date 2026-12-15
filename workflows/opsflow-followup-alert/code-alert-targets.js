@@ -163,22 +163,31 @@ const groupBlock = (label, list) => {
   return [{ type: 'rich_text', elements }];
 };
 
-// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | 현재 상황 | 다음 조치 | 비고
-// withAi: AI가 정리한 두 열을 넣을지. AI 꺼짐이나 AI 판단 없음 묶음은 false
+// 표형: Slack은 메시지 하나에 table 블록을 하나만 받으므로 모든 묶음을 표 하나에 넣고,
+// 묶음마다 제목 열에 굵은 `[묶음] - n건` 줄을 먼저 둡니다. 열: 이슈 | 제목 | (현재 상황 | 다음 조치) | 비고
+// withAi: AI가 정리한 두 열을 넣을지(AI 꺼짐이면 false). AI 판단 없음 묶음은 두 칸을 '-'로 둡니다.
+const BLANK = '\u200b'; // 묶음 제목 줄의 빈 칸(빈 문자열은 거부될 수 있어 폭 없는 공백 사용)
 const cellText = text => ({ type: 'raw_text', text: String(text || '-') });
+const cellBold = text => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(text, { bold: true })] }] });
 const cellLink = e => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'link', url: e.url, text: e.key }] }] });
-const groupTable = (label, list, withAi) => {
-  if (!list.length) return [];
-  const head = ['이슈', '제목', ...(withAi ? ['현재 상황', '다음 조치'] : []), '비고'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
-  const rows = [head, ...list.slice(0, MAX_LINES).map(e => [cellLink(e), cellText(e.summary), ...(withAi ? [cellText(e.status), cellText(e.action)] : []), cellText(e.tags.join(', '))])];
-  const blocks = [
-    { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },
-    { type: 'table', column_settings: [null, { is_wrapped: true }, ...(withAi ? [{ is_wrapped: true }, { is_wrapped: true }] : []), null], rows },
-  ];
-  if (list.length > MAX_LINES) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.` }] });
-  return blocks;
+const buildTable = (groups, withAi) => {
+  const cols = ['이슈', '제목', ...(withAi ? ['현재 상황', '다음 조치'] : []), '비고'];
+  const rows = [cols.map(cellBold)];
+  for (const [label, list] of groups) {
+    if (!list.length) continue;
+    const more = list.length > MAX_LINES ? ` (${MAX_LINES}건만 표시, 나머지는 Jira에서 확인)` : '';
+    rows.push([cellText(BLANK), cellBold(`[${label}] - ${list.length}건${more}`), ...cols.slice(2).map(() => cellText(BLANK))]);
+    for (const e of list.slice(0, MAX_LINES)) {
+      rows.push([cellLink(e), cellText(e.summary), ...(withAi ? [cellText(e.status), cellText(e.action)] : []), cellText(e.tags.join(', '))]);
+    }
+  }
+  if (rows.length === 1) return [];
+  return [{ type: 'table', column_settings: [null, { is_wrapped: true }, ...(withAi ? [{ is_wrapped: true }, { is_wrapped: true }] : []), { is_wrapped: true }], rows }];
 };
-const group = (label, list, withAi) => (LAYOUT === 'table' ? groupTable(label, list, withAi) : groupBlock(label, list));
+// groups: [[label, list], ...]
+const render = (groups, withAi) => (LAYOUT === 'table'
+  ? buildTable(groups, withAi)
+  : groups.flatMap(([label, list]) => groupBlock(label, list)));
 
 const run = {
   candidates,
@@ -198,16 +207,13 @@ for (const c of byCustomer.values()) {
   if (!aiEnabled) {
     summary = when;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
-    blocks.push(...group('담당자 미배정', c.unassigned, false));
-    blocks.push(...group(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd, false));
+    blocks.push(...render([['담당자 미배정', c.unassigned], [`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd]], false));
   } else {
     const total = [...c.groups.values()].reduce((n, l) => n + l.length, 0);
     const counts = GROUPS.map(([key, label]) => [label, c.groups.get(key).length]).filter(x => x[1]);
     summary = `${when} · 열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
-    for (const [key, label] of GROUPS) {
-      blocks.push(...group(label, c.groups.get(key).sort((a, b) => b.idle - a.idle), key !== 'none'));
-    }
+    blocks.push(...render(GROUPS.map(([key, label]) => [label, c.groups.get(key).sort((a, b) => b.idle - a.idle)]), true));
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열' : '하위 줄'}은 AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
