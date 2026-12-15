@@ -15,7 +15,8 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 2. Follow-up reminders | 5B | **Current priority**, request side first; building, partly verified |
+| 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results and holidays not verified |
+| 2A. AI briefing and signals | 5D | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built, verified locally with synthetic data, not yet run in n8n; signals AI-07 to AI-12 planned |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
 
@@ -47,6 +48,28 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-10** Requests whose customer has no route, channels the bot cannot post to, and send failures are not posted to Slack. Each run records them in the private database and in n8n's execution list.
 - **FU-11** While n8n writes to Jira only when creating issues and alerts write only to Slack, Jira's `updated` value counts as the last update. If n8n starts writing to Jira (comments, sync), switch to the issue changelog and exclude writes that n8n recorded. A dedicated integration account is not available, so Jira calls use one person's API tokens and the account cannot tell people from automation.
 
+### 2A. AI briefing and signals
+
+Added 2026-12-15. The rule-only briefing (FU-09) caught neglected issues but said little about what to do. GenAI reads each open issue's description and comments and judges what only that text shows. AI proposes; it never acts (PR-02).
+
+**Morning briefing (built, Phase 5D)**
+
+- **AI-01** When AI is on, the weekday briefing lists every open request of each routed customer, not only rule hits. Each line adds a one-line status and the next action, and lines are grouped by whose turn it is: *our turn*, *can close*, *waiting for the customer*, *waiting for Oracle*, *unclear*. The no-assignee and three-business-day rules (FU-09) stay as markers on the line.
+- **AI-02** All Jira text is written by MSP engineers, so the model infers the customer's or Oracle's turn from what engineers recorded. Day counts and the rules are computed by code, not by the model. The model also returns the evidence (which comment) for each judgement; it is stored, not posted.
+- **AI-03** AI never changes Jira status, assignee or fields and never writes comments, so FU-11 stays valid. The Slack message says that status lines are AI suggestions.
+- **AI-04** An issue is re-analysed only when its Jira `updated` value changed. The last judgement per issue is stored in the private database (`ai_issue_insight`), without description or comment text. A failed analysis, or one made without comments, is not stored and is retried on the next run. At most 30 issues are analysed per run.
+- **AI-05** AI has its own switch (`alert_setting.ai_enabled`, off by default). Off, the briefing is exactly the rule-only briefing. Only issues of routed customers are analysed. Only the issue's title, status, whether it has an assignee, dates, description and the ten latest comments are sent; customer and people names are not. Real data needs PR-04 approval first.
+- **AI-06** If AI fails for an issue, the briefing is still sent and that issue appears under *no AI judgement* with its rule markers. Failures are recorded in `alert_run.detail`.
+
+**Signals (planned, not built)** in the order agreed on 2026-12-15: AI-07, then AI-10, then the rest.
+
+- **AI-07** Commitments: find promises with a date in comments (for example "we will reply by tomorrow") and list them on that morning. This implements the explicit-commitment part of FU-02.
+- **AI-08** Planned work: read scheduled maintenance or patch times and remind the day before.
+- **AI-09** Status and content mismatch: the last record says the work is done but the issue is still open, or the reverse. The *can close* group of AI-01 covers the first case in the morning briefing.
+- **AI-10** Same-day customer signals: a repeated question or urgent wording in a newly updated issue is posted without waiting for the next morning (a frequent scan of recently updated issues only).
+- **AI-11** The same symptom at several customers on the same day is grouped as a possible common OCI issue.
+- **AI-12** Missing information: when a new issue lacks key facts (resource name, impact), suggest the questions to ask the customer.
+
 ### 3. Oracle SR archive
 
 - **SR-01** Sync the SR list, detail and full conversation of one approved OCI tenancy, as seen in the OCI Console Support menu, one way into a separate internal Jira SR space.
@@ -67,7 +90,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 ### 4. Pilot and expansion
 
 - **PX-01** Run a limited pilot with one approved customer before expanding.
-- **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only.
+- **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
 - **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID.
 
@@ -89,6 +112,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | Date | Change |
 | --- | --- |
+| 2026-12-15 | Added 2A AI briefing and signals (AI-01 to AI-12): AI morning briefing for every open request of routed customers, grouped by whose turn it is, re-analysed only when Jira `updated` changes, behind its own switch; signals AI-07 to AI-12 planned. 2A becomes the current priority. PX-02 note added. |
 | 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
 | 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
@@ -111,7 +135,8 @@ Priority and status here are a summary. The rollout plan is the record of what w
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 2. 지연 알림 | 5B | **현재 우선순위**, 요청 쪽부터. 구축 중, 일부 검증 |
+| 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과·공휴일 미검증 |
+| 2A. AI 브리핑과 신호 알림 | 5D | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 로컬 검증, n8n 미실행. 신호 알림 AI-07~12는 예정 |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 
@@ -143,6 +168,28 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **FU-10** 경로가 등록되지 않은 고객사, 봇이 들어가 있지 않은 채널, 전송 실패는 Slack에 보내지 않고 실행마다 비공개 DB와 n8n 실행 목록에 기록합니다.
 - **FU-11** n8n이 Jira에 쓰는 것이 이슈 생성뿐이고 알림은 Slack에만 쓰는 동안에는 Jira의 `updated` 값을 마지막 업데이트로 봅니다. n8n이 Jira에 댓글·동기화 등을 쓰게 되면 변경 이력을 기준으로 바꾸고 n8n이 기록한 변경을 뺍니다. 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰을 쓰며, 계정으로는 사람과 자동화를 구분할 수 없습니다.
 
+#### 2A. AI 브리핑과 신호 알림
+
+2026-12-15 추가. 규칙 브리핑(FU-09)은 방치된 이슈는 잡지만 무엇을 하면 되는지는 거의 알려 주지 않았습니다. GenAI가 열린 이슈의 본문과 댓글을 읽고 그 내용으로만 알 수 있는 판단을 합니다. AI는 제안만 하고 실행하지 않습니다(PR-02).
+
+**아침 브리핑 (구현, Phase 5D)**
+
+- **AI-01** AI를 켜면 평일 브리핑에 규칙에 걸린 건만이 아니라 경로가 있는 고객사의 열린 요청 전체를 보냅니다. 줄마다 지금 상황 한 줄과 다음 조치를 붙이고, 누구 차례인지에 따라 *우리 차례*, *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*, *판단 어려움*으로 묶습니다. 담당자 없음과 3영업일 규칙(FU-09)은 줄의 표시로 남깁니다.
+- **AI-02** Jira의 글은 모두 MSP 엔지니어가 쓰므로, 고객이나 Oracle 차례인지는 엔지니어가 기록한 내용으로 추론합니다. 경과일과 규칙은 모델이 아니라 코드가 계산합니다. 모델은 판단마다 근거(어느 댓글인지)도 돌려주며, 근거는 저장만 하고 Slack에는 올리지 않습니다.
+- **AI-03** AI는 Jira 상태·담당자·필드를 바꾸지 않고 댓글도 쓰지 않으므로 FU-11은 그대로 유효합니다. Slack 메시지에 상황 문구가 AI 제안이라고 적습니다.
+- **AI-04** Jira `updated` 값이 바뀐 이슈만 다시 분석합니다. 이슈별 마지막 판단은 비공개 DB(`ai_issue_insight`)에 저장하고 본문·댓글 원문은 저장하지 않습니다. 실패했거나 댓글 없이 한 분석은 저장하지 않고 다음 실행에 다시 분석합니다. 실행 한 번에 최대 30건을 분석합니다.
+- **AI-05** AI는 별도 스위치(`alert_setting.ai_enabled`, 기본 꺼짐)로 켭니다. 끄면 기존 규칙 브리핑과 똑같습니다. 경로가 있는 고객사의 이슈만 분석합니다. 이슈 제목, 상태, 담당자 유무, 날짜, 본문, 최신 댓글 10개만 보내고 고객사·사람 이름은 보내지 않습니다. 실데이터는 PR-04 승인이 먼저입니다.
+- **AI-06** 어떤 이슈의 AI 분석이 실패해도 브리핑은 보내고, 그 이슈는 규칙 표시와 함께 *AI 판단 없음*에 둡니다. 실패는 `alert_run.detail`에 기록합니다.
+
+**신호 알림 (예정, 미구현)** 2026-12-15에 정한 순서: AI-07, 그다음 AI-10, 나머지.
+
+- **AI-07** 약속 감지: 댓글에서 날짜가 있는 약속(예: "내일까지 회신드리겠습니다")을 찾아 그날 아침에 알려 줍니다. FU-02의 "약속한 기한 우선"을 구현합니다.
+- **AI-08** 예정 작업: 점검·패치 예정 일시를 읽고 전날 알려 줍니다.
+- **AI-09** 상태와 내용 불일치: 마지막 기록은 조치 완료인데 이슈가 열려 있거나 그 반대인 경우. 앞의 경우는 AI-01의 *완료 처리 가능* 묶음이 아침 브리핑에서 다룹니다.
+- **AI-10** 고객 신호 당일 알림: 새로 업데이트된 이슈에 재문의나 긴급 표현이 있으면 다음 날 아침을 기다리지 않고 알려 줍니다(최근 업데이트된 이슈만 자주 확인).
+- **AI-11** 같은 날 여러 고객사에서 같은 증상이 들어오면 OCI 공통 이슈 가능성으로 묶어 알려 줍니다.
+- **AI-12** 정보 부족: 새 이슈에 핵심 정보(자원 이름, 영향 범위)가 빠졌으면 고객에게 물어볼 질문을 제안합니다.
+
 #### 3. Oracle SR 아카이브
 
 - **SR-01** 승인된 OCI 테넌시 한 곳의 Support 메뉴에서 보이는 SR 목록·상세·대화 전체를 별도 내부 Jira SR 스페이스로 단방향 동기화합니다.
@@ -163,7 +210,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 #### 4. 파일럿과 확장
 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
-- **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다.
+- **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
 - **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다.
 
@@ -185,6 +232,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-15 | 2A AI 브리핑과 신호 알림(AI-01~12) 추가: 경로가 있는 고객사의 열린 요청 전체를 누구 차례인지로 묶는 AI 아침 브리핑, Jira `updated`가 바뀐 이슈만 재분석, 별도 스위치. 신호 알림 AI-07~12는 예정. 2A를 현재 우선순위로 지정. PX-02에 메모 추가. |
 | 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |
 | 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |

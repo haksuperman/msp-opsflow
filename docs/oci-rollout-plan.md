@@ -127,6 +127,34 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 **Exit:** all four cases, an unlinked case, a future commitment and repeat checks pass without touching production.
 
+## Phase 5D: AI morning briefing
+
+Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built; verified locally with synthetic data; not yet run in n8n.
+
+**Decisions (2026-12-15)**
+
+- **Scope:** the existing `opsflow-followup-alert` workflow gains an AI path; no new workflow and no new Slack scope. The search now returns every open request; the two 5B rules stay as markers and in `alert_sent`.
+- **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
+- **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
+- **Switch:** `alert_setting.ai_enabled`, off by default. Off reproduces the 5B briefing.
+- **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
+- **Signals AI-07 to AI-12** are planned for later phases; next is AI-07 (commitments), then AI-10 (same-day customer signals).
+
+**Build guide:** [Phase 5D step by step](phases/phase-5d.md).
+
+**Verification record (2026-12-15, synthetic data)**
+
+| Check | Result |
+| --- | --- |
+| Five Code nodes run in order with a mocked `$` and synthetic Jira, comment and GenAI responses | Verified locally (Node.js 22): changed issues selected, cached issue reused, comment failure and non-JSON answer handled, message grouped by turn with rule markers. |
+| `ai_enabled = false` output | Verified locally: identical sections to the 5B briefing. |
+| Migration 0003 and the save and record SQL | Verified on a local PostgreSQL 16: upsert runs twice without error; an empty list saves 0 rows; `alert_run.detail.ai` recorded. |
+| Comment API call, GenAI call and Slack message in n8n | Not verified. |
+| Judgement quality on synthetic issues | Not verified. |
+| Real customer data | Not approved (PR-04). |
+
+**Exit:** with `ai_enabled = true` on the pilot, a manual run posts a grouped briefing for A고객사, a second run calls GenAI only for issues that changed, and turning the switch off restores the 5B briefing.
+
 ## Phase 6: sync one approved Oracle tenancy
 
 Run an independent scheduled Python/OCI SDK worker on the same VM with a dedicated read-only Oracle identity; Intake and n8n users do not need its credentials. Test `ListIncidents` and `GetIncident` independently, comparing metadata and permitted conversation activity against the console. Upsert the SR Jira record by tenancy plus SR number with its approved title, status, severity, update time and canonical reference. Do not infer closure from absence or a failed poll. Do not write back to Oracle, auto-link by similarity, mirror attachments or copy full conversations by default.
@@ -264,6 +292,34 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
 **완료 기준:** 위 네 조합, 미연결 건, 기한 전 대기와 재실행 시 중복 방지를 테스트합니다. Oracle API 연결은 선행 조건이 아닙니다.
+
+### Phase 5D: AI 아침 브리핑
+
+2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 로컬 검증, n8n 미실행.
+
+**결정 (2026-12-15)**
+
+- **범위:** 기존 `opsflow-followup-alert` 워크플로에 AI 경로를 더합니다. 새 워크플로와 새 Slack 범위는 없습니다. 검색은 열린 요청 전체를 가져오고, 5B의 두 규칙은 줄의 표시와 `alert_sent` 기록으로 남깁니다.
+- **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
+- **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
+- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B 브리핑과 같습니다.
+- **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
+- **신호 알림 AI-07~12**는 이후 Phase에서 진행합니다. 다음은 AI-07(약속 감지), 그다음 AI-10(고객 신호 당일 알림)입니다.
+
+**구성 가이드:** [Phase 5D 단계별 가이드](phases/phase-5d.md#한국어)
+
+**검증 기록 (2026-12-15, 가상 데이터)**
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 가짜 `$`와 가상 Jira·댓글·GenAI 응답으로 Code 노드 다섯 개를 순서대로 실행 | 로컬 확인(Node.js 22): 바뀐 이슈 선택, 저장된 판단 재사용, 댓글 조회 실패와 JSON 아닌 응답 처리, 차례별 묶음과 규칙 표시 |
+| `ai_enabled = false` 출력 | 로컬 확인: 5B 브리핑과 같은 구역 |
+| 마이그레이션 0003, 저장·기록 SQL | 로컬 PostgreSQL 16에서 확인: 같은 내용 두 번 저장해도 오류 없음, 빈 목록은 0건 저장, `alert_run.detail.ai` 기록 |
+| n8n에서 댓글 API·GenAI 호출과 Slack 메시지 | 미검증 |
+| 가상 이슈에 대한 판단 품질 | 미검증 |
+| 실제 고객 데이터 | 미승인(PR-04) |
+
+**완료 기준:** 파일럿에서 `ai_enabled = true`로 수동 실행하면 A고객사에 묶음 브리핑이 오고, 두 번째 실행은 바뀐 이슈만 GenAI를 부르며, 스위치를 끄면 5B 브리핑으로 돌아옵니다.
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 

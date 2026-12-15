@@ -197,6 +197,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 - **Add a customer:** repeat steps 5B.2 (invite and channel ID) and 5B.5 (route). No workflow change is needed.
 - **Turn alerts off:** `UPDATE alert_setting SET enabled = false, updated_at = now();` The schedule still runs and stops at `If - 알림 켜짐`.
+- **AI briefing:** [Phase 5D](phase-5d.md) extends this workflow. The current `code-alert-targets.js` reads the search by node name and, while `ai_enabled` is off or missing, produces exactly the briefing described here, so it can also be pasted in step 5B.7.
 
 ---
 
@@ -397,6 +398,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 - **고객사 추가:** 5B.2(초대와 채널 ID)와 5B.5(경로 등록)를 반복합니다. 워크플로는 바꾸지 않습니다.
 - **알림 끄기:** `UPDATE alert_setting SET enabled = false, updated_at = now();` 예약 실행은 계속 돌지만 `If - 알림 켜짐`에서 멈춥니다.
+- **AI 브리핑:** [Phase 5D](phase-5d.md#한국어)가 이 워크플로를 확장합니다. 현재 `code-alert-targets.js`는 검색 결과를 노드 이름으로 읽고, `ai_enabled`가 꺼져 있거나 없으면 여기 적힌 브리핑을 그대로 만들므로 5B.7에 붙여 넣어도 됩니다.
 
 ---
 

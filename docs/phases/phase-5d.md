@@ -1,0 +1,417 @@
+# Phase 5D guide: AI morning briefing
+
+[English](#phase-5d-guide-ai-morning-briefing) · [한국어](#한국어) · [All phases](README.md)
+
+## Status and scope
+
+- **Status (2026-12-15):** built. The Code nodes and SQL were verified locally with synthetic data (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not verified: every step below in n8n, the comment API call, the GenAI call and the quality of the judgements.
+- **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
+- **Not in this phase:** the signals AI-07 to AI-12 (commitments, planned work, mismatch, same-day signals, common symptoms, missing information).
+- AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval before `ai_enabled` is turned on for them.
+
+## Before you start
+
+- [Phase 5B](phase-5b.md) is complete and published: `opsflow-followup-alert` posts the weekday briefing.
+- [Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft) works: you know the GenAI URL and credential of `OCI GenAI - 초안 생성`.
+- Open the `opsflow-followup-alert` workflow and the VM shell in `<PILOT_DIR>`.
+- Sources: [`0003_ai_briefing.sql`](../../db/migrations/0003_ai_briefing.sql), [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js), [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js), [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+
+> **Placeholder** `<PILOT_DIR>`: the folder of the pilot Compose project ([Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project)).
+
+## Workflow at a glance
+
+`Schedule - 평일 9시` → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → **`Postgres - AI 분석 캐시 읽기`** → **`Code - AI 분석 대상 고르기`** → **`If - AI 분석할 이슈 있음`**
+
+- true → **`Jira - 최근 댓글 조회`** → **`Code - AI 요청 구성`** → **`OCI GenAI - 이슈 분석`** → **`Code - AI 결과 정리`** → **`Postgres - AI 분석 저장`** → `Code - 알림 대상 계산`
+- false → `Code - 알림 대상 계산`
+- then, as in Phase 5B: `If - 보낼 메시지 있음` → `Slack - 알림 전송` → `Code - 기록 SQL 구성` → `Postgres - 발송 기록 저장`
+
+New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - 기록 SQL 구성` still finds it.
+
+## Steps
+
+### 5D.1 Add the AI table and switch
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** update the clone, then apply migration 0003.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0003_ai_briefing.sql
+  ```
+
+- **Success:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled` is `false`, so the briefing does not change yet.
+- **If it fails:** `column "ai_enabled" ... already exists`: the migration already ran; do not run it again. `relation "alert_setting" does not exist`: Phase 5B step 5B.4 was not done in this database.
+- **Source:** Reconstructed (verified on a local PostgreSQL 16, not on the pilot).
+
+### 5D.2 Read the switch
+
+- **Where:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
+- **Do:** replace **Query** (fixed text) with the query below.
+- **Paste:**
+
+  ```sql
+  SELECT s.enabled, s.ai_enabled, s.jira_site_url,
+    COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+    COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
+  FROM alert_setting s WHERE s.id = 1;
+  ```
+
+- **Success:** **Execute step** shows `ai_enabled: false` next to `enabled`.
+- **If it fails:** `column s.ai_enabled does not exist`: run step 5D.1.
+- **Source:** Reconstructed (the 5B query plus one column).
+
+### 5D.3 Search every open request
+
+- **Where:** `Jira - 후보 검색`.
+- **Do:** in the JSON body change only the `jql` line; keep `fields`, `expand`, `maxResults` and the pagination option from [Phase 5B, step 5B.7](phase-5b.md#5b7-find-candidates-and-build-messages).
+- **Paste:**
+
+  ```json
+  "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done ORDER BY updated ASC",
+  ```
+
+- **Success:** **Execute step** returns every open request, not only the two rules' hits. The rules are still computed in `Code - 알림 대상 계산`.
+- **If it fails:** a JSON error: check the comma at the end of the line and that the quotes are plain ASCII quotes.
+- **Source:** Reconstructed.
+
+> **Placeholder** `<JIRA_PROJECT_KEY>`: the request test space key, as in [Phase 5B, step 5B.1](phase-5b.md#5b1-check-the-rules-in-jira-read-only).
+
+### 5D.4 Read stored judgements
+
+- **Do:**
+  1. Remove the connection from `Jira - 후보 검색` to `Code - 알림 대상 계산`.
+  2. After `Jira - 후보 검색` add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 캐시 읽기`, credential `<OPSFLOW_DB_CREDENTIAL>`, **Query** (fixed text):
+
+     ```sql
+     SELECT issue_key, issue_updated, turn, status_line, next_action FROM ai_issue_insight;
+     ```
+
+  3. **Settings:** **Always Output Data** on (an empty table must not stop the run), **Execute Once** on (the search returns one item per page).
+- **Success:** **Execute step** returns one empty item the first time.
+- **If it fails:** `relation "ai_issue_insight" does not exist`: run step 5D.1.
+- **Source:** Reconstructed.
+
+> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the same Postgres credential as `Postgres - 알림 설정 읽기` ([Phase 5B, step 5B.6](phase-5b.md#5b6-check-delivery-to-the-routed-channel)).
+
+### 5D.5 Choose issues to analyse
+
+- **Do:**
+  1. Add **Code**, named `Code - AI 분석 대상 고르기`, *Run Once for All Items*, JavaScript. Paste [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js).
+  2. Add **If**, named `If - AI 분석할 이슈 있음`: value (Expression) `{{ $json.issue_key }}`, **String** → *is not empty*.
+  3. Connect the **false** output to `Code - 알림 대상 계산`.
+- **Success:** with `ai_enabled = false` the Code node returns `{ "skip_ai": true, "reason": "ai_disabled" }` and the item goes to **false**.
+- **If it fails:** "고객사 필드를 찾지 못했습니다": the search body lost `"expand": "names"`.
+- **Source:** Reconstructed (code verified locally).
+
+### 5D.6 Fetch the latest comments
+
+- **Do:** on the **true** output add **HTTP Request**, named `Jira - 최근 댓글 조회`: **Method** `GET`; **URL** (Expression):
+
+  ```text
+  <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=10
+  ```
+
+  **Authentication**: the same credential as `Jira - 후보 검색` (`<JIRA_SEARCH_CREDENTIAL>`). **Settings** → **On Error** → *Continue (using error output)* is **not** used; choose *Continue* so a failed call stays in the same output and order.
+- **Success:** one item per issue with `comments` (newest first) and `total`.
+- **If it fails:** 401 "scope does not match": the token needs the classic `read:jira-work` scope, or the granular comment scopes listed in the Jira reference below. A 404 for one issue: the issue was deleted after the search; it is analysed without comments and not stored.
+- **Source:** Reconstructed from the Jira REST reference; `orderBy=-created` is the documented way to get the newest comments first.
+
+> **Placeholders** `<JIRA_API_BASE>` and `<JIRA_SEARCH_CREDENTIAL>`: see [Phase 5B, step 5B.7](phase-5b.md#5b7-find-candidates-and-build-messages). In the URL field type the real base in place of `<JIRA_API_BASE>` and keep `{{ $json.issue_key }}` as it is.
+
+### 5D.7 Ask OCI Generative AI
+
+- **Do:**
+  1. Add **Code**, named `Code - AI 요청 구성`, *Run Once for All Items*, JavaScript. Paste [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
+  2. Add **HTTP Request**, named `OCI GenAI - 이슈 분석`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `<OCI_GENAI_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+
+     ```text
+     {{ JSON.stringify($json.genai_body) }}
+     ```
+
+  3. **Add option** → **Batching**: **Items per Batch** `5`, **Batch Interval (ms)** `1000`. **Add option** → **Timeout** `60000`.
+  4. **Settings** → **On Error** → *Continue*.
+- **Success:** one item per issue with `choices[0].message.content` holding a JSON object with `status_line`, `turn`, `next_action`, `evidence`.
+- **If it fails:** a 401 or 404 points to the URL or credential; copy both from `OCI GenAI - 초안 생성`. 429: lower **Items per Batch** or raise the interval.
+- **Source:** Reconstructed (same model and request shape as Phase 4).
+
+> **Placeholders** `<OCI_GENAI_CHAT_URL>` and `<OCI_GENAI_CREDENTIAL>`: the **URL** and **Authentication**/**Credential** fields of `OCI GenAI - 초안 생성` in `opsflow-intake-draft-api` ([Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft)).
+
+### 5D.8 Check and store the answers
+
+- **Do:**
+  1. Add **Code**, named `Code - AI 결과 정리`, *Run Once for All Items*, JavaScript. Paste [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
+  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 저장`, credential `<OPSFLOW_DB_CREDENTIAL>`, **Query** (Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** on, **On Error** *Continue*.
+  3. Connect it to `Code - 알림 대상 계산`.
+- **Success:** the Code node returns one item with `fresh` (judgements), `failed` and `sql`; the Postgres node returns `saved` equal to the number of `fresh` items whose comments were read.
+- **If it fails:** an item in `failed` with "AI 응답을 JSON으로 읽지 못했습니다": open `OCI GenAI - 이슈 분석` and read that item's `content`. A save error does not stop the briefing; check **Executions**.
+- **Source:** Reconstructed (code and SQL verified locally).
+
+### 5D.9 Replace the briefing code
+
+- **Do:**
+  1. Open `Code - 알림 대상 계산`, select all, and paste the new [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js).
+  2. Open `Code - 기록 SQL 구성`, select all, and paste the new [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js) (it adds `detail.ai`).
+  3. With `ai_enabled` still `false`, **Execute workflow**.
+- **Success:** the routed channel gets the same briefing as Phase 5B (`[담당자 미배정]`, `[미업데이트 3영업일 경과]`); the new `alert_run` row has `detail.ai = {"enabled": false}`.
+- **If it fails:** "Referenced node is unexecuted" or a missing node name: compare node names with the list in *Workflow at a glance*.
+- **Source:** Reconstructed (AI-off output verified locally against the 5B format).
+
+### 5D.10 Turn on AI and test with synthetic comments
+
+- **Where:** Jira test space, then `psql` on the VM, then n8n.
+- **Do:**
+  1. In three synthetic A고객사 issues add one comment each:
+
+     ```text
+     고객에게 로그 수집 방법을 안내함. 고객이 로그를 보내 주면 분석 예정
+     Oracle SR 등록함. Oracle 엔지니어 답변 대기 중
+     고객 요청대로 포트 오픈 작업 완료. 고객이 접속 확인했다고 회신함
+     ```
+
+  2. Turn AI on:
+
+     ```bash
+     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     ```
+
+  3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
+- **Success:**
+  - First run: the briefing starts with `열린 이슈 N건 · …` and groups lines under `[우리 차례 n건]`, `[완료 처리 가능 n건]`, `[고객 회신 대기 n건]`, `[Oracle 대기 n건]`, each line `- <issue key link> : <summary> · <status> → <next action>`, with `_(미배정 · N영업일 업데이트 없음)_` where a rule matches, and the AI notice at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
+  - Second run: `If - AI 분석할 이슈 있음` takes **false** (nothing changed), no GenAI call is made, and the same groups are posted from `ai_issue_insight`.
+- **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
+- **Source:** Reconstructed. Record the result in the rollout plan.
+
+### 5D.11 Publish
+
+- **Do:** **Publish** with **Version name** `v1.1.0 - AI 아침 브리핑 추가` (check the previous version in the Publish timeline; this is a new capability, so `Y` goes up) and **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체`.
+- **Success:** the Publish timeline shows `v1.1.0`; the next weekday 09:00 KST briefing is grouped by turn.
+- **If it fails:** a 09:00 run without AI lines: check `ai_enabled` and the run's `If - AI 분석할 이슈 있음` output.
+- **Source:** Reconstructed.
+
+## Exit check
+
+With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the routed customer; a second run makes no GenAI call; with `ai_enabled = false` the Phase 5B briefing comes back unchanged.
+
+## Notes
+
+- **Turn AI off:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` The rule-only briefing continues.
+- **Re-analyse everything** (for example after a prompt change): `TRUNCATE ai_issue_insight;` The next run analyses up to 30 issues; the rest follow on later runs and are listed under *AI 판단 없음* until then.
+- **Prompt changes** are a `Z` version bump (`v1.1.1 - …`) and go into `code-ai-request.js` in this repository first.
+
+---
+
+## 한국어
+
+### 상태와 범위
+
+- **상태 (2026-12-15):** 구현. Code 노드와 SQL은 가상 데이터로 로컬에서 확인했습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 아래 단계 전체의 n8n 실행, 댓글 API 호출, GenAI 호출, 판단 품질.
+- **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
+- **이 Phase에 없는 것:** 신호 알림 AI-07~12(약속, 예정 작업, 불일치, 당일 신호, 공통 증상, 정보 부족).
+- AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이며, 실제 고객 이슈에 `ai_enabled`를 켜려면 PR-04 승인이 먼저입니다.
+
+### 시작 전에
+
+- [Phase 5B](phase-5b.md#한국어)를 마치고 Publish해 `opsflow-followup-alert`가 평일 브리핑을 보냅니다.
+- [Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기)가 동작해 `OCI GenAI - 초안 생성`의 GenAI 주소와 자격 증명을 압니다.
+- `opsflow-followup-alert` 워크플로와 `<PILOT_DIR>`의 VM 셸을 열어 둡니다.
+- 소스: [`0003_ai_briefing.sql`](../../db/migrations/0003_ai_briefing.sql), [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js), [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js), [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+
+> **자리표시자** `<PILOT_DIR>`: 파일럿 Compose 프로젝트 폴더([Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)).
+
+### 워크플로 한눈에 보기
+
+`Schedule - 평일 9시` → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → **`Postgres - AI 분석 캐시 읽기`** → **`Code - AI 분석 대상 고르기`** → **`If - AI 분석할 이슈 있음`**
+
+- true → **`Jira - 최근 댓글 조회`** → **`Code - AI 요청 구성`** → **`OCI GenAI - 이슈 분석`** → **`Code - AI 결과 정리`** → **`Postgres - AI 분석 저장`** → `Code - 알림 대상 계산`
+- false → `Code - 알림 대상 계산`
+- 이후는 Phase 5B와 같음: `If - 보낼 메시지 있음` → `Slack - 알림 전송` → `Code - 기록 SQL 구성` → `Postgres - 발송 기록 저장`
+
+굵은 글씨가 새 노드입니다. `Code - 기록 SQL 구성`이 계속 찾을 수 있도록 `Code - 알림 대상 계산`은 이름을 그대로 둡니다.
+
+### 단계
+
+#### 5D.1 AI 테이블과 스위치 추가
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 클론을 최신으로 받고 마이그레이션 0003을 적용합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0003_ai_briefing.sql
+  ```
+
+- **성공 시:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled`가 `false`라 브리핑은 아직 그대로입니다.
+- **실패 시 확인:** `column "ai_enabled" ... already exists`: 이미 적용했습니다. 다시 실행하지 않습니다. `relation "alert_setting" does not exist`: 이 DB에서 Phase 5B의 5B.4를 하지 않았습니다.
+- **근거:** 재구성(로컬 PostgreSQL 16에서 확인, 파일럿 미실행).
+
+#### 5D.2 스위치 읽기
+
+- **화면:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
+- **할 일:** **Query**(고정 값)를 아래 쿼리로 바꿉니다.
+- **붙여 넣을 내용:**
+
+  ```sql
+  SELECT s.enabled, s.ai_enabled, s.jira_site_url,
+    COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+    COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
+  FROM alert_setting s WHERE s.id = 1;
+  ```
+
+- **성공 시:** **Execute step** 결과에 `enabled` 옆에 `ai_enabled: false`가 보입니다.
+- **실패 시 확인:** `column s.ai_enabled does not exist`: 5D.1을 실행합니다.
+- **근거:** 재구성(5B 쿼리에 칸 하나 추가).
+
+#### 5D.3 열린 요청 전체 검색
+
+- **화면:** `Jira - 후보 검색`.
+- **할 일:** JSON 본문에서 `jql` 줄만 바꿉니다. `fields`, `expand`, `maxResults`, 페이지 처리 옵션은 [Phase 5B의 5B.7](phase-5b.md#5b7-후보-찾기와-메시지-만들기) 그대로 둡니다.
+- **붙여 넣을 내용:**
+
+  ```json
+  "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done ORDER BY updated ASC",
+  ```
+
+- **성공 시:** **Execute step**이 두 규칙에 걸린 건만이 아니라 열린 요청 전체를 돌려줍니다. 규칙은 계속 `Code - 알림 대상 계산`에서 계산합니다.
+- **실패 시 확인:** JSON 오류: 줄 끝 쉼표와 따옴표가 일반 ASCII 따옴표인지 확인합니다.
+- **근거:** 재구성.
+
+> **자리표시자** `<JIRA_PROJECT_KEY>`: 요청 테스트 스페이스 키. [Phase 5B의 5B.1](phase-5b.md#5b1-jira에서-규칙-확인-읽기만)과 같습니다.
+
+#### 5D.4 저장된 판단 읽기
+
+- **할 일:**
+  1. `Jira - 후보 검색`에서 `Code - 알림 대상 계산`으로 가는 연결을 지웁니다.
+  2. `Jira - 후보 검색` 뒤에 **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 캐시 읽기`라는 이름으로 추가합니다. 자격 증명 `<OPSFLOW_DB_CREDENTIAL>`, **Query**(고정 값):
+
+     ```sql
+     SELECT issue_key, issue_updated, turn, status_line, next_action FROM ai_issue_insight;
+     ```
+
+  3. **Settings:** **Always Output Data** 켬(빈 테이블이어도 실행이 멈추지 않게), **Execute Once** 켬(검색 결과가 페이지마다 item 하나).
+- **성공 시:** 처음에는 **Execute step**이 빈 item 하나를 돌려줍니다.
+- **실패 시 확인:** `relation "ai_issue_insight" does not exist`: 5D.1을 실행합니다.
+- **근거:** 재구성.
+
+> **자리표시자** `<OPSFLOW_DB_CREDENTIAL>`: `Postgres - 알림 설정 읽기`와 같은 Postgres 자격 증명([Phase 5B의 5B.6](phase-5b.md#5b6-등록한-채널로-전송-확인)).
+
+#### 5D.5 분석할 이슈 고르기
+
+- **할 일:**
+  1. **Code**를 `Code - AI 분석 대상 고르기`라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js)를 붙여 넣습니다.
+  2. **If**를 `If - AI 분석할 이슈 있음`이라는 이름으로 추가합니다: 값(Expression) `{{ $json.issue_key }}`, **String** → *is not empty*.
+  3. **false** 출력을 `Code - 알림 대상 계산`에 연결합니다.
+- **성공 시:** `ai_enabled = false`이면 Code 노드가 `{ "skip_ai": true, "reason": "ai_disabled" }`를 돌려주고 item이 **false**로 갑니다.
+- **실패 시 확인:** "고객사 필드를 찾지 못했습니다": 검색 본문에서 `"expand": "names"`가 빠졌습니다.
+- **근거:** 재구성(코드는 로컬 확인).
+
+#### 5D.6 최신 댓글 가져오기
+
+- **할 일:** **true** 출력에 **HTTP Request**를 `Jira - 최근 댓글 조회`라는 이름으로 추가합니다. **Method** `GET`, **URL**(Expression):
+
+  ```text
+  <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=10
+  ```
+
+  **Authentication**: `Jira - 후보 검색`과 같은 자격 증명(`<JIRA_SEARCH_CREDENTIAL>`). **Settings** → **On Error**는 *Continue (using error output)*가 아니라 *Continue*를 골라, 실패한 호출도 같은 출력과 순서에 남게 합니다.
+- **성공 시:** 이슈마다 `comments`(최신순)와 `total`이 있는 item 하나.
+- **실패 시 확인:** 401 "scope does not match": 토큰에 Classic `read:jira-work` 범위나 아래 Jira 문서의 Granular 댓글 범위가 필요합니다. 한 이슈만 404: 검색 뒤에 지워진 이슈입니다. 댓글 없이 분석하고 저장하지 않습니다.
+- **근거:** Jira REST 문서로 재구성. `orderBy=-created`가 최신 댓글부터 받는 방법입니다.
+
+> **자리표시자** `<JIRA_API_BASE>`, `<JIRA_SEARCH_CREDENTIAL>`: [Phase 5B의 5B.7](phase-5b.md#5b7-후보-찾기와-메시지-만들기) 참고. URL 칸에는 `<JIRA_API_BASE>` 자리에 실제 주소를 넣고 `{{ $json.issue_key }}`는 그대로 둡니다.
+
+#### 5D.7 OCI Generative AI에 묻기
+
+- **할 일:**
+  1. **Code**를 `Code - AI 요청 구성`이라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
+  2. **HTTP Request**를 `OCI GenAI - 이슈 분석`이라는 이름으로 추가합니다. **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `<OCI_GENAI_CREDENTIAL>`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드:
+
+     ```text
+     {{ JSON.stringify($json.genai_body) }}
+     ```
+
+  3. **Add option** → **Batching**: **Items per Batch** `5`, **Batch Interval (ms)** `1000`. **Add option** → **Timeout** `60000`.
+  4. **Settings** → **On Error** → *Continue*.
+- **성공 시:** 이슈마다 `choices[0].message.content`에 `status_line`, `turn`, `next_action`, `evidence`가 담긴 JSON 객체가 있는 item 하나.
+- **실패 시 확인:** 401·404는 URL이나 자격 증명 문제입니다. `OCI GenAI - 초안 생성`에서 그대로 복사합니다. 429: **Items per Batch**를 줄이거나 간격을 늘립니다.
+- **근거:** 재구성(Phase 4와 같은 모델·요청 형식).
+
+> **자리표시자** `<OCI_GENAI_CHAT_URL>`, `<OCI_GENAI_CREDENTIAL>`: `opsflow-intake-draft-api`의 `OCI GenAI - 초안 생성` 노드의 **URL**, **Authentication**/**Credential** 칸([Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기)).
+
+#### 5D.8 답 확인과 저장
+
+- **할 일:**
+  1. **Code**를 `Code - AI 결과 정리`라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
+  2. **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 저장`이라는 이름으로 추가합니다. 자격 증명 `<OPSFLOW_DB_CREDENTIAL>`, **Query**(Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** 켬, **On Error** *Continue*.
+  3. `Code - 알림 대상 계산`에 연결합니다.
+- **성공 시:** Code 노드가 `fresh`(판단), `failed`, `sql`이 있는 item 하나를 돌려주고, Postgres 노드의 `saved`가 댓글까지 읽은 `fresh` 건수와 같습니다.
+- **실패 시 확인:** `failed`에 "AI 응답을 JSON으로 읽지 못했습니다"가 있으면 `OCI GenAI - 이슈 분석`에서 그 item의 `content`를 봅니다. 저장 오류가 나도 브리핑은 나갑니다. **Executions**를 확인합니다.
+- **근거:** 재구성(코드와 SQL은 로컬 확인).
+
+#### 5D.9 브리핑 코드 바꾸기
+
+- **할 일:**
+  1. `Code - 알림 대상 계산`을 열고 전체 선택 후 새 [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 붙여 넣습니다.
+  2. `Code - 기록 SQL 구성`을 열고 전체 선택 후 새 [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js)를 붙여 넣습니다(`detail.ai` 추가).
+  3. `ai_enabled`가 아직 `false`인 상태로 **Execute workflow**를 누릅니다.
+- **성공 시:** 등록된 채널에 Phase 5B와 같은 브리핑(`[담당자 미배정]`, `[미업데이트 3영업일 경과]`)이 오고, 새 `alert_run` 줄에 `detail.ai = {"enabled": false}`가 있습니다.
+- **실패 시 확인:** "Referenced node is unexecuted"나 노드 이름 오류: *워크플로 한눈에 보기*의 이름과 비교합니다.
+- **근거:** 재구성(AI 꺼짐 출력은 로컬에서 5B 형식과 비교해 확인).
+
+#### 5D.10 AI 켜고 가상 댓글로 시험
+
+- **화면:** Jira 테스트 스페이스, VM의 `psql`, n8n.
+- **할 일:**
+  1. 가상 A고객사 이슈 세 개에 댓글을 하나씩 답니다.
+
+     ```text
+     고객에게 로그 수집 방법을 안내함. 고객이 로그를 보내 주면 분석 예정
+     Oracle SR 등록함. Oracle 엔지니어 답변 대기 중
+     고객 요청대로 포트 오픈 작업 완료. 고객이 접속 확인했다고 회신함
+     ```
+
+  2. AI를 켭니다.
+
+     ```bash
+     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     ```
+
+  3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
+- **성공 시:**
+  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 `[우리 차례 n건]`, `[완료 처리 가능 n건]`, `[고객 회신 대기 n건]`, `[Oracle 대기 n건]` 아래에 `- <이슈 키 링크> : <요약> · <상황> → <다음 조치>` 줄이 묶이며, 규칙에 걸린 줄에는 `_(미배정 · N영업일 업데이트 없음)_`, 끝에는 AI 안내 문구가 붙습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
+  - 2회차: 바뀐 이슈가 없어 `If - AI 분석할 이슈 있음`이 **false**로 가고 GenAI를 부르지 않으며, `ai_issue_insight`에서 읽은 같은 묶음이 갑니다.
+- **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
+- **근거:** 재구성. 결과는 구축 계획에 기록합니다.
+
+#### 5D.11 Publish
+
+- **할 일:** **Publish**에서 **Version name** `v1.1.0 - AI 아침 브리핑 추가`(Publish timeline에서 직전 버전을 확인합니다. 기능 추가라 `Y`를 올립니다), **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체`.
+- **성공 시:** Publish timeline에 `v1.1.0`이 보이고, 다음 평일 09:00 KST 브리핑이 차례별로 묶여 옵니다.
+- **실패 시 확인:** 09시 실행에 AI 문구가 없으면 `ai_enabled`와 그 실행의 `If - AI 분석할 이슈 있음` 출력을 봅니다.
+- **근거:** 재구성.
+
+### 완료 확인
+
+`ai_enabled = true`에서 수동 실행하면 등록된 고객사에 차례별 브리핑이 오고, 두 번째 실행은 GenAI를 부르지 않으며, `ai_enabled = false`로 바꾸면 Phase 5B 브리핑이 그대로 돌아옵니다.
+
+### 참고
+
+- **AI 끄기:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` 규칙 브리핑은 계속 갑니다.
+- **전체 다시 분석**(예: 프롬프트 변경 뒤): `TRUNCATE ai_issue_insight;` 다음 실행에서 최대 30건을 분석하고, 나머지는 이후 실행에서 분석하며 그때까지 *AI 판단 없음*에 둡니다.
+- **프롬프트 변경**은 `Z` 버전(`v1.1.1 - …`)이며, 이 저장소의 `code-ai-request.js`를 먼저 고칩니다.
+
+---
+
+**References / 참고 문서**
+
+- [Jira Cloud REST API v3: Issue comments (Get comments)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/#api-rest-api-3-issue-issueidorkey-comment-get)
+- [Jira Cloud REST API v3: Issue search (`/search/jql`)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
+- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+- [OCI Generative AI documentation](https://docs.oracle.com/en-us/iaas/Content/generative-ai/home.htm)
+- [n8n: HTTP Request node (Batching, Timeout)](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
+- [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
+- [n8n: Node settings (Always Output Data, Execute Once, On Error)](https://docs.n8n.io/workflows/components/nodes/#node-settings)
+- [n8n: Output of other nodes (`$("<node>")`)](https://docs.n8n.io/code/builtin/output-other-nodes/)
+- [Slack: Formatting text (mrkdwn)](https://api.slack.com/reference/surfaces/formatting)
