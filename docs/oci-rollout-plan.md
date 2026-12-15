@@ -129,7 +129,7 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 ## Phase 5D: AI morning briefing
 
-Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; not yet published.
+Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16.
 
 **Decisions (2026-12-15)**
 
@@ -155,7 +155,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | Prompt change: situation → follow-up with who acts (2026-12-16) | Verified by the operator: after `TRUNCATE ai_issue_insight;` all 17 issues were re-analysed and lines read like `조치: MSP가 … 확인하고 결과 회신`. |
 | Message format in Slack (2026-12-16) | Verified by the operator, step by step: bullets with "MSP 차례"; one table per group was rejected with `invalid_blocks` (Slack allows one table per message), so the list format was kept; date in the header, counts-only line, `이슈 키: 제목` with badge flags, `상황:`/`조치:` bullets and a blank line between groups shown as designed. A line break placed before an issue line was dropped by Slack; the fix (a separate zero-width line between issues) is merged but not yet seen in Slack. |
 | Second run calls no GenAI | Partly verified: after the cache was filled, the operator's runs took the **false** branch of `If - AI 분석할 이슈 있음`; a clean run with the GenAI node checked is still to do. |
-| Publish (5D.11) | Not done. |
+| Publish (5D.11) | Done by the operator (2026-12-16 08:13 KST); the first scheduled 09:00 KST briefing is still to be checked. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** with `ai_enabled = true` on the pilot, a manual run posts a grouped briefing for A고객사, a second run calls GenAI only for issues that changed, and turning the switch off restores the 5B briefing.
@@ -335,7 +335,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5D: AI 아침 브리핑
 
-2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. Publish 전.
+2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 Publish.
 
 **결정 (2026-12-15)**
 
@@ -361,7 +361,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 프롬프트 변경: 상황 → 할 주체가 있는 후속 조치 (2026-12-16) | 운영자 확인: `TRUNCATE ai_issue_insight;` 뒤 17건을 다시 분석했고 `조치: MSP가 … 확인하고 결과 회신` 같은 문구가 나옴 |
 | Slack 메시지 형식 (2026-12-16) | 운영자가 단계별로 확인: "MSP 차례"와 불릿. 묶음별 표는 `invalid_blocks`로 거부됨(Slack은 메시지당 표 하나) → 목록 형식 유지. 제목 옆 날짜, 건수만 있는 줄, `이슈 키: 제목`과 배지 비고, `상황:`/`조치:` 불릿, 묶음 사이 빈 줄은 설계대로 표시. 이슈 줄 앞에 넣은 줄바꿈은 Slack이 지움. 고친 방식(이슈 사이 폭 없는 공백 줄)은 merge했으나 Slack 미확인 |
 | 2회차 실행에서 GenAI 미호출 | 일부 확인: 캐시가 찬 뒤 운영자 실행이 `If - AI 분석할 이슈 있음`의 **false**로 감. GenAI 노드를 확인한 깨끗한 실행은 남음 |
-| Publish (5D.11) | 하지 않음 |
+| Publish (5D.11) | 운영자 완료(2026-12-16 08:13 KST). 첫 정기 09:00 KST 브리핑 확인은 남음 |
 | 실제 고객 데이터 | 미승인(PR-04) |
 
 **완료 기준:** 파일럿에서 `ai_enabled = true`로 수동 실행하면 A고객사에 묶음 브리핑이 오고, 두 번째 실행은 바뀐 이슈만 GenAI를 부르며, 스위치를 끄면 5B 브리핑으로 돌아옵니다.
