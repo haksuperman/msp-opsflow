@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16; the first scheduled 09:00 KST run is still to be checked.
+- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; the first scheduled 09:00 KST run is still to be checked.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval before `ai_enabled` is turned on for them.
@@ -210,7 +210,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 ### 상태와 범위
 
-- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 마쳤고, 첫 정기 09:00 KST 실행 확인이 남았습니다.
+- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤고, 첫 정기 09:00 KST 실행 확인이 남았습니다.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이며, 실제 고객 이슈에 `ai_enabled`를 켜려면 PR-04 승인이 먼저입니다.
