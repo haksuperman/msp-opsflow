@@ -18,9 +18,36 @@ The form is a static [intake web page](../web/intake/README.md) served by an `in
 
 Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
-Use one structured inference call. AI proposes a title, explicitly stated customer and contact, and a variable list of labeled bullets; each bullet is independently editable in the review form. No fixed symptom/request pair is required. A missing or ambiguous customer is not guessed, and the AI does not choose the destination. Load current Customer and origin options from Jira create metadata. Use the opening submission date in the business timezone as an editable default, not a planned maintenance date. Preserve selected source text separately in the issue description. Direct attachment ingestion and inline media conversion are deferred.
+Use one structured inference call. AI proposes a title, explicitly stated customer and contact, and a variable list of labeled bullets; each bullet is independently editable in the review form. No fixed symptom/request pair is required. A missing or ambiguous customer is not guessed, and the AI does not choose the destination. Load current Customer and origin options from Jira create metadata. Use the opening submission date in the business timezone as an editable default, not a planned maintenance date. Preserve selected source text separately in the issue description. For pasted text, direct attachment ingestion and inline media conversion are deferred; mail files follow [section 2A](#2a-mail-file-intake-designed-not-built).
 
 The default dry run never calls Jira create. Only after human approval and when explicitly enabled, a separate sandbox write path reserves a durable unique submission ID in the OpsFlow database before attempting create. Include the correlation ID in Jira and store the returned issue key. If a response is lost after a possible write, mark the outcome unknown and reconcile by correlation ID before retrying; do not blindly retry an ambiguous create or claim exactly-once delivery across systems.
+
+## 2A. Mail-file intake (designed, not built)
+
+Requirements ML-01 to ML-10. The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
+
+`Mail file (.eml/.msg) → parse in browser → header match (code) → structure analysis (GenAI) → quoted-block match (code) → candidate ranking (GenAI, only without an exact match) → draft from the new part (existing GenAI call) → review with verdict and evidence → create, upload attachments, store mail details`
+
+1. **Browser.** The intake web parses `.eml` with `postal-mime` and `.msg` with `@kenjiuno/msgreader`, both bundled with the page (no CDN, the page is private). It extracts headers (`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), the text body (HTML converted to text when there is no text part) and every file part. Files stay in the browser until submit.
+2. **Analyze API** (`/api/intake/v1/mail-analyze`, workflow `opsflow-intake-mail-analyze-api`). Code first compares `In-Reply-To` and `References` with the stored Message-IDs. An exact match returns *reply to `<ISSUE_KEY>`* without calling GenAI.
+3. **GenAI structure analysis.** One structured call returns: the newly written part, each quoted header block (sender, sent time as written, subject), the mail kind (first, reply, forward, reply with a new request, unclear) and a one-line reason. Code keeps a quoted value only if it occurs verbatim in the body, parses the time (business timezone when none is given) and compares sender, normalised subject and minute with stored mails.
+4. **Candidates.** Without an exact match, a Jira search lists recent open issues of the same customer or sender domain, and a second GenAI call ranks whether each is the same case, with a reason. Ranking is advice only.
+5. **Draft.** For a first mail, the existing draft call runs on the newly written part only. The start date comes from `Date`. For an outbound first mail (our domain), the contact is proposed from the recipients and the origin as one where we contacted the customer first.
+6. **Review screen.** A banner shows the verdict and evidence, for example *reply to `<ISSUE_KEY>`: a quoted block matches the sent time and subject*. Choices: register as new, link to an existing issue, skip. A file list with checkboxes (all ticked, inline images included) and the original mail file.
+7. **Submit.** After the issue is created as today, the submit API sets `메일 제목` and `메일 Message-ID`, uploads the ticked files and the original file with `POST /rest/api/3/issue/{key}/attachments` (header `X-Atlassian-Token: no-check`), and writes one `mail_message` row per mail. *Link* writes only the `mail_message` row for the chosen issue.
+
+**Stored per mail (`mail_message`, private database):** Message-ID, sender address, sent time, normalised subject, Jira key, role (`first` or `linked`), created time. No bodies or files.
+
+**Subject normalisation:** strip leading `RE:`, `Re:`, `FW:`, `Fw:`, `Fwd:`, `회신:`, `전달:`, `답장:` with or without a following space and repeated (for example `FW:Re:`); trim spaces. Bracketed tags such as `[테스트]` are kept.
+
+**Quoted header formats seen so far** (synthetic test mails, 2026-12-15; results in the [rollout plan](oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file)):
+
+| Sender | Format | Time precision |
+| --- | --- | --- |
+| Groupware webmail (reply and forward) | `보내는사람 :` / `받는사람 :` / `보낸 날짜 : YYYY-MM-DD HH:MM:SS` / `제목 :` | Seconds, no timezone |
+| Outlook 16, English UI (forward) | `From:` / `Sent: <Weekday>, <Month> <D>, <YYYY> <h:mm> <AM/PM>` / `To:` / `Subject:` | Minutes, no timezone |
+
+Other clients and languages (for example Korean-language Outlook) are not yet seen; the GenAI step is there so that new formats do not need a new rule first.
 
 ## 3. Customer issue follow-up
 
@@ -73,9 +100,36 @@ Keep AI provider inputs versioned and limited to approved data. The model has no
 
 입력은 재시도에도 유지되는 접수 ID, 유입 구분(`email`, `messaging`, `phone`), 선택한 원문 또는 통화 메모입니다. 메신저는 Google Chat·카카오톡·문자 등의 플랫폼을 선택 항목으로 기록할 수 있습니다. 초기에는 첨부, 인용된 이전 대화, 서명을 제외합니다. 가상 입력과 모의 응답으로 시작한 뒤 승인된 모델을 검증합니다. 자동 수집·메일 전달·JSM 쓰기는 하지 않습니다.
 
-AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·고객담당자, 내용에 맞는 요약 불릿을 제안합니다. 증상·요청사항 두 항목을 강제하지 않고, 검토 폼에서 각 불릿을 따로 수정할 수 있습니다. 불명확한 고객사는 추측하지 않으며 AI가 등록 목적지를 정하지 않습니다. 고객사·발생 경로는 Jira 생성 메타데이터의 선택지를 사용합니다. 시작일은 업무 시간대 기준 첫 폼 제출일을 기본값으로 두되 검토자가 수정합니다. 붙여넣은 원문은 Jira 설명 아래에 별도로 보존하고 자동 첨부와 인라인 이미지 변환은 보류합니다.
+AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·고객담당자, 내용에 맞는 요약 불릿을 제안합니다. 증상·요청사항 두 항목을 강제하지 않고, 검토 폼에서 각 불릿을 따로 수정할 수 있습니다. 불명확한 고객사는 추측하지 않으며 AI가 등록 목적지를 정하지 않습니다. 고객사·발생 경로는 Jira 생성 메타데이터의 선택지를 사용합니다. 시작일은 업무 시간대 기준 첫 폼 제출일을 기본값으로 두되 검토자가 수정합니다. 붙여넣은 원문은 Jira 설명 아래에 별도로 보존하고, 붙여넣기 경로의 자동 첨부와 인라인 이미지 변환은 보류합니다. 메일 파일은 [2A](#2a-메일-파일-접수-설계-미구축)를 따릅니다.
 
 기본 드라이런은 Jira를 생성하지 않습니다. 담당자가 승인하고 테스트 쓰기를 명시적으로 켠 경우에만 OpsFlow DB에서 고유 접수 ID를 선점한 뒤 등록을 시도합니다. Jira에는 대조용 ID를 남기고 반환된 이슈 키를 저장합니다. Jira가 요청을 처리했을 가능성이 있는데 응답을 받지 못했다면 결과를 미확정으로 두고 대조한 뒤에만 재시도합니다. 시스템 간 정확히 한 번 전달된다고 가정하지 않습니다.
+
+### 2A. 메일 파일 접수 (설계, 미구축)
+
+요구사항 ML-01~10. 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
+
+`메일 파일(.eml/.msg) → 브라우저에서 분석 → 헤더 대조(코드) → 구조 분석(GenAI) → 인용 블록 대조(코드) → 후보 순위(GenAI, 정확히 맞는 건이 없을 때만) → 새로 쓴 부분으로 초안(기존 GenAI 호출) → 판정과 근거를 보여 주는 검토 → 등록, 첨부 업로드, 메일 정보 저장`
+
+1. **브라우저.** 접수 웹이 `.eml`은 `postal-mime`, `.msg`는 `@kenjiuno/msgreader`로 읽습니다. 두 라이브러리는 페이지에 함께 넣습니다(비공개 페이지라 CDN을 쓰지 않음). 헤더(`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), 텍스트 본문(텍스트 파트가 없으면 HTML을 텍스트로 변환), 모든 파일 파트를 꺼냅니다. 파일은 등록 때까지 브라우저에 둡니다.
+2. **분석 API**(`/api/intake/v1/mail-analyze`, 워크플로 `opsflow-intake-mail-analyze-api`). 먼저 코드가 `In-Reply-To`·`References`를 저장된 Message-ID와 비교합니다. 정확히 맞으면 GenAI를 부르지 않고 *`<ISSUE_KEY>`의 회신*으로 돌려줍니다.
+3. **GenAI 구조 분석.** 구조화된 호출 한 번으로 새로 쓴 부분, 인용 머리글 블록마다 보낸 사람·보낸 시각(적힌 그대로)·제목, 메일 성격(첫 메일, 회신, 전달, 회신이지만 새 요청, 불확실)과 근거 한 줄을 받습니다. 코드는 인용 값이 본문에 글자 그대로 있을 때만 쓰고, 시각을 해석한 뒤(시간대가 없으면 업무 시간대) 발신자, 정규화한 제목, 분 단위 시각을 저장된 메일과 비교합니다.
+4. **후보.** 정확히 맞는 건이 없으면 같은 고객사나 발신 도메인의 최근 미완료 이슈를 Jira에서 찾고, 두 번째 GenAI 호출로 같은 건일 가능성의 순위와 이유를 받습니다. 순위는 참고용입니다.
+5. **초안.** 첫 메일이면 기존 초안 호출에 새로 쓴 부분만 넣습니다. 시작일은 `Date`에서 가져옵니다. 우리가 보낸 첫 메일(우리 도메인)이면 고객담당자는 수신자에서, 발생 경로는 우리가 먼저 연락한 경우로 제안합니다.
+6. **검토 화면.** 위쪽에 판정과 근거를 보여 줍니다. 예: *`<ISSUE_KEY>`의 회신으로 보임: 인용 블록의 보낸 시각과 제목 일치*. 선택지는 새 건으로 등록, 기존 이슈에 연결, 건너뛰기입니다. 파일 목록은 체크박스로 보여 주고(인라인 이미지 포함 모두 선택), 원본 메일 파일도 표시합니다.
+7. **등록.** 지금처럼 이슈를 만든 뒤 등록 API가 `메일 제목`과 `메일 Message-ID`를 채우고, 선택한 파일과 원본 파일을 `POST /rest/api/3/issue/{key}/attachments`(헤더 `X-Atlassian-Token: no-check`)로 올리고, 메일마다 `mail_message` 한 줄을 씁니다. *연결*을 고르면 고른 이슈에 대한 `mail_message` 한 줄만 씁니다.
+
+**메일마다 저장하는 값(`mail_message`, 비공개 DB):** Message-ID, 발신자 주소, 보낸 시각, 정규화한 제목, Jira 키, 역할(`first` 또는 `linked`), 기록 시각. 본문과 파일은 저장하지 않습니다.
+
+**제목 정규화:** 맨 앞의 `RE:`, `Re:`, `FW:`, `Fw:`, `Fwd:`, `회신:`, `전달:`, `답장:`을 뒤에 공백이 있든 없든, 반복되든(예: `FW:Re:`) 모두 떼고 앞뒤 공백을 지웁니다. `[테스트]` 같은 대괄호 태그는 남깁니다.
+
+**지금까지 확인한 인용 머리글 형식** (가상 테스트 메일, 2026-12-15. 결과는 [구축 계획](oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)):
+
+| 보낸 곳 | 형식 | 시각 단위 |
+| --- | --- | --- |
+| 그룹웨어 웹메일(회신·전달) | `보내는사람 :` / `받는사람 :` / `보낸 날짜 : YYYY-MM-DD HH:MM:SS` / `제목 :` | 초, 시간대 없음 |
+| Outlook 16 영문 화면(전달) | `From:` / `Sent: <요일>, <월> <일>, <연도> <h:mm> <AM/PM>` / `To:` / `Subject:` | 분, 시간대 없음 |
+
+다른 메일 프로그램과 언어(예: 한국어 Outlook)는 아직 보지 못했습니다. 새 형식이 나와도 규칙을 먼저 추가하지 않아도 되도록 GenAI 단계를 둡니다.
 
 ### 3. 고객 요청 후속 관리
 

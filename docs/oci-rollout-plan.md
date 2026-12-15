@@ -127,6 +127,32 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 **Exit:** all four cases, an unlinked case, a future commitment and repeat checks pass without touching production.
 
+## Phase 5C: register the first mail from a mail file
+
+**Status (2026-12-15):** designed, not built. Requested by the owner on 2026-12-15; when to build it relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
+
+The company mail runs on its own groupware server, not Gmail or Microsoft 365, so the design uses mail files the engineer drops on the intake web rather than a mailbox connection. A later IMAP-based list view is possible if the server offers IMAP and OCI is allowed to reach it; neither is checked.
+
+**Verification record (2026-12-15, synthetic test mails between the operator's own accounts)**
+
+Real header values were not copied into this repository; only formats are recorded.
+
+| Check | Result |
+| --- | --- |
+| Getting a mail file | Verified by the operator: groupware webmail **원문 받기** downloads `.eml`; dragging a mail out of classic Outlook creates `.msg`. |
+| First mail has a `Message-ID` | Verified (groupware `.eml`). |
+| Outlook forward, subject edited and prefix removed | Verified from the file: `In-Reply-To` and `References` both equal the first mail's Message-ID. The body quotes the first mail as `From:` / `Sent:` / `To:` / `Subject:` with the time to the minute. |
+| Outlook reply | Operator check only: `In-Reply-To` and `References` present. The file was not inspected. |
+| Groupware reply, subject edited and prefix removed | Verified from the file: no `In-Reply-To` or `References`. The body quotes the first mail as `보내는사람 :` / `받는사람 :` / `보낸 날짜 :` / `제목 :`; the quoted time equals the first mail's `Date` to the second and the quoted subject is the original. |
+| Groupware reply to the reply, and groupware forward | Verified from the files: no reply headers; the quotes are nested two and three deep in the same format, and the innermost block is the first mail. The forward subject starts `FW:Re:` with no spaces. |
+| Inline images | Verified: each test mail from both clients carries one inline image part (a signature image). |
+| `.msg` headers (`Message-ID`, reply headers) | Not verified. |
+| Korean-language Outlook, customers' mail clients | Not verified. |
+
+The test files were shared as pasted text cut at about 100 KB; headers and the text part were complete, the HTML and image parts were not checked.
+
+**Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images, and the original mail file; replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
+
 ## Phase 6: sync one approved Oracle tenancy
 
 Run an independent scheduled Python/OCI SDK worker on the same VM with a dedicated read-only Oracle identity; Intake and n8n users do not need its credentials. Test `ListIncidents` and `GetIncident` independently, comparing metadata and permitted conversation activity against the console. Upsert the SR Jira record by tenancy plus SR number with its approved title, status, severity, update time and canonical reference. Do not infer closure from absence or a failed poll. Do not write back to Oracle, auto-link by similarity, mirror attachments or copy full conversations by default.
@@ -264,6 +290,32 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
 **완료 기준:** 위 네 조합, 미연결 건, 기한 전 대기와 재실행 시 중복 방지를 테스트합니다. Oracle API 연결은 선행 조건이 아닙니다.
+
+### Phase 5C: 메일 파일에서 첫 메일만 등록
+
+**상태 (2026-12-15):** 설계, 미구축. 소유자가 2026-12-15에 요청했고, Phase 6과의 순서는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
+
+회사 메일은 Gmail이나 Microsoft 365가 아닌 자체 그룹웨어 서버라서, 메일함을 연결하지 않고 엔지니어가 접수 웹에 메일 파일을 끌어다 놓는 방식으로 설계했습니다. 서버가 IMAP을 제공하고 OCI에서 접속이 허용되면 나중에 IMAP 기반 목록 화면도 가능하지만, 둘 다 확인하지 않았습니다.
+
+**검증 기록 (2026-12-15, 운영자 본인 계정끼리 주고받은 가상 테스트 메일)**
+
+실제 헤더 값은 저장소에 옮기지 않고 형식만 기록합니다.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 메일 파일 받기 | 운영자 확인: 그룹웨어 웹메일 **원문 받기**는 `.eml`, 클래식 Outlook에서 메일을 끌어내면 `.msg`가 생김 |
+| 첫 메일의 `Message-ID` | 확인(그룹웨어 `.eml`) |
+| Outlook 전달(제목 수정, 접두어 삭제) | 파일로 확인: `In-Reply-To`와 `References`가 둘 다 첫 메일의 Message-ID와 같음. 본문 인용은 `From:` / `Sent:` / `To:` / `Subject:`이고 시각은 분 단위 |
+| Outlook 회신 | 운영자 확인만: `In-Reply-To`·`References` 있음. 파일은 보지 않음 |
+| 그룹웨어 회신(제목 수정, 접두어 삭제) | 파일로 확인: `In-Reply-To`·`References` 없음. 본문 인용은 `보내는사람 :` / `받는사람 :` / `보낸 날짜 :` / `제목 :`이고, 인용된 시각이 첫 메일 `Date`와 초까지 같으며 인용된 제목은 원래 제목 |
+| 그룹웨어 회신의 회신, 그룹웨어 전달 | 파일로 확인: 회신 헤더 없음. 같은 형식의 인용이 두 겹·세 겹으로 들어 있고 가장 안쪽 블록이 첫 메일. 전달 제목은 공백 없이 `FW:Re:`로 시작 |
+| 인라인 이미지 | 확인: 두 메일 프로그램의 테스트 메일마다 인라인 이미지 파트(서명 이미지) 1개 |
+| `.msg`의 헤더(`Message-ID`, 회신 헤더) | 미검증 |
+| 한국어 Outlook, 고객사 메일 프로그램 | 미검증 |
+
+테스트 파일은 약 100KB에서 잘린 붙여넣기 텍스트로 받았습니다. 헤더와 텍스트 파트는 온전했고, HTML과 이미지 파트는 확인하지 않았습니다.
+
+**완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일과 원본 메일 파일이 들어갑니다. 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 
