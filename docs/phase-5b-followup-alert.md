@@ -4,7 +4,7 @@
 
 Step-by-step build record for the request-side follow-up alerts. Decisions and the verification table live in the [rollout plan](oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks); requirements are FU-02, FU-07 and FU-09 to FU-11 in [requirements](requirements.md). Data is synthetic, but every component is named and configured as for production. Never put channel IDs, the Jira site address, cloud IDs or tokens in this repository.
 
-**Status (2026-12-15):** steps 1 to 9 done; the first scheduled run delivered. Not yet verified: more than 100 results and holidays. See each step.
+**Status (2026-12-14):** steps 1 to 9 done; the first scheduled run is pending. See each step.
 
 ## 1. Check the rules in Jira (read only)
 
@@ -121,7 +121,7 @@ Step-by-step build record for the request-side follow-up alerts. Decisions and t
 ## 9. Schedule and publish
 
 Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:00 schedule (`Schedule - 평일 9시`, cron `0 9 * * 1-5`) in the `Asia/Seoul` time zone, set `alert_setting.enabled = true`, and publish as `v1.0.0`. Set the workflow time zone under **⋯ → Settings → Timezone**. Publish name: `v1.0.0 - 요청 쪽 후속 알림 최초 배포`.
-- **Result:** done on 2026-12-14: the full path ran with `enabled = true` and the workflow is published. The first scheduled run (2026-12-15 09:00 KST) delivered the briefing to the routed channel (operator check).
+- **Result:** done on 2026-12-14: the full path ran with `enabled = true` and the workflow is published. The first scheduled run (2026-12-15 09:00 KST) is not yet confirmed.
 
 ---
 
@@ -129,7 +129,7 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
 
 요청 쪽 후속 알림을 구성한 순서를 단계별로 남긴 기록입니다. 결정 사항과 검증 표는 [구축 계획](oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증)에, 요구사항은 [요구사항](requirements.md#한국어)의 FU-02, FU-07, FU-09~11에 있습니다. 데이터는 가상이지만 모든 구성은 운영과 같은 이름과 설정으로 만듭니다. 채널 ID, Jira 사이트 주소, cloud ID, 토큰은 이 저장소에 넣지 않습니다.
 
-**상태 (2026-12-15):** 1~9단계 완료, 첫 예약 실행 도착 확인. 미검증: 100건 초과, 공휴일. 단계마다 결과를 적었습니다.
+**상태 (2026-12-14):** 1~9단계 완료, 첫 예약 실행 확인 대기. 단계마다 결과를 적었습니다.
 
 ### 1. Jira에서 규칙 확인 (읽기만)
 
@@ -246,4 +246,4 @@ Add `If - 알림 켜짐` after `Postgres - 알림 설정 읽기`, a weekday 09:0
 ### 9. 예약과 Publish
 
 `Postgres - 알림 설정 읽기` 뒤에 `If - 알림 켜짐`을 넣고, `Asia/Seoul` 시간대로 평일 9시 예약(`Schedule - 평일 9시`, cron `0 9 * * 1-5`)을 추가한 뒤, `alert_setting.enabled = true`로 바꾸고 `v1.0.0`으로 Publish합니다. 시간대는 **⋯ → Settings → Timezone**에서 정합니다. Publish 이름: `v1.0.0 - 요청 쪽 후속 알림 최초 배포`.
-- **결과:** 2026-12-14 완료. `enabled = true`로 전체 경로가 실행됐고 워크플로를 Publish했습니다. 첫 예약 실행(2026-12-15 09:00 KST)에서 등록된 채널로 브리핑이 도착했습니다(운영자 확인).
+- **결과:** 2026-12-14 완료. `enabled = true`로 전체 경로가 실행됐고 워크플로를 Publish했습니다. 첫 예약 실행(2026-12-15 09:00 KST)은 아직 확인하지 않았습니다.
