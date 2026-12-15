@@ -5,7 +5,7 @@
 //   두 규칙은 각 줄의 표시로 남깁니다. alert_sent에는 지금처럼 규칙에 걸린 건만 기록합니다.
 const STALE_BUSINESS_DAYS = 3;
 const MAX_LINES = 10;
-const LAYOUT = 'table'; // 'table': 묶음마다 Slack 표, 'list': 불릿 목록
+const LAYOUT = 'list'; // 'list': 묶음마다 굵은 제목과 불릿 목록(기본), 'table': 표 하나에 묶음 줄을 넣은 Slack 표
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
 const aiEnabled = setting.ai_enabled === true;
@@ -145,7 +145,7 @@ const groupBlock = (label, list) => {
   if (!list.length) return [];
   const elements = [
     { type: 'rich_text_section', elements: [tx('\n')] },
-    { type: 'rich_text_section', elements: [tx(`${label} ${list.length}건`, { bold: true })] },
+    { type: 'rich_text_section', elements: [tx(`[${label}] - ${list.length}건`, { bold: true })] },
   ];
   const push = (indent, item) => {
     const last = elements[elements.length - 1];
