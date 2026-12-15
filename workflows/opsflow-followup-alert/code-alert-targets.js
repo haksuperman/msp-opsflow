@@ -73,12 +73,12 @@ const weekday = '일월화수목금토'[nowKstDate.getUTCDay()];
 
 // AI 판단 묶음(표시 순서대로)
 const GROUPS = [
-  ['us', '우리 차례'],
-  ['done_candidate', '완료 처리 가능'],
-  ['customer', '고객 회신 대기'],
-  ['oracle', 'Oracle 대기'],
-  ['unclear', '판단 어려움'],
-  ['none', 'AI 판단 없음'],
+  ['us', 'MSP 차례', '🔴'],
+  ['done_candidate', '완료 처리 가능', '🟢'],
+  ['customer', '고객 회신 대기', '🟡'],
+  ['oracle', 'Oracle 대기', '🟣'],
+  ['unclear', '판단 어려움', '⚪'],
+  ['none', 'AI 판단 없음', '▫️'],
 ];
 
 const byCustomer = new Map();
@@ -122,22 +122,29 @@ for (const issue of issues) {
   listed++;
   const ins = insights.get(issue.key);
   const valid = ins && String(ins.issue_updated) === String(f.updated);
+  // 이슈마다 두 줄: 1) 키·요약·규칙 표시 2) AI 상황 → 다음 조치
   const flags = [];
-  if (!f.assignee) flags.push('미배정');
-  if (idle >= STALE_BUSINESS_DAYS) flags.push(`${idle}영업일 업데이트 없음`);
-  let line = `${link} : ${esc(f.summary)}`;
+  if (!f.assignee) flags.push('`미배정`');
+  if (idle >= STALE_BUSINESS_DAYS) flags.push(`\`${idle}영업일 업데이트 없음\``);
+  let line = `${link}  ${esc(f.summary)}${flags.length ? '  ' + flags.join(' ') : ''}`;
   if (valid) {
-    line += ` · ${esc(ins.status_line)}`;
+    line += `\n\u2003↳ ${esc(ins.status_line)}`;
     if (ins.next_action) line += ` → ${esc(ins.next_action)}`;
   }
-  if (flags.length) line += ` _(${flags.join(' · ')})_`;
   c.groups.get(valid ? ins.turn : 'none').push({ line, idle });
 }
 
 const section = (title, list) => {
   if (!list.length) return [];
-  const lines = ['', `*[${title}${aiEnabled ? ` ${list.length}건` : ''}]*`, ...list.slice(0, MAX_LINES).map(line => `- ${line}`)];
+  const lines = ['', `*[${title}]*`, ...list.slice(0, MAX_LINES).map(line => `- ${line}`)];
   if (list.length > MAX_LINES) lines.push(`- 외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`);
+  return lines;
+};
+// AI 묶음: 아이콘 제목, 이슈마다 두 줄, 묶음 사이 빈 줄
+const aiSection = (icon, label, list) => {
+  if (!list.length) return [];
+  const lines = ['', `*${icon} ${label} ${list.length}건*`, ...list.slice(0, MAX_LINES).map(line => `• ${line}`)];
+  if (list.length > MAX_LINES) lines.push(`• 외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`);
   return lines;
 };
 
@@ -163,11 +170,11 @@ for (const c of byCustomer.values()) {
     const total = [...c.groups.values()].reduce((n, l) => n + l.length, 0);
     const counts = GROUPS.map(([key, label]) => [label, c.groups.get(key).length]).filter(x => x[1]);
     body = [`열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`];
-    for (const [key, label] of GROUPS) {
+    for (const [key, label, icon] of GROUPS) {
       const list = c.groups.get(key).sort((a, b) => b.idle - a.idle).map(x => x.line);
-      body.push(...section(label, list));
+      body.push(...aiSection(icon, label, list));
     }
-    body.push('', '_상황과 다음 조치는 AI가 Jira 기록을 읽고 제안한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요._');
+    body.push('', '_↳ 줄은 AI가 Jira 기록을 읽고 제안한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요._');
   }
   out.push({ json: {
     channel_id: c.route.channel_id,

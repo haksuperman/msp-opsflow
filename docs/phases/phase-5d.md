@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-15):** built. The Code nodes and SQL were verified locally with synthetic data (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not verified: every step below in n8n, the comment API call, the GenAI call and the quality of the judgements.
+- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the readability update (two-line format, "MSP 차례", shorter AI phrases), a second run without GenAI calls, and judgement quality beyond the three test comments.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval before `ai_enabled` is turned on for them.
@@ -178,7 +178,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
   3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
 - **Success:**
-  - First run: the briefing starts with `열린 이슈 N건 · …` and groups lines under `[우리 차례 n건]`, `[완료 처리 가능 n건]`, `[고객 회신 대기 n건]`, `[Oracle 대기 n건]`, each line `- <issue key link> : <summary> · <status> → <next action>`, with `_(미배정 · N영업일 업데이트 없음)_` where a rule matches, and the AI notice at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
+  - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under `🔴 MSP 차례 n건`, `🟢 완료 처리 가능 n건`, `🟡 고객 회신 대기 n건`, `🟣 Oracle 대기 n건`. Each issue takes two lines: `• <issue key link>  <summary>` with tags such as `` `미배정` `` and `` `N영업일 업데이트 없음` `` where a rule matches, then `↳ <status> → <next action>`. The AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
   - Second run: `If - AI 분석할 이슈 있음` takes **false** (nothing changed), no GenAI call is made, and the same groups are posted from `ai_issue_insight`.
 - **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
 - **Source:** Reconstructed. Record the result in the rollout plan.
@@ -199,6 +199,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **Turn AI off:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` The rule-only briefing continues.
 - **Re-analyse everything** (for example after a prompt change): `TRUNCATE ai_issue_insight;` The next run analyses up to 30 issues; the rest follow on later runs and are listed under *AI 판단 없음* until then.
 - **Prompt changes** are a `Z` version bump (`v1.1.1 - …`) and go into `code-ai-request.js` in this repository first.
+- **Readability update (2026-12-16):** to move a workflow built before this update to the two-line format, the "MSP 차례" label and shorter AI phrases, paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) into `Code - AI 요청 구성` and [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js) into `Code - 알림 대상 계산`, run `TRUNCATE ai_issue_insight;` so every issue is re-analysed with the new prompt, run the workflow once and publish `v1.1.1 - 브리핑 가독성 개선` (or `v1.1.0` if v1.1.0 was not published yet).
 
 ---
 
@@ -206,7 +207,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 ### 상태와 범위
 
-- **상태 (2026-12-15):** 구현. Code 노드와 SQL은 가상 데이터로 로컬에서 확인했습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 아래 단계 전체의 n8n 실행, 댓글 API 호출, GenAI 호출, 판단 품질.
+- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 가독성 개선(두 줄 형식, "MSP 차례", 짧은 AI 문구), GenAI 없이 도는 2회차 실행, 시험 댓글 세 건 밖의 판단 품질.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이며, 실제 고객 이슈에 `ai_enabled`를 켜려면 PR-04 승인이 먼저입니다.
@@ -380,7 +381,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
   3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
 - **성공 시:**
-  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 `[우리 차례 n건]`, `[완료 처리 가능 n건]`, `[고객 회신 대기 n건]`, `[Oracle 대기 n건]` 아래에 `- <이슈 키 링크> : <요약> · <상황> → <다음 조치>` 줄이 묶이며, 규칙에 걸린 줄에는 `_(미배정 · N영업일 업데이트 없음)_`, 끝에는 AI 안내 문구가 붙습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
+  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 `🔴 MSP 차례 n건`, `🟢 완료 처리 가능 n건`, `🟡 고객 회신 대기 n건`, `🟣 Oracle 대기 n건`으로 묶입니다. 이슈마다 두 줄이며, 첫 줄은 `• <이슈 키 링크>  <요약>`에 규칙에 걸리면 `` `미배정` ``, `` `N영업일 업데이트 없음` `` 같은 태그가 붙고, 둘째 줄은 `↳ <상황> → <다음 조치>`입니다. 끝에는 AI 안내 문구가 붙습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
   - 2회차: 바뀐 이슈가 없어 `If - AI 분석할 이슈 있음`이 **false**로 가고 GenAI를 부르지 않으며, `ai_issue_insight`에서 읽은 같은 묶음이 갑니다.
 - **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
 - **근거:** 재구성. 결과는 구축 계획에 기록합니다.
@@ -401,6 +402,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **AI 끄기:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` 규칙 브리핑은 계속 갑니다.
 - **전체 다시 분석**(예: 프롬프트 변경 뒤): `TRUNCATE ai_issue_insight;` 다음 실행에서 최대 30건을 분석하고, 나머지는 이후 실행에서 분석하며 그때까지 *AI 판단 없음*에 둡니다.
 - **프롬프트 변경**은 `Z` 버전(`v1.1.1 - …`)이며, 이 저장소의 `code-ai-request.js`를 먼저 고칩니다.
+- **가독성 개선 (2026-12-16):** 이 개선 전에 만든 워크플로를 두 줄 형식, "MSP 차례" 이름, 짧은 AI 문구로 바꾸려면 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 `Code - AI 요청 구성`에, [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 `Code - 알림 대상 계산`에 붙여 넣고, 모든 이슈를 새 프롬프트로 다시 분석하도록 `TRUNCATE ai_issue_insight;`를 실행한 뒤 한 번 실행하고 `v1.1.1 - 브리핑 가독성 개선`으로 Publish합니다(v1.1.0을 아직 Publish하지 않았다면 `v1.1.0`).
 
 ---
 
