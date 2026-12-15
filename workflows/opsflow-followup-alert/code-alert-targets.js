@@ -134,7 +134,7 @@ for (const issue of issues) {
 }
 
 // Slack Block Kit 목록형: 묶음마다 구분선, 굵은 제목(section), 불릿 목록(rich_text)
-// 이슈 줄: 이슈 키(링크) 제목 `비고` `비고`. 하위 불릿 두 줄: 상황, 조치
+// 이슈 줄(불릿 없음): 이슈 키(링크) 제목 `비고` `비고`. 그 아래 불릿 한 단계 두 줄: 상황:, 조치:
 const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'text', text });
 const issueItem = e => {
   const els = [{ type: 'link', url: e.url, text: e.key, style: { bold: true } }, tx('  ' + e.summary)];
@@ -142,7 +142,7 @@ const issueItem = e => {
   for (const t of e.tags) els.push(tx('  '), tx(t, { code: true }));
   return { type: 'rich_text_section', elements: els };
 };
-const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(label + '  ', { bold: true }), tx(text)] });
+const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(label + ': ', { bold: true }), tx(text)] });
 const groupBlock = (label, list) => {
   if (!list.length) return [];
   const elements = [];
@@ -152,12 +152,12 @@ const groupBlock = (label, list) => {
     else elements.push({ type: 'rich_text_list', style: 'bullet', indent, elements: [item] });
   };
   for (const e of list.slice(0, MAX_LINES)) {
-    push(0, issueItem(e));
-    if (e.status) push(1, labeled('상황', e.status));
-    if (e.action) push(1, labeled('조치', e.action));
+    elements.push(issueItem(e));
+    if (e.status) push(0, labeled('상황', e.status));
+    if (e.action) push(0, labeled('조치', e.action));
   }
   if (list.length > MAX_LINES) {
-    push(0, { type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
+    elements.push({ type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
   return [
     { type: 'divider' },
