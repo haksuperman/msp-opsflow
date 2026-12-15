@@ -103,7 +103,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 - **Last update:** Jira's `updated` value, valid while n8n writes to Jira only at intake and alerts write only to Slack (FU-11). A dedicated integration account is not available; Jira calls use one person's API tokens through `https://api.atlassian.com/ex/jira/<cloud ID>/...`, which differs from the service-account assumption in the MVP design.
 - **Pilot setup:** the configuration is built as for production with synthetic issues. One synthetic customer (A고객사) is routed; B고객사 stays unrouted to exercise that path.
 
-**Build guide:** [Phase 5B step by step](phase-5b-followup-alert.md).
+**Build guide:** [Phase 5B step by step](phases/phase-5b.md).
 
 **Adding a customer:** invite the `OpsFlow` app to the customer's internal channel, copy the channel ID from the channel details, find the customer's option ID in the Jira edit metadata (`/rest/api/3/issue/<key>/editmeta`, field `고객사`), then insert one `alert_route` row with `psql -n` and `\prompt` so the values stay out of shell history.
 
@@ -239,7 +239,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **마지막 업데이트:** Jira의 `updated` 값입니다. n8n이 Jira에 쓰는 것이 접수 등록뿐이고 알림은 Slack에만 쓰는 동안 유효합니다(FU-11). 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰으로 `https://api.atlassian.com/ex/jira/<cloud ID>/...`를 통해 합니다. MVP 설계의 서비스 계정 전제와 다릅니다.
 - **파일럿 구성:** 데이터는 가상이지만 구성은 운영과 같게 만듭니다. 가상 고객사 A고객사 한 곳만 경로를 등록하고, B고객사는 경로 없음 처리를 확인하는 데 씁니다.
 
-**구성 가이드:** [Phase 5B 단계별 가이드](phase-5b-followup-alert.md#한국어)
+**구성 가이드:** [Phase 5B 단계별 가이드](phases/phase-5b.md#한국어)
 
 **고객사 추가 절차:** 고객사 내부 채널에 `OpsFlow` 앱을 초대하고, 채널 정보에서 채널 ID를 복사합니다. Jira 편집 메타데이터(`/rest/api/3/issue/<키>/editmeta`의 `고객사` 필드)에서 옵션 ID를 찾은 뒤, 값이 셸 기록에 남지 않게 `psql -n`과 `\prompt`로 `alert_route`에 한 줄을 추가합니다.
 
