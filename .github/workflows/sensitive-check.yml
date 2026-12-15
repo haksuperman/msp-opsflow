@@ -1,7 +1,7 @@
 # Checks every pull request (and every push to main) for secrets and for
 # values that must not reach this public repository.
-# Project-specific patterns come from the Actions secret SENSITIVE_PATTERNS,
-# one regular expression per line. They are never stored in the repository.
+# It needs no secret. Environment-specific words (such as the real Jira space
+# key) are never written in this repository, not even as a search pattern.
 # Neither step prints the matched text: Actions logs of a public repository are public.
 name: Sensitive data check
 
@@ -83,18 +83,14 @@ jobs:
             *)       gitleaks dir --redact --no-banner . ;;
           esac
 
-      - name: Sensitive value check (built-in rules and SENSITIVE_PATTERNS)
+      - name: Sensitive value check (built-in rules)
         env:
-          OPSFLOW_SENSITIVE_PATTERNS: ${{ secrets.SENSITIVE_PATTERNS }}
           PR_TITLE: ${{ github.event.pull_request.title }}
           PR_BODY: ${{ github.event.pull_request.body }}
           MODE: ${{ steps.scope.outputs.mode }}
           BASE: ${{ steps.scope.outputs.base }}
           HEAD: ${{ steps.scope.outputs.head }}
         run: |
-          if [ -z "$OPSFLOW_SENSITIVE_PATTERNS" ]; then
-            echo "::warning::Actions secret SENSITIVE_PATTERNS is not set or not available to this run; only the built-in rules run."
-          fi
           case "$MODE" in
             range)   python3 scripts/check_sensitive.py --range "$BASE" "$HEAD" --env-text PR_TITLE --env-text PR_BODY ;;
             history) python3 scripts/check_sensitive.py --history ;;

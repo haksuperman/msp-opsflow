@@ -14,7 +14,7 @@ These phases record what was done before the intake workflow was built. Reuse th
 
 - **Completed:** Set up the repository scaffold and documented the single-customer pilot, the public repository boundary, and preflight checks for OCI regions and capacity, private networking, Jira Cloud, GenAI, and database recovery.
 - **Scope:** This was design and preflight documentation, not production resource provisioning, connector testing, or approval to process real customer data. See the [Phase 0 checklist](phase-0-preflight.md).
-- **Added later (2026-12-15), partly verified:** an automatic sensitive data check for every pull request ([guide steps 0.8–0.12](phases/phase-0.md#08-register-project-specific-patterns-as-an-actions-secret)). Local run on that date: Gitleaks and the built-in rules found nothing in the files or in any commit on any branch. A project-specific pattern found one real Jira space key in old commits of the Phase 5B guide; removing it from the files is a separate pull request, and the old commits stay public unless the owner decides to rewrite history. Not yet verified: the first run on GitHub Actions, the `SENSITIVE_PATTERNS` secret and the merge ruleset.
+- **Added later (2026-12-15), partly verified:** an automatic sensitive data check for every pull request ([guide steps 0.8–0.11](phases/phase-0.md#08-confirm-the-check-runs-on-a-pull-request)). Local run on that date: Gitleaks and the built-in rules found nothing in the files or in any commit on any branch, and the first GitHub Actions run passed. A separate manual check for environment-specific words found one real Jira space key in old commits of the Phase 5B guide; removing it from the files is a separate pull request, and the old commits stay public unless the owner decides to rewrite history. Environment-specific words are checked from the project's private instructions before each pull request, not in the repository. Not yet set: the merge ruleset.
 
 ### Phase 1: private OCI Compute and access
 
@@ -159,7 +159,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 - **완료:** 저장소 초기 구조를 만들고, 한 고객사 파일럿의 범위와 공개 저장소 보안 기준을 정리했습니다. OCI 리전·용량, 사설 네트워크, Jira Cloud, GenAI, DB 백업·복구의 사전 점검 항목도 문서화했습니다.
 - **확인 범위:** 설계와 사전 점검 기준을 정한 단계입니다. 운영 리소스 배포, 연동 동작 시험, 실제 고객 데이터 처리 승인을 뜻하지 않습니다. [Phase 0 사전 점검](phase-0-preflight.md#한국어)을 참고하세요.
-- **추가(2026-12-15), 일부 검증:** 모든 PR에 자동 민감 정보 검사를 넣었습니다([가이드 0.8–0.12](phases/phase-0.md#08-환경-전용-검사-패턴을-actions-secret으로-등록)). 같은 날 로컬 실행 결과, Gitleaks와 일반 규칙은 현재 파일과 모든 브랜치의 모든 커밋에서 찾은 것이 없습니다. 환경 전용 패턴으로는 Phase 5B 가이드의 예전 커밋에서 실제 Jira 스페이스 키 하나를 찾았습니다. 파일에서 지우는 작업은 별도 PR이며, 예전 커밋은 소유자가 기록 재작성을 결정하지 않는 한 공개된 채로 남습니다. 미검증: GitHub Actions 첫 실행, `SENSITIVE_PATTERNS` Secret, 머지 규칙 세트.
+- **추가(2026-12-15), 일부 검증:** 모든 PR에 자동 민감 정보 검사를 넣었습니다([가이드 0.8–0.11](phases/phase-0.md#08-pr에서-검사가-도는지-확인)). 같은 날 로컬 실행 결과, Gitleaks와 일반 규칙은 현재 파일과 모든 브랜치의 모든 커밋에서 찾은 것이 없고, GitHub Actions 첫 실행도 통과했습니다. 환경 전용 단어를 따로 수동 검사한 결과 Phase 5B 가이드의 예전 커밋에서 실제 Jira 스페이스 키 하나를 찾았습니다. 파일에서 지우는 작업은 별도 PR이며, 예전 커밋은 소유자가 기록 재작성을 결정하지 않는 한 공개된 채로 남습니다. 환경 전용 단어는 저장소가 아니라 프로젝트의 비공개 지침으로 PR마다 검사합니다. 미설정: 머지 규칙 세트.
 
 #### Phase 1: OCI 사설 VM과 접속 경로
 

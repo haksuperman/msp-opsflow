@@ -15,13 +15,11 @@ Extra text to check (any mode):
   --env-text NAME       check the text in environment variable NAME
                         (used for the pull request title and body)
 
-Project-specific patterns (real Jira space keys, company names and so on) are
-never stored in this repository. They are read, one regular expression per
-line, from:
-  - the environment variable OPSFLOW_SENSITIVE_PATTERNS (a GitHub Actions
-    secret in CI), and
-  - the file .secrets/sensitive-patterns.txt (ignored by Git) on a workstation.
-Empty lines and lines starting with # are skipped.
+Project-specific words (real Jira space keys, company names and so on) are
+never stored in this repository. On a workstation you may list them, one
+regular expression per line, in .secrets/sensitive-patterns.txt (ignored by
+Git). Empty lines and lines starting with # are skipped. The pull request check
+on GitHub runs the built-in rules only.
 
 A line that contains the marker `sensitive-scan: allow` is skipped. Use it only
 for a synthetic value that a reviewer has checked.
@@ -37,7 +35,6 @@ import subprocess
 import sys
 
 ALLOW_MARKER = "sensitive-scan: allow"
-PATTERN_ENV = "OPSFLOW_SENSITIVE_PATTERNS"
 PATTERN_FILE = os.path.join(".secrets", "sensitive-patterns.txt")
 
 ALLOWED_EMAIL_DOMAINS = (
@@ -128,8 +125,6 @@ BUILTIN_RULES = [
 
 def load_custom_rules():
     raw = []
-    env = os.environ.get(PATTERN_ENV, "")
-    raw.extend(env.splitlines())
     if os.path.isfile(PATTERN_FILE):
         with open(PATTERN_FILE, encoding="utf-8") as fh:
             raw.extend(fh.read().splitlines())
@@ -140,9 +135,9 @@ def load_custom_rules():
         try:
             rx = re.compile(pat)
         except re.error:
-            print(f"error: custom pattern #{len(rules) + 1} is not a valid regular expression", file=sys.stderr)
+            print(f"error: local pattern #{len(rules) + 1} is not a valid regular expression", file=sys.stderr)
             sys.exit(2)
-        rules.append((f"custom pattern #{len(rules) + 1}", lambda s, rx=rx: bool(rx.search(s))))
+        rules.append((f"local pattern #{len(rules) + 1}", lambda s, rx=rx: bool(rx.search(s))))
     return rules
 
 
@@ -219,18 +214,11 @@ def main():
     mode.add_argument("--tree", action="store_true")
     mode.add_argument("--history", action="store_true")
     parser.add_argument("--env-text", action="append", metavar="NAME")
-    parser.add_argument("--require-custom", action="store_true", help="fail when no project-specific pattern is set")
     args = parser.parse_args()
     if not (args.staged or args.range or args.tree or args.history or args.env_text):
         parser.error("choose --staged, --range, --tree, --history or --env-text")
 
     custom = load_custom_rules()
-    if not custom:
-        msg = f"no project-specific patterns: set {PATTERN_ENV} (Actions secret SENSITIVE_PATTERNS) or {PATTERN_FILE}"
-        if args.require_custom:
-            print(f"error: {msg}", file=sys.stderr)
-            return 2
-        print(f"warning: {msg}; only the built-in rules ran", file=sys.stderr)
     rules = BUILTIN_RULES + custom
 
     findings = 0
@@ -245,7 +233,7 @@ def main():
         print(f"\n{findings} finding(s). The matched text is not printed. Open each location, replace the value "
               "with a <PLACEHOLDER>, and amend the commit or pull request text.")
         return 1
-    print(f"Sensitive value check passed ({len(BUILTIN_RULES)} built-in rules, {len(custom)} project-specific patterns).")
+    print(f"Sensitive value check passed ({len(BUILTIN_RULES)} built-in rules, {len(custom)} local patterns).")
     return 0
 
 
