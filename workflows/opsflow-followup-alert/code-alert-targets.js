@@ -133,16 +133,16 @@ for (const issue of issues) {
   c.groups.get(valid ? ins.turn : 'none').push(entry);
 }
 
-// Slack Block Kit 목록형: 묶음마다 구분선, 굵은 제목(section), 불릿 목록(rich_text)
-// 이슈 줄(불릿 없음): 이슈 키(링크) 제목 `비고` `비고`. 그 아래 불릿 한 단계 두 줄: 상황:, 조치:
+// Slack Block Kit 목록형: 묶음마다 빈 줄과 굵은 제목(section), 불릿 목록(rich_text)
+// 이슈 줄(불릿 없음): 이슈 키(링크): 제목 `비고` `비고`. 그 아래 불릿 한 단계 두 줄: 상황:, 조치:
 const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'text', text });
 const issueItem = e => {
-  const els = [{ type: 'link', url: e.url, text: e.key, style: { bold: true } }, tx('  ' + e.summary)];
+  const els = [{ type: 'link', url: e.url, text: e.key, style: { bold: true } }, tx(': ' + e.summary)];
   // 비고는 제목과 섞이지 않게 인라인 코드(회색 배지)로 하나씩 표시
   for (const t of e.tags) els.push(tx('  '), tx(t, { code: true }));
   return { type: 'rich_text_section', elements: els };
 };
-const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(label + ': ', { bold: true }), tx(text)] });
+const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(`${label}: ${text}`)] });
 const groupBlock = (label, list) => {
   if (!list.length) return [];
   const elements = [];
@@ -160,8 +160,8 @@ const groupBlock = (label, list) => {
     elements.push({ type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
   return [
-    { type: 'divider' },
-    { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },
+    // 구분선 대신 빈 줄 하나: 폭 없는 공백 줄 + 줄바꿈(Slack은 앞쪽 빈 줄만 있으면 지움)
+    { type: 'section', text: { type: 'mrkdwn', text: `\u200b\n*[${esc(label)}] - ${list.length}건*` } },
     { type: 'rich_text', elements },
   ];
 };
@@ -205,19 +205,20 @@ const out = [];
 for (const c of byCustomer.values()) {
   const title = `${c.route.name} 미처리 이슈 브리핑`;
   const when = `${today}(${weekday}) ${nowKst} KST`;
-  const blocks = [{ type: 'header', text: { type: 'plain_text', text: title.slice(0, 150) } }];
+  // 제목 옆에 날짜, 그 아래 회색 줄에는 건수만
+  const blocks = [{ type: 'header', text: { type: 'plain_text', text: `${title} · ${today}(${weekday})`.slice(0, 150) } }];
   let summary;
   if (!aiEnabled) {
-    summary = when;
+    summary = `담당자 미배정 ${c.unassigned.length}건 · 미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과 ${c.stale_3bd.length}건`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     blocks.push(...render([['담당자 미배정', c.unassigned], [`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd]], false));
   } else {
     const total = [...c.groups.values()].reduce((n, l) => n + l.length, 0);
     const counts = GROUPS.map(([key, label]) => [label, c.groups.get(key).length]).filter(x => x[1]);
-    summary = `${when} · 열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
+    summary = `열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     blocks.push(...render(GROUPS.map(([key, label]) => [label, c.groups.get(key).sort((a, b) => b.idle - a.idle)]), true));
-    if (LAYOUT !== 'table') blocks.push({ type: 'divider' });
+    if (LAYOUT !== 'table') blocks.push({ type: 'section', text: { type: 'mrkdwn', text: '\u200b' } }); // 안내 문구 앞 빈 줄
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열은' : '상황과 조치는'} AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
