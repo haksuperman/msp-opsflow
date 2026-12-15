@@ -16,7 +16,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results and holidays not verified |
-| 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built, verified locally with synthetic data, not yet run in n8n; daytime checks (AI-07, AI-09, AI-13 to AI-19) designed |
+| 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) designed |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
 
@@ -54,7 +54,7 @@ Added 2026-12-15. The rule-only briefing (FU-09) caught neglected issues but sai
 
 **Morning briefing (built, Phase 5D)**
 
-- **AI-01** When AI is on, the weekday briefing lists every open request of each routed customer, not only rule hits. Each line adds a one-line status and the next action, and lines are grouped by whose turn it is: *our turn*, *can close*, *waiting for the customer*, *waiting for Oracle*, *unclear*. The no-assignee and three-business-day rules (FU-09) stay as markers on the line.
+- **AI-01** When AI is on, the weekday briefing lists every open request of each routed customer, not only rule hits. Each line adds a one-line status and the next action, and lines are grouped by whose turn it is: *MSP's turn*, *can close*, *waiting for the customer*, *waiting for Oracle*, *unclear*. The no-assignee and three-business-day rules (FU-09) stay as markers on the line.
 - **AI-02** All Jira text is written by MSP engineers, so the model infers the customer's or Oracle's turn from what engineers recorded. Day counts and the rules are computed by code, not by the model. The model also returns the evidence (which comment) for each judgement; it is stored, not posted.
 - **AI-03** AI never changes Jira status, assignee or fields and never writes comments, so FU-11 stays valid. The Slack message says that status lines are AI suggestions.
 - **AI-04** An issue is re-analysed only when its Jira `updated` value changed. The last judgement per issue is stored in the private database (`ai_issue_insight`), without description or comment text. A failed analysis, or one made without comments, is not stored and is retried on the next run. At most 30 issues are analysed per run.
@@ -68,7 +68,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-13** Checks run on business days at 13:30 and 16:30 KST only (weekends and `alert_holiday` excluded). Business hours are 09:00 to 18:00 KST; one business day is nine business hours.
 - **AI-14** *Unassigned:* an open request still has no assignee two business hours after it was created. Rule only.
 - **AI-15** *No first record:* an assignee was set and no comment exists four business hours after the assignment (time taken from the issue changelog). Rule only.
-- **AI-16** *Record gap:* no comment for one business day when the AI turn is *our turn* or *unclear*, and for two business days when it is *waiting for the customer* or *waiting for Oracle*. Measured from the last comment, not from Jira `updated`, because field edits are not progress records. The turn comes from the AI-01 judgement.
+- **AI-16** *Record gap:* no comment for one business day when the AI turn is *MSP's turn* or *unclear*, and for two business days when it is *waiting for the customer* or *waiting for Oracle*. Measured from the last comment, not from Jira `updated`, because field edits are not progress records. The turn comes from the AI-01 judgement.
 - **AI-07** *Promise overdue:* the AI reads open promises with a date from comments (for example "we will reply by Friday"), and the date has passed with no comment after it. A promise without a time is due at 18:00 on that day. The AI returns only promises that later comments do not show as kept. This implements the explicit-commitment part of FU-02.
 - **AI-09** *Can close:* the AI judges the last comment as finished work (turn *can close*) while the issue is still open.
 - **AI-17** *Delivery:* one thread reply per customer and check, under that day's morning briefing message, with up to ten lines of `<icon> <issue key link> : <summary> · <reason>` and the assignee's Slack mention. If no briefing was posted that day, the check posts one channel message instead. Nothing is sent when nothing matched.
@@ -123,6 +123,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | Date | Change |
 | --- | --- |
+| 2026-12-16 | AI-01 wording: the *our turn* group is renamed *MSP's turn* (MSP 차례) at the owner's request; the briefing uses Slack blocks with bullets and an AI sub-bullet per issue, without colour icons. |
 | 2026-12-15 | Daytime checks designed (Phase 5E): unassigned, no first record, record gap by AI turn, promise overdue (AI-07) and can close (AI-09) at 13:30 and 16:30 as thread replies under the morning briefing with assignee mentions (AI-13 to AI-19). AI-10 withdrawn because the space is an internal log written by assignees; AI-08, AI-11 and AI-12 stay planned. |
 | 2026-12-15 | Added 2A AI briefing and signals (AI-01 to AI-12): AI morning briefing for every open request of routed customers, grouped by whose turn it is, re-analysed only when Jira `updated` changes, behind its own switch; signals AI-07 to AI-12 planned. 2A becomes the current priority. PX-02 note added. |
 | 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
@@ -148,7 +149,7 @@ The request space is an internal issue log: the assignee records progress as com
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과·공휴일 미검증 |
-| 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 로컬 검증, n8n 미실행. 업무 중 확인(AI-07, AI-09, AI-13~19) 설계 |
+| 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19) 설계 |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 
@@ -186,7 +187,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 **아침 브리핑 (구현, Phase 5D)**
 
-- **AI-01** AI를 켜면 평일 브리핑에 규칙에 걸린 건만이 아니라 경로가 있는 고객사의 열린 요청 전체를 보냅니다. 줄마다 지금 상황 한 줄과 다음 조치를 붙이고, 누구 차례인지에 따라 *우리 차례*, *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*, *판단 어려움*으로 묶습니다. 담당자 없음과 3영업일 규칙(FU-09)은 줄의 표시로 남깁니다.
+- **AI-01** AI를 켜면 평일 브리핑에 규칙에 걸린 건만이 아니라 경로가 있는 고객사의 열린 요청 전체를 보냅니다. 줄마다 지금 상황 한 줄과 다음 조치를 붙이고, 누구 차례인지에 따라 *MSP 차례*, *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*, *판단 어려움*으로 묶습니다. 담당자 없음과 3영업일 규칙(FU-09)은 줄의 표시로 남깁니다.
 - **AI-02** Jira의 글은 모두 MSP 엔지니어가 쓰므로, 고객이나 Oracle 차례인지는 엔지니어가 기록한 내용으로 추론합니다. 경과일과 규칙은 모델이 아니라 코드가 계산합니다. 모델은 판단마다 근거(어느 댓글인지)도 돌려주며, 근거는 저장만 하고 Slack에는 올리지 않습니다.
 - **AI-03** AI는 Jira 상태·담당자·필드를 바꾸지 않고 댓글도 쓰지 않으므로 FU-11은 그대로 유효합니다. Slack 메시지에 상황 문구가 AI 제안이라고 적습니다.
 - **AI-04** Jira `updated` 값이 바뀐 이슈만 다시 분석합니다. 이슈별 마지막 판단은 비공개 DB(`ai_issue_insight`)에 저장하고 본문·댓글 원문은 저장하지 않습니다. 실패했거나 댓글 없이 한 분석은 저장하지 않고 다음 실행에 다시 분석합니다. 실행 한 번에 최대 30건을 분석합니다.
@@ -200,7 +201,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-13** 영업일 13:30과 16:30(KST)에만 확인합니다(주말과 `alert_holiday` 제외). 업무 시간은 09:00~18:00(KST)이고, 1영업일은 업무 시간 9시간입니다.
 - **AI-14** *미배정:* 열린 요청이 생성 후 업무 시간 2시간이 지나도록 담당자가 없음. 규칙만 사용.
 - **AI-15** *첫 기록 없음:* 담당자가 정해지고(변경 이력의 지정 시각) 업무 시간 4시간이 지나도록 댓글이 없음. 규칙만 사용.
-- **AI-16** *기록 공백:* AI 판단이 *우리 차례*나 *판단 어려움*이면 1영업일, *고객 회신 대기*나 *Oracle 대기*면 2영업일 동안 댓글이 없음. 필드 수정은 진행 기록이 아니므로 Jira `updated`가 아니라 마지막 댓글 시각으로 셉니다. 차례는 AI-01 판단을 씁니다.
+- **AI-16** *기록 공백:* AI 판단이 *MSP 차례*나 *판단 어려움*이면 1영업일, *고객 회신 대기*나 *Oracle 대기*면 2영업일 동안 댓글이 없음. 필드 수정은 진행 기록이 아니므로 Jira `updated`가 아니라 마지막 댓글 시각으로 셉니다. 차례는 AI-01 판단을 씁니다.
 - **AI-07** *약속일 경과:* AI가 댓글에서 날짜가 있는 약속(예: "금요일까지 회신")을 읽었는데, 그 날짜가 지나도록 이후 댓글이 없음. 시각이 없는 약속은 그날 18:00까지로 봅니다. AI는 이후 댓글로 지켜진 것이 확인되지 않은 약속만 돌려줍니다. FU-02의 "약속한 기한 우선"을 구현합니다.
 - **AI-09** *완료 처리 가능:* AI가 마지막 댓글을 조치 완료로 판단했는데(차례 *완료 처리 가능*) 이슈가 열려 있음.
 - **AI-17** *전달:* 확인 시점마다 고객사별로 그날 아침 브리핑 메시지에 스레드 답글 하나를 답니다. 줄은 최대 10개이고 `<아이콘> <이슈 키 링크> : <요약> · <사유>`와 담당자 Slack 멘션으로 씁니다. 그날 브리핑이 없었으면 채널 메시지 하나로 보냅니다. 걸린 게 없으면 보내지 않습니다.
@@ -255,6 +256,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-16 | AI-01 문구: 소유자 요청으로 *우리 차례* 묶음을 *MSP 차례*로 바꾸고, 브리핑을 색 아이콘 없이 불릿과 AI 하위 불릿이 있는 Slack 블록으로 표시. |
 | 2026-12-15 | 업무 중 확인 알림 설계(Phase 5E): 미배정, 첫 기록 없음, AI 차례별 기록 공백, 약속일 경과(AI-07), 완료 처리 가능(AI-09)을 13:30·16:30에 아침 브리핑 스레드 답글과 담당자 멘션으로 보냄(AI-13~19). 스페이스가 진행자가 쓰는 내부 기록이라 AI-10 폐기. AI-08·11·12는 예정 유지. |
 | 2026-12-15 | 2A AI 브리핑과 신호 알림(AI-01~12) 추가: 경로가 있는 고객사의 열린 요청 전체를 누구 차례인지로 묶는 AI 아침 브리핑, Jira `updated`가 바뀐 이슈만 재분석, 별도 스위치. 신호 알림 AI-07~12는 예정. 2A를 현재 우선순위로 지정. PX-02에 메모 추가. |
 | 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |

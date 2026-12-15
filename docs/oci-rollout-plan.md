@@ -129,14 +129,15 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 ## Phase 5D: AI morning briefing
 
-Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built; verified locally with synthetic data; not yet run in n8n.
+Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); readability update not yet re-run.
 
 **Decisions (2026-12-15)**
 
 - **Scope:** the existing `opsflow-followup-alert` workflow gains an AI path; no new workflow and no new Slack scope. The search now returns every open request; the two 5B rules stay as markers and in `alert_sent`.
 - **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
 - **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
-- **Switch:** `alert_setting.ai_enabled`, off by default. Off reproduces the 5B briefing.
+- **Switch:** `alert_setting.ai_enabled`, off by default. Off lists only the two 5B rule groups.
+- **Message format (2026-12-16):** Slack Block Kit: a header with the customer name, a grey line with run time and counts, one `rich_text` block per group with a bold title, issues as bullets with code-style rule tags and the AI line as a sub-bullet. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
 - **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
 - **Daytime checks** (AI-07, AI-09, AI-13 to AI-19) are designed in [Phase 5E](#phase-5e-daytime-checks); AI-10 was withdrawn and AI-08, AI-11 and AI-12 stay planned.
 
@@ -149,8 +150,9 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | Five Code nodes run in order with a mocked `$` and synthetic Jira, comment and GenAI responses | Verified locally (Node.js 22): changed issues selected, cached issue reused, comment failure and non-JSON answer handled, message grouped by turn with rule markers. |
 | `ai_enabled = false` output | Verified locally: identical sections to the 5B briefing. |
 | Migration 0003 and the save and record SQL | Verified on a local PostgreSQL 16: upsert runs twice without error; an empty list saves 0 rows; `alert_run.detail.ai` recorded. |
-| Comment API call, GenAI call and Slack message in n8n | Not verified. |
-| Judgement quality on synthetic issues | Not verified. |
+| Steps 5D.1 to 5D.10 in n8n (2026-12-16) | Verified by the operator: with AI off the briefing kept the 5B format; with AI on, 17 open A고객사 issues were analysed and the briefing was grouped by turn. |
+| Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. Lines were too long; the owner asked for "MSP 차례" and better readability, so the message now uses Slack blocks: bold group titles without icons, real bullets per issue with a sub-bullet for the AI line, and shorter AI phrases (not yet re-run). |
+| Second run calls no GenAI | Not yet confirmed. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** with `ai_enabled = true` on the pilot, a manual run posts a grouped briefing for A고객사, a second run calls GenAI only for issues that changed, and turning the switch off restores the 5B briefing.
@@ -171,8 +173,8 @@ Designed 2026-12-15 (owner decisions); not built. Requirements AI-07, AI-09 and 
 | 12:12 | OPS-21 crosses two business hours unassigned | — (waits for the next check) |
 | 13:30 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 2시간` mentioning A고객사's triage person. |
 | 14:05 | K assigns OPS-21 to themself | — |
-| 15:00 | OPS-24 crosses four business hours without a comment; OPS-15 (our turn) reaches one business day since its last comment at 15:00 yesterday | — |
-| 16:30 | — | Thread reply: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · 우리 차례, 1영업일째 기록 없음 @J`. OPS-21 is not repeated. |
+| 15:00 | OPS-24 crosses four business hours without a comment; OPS-15 (MSP's turn) reaches one business day since its last comment at 15:00 yesterday | — |
+| 16:30 | — | Thread reply: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. OPS-21 is not repeated. |
 | 17:10 | J comments on OPS-15 | — (new basis; nothing to send) |
 | 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — (outside check times) |
 | Next day 09:00 | — | Morning briefing shows OPS-12 with the marker `약속일 경과`. |
@@ -330,14 +332,15 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5D: AI 아침 브리핑
 
-2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 로컬 검증, n8n 미실행.
+2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 가독성 개선은 재실행 전.
 
 **결정 (2026-12-15)**
 
 - **범위:** 기존 `opsflow-followup-alert` 워크플로에 AI 경로를 더합니다. 새 워크플로와 새 Slack 범위는 없습니다. 검색은 열린 요청 전체를 가져오고, 5B의 두 규칙은 줄의 표시와 `alert_sent` 기록으로 남깁니다.
 - **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
 - **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
-- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B 브리핑과 같습니다.
+- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B의 두 규칙 묶음만 보냅니다.
+- **메시지 형식 (2026-12-16):** Slack Block Kit. 고객사 이름 제목, 실행 시각과 건수를 담은 회색 줄, 묶음마다 굵은 제목의 `rich_text` 블록, 이슈는 코드 모양 규칙 태그가 붙은 불릿, AI 판단은 하위 불릿. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
 - **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
 - **업무 중 확인 알림**(AI-07, AI-09, AI-13~19)은 [Phase 5E](#phase-5e-업무-중-확인-알림)에 설계했습니다. AI-10은 폐기했고 AI-08·11·12는 예정으로 둡니다.
 
@@ -350,8 +353,9 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 가짜 `$`와 가상 Jira·댓글·GenAI 응답으로 Code 노드 다섯 개를 순서대로 실행 | 로컬 확인(Node.js 22): 바뀐 이슈 선택, 저장된 판단 재사용, 댓글 조회 실패와 JSON 아닌 응답 처리, 차례별 묶음과 규칙 표시 |
 | `ai_enabled = false` 출력 | 로컬 확인: 5B 브리핑과 같은 구역 |
 | 마이그레이션 0003, 저장·기록 SQL | 로컬 PostgreSQL 16에서 확인: 같은 내용 두 번 저장해도 오류 없음, 빈 목록은 0건 저장, `alert_run.detail.ai` 기록 |
-| n8n에서 댓글 API·GenAI 호출과 Slack 메시지 | 미검증 |
-| 가상 이슈에 대한 판단 품질 | 미검증 |
+| n8n에서 5D.1~5D.10 (2026-12-16) | 운영자 확인: AI 꺼짐에서는 5B 형식 그대로, AI 켬에서는 A고객사 열린 이슈 17건을 분석해 차례별로 묶은 브리핑 도착 |
+| 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단. 줄이 길어 소유자 요청으로 "MSP 차례" 이름과 가독성을 고쳐 Slack 블록(아이콘 없는 굵은 묶음 제목, 이슈별 실제 불릿과 AI 판단 하위 불릿)과 짧은 AI 문구로 바꿈(재실행 전) |
+| 2회차 실행에서 GenAI 미호출 | 아직 확인하지 않음 |
 | 실제 고객 데이터 | 미승인(PR-04) |
 
 **완료 기준:** 파일럿에서 `ai_enabled = true`로 수동 실행하면 A고객사에 묶음 브리핑이 오고, 두 번째 실행은 바뀐 이슈만 GenAI를 부르며, 스위치를 끄면 5B 브리핑으로 돌아옵니다.
@@ -372,8 +376,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(다음 확인 시점까지 대기) |
 | 13:30 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 2시간`, A고객사 배정 책임자 멘션 |
 | 14:05 | K가 OPS-21을 자신에게 지정 | — |
-| 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김. OPS-15(우리 차례)는 어제 15:00 마지막 댓글 후 1영업일 | — |
-| 16:30 | — | 스레드 답글: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · 우리 차례, 1영업일째 기록 없음 @J`. OPS-21은 다시 보내지 않음 |
+| 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김. OPS-15(MSP 차례)는 어제 15:00 마지막 댓글 후 1영업일 | — |
+| 16:30 | — | 스레드 답글: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. OPS-21은 다시 보내지 않음 |
 | 17:10 | J가 OPS-15에 댓글 | —(기준이 바뀜, 보낼 것 없음) |
 | 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | —(확인 시간 밖) |
 | 다음 날 09:00 | — | 아침 브리핑에서 OPS-12에 `약속일 경과` 표시 |

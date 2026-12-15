@@ -7,7 +7,7 @@ const TURNS = ['us', 'customer', 'oracle', 'done_candidate', 'unclear'];
 const reqs = $('Code - AI 요청 구성').all().map(i => i.json);
 const res = $input.all().map(i => i.json);
 
-const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replace(/[.。]$/, '').slice(0, 120) : '');
+const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replace(/[.。]$/, '').slice(0, 80) : '');
 const fresh = [];
 const failed = [];
 
