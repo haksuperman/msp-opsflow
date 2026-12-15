@@ -162,12 +162,12 @@ const groupBlock = (label, list) => {
   return [{ type: 'rich_text', elements }];
 };
 
-// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | AI 제안 | 표시
+// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | AI 제안 | 비고
 const cellText = text => ({ type: 'raw_text', text: String(text || '-') });
 const cellLink = e => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'link', url: e.url, text: e.key }] }] });
 const groupTable = (label, list, withAi) => {
   if (!list.length) return [];
-  const head = ['이슈', '제목', ...(withAi ? ['AI 제안'] : []), '표시'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
+  const head = ['이슈', '제목', ...(withAi ? ['AI 제안'] : []), '비고'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
   const rows = [head, ...list.slice(0, MAX_LINES).map(e => [cellLink(e), cellText(e.summary), ...(withAi ? [cellText(e.ai)] : []), cellText(e.tags.join(', '))])];
   const blocks = [
     { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },

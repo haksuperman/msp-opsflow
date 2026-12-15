@@ -137,7 +137,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 - **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
 - **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
 - **Switch:** `alert_setting.ai_enabled`, off by default. Off lists only the two 5B rule groups.
-- **Message format (2026-12-16):** Slack Block Kit: a header with the customer name, a grey line with run time and counts, then per group a bold title `[<group>] - n건` and a Slack `table` block (이슈, 제목, AI 제안, 표시). The AI column shows the next action for *MSP 차례* and the current status otherwise. `LAYOUT = 'list'` in the Code node switches back to bullets. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
+- **Message format (2026-12-16):** Slack Block Kit: a header with the customer name, a grey line with run time and counts, then per group a bold title `[<group>] - n건` and a Slack `table` block (이슈, 제목, AI 제안, 비고). The AI column shows the next action for *MSP 차례* and the current status otherwise. `LAYOUT = 'list'` in the Code node switches back to bullets. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
 - **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
 - **Daytime checks** (AI-07, AI-09, AI-13 to AI-19) are designed in [Phase 5E](#phase-5e-daytime-checks); AI-10 was withdrawn and AI-08, AI-11 and AI-12 stay planned.
 
@@ -340,7 +340,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
 - **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
 - **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B의 두 규칙 묶음만 보냅니다.
-- **메시지 형식 (2026-12-16):** Slack Block Kit. 고객사 이름 제목, 실행 시각과 건수를 담은 회색 줄, 이어서 묶음마다 굵은 제목 `[<묶음>] - n건`과 Slack `table` 블록(이슈, 제목, AI 제안, 표시). AI 제안 열은 *MSP 차례*면 다음 조치, 나머지는 지금 상황. Code 노드의 `LAYOUT = 'list'`로 불릿 목록으로 되돌릴 수 있음. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
+- **메시지 형식 (2026-12-16):** Slack Block Kit. 고객사 이름 제목, 실행 시각과 건수를 담은 회색 줄, 이어서 묶음마다 굵은 제목 `[<묶음>] - n건`과 Slack `table` 블록(이슈, 제목, AI 제안, 비고). AI 제안 열은 *MSP 차례*면 다음 조치, 나머지는 지금 상황. Code 노드의 `LAYOUT = 'list'`로 불릿 목록으로 되돌릴 수 있음. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
 - **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
 - **업무 중 확인 알림**(AI-07, AI-09, AI-13~19)은 [Phase 5E](#phase-5e-업무-중-확인-알림)에 설계했습니다. AI-10은 폐기했고 AI-08·11·12는 예정으로 둡니다.
 
