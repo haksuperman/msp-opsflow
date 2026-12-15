@@ -136,7 +136,8 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 - **Scope:** the existing `opsflow-followup-alert` workflow gains an AI path; no new workflow and no new Slack scope. The search now returns every open request; the two 5B rules stay as markers and in `alert_sent`.
 - **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
 - **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
-- **Switch:** `alert_setting.ai_enabled`, off by default. Off reproduces the 5B briefing.
+- **Switch:** `alert_setting.ai_enabled`, off by default. Off lists only the two 5B rule groups.
+- **Message format (2026-12-16):** Slack Block Kit: a header with the customer name, a grey line with run time and counts, one `rich_text` block per group with a bold title, issues as bullets with code-style rule tags and the AI line as a sub-bullet. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
 - **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
 - **Daytime checks** (AI-07, AI-09, AI-13 to AI-19) are designed in [Phase 5E](#phase-5e-daytime-checks); AI-10 was withdrawn and AI-08, AI-11 and AI-12 stay planned.
 
@@ -150,7 +151,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | `ai_enabled = false` output | Verified locally: identical sections to the 5B briefing. |
 | Migration 0003 and the save and record SQL | Verified on a local PostgreSQL 16: upsert runs twice without error; an empty list saves 0 rows; `alert_run.detail.ai` recorded. |
 | Steps 5D.1 to 5D.10 in n8n (2026-12-16) | Verified by the operator: with AI off the briefing kept the 5B format; with AI on, 17 open A고객사 issues were analysed and the briefing was grouped by turn. |
-| Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. Lines were too long; the owner asked for "MSP 차례" and better readability, so the format became two lines per issue with shorter AI phrases (not yet re-run). |
+| Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. Lines were too long; the owner asked for "MSP 차례" and better readability, so the message now uses Slack blocks: bold group titles without icons, real bullets per issue with a sub-bullet for the AI line, and shorter AI phrases (not yet re-run). |
 | Second run calls no GenAI | Not yet confirmed. |
 | Real customer data | Not approved (PR-04). |
 
@@ -338,7 +339,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **범위:** 기존 `opsflow-followup-alert` 워크플로에 AI 경로를 더합니다. 새 워크플로와 새 Slack 범위는 없습니다. 검색은 열린 요청 전체를 가져오고, 5B의 두 규칙은 줄의 표시와 `alert_sent` 기록으로 남깁니다.
 - **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
 - **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
-- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B 브리핑과 같습니다.
+- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B의 두 규칙 묶음만 보냅니다.
+- **메시지 형식 (2026-12-16):** Slack Block Kit. 고객사 이름 제목, 실행 시각과 건수를 담은 회색 줄, 묶음마다 굵은 제목의 `rich_text` 블록, 이슈는 코드 모양 규칙 태그가 붙은 불릿, AI 판단은 하위 불릿. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
 - **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
 - **업무 중 확인 알림**(AI-07, AI-09, AI-13~19)은 [Phase 5E](#phase-5e-업무-중-확인-알림)에 설계했습니다. AI-10은 폐기했고 AI-08·11·12는 예정으로 둡니다.
 
@@ -352,7 +354,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | `ai_enabled = false` 출력 | 로컬 확인: 5B 브리핑과 같은 구역 |
 | 마이그레이션 0003, 저장·기록 SQL | 로컬 PostgreSQL 16에서 확인: 같은 내용 두 번 저장해도 오류 없음, 빈 목록은 0건 저장, `alert_run.detail.ai` 기록 |
 | n8n에서 5D.1~5D.10 (2026-12-16) | 운영자 확인: AI 꺼짐에서는 5B 형식 그대로, AI 켬에서는 A고객사 열린 이슈 17건을 분석해 차례별로 묶은 브리핑 도착 |
-| 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단. 줄이 길어 소유자 요청으로 "MSP 차례" 이름과 가독성을 고쳐 이슈마다 두 줄, 짧은 AI 문구로 바꿈(재실행 전) |
+| 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단. 줄이 길어 소유자 요청으로 "MSP 차례" 이름과 가독성을 고쳐 Slack 블록(아이콘 없는 굵은 묶음 제목, 이슈별 실제 불릿과 AI 판단 하위 불릿)과 짧은 AI 문구로 바꿈(재실행 전) |
 | 2회차 실행에서 GenAI 미호출 | 아직 확인하지 않음 |
 | 실제 고객 데이터 | 미승인(PR-04) |
 
