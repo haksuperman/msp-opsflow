@@ -41,7 +41,7 @@
 - **Do:** check that secret scanning and push protection are enabled.
 - **Success:** both show as enabled.
 - **If it fails:** only the repository owner can change this setting. Do not push until it is enabled.
-- **Source:** Reconstructed. GitHub renames this menu from time to time; follow the [push protection documentation](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/enable-push-protection).
+- **Source:** Reconstructed. GitHub renames this menu from time to time; follow the push protection documentation under References.
 
 ### 0.3 Confirm region subscriptions
 
@@ -92,10 +92,10 @@
 
 Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in your private notes, and step 0.1 passes.
 
-## Not yet recorded
+## Notes
 
-- Which GenAI model and API were chosen. The model name is public information and can be added here once confirmed.
-- Which shape and size the pilot VM uses. Check in OCI Console → Compute → Instances → the pilot instance → **Shape**.
+- The intake draft uses the on-demand chat model `openai.gpt-oss-120b` (recorded in the [draft API request body](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt)). Confirm in step 0.5 that it is offered in your inference region.
+- The VM shape is chosen here and used in [Phase 1, step 1.5](phase-1.md#15-create-the-vm).
 
 ---
 
@@ -140,7 +140,7 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** 비밀 검사(secret scanning)와 푸시 보호(push protection)가 켜져 있는지 봅니다.
 - **성공 시:** 둘 다 사용(Enabled)으로 표시됩니다.
 - **실패 시 확인:** 저장소 소유자만 바꿀 수 있습니다. 켜기 전에는 푸시하지 않습니다.
-- **근거:** 재구성. GitHub가 메뉴 이름을 가끔 바꾸므로 [푸시 보호 공식 문서](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/enable-push-protection)를 따릅니다.
+- **근거:** 재구성. GitHub가 메뉴 이름을 가끔 바꾸므로 아래 참고 문서의 푸시 보호 문서를 따릅니다.
 
 #### 0.3 리전 구독 확인
 
@@ -191,7 +191,16 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 
 [사전 점검 표](../phase-0-preflight.md#한국어)의 모든 행에 비공개 메모로 답이 있고, 0.1이 통과합니다.
 
-### 아직 기록되지 않은 것
+### 참고
 
-- 고른 GenAI 모델과 API. 모델 이름은 공개 정보이므로 확인되면 여기에 적을 수 있습니다.
-- 파일럿 VM의 Shape와 크기. OCI 콘솔 → Compute → Instances → 파일럿 인스턴스 → **Shape**에서 확인합니다.
+- 접수 초안은 온디맨드 채팅 모델 `openai.gpt-oss-120b`를 씁니다([초안 API 요청 본문](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt)에 기록됨). 0.5에서 추론 리전에 이 모델이 있는지 확인합니다.
+- VM Shape는 여기서 정하고 [Phase 1의 1.5](phase-1.md#15-vm-만들기)에서 씁니다.
+
+---
+
+**References / 참고 문서**
+
+- [GitHub: Enable push protection](https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/enable-push-protection)
+- [OCI: Viewing service limits](https://docs.oracle.com/en-us/iaas/Content/General/service-limits/view-tenancy.htm)
+- [OCI Generative AI: Model and endpoint regions](https://docs.oracle.com/en-us/iaas/Content/generative-ai/model-endpoint-regions.htm)
+- [OCI Generative AI: Data handling](https://docs.oracle.com/en-us/iaas/Content/generative-ai/data-handling.htm)

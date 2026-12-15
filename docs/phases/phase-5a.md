@@ -4,110 +4,223 @@
 
 ## Status and scope
 
-- **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
+- **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
-- **Not verified:** model error or timeout, a second engineer's access.
-- **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not recorded).
-- The submit workflow, the guard table's DDL and the `intake-web` Compose service are not in this repository; see *Not yet recorded*.
+- **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
+- **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
+- Node names, settings and code below are the ones built on the pilot, with real values replaced by placeholders. The guard table DDL, the `Jira - 이슈 생성` request and the If conditions are reconstructed; each step says so.
 
 ## Before you start
 
-- [Phase 4](phase-4.md) is complete and the draft API answers from the VM.
-- The page files in [`web/intake/`](../../web/intake/) and the [nginx template](../../deploy/nginx/templates/intake-web.conf.template).
+- [Phase 4](phase-4.md) is complete: the draft API answers from the VM, and the credentials from [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials) exist.
+- The page files in [`web/intake/`](../../web/intake/), the [nginx template](../../deploy/nginx/templates/intake-web.conf.template) and the [Compose override](../../deploy/compose/compose.override.yaml).
+
+## Workflow at a glance
+
+`Webhook - 등록 요청 수신` → `Jira - 담당자 그룹 조회` → `Code - 등록 요청 검증` → `If - 요청 검증 통과`
+
+- false → `Respond - 검증 실패` (400)
+- true → `Jira - 생성 메타데이터 조회` → `Code - Jira 등록 데이터 구성` → `Postgres - 접수 ID 선점` → `If - 신규 접수 여부`
+  - false → `Respond - 중복 접수` (409)
+  - true → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` → `Respond - 등록 완료` (200)
 
 ## Steps
 
-### 5A.1 Check the intake guard table
+### 5A.1 Create the intake guard table
 
-- **Where:** VM shell, in the pilot Compose folder.
-- **Do:** confirm the table that reserves each intake ID before the Jira POST.
-- **Paste:**
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** on the pilot the table already exists, so only compare its structure. On a new build, run part 1) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql) once.
+- **Paste (compare):**
 
   ```bash
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d jira_submission_guard'
   ```
 
-- **Success:** the table's columns and a unique key on the intake ID are listed. Copy the structure (not the rows) into a migration under `db/migrations/` in a separate change.
-- **If it fails:** `Did not find any relation`: the table is missing; the submit API cannot prevent duplicates until it exists.
-- **Source:** Recorded (table name in the [naming rules](../../workflows/README.md#naming)); the structure was not recorded.
+- **Paste (new build only):**
 
-### 5A.2 Build the submit workflow
+  ```bash
+  sed -n '/^-- 1)/,/^);/p' ~/msp-opsflow/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+  ```
 
-- **Where:** n8n → **Create workflow**.
-- **Do:** name it `opsflow-intake-submit-api`. Webhook: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/submit`, **Authentication** *Header Auth* with `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*. Keep this order:
-  1. Validate every field again (`400 invalid` with field errors).
-  2. Map Customer and origin names to option IDs from current create metadata.
-  3. Read `opsflow-oci-msp-team` again; reject an assignee who is not an active member (`400 invalid`, field `assignee_account_id`).
-  4. Claim the intake ID in `jira_submission_guard` (`409 duplicate` if it exists).
-  5. Create the Jira issue: reviewed bullets as ADF bullets, then the pasted text in a separate block with line breaks kept; the intake ID goes to the correlation field, not the description. Keep raw POST retries off.
-  6. Store the Jira key and mark the record succeeded (`200 created`, or `200 created_unrecorded` with `jira_key` if the key could not be stored).
-- **Success:** the order above; anything else the page shows as unknown and does not resend.
-- **Source:** Recorded as order and responses ([rollout plan](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review), [intake web README](../../web/intake/README.md)); node settings not recorded.
+- **Success:** `\d` lists `submission_id` as the primary key, plus `status`, `jira_key`, `created_at` and `updated_at`.
+- **If it fails:** `Did not find any relation`: the table is missing; the submit API cannot stop duplicates until it exists. If the pilot's columns differ from the file, keep the pilot table and fix the file in a separate change.
+- **Source:** Reconstructed (DDL). The table name and its role are recorded.
 
-### 5A.3 Publish and check 400, 200 and 409 from the VM
+> **Placeholder** `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project) (`sudo docker compose ls -a`, column *CONFIG FILES*).
 
-- **Where:** n8n **Publish** (for example `v1.0.0 - 등록 API 최초 구성`), then VM shell.
-- **Do:** first get a fresh draft from the draft API (Phase 4, step 4.6) and copy its `intake_id`, one name from `options.customers`, one from `options.origins` and one `account_id` from `options.assignees`. Put those four values into the body below, replacing the `<...>` placeholders. The valid body creates **one test issue** in the test space.
+### 5A.2 Create the workflow and webhook
+
+- **Where:** n8n → **Overview** → **Create workflow**.
+- **Do:** name `opsflow-intake-submit-api`, tags `opsflow`, `intake`, `api`. Add **Webhook**, named `Webhook - 등록 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/submit`; **Authentication** *Header Auth*, credential `opsflow-intake-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+- **Success:** the production URL ends with `/webhook/opsflow/intake/v1/submit`.
+- **Source:** Recorded.
+
+### 5A.3 Read the team group again
+
+- **Do:** copy `Jira - 담당자 그룹 조회` from the draft workflow ([Phase 4, step 4.7](phase-4.md#47-read-the-team-group)) and paste it after the webhook. Keep **Always Output Data** on and **On Error** *Continue*.
+- **Success:** **Execute step** shows the `values` list of active members.
+- **If it fails:** if this node fails, the next node rejects any chosen assignee with "고른 담당자를 Jira에서 배정할 수 없습니다"; only 「미배정」 passes.
+- **Source:** Recorded.
+
+### 5A.4 Validate the request
+
+- **Do:**
+  1. Add **Code**, named `Code - 등록 요청 검증`, *Run Once for All Items*, JavaScript. Paste [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It checks every field again and checks that a chosen assignee is an active member of `opsflow-oci-msp-team`; an empty assignee means 「미배정」.
+  2. Add **If**, named `If - 요청 검증 통과`. Condition: **Boolean** → value `{{ $json.ok }}` (Expression) → *is true*.
+  3. On the **false** output add **Respond to Webhook**, named `Respond - 검증 실패`: **Respond With** *JSON*; **Response Body** switched to **Expression**:
+
+     ```text
+     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     ```
+
+     **Options** → **Response Code** `400`.
+- **Success:** a test event with an empty title goes to the false output and returns `{"status":"invalid","errors":{"title":...}}`.
+- **If it fails:** HTTP 500 with a fixed (non-Expression) **Response Body**: switch the field to **Expression**. This happened on the pilot.
+- **Source:** Recorded (code and response); the If condition is reconstructed from the code's `ok` output.
+
+### 5A.5 Build the Jira payload
+
+- **Do:**
+  1. On the **true** output of `If - 요청 검증 통과`, copy `Jira - 생성 메타데이터 조회` from the draft workflow ([Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata)).
+  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the six `<CF_*>` values. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block; the intake ID goes into the `OpsFlow 접수 ID` field. The reporter is the account that owns the API token.
+- **Success:** the node outputs one item `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }`.
+- **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
+- **Source:** Recorded (code, with IDs replaced by placeholders).
+
+> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
+
+### 5A.6 Claim the intake ID
+
+- **Do:**
+  1. Add **Postgres**, named `Postgres - 접수 ID 선점`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`; **Operation** *Execute Query*; **Query**: part 2) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Options** → **Query Parameters** (Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
+     ```
+
+  2. Add **If**, named `If - 신규 접수 여부`. Condition: **Boolean** → `{{ $json.should_create }}` → *is true*.
+  3. On the **false** output add **Respond to Webhook**, named `Respond - 중복 접수`: **Respond With** *JSON*, **Response Code** `409`, **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id }) }}
+     ```
+
+- **Success:** the first run of an intake ID outputs `should_create: true`; a second run with the same ID outputs `false` and returns 409.
+- **Source:** Recorded (node names, parameters, response); the query text is reconstructed.
+
+> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)). Check its name in n8n → **Overview** → **Credentials**.
+
+### 5A.7 Create the issue and store the key
+
+- **Do:**
+  1. On the **true** output add **HTTP Request**, named `Jira - 이슈 생성`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/issue`; **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+
+     ```text
+     {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
+     ```
+
+     **Settings**: **Retry On Fail** off. A retried POST can create a second issue.
+  2. Add **Postgres**, named `Postgres - Jira 키 저장`: same credential, *Execute Query*, part 3) of the SQL file, **Query Parameters**:
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }}
+     ```
+
+     **Settings**: **Always Output Data** on.
+  3. Add **Respond to Webhook**, named `Respond - 등록 완료`: *JSON*, **Response Code** `200`, **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify({ status: $json.status === 'succeeded' ? 'created' : 'created_unrecorded', intake_id: $('Code - 등록 요청 검증').first().json.intake_id, jira_key: $('Jira - 이슈 생성').first().json.key }) }}
+     ```
+
+- **Success:** Jira answers `201` with `key` (for example `<JIRA_PROJECT_KEY>-12`); the guard row becomes `succeeded` with that key; the webhook returns `created`.
+- **If it fails:** 400 from Jira lists the field that is wrong (usually a `<CF_*>` ID or the type ID). `created_unrecorded` means the issue exists but the key was not stored; do not resend, see 5A.11.
+- **Source:** Recorded (key save, response); the `Jira - 이슈 생성` settings are reconstructed from the Jira API.
+
+> **Placeholders** `<JIRA_API_BASE>` (`https://api.atlassian.com/ex/jira/<CLOUD_ID>`) and `<JIRA_CREDENTIAL>`: see [Phase 3, steps 3.5 and 3.8](phase-3.md#35-find-the-cloud-id).
+
+### 5A.8 Publish and check 403, 400, 200 and 409 from the VM
+
+- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
+- **Do:** check the last version in the Publish timeline and publish, for example **Version name** `v1.0.0 - 등록 API 최초 구성` and **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성` ([publish rules](../../workflows/README.md#publish-versions)). Get a fresh draft (Phase 4, step 4.9) and copy its `intake_id`, a name from `options.customers`, a name from `options.origins`, and an `account_id` from `options.assignees` (or `""` for 「미배정」). The valid body creates **one test issue**.
 - **Paste:**
 
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/submit
-  key=$(sed -n 's/^OPSFLOW_INTAKE_WEBHOOK_KEY=//p' "$HOME/opsflow-pilot/.env")
-  # 1) Invalid: empty title and no bullets -> 400
-  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
-    -d '{"intake_id":"<intake_id from the draft>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'; echo
-  # 2) Valid body, sent twice -> 200 then 409
+  curl -sS -o /dev/null -w 'no header: HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d '{}'
+  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  # A) invalid: empty title, no bullets -> 400
+  curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
+    -d '{"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'
+  # B, C) valid body twice -> 200, then 409
   cat > /tmp/opsflow-submit.json <<'JSON'
-  {"intake_id":"<intake_id from the draft>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.","title":"[가상] 테스트 대시보드 접속 지연","customer":"<a name from options.customers>","contact":"가상 담당자","origin":"<a name from options.origins>","start_date":"2030-01-15","assignee_account_id":"<an account_id from options.assignees>","assignee_name":"가상 담당 엔지니어","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
+  {"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.\n김가상 드림","title":"[가상] 테스트 대시보드 접속 지연","customer":"<CUSTOMER_NAME>","contact":"김가상","origin":"<ORIGIN_NAME>","start_date":"2030-01-15","assignee_account_id":"<ASSIGNEE_ACCOUNT_ID>","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
   JSON
   for i in 1 2; do curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" --data-binary @/tmp/opsflow-submit.json; done
   rm /tmp/opsflow-submit.json; unset key
   ```
 
-- **Success:** call 1 returns 400 with field errors; the valid body returns `created` with a `jira_key` and `HTTP 200`, then `duplicate` with `HTTP 409`. Jira has exactly one new test issue.
+- **Success:** `no header: HTTP 403`; A returns `invalid` with field errors and `HTTP 400`; B returns `created` with a `jira_key` and `HTTP 200`; C returns `duplicate` and `HTTP 409`. Jira has exactly one new test issue, with the reviewed bullets, a `본문` item and the assignee.
 - **If it fails:**
-  - `HTTP 500` on the valid body: a Customer or origin name that is not in Jira gives 500 today; copy the names exactly from the draft response.
-  - `400` on `assignee_account_id`: the account is no longer an active group member.
-  - Two issues for one intake ID: stop and check 5A.1; the claim is not taking effect.
+  - `HTTP 500` on B: a Customer or origin name not in Jira (see 5A.5); copy the names exactly from the draft response.
+  - `400` on `assignee_account_id`: the account is not an active group member.
+  - Two issues for one intake ID: stop and check 5A.1 and 5A.6.
 - **Source:** Recorded (results); the commands are reconstructed.
 
-### 5A.4 Serve the intake web
+> **Placeholders** `<INTAKE_ID>`, `<CUSTOMER_NAME>`, `<ORIGIN_NAME>`, `<ASSIGNEE_ACCOUNT_ID>`: from the draft response of Phase 4, step 4.9: `intake_id`, one entry of `options.customers`, one of `options.origins`, and the `account_id` of one entry in `options.assignees`. Each test needs a new draft, because an intake ID can be used once.
+
+### 5A.9 Serve the intake web
 
 - **Where:** VM shell.
-- **Do:** run the `intake-web` nginx service in the pilot Compose project with the page files, the [nginx template](../../deploy/nginx/templates/intake-web.conf.template) under `/etc/nginx/templates/`, host port `127.0.0.1:8080`, and `OPSFLOW_INTAKE_WEBHOOK_KEY` (and optionally `OPSFLOW_JIRA_BROWSE_BASE`) from the private `.env`. Then check the paths.
+- **Do:** get the repository, copy the page and template into `<PILOT_DIR>/intake-web/`, add the [Compose override](../../deploy/compose/compose.override.yaml) next to `compose.yaml`, and start only `intake-web`. Set `OPSFLOW_JIRA_BROWSE_BASE` in `.env` so the result screen links to the issue.
 - **Paste:**
 
   ```bash
+  cd ~ && { [ -d msp-opsflow ] && git -C msp-opsflow pull --ff-only || git clone https://github.com/haksuperman/msp-opsflow.git; }
+  cd <PILOT_DIR>
+  sudo mkdir -p intake-web/html intake-web/templates
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -f intake-web/html/README.md
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.yaml compose.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo ss -ltn | grep ':8080 ' || echo '8080 free'
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
+  sudo docker compose config --services
+  sudo docker compose up -d --no-deps intake-web
   for p in / /assets/app.js /rest/login /webhook-test/x; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   sudo ss -ltnp | grep ':8080'
+  curl -s http://127.0.0.1:8080/assets/config.js
   ```
 
-- **Success:** `/` and `/assets/app.js` return `200`; `/rest/login` and `/webhook-test/x` return `404`; the listener is `127.0.0.1:8080` only.
-- **If it fails:** a listener on `0.0.0.0:8080` exposes the page beyond the VM; fix the port mapping before continuing. A 502 on the API paths means nginx cannot reach the `n8n` service on the Compose network.
-- **Source:** Recorded (results and template); the Compose service definition was not recorded.
+- **Success:** `8080 free`; `config --services` lists `n8n`, `postgres` and `intake-web`; `/` and `/assets/app.js` return `200`, `/rest/login` and `/webhook-test/x` return `404`; the only listener is `127.0.0.1:8080`; `config.js` shows the browse base.
+- **If it fails:**
+  - `OPSFLOW_INTAKE_WEBHOOK_KEY is required`: step 4.1 was skipped.
+  - A listener on `0.0.0.0:8080`: the page is exposed beyond the VM; fix `ports` before continuing.
+  - 404 on the API paths with an empty request: the workflows are not published. 502: nginx cannot reach `n8n` on the Compose network.
+- **Updates later:** `git -C ~/msp-opsflow pull --ff-only`, repeat the two `cp` lines, `sudo docker compose restart intake-web`, then reload the browser with Ctrl+Shift+R. The pilot also has `deploy-intake-web.sh` for this; its content was not recorded.
+- **Source:** Recorded (commands, override and results).
 
-### 5A.5 Submit from the browser
+> **Placeholder** `<JIRA_SITE>`: the Jira host from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), for example `<name>.atlassian.net`.
+
+### 5A.10 Submit from the browser
 
 - **Where:** Tabby *Private VM* profile, then the Windows browser.
-- **Do:** add a *Local* forward from a free local port to `127.0.0.1:8080` and reconnect. Open `http://localhost:<local port>/?mock=1` first to check the screens with synthetic responses and no API call. Then open it without `?mock=1`, paste a synthetic request, review the draft, choose an assignee, and register.
-- **Success:** the result screen shows the new Jira key; the issue in the test space has the reviewed title, bullets, the source block and the assignee.
-- **If it fails:** an *unknown result* message means the API returned something other than 200, 400 or 409. Do not resend from the page; check n8n **Executions** and Jira for the intake ID first.
-- **Source:** Recorded (one browser submission); the local port used was not recorded.
+- **Do:** add a *Local* forward `<LOCAL_PORT>` → `127.0.0.1:8080` (see [Phase 1, step 1.8](phase-1.md#18-save-the-connection-in-tabby)) and reconnect. Open `http://localhost:<LOCAL_PORT>/?mock=1` to check the screens with synthetic responses and no API call. Then open it without `?mock=1`, paste a synthetic request, review the draft, choose an assignee (or 「미배정」), and register.
+- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the `본문` block and the assignee, and the reporter is the token account.
+- **If it fails:** an *unknown result* message means the API returned something other than 200, 400 or 409. Do not resend; check n8n **Executions** and Jira for the intake ID first.
+- **Source:** Recorded (one browser submission).
 
-### 5A.6 Recover after an uncertain create (on hold)
+> **Placeholder** `<LOCAL_PORT>`: any free port on your PC, for example `8080` if nothing else uses it. Check in PowerShell with `netstat -ano | findstr :<LOCAL_PORT>` (no output means free).
 
-- **Do (when resumed):** keep the original intake ID; search Jira by the correlation field; attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
+### 5A.11 Recover after an uncertain create (on hold)
+
+- **Do (when resumed):** keep the original intake ID; search Jira by the `OpsFlow 접수 ID` field; attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
 - **Source:** Design only; see the [rollout plan](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 
 ## Exit check
 
 One approved synthetic submission produces one Jira issue; preview only, a repeated intake ID and an unresolved create produce no further issue.
-
-## Not yet recorded
-
-- The `intake-web` service definition in the pilot's `compose.yaml`. Check with `sudo docker compose config --no-interpolate intake-web` on the VM, remove secrets, and add it to [`deploy/`](../../deploy/) in a separate change.
-- The `jira_submission_guard` structure (step 5A.1) and the exported submit workflow (see [Phase 4](phase-4.md#not-yet-recorded)).
-- The Jira create request body (ADF layout).
 
 ---
 
@@ -115,107 +228,235 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 ### 상태와 범위
 
-- **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
+- **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
-- **미검증:** 모델 오류·시간 초과, 두 번째 엔지니어 접근.
+- **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).
-- 등록 워크플로, 선점 테이블 DDL, `intake-web` Compose 서비스는 이 저장소에 없습니다. *아직 기록되지 않은 것*을 참고하세요.
+- 아래 노드 이름, 설정, 코드는 파일럿에서 만든 그대로이고 실제 값만 자리표시자로 바꿨습니다. 선점 테이블 DDL, `Jira - 이슈 생성` 요청, If 조건은 재구성이며 단계마다 표시합니다.
 
 ### 시작 전에
 
-- [Phase 4](phase-4.md#한국어)를 마쳐 VM에서 초안 API가 응답합니다.
-- [`web/intake/`](../../web/intake/)의 페이지 파일과 [nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template).
+- [Phase 4](phase-4.md#한국어)를 마쳐 VM에서 초안 API가 응답하고, [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 자격 증명이 있습니다.
+- [`web/intake/`](../../web/intake/)의 페이지 파일, [nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), [Compose override](../../deploy/compose/compose.override.yaml).
+
+### 워크플로 한눈에 보기
+
+`Webhook - 등록 요청 수신` → `Jira - 담당자 그룹 조회` → `Code - 등록 요청 검증` → `If - 요청 검증 통과`
+
+- false → `Respond - 검증 실패` (400)
+- true → `Jira - 생성 메타데이터 조회` → `Code - Jira 등록 데이터 구성` → `Postgres - 접수 ID 선점` → `If - 신규 접수 여부`
+  - false → `Respond - 중복 접수` (409)
+  - true → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` → `Respond - 등록 완료` (200)
 
 ### 단계
 
-#### 5A.1 접수 선점 테이블 확인
+#### 5A.1 접수 선점 테이블 만들기
 
-- **화면:** VM 셸, 파일럿 Compose 폴더.
-- **할 일:** Jira POST 전에 접수 ID를 선점하는 테이블을 확인합니다.
-- **붙여 넣을 내용:**
+- **화면:** VM 셸, `<PILOT_DIR>`.
+- **할 일:** 파일럿에는 테이블이 이미 있으므로 구조만 비교합니다. 새로 구축할 때만 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 1)을 한 번 실행합니다.
+- **붙여 넣을 내용(비교):**
 
   ```bash
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d jira_submission_guard'
   ```
 
-- **성공 시:** 테이블의 열과 접수 ID의 고유 키가 보입니다. 행이 아닌 구조만 별도 변경에서 `db/migrations/`의 마이그레이션으로 옮깁니다.
-- **실패 시 확인:** `Did not find any relation`: 테이블이 없습니다. 테이블이 생기기 전에는 등록 API가 중복을 막지 못합니다.
-- **근거:** 기록됨([이름 규칙](../../workflows/README.md#이름-규칙)의 테이블 이름). 구조는 기록하지 않았습니다.
+- **붙여 넣을 내용(새로 구축할 때만):**
 
-#### 5A.2 등록 워크플로 만들기
+  ```bash
+  sed -n '/^-- 1)/,/^);/p' ~/msp-opsflow/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+  ```
 
-- **화면:** n8n → **Create workflow**.
-- **할 일:** 이름은 `opsflow-intake-submit-api`. Webhook은 **HTTP Method** `POST`, **Path** `opsflow/intake/v1/submit`, **Authentication** *Header Auth*(`opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*. 아래 순서를 지킵니다.
-  1. 모든 필드를 다시 검증합니다(`400 invalid`와 필드별 오류).
-  2. 고객사·발생 경로 이름을 현재 생성 메타데이터의 옵션 ID로 바꿉니다.
-  3. `opsflow-oci-msp-team`을 다시 읽고, 활성 멤버가 아닌 담당자는 거부합니다(`400 invalid`, 필드 `assignee_account_id`).
-  4. `jira_submission_guard`에 접수 ID를 선점합니다(이미 있으면 `409 duplicate`).
-  5. Jira 이슈를 만듭니다. 검토한 불릿을 ADF 불릿으로, 그 아래 붙여넣은 원문을 줄바꿈을 살린 별도 블록으로 넣고, 접수 ID는 설명이 아니라 대조 필드에 넣습니다. raw POST 자동 재시도는 끕니다.
-  6. Jira 키를 저장하고 성공으로 표시합니다(`200 created`, 키를 저장하지 못하면 `jira_key`와 함께 `200 created_unrecorded`).
-- **성공 시:** 위 순서대로 동작합니다. 그 밖의 결과는 페이지가 확인 필요로 표시하고 다시 보내지 않습니다.
-- **근거:** 순서와 응답으로 기록됨([구축 계획](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록), [접수 웹 README](../../web/intake/README.md#한국어)). 노드 설정은 기록하지 않았습니다.
+- **성공 시:** `\d`에 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
+- **실패 시 확인:** `Did not find any relation`: 테이블이 없습니다. 테이블이 생기기 전에는 등록 API가 중복을 막지 못합니다. 파일럿의 열이 파일과 다르면 파일럿 테이블을 그대로 두고 별도 변경에서 파일을 고칩니다.
+- **근거:** 재구성(DDL). 테이블 이름과 역할은 기록됨.
 
-#### 5A.3 Publish하고 VM에서 400·200·409 확인
+> **자리표시자** `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 `sudo docker compose ls -a`의 *CONFIG FILES* 열로 확인합니다.
 
-- **화면:** n8n **Publish**(예: `v1.0.0 - 등록 API 최초 구성`), 이어서 VM 셸.
-- **할 일:** 먼저 초안 API(Phase 4의 4.6)로 새 초안을 받아 `intake_id`, `options.customers`의 이름 하나, `options.origins`의 이름 하나, `options.assignees`의 `account_id` 하나를 복사합니다. 이 네 값을 아래 본문의 `<...>` 자리에 넣습니다. 정상 본문은 테스트 스페이스에 **테스트 이슈 1건**을 만듭니다.
+#### 5A.2 워크플로와 Webhook 만들기
+
+- **화면:** n8n → **Overview** → **Create workflow**.
+- **할 일:** 이름 `opsflow-intake-submit-api`, 태그 `opsflow`, `intake`, `api`. **Webhook**을 추가하고 이름을 `Webhook - 등록 요청 수신`으로 합니다. **HTTP Method** `POST`, **Path** `opsflow/intake/v1/submit`, **Authentication** *Header Auth*(자격 증명 `opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
+- **성공 시:** Production URL이 `/webhook/opsflow/intake/v1/submit`으로 끝납니다.
+- **근거:** 기록됨.
+
+#### 5A.3 팀 그룹 다시 읽기
+
+- **할 일:** 초안 워크플로의 `Jira - 담당자 그룹 조회`([Phase 4의 4.7](phase-4.md#47-팀-그룹-조회))를 복사해 Webhook 뒤에 붙입니다. **Always Output Data** 켜기, **On Error** *Continue*는 그대로 둡니다.
+- **성공 시:** **Execute step**에서 활성 멤버의 `values` 목록이 보입니다.
+- **실패 시 확인:** 이 노드가 실패하면 다음 노드가 고른 담당자를 "고른 담당자를 Jira에서 배정할 수 없습니다"로 거부하고, 「미배정」만 통과합니다.
+- **근거:** 기록됨.
+
+#### 5A.4 요청 검증
+
+- **할 일:**
+  1. **Code**를 추가하고 이름을 `Code - 등록 요청 검증`으로 합니다. *Run Once for All Items*, JavaScript. [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)를 붙여 넣습니다. 모든 필드를 다시 검사하고, 고른 담당자가 `opsflow-oci-msp-team`의 활성 멤버인지 확인합니다. 빈 담당자는 「미배정」입니다.
+  2. **If**를 추가하고 이름을 `If - 요청 검증 통과`로 합니다. 조건: **Boolean** → 값 `{{ $json.ok }}`(Expression) → *is true*.
+  3. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 검증 실패`로 합니다. **Respond With** *JSON*, **Response Body**는 **Expression**으로 바꿔 붙여 넣습니다.
+
+     ```text
+     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     ```
+
+     **Options** → **Response Code** `400`.
+- **성공 시:** 제목이 빈 테스트 이벤트가 false 출력으로 가서 `{"status":"invalid","errors":{"title":...}}`를 돌려줍니다.
+- **실패 시 확인:** **Response Body**가 Fixed(Expression 아님)이면 HTTP 500이 납니다. **Expression**으로 바꿉니다. 파일럿에서 실제로 겪은 문제입니다.
+- **근거:** 기록됨(코드와 응답). If 조건은 코드의 `ok` 출력을 바탕으로 재구성.
+
+#### 5A.5 Jira 등록 데이터 만들기
+
+- **할 일:**
+  1. `If - 요청 검증 통과`의 **true** 출력에 초안 워크플로의 `Jira - 생성 메타데이터 조회`([Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회))를 복사해 붙입니다.
+  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>` 여섯 개를 바꿉니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 오고, 접수 ID는 `OpsFlow 접수 ID` 필드에 들어갑니다. 보고자는 API 토큰 주인 계정입니다.
+- **성공 시:** `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }` 항목 1개가 나옵니다.
+- **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
+- **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).
+
+> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
+
+#### 5A.6 접수 ID 선점
+
+- **할 일:**
+  1. **Postgres**를 추가하고 이름을 `Postgres - 접수 ID 선점`으로 합니다. **Credential** `<OPSFLOW_DB_CREDENTIAL>`, **Operation** *Execute Query*, **Query**에는 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 2)를 넣고, **Options** → **Query Parameters**(Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
+     ```
+
+  2. **If**를 추가하고 이름을 `If - 신규 접수 여부`로 합니다. 조건: **Boolean** → `{{ $json.should_create }}` → *is true*.
+  3. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 중복 접수`로 합니다. *JSON*, **Response Code** `409`, **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id }) }}
+     ```
+
+- **성공 시:** 접수 ID의 첫 실행은 `should_create: true`, 같은 ID로 다시 실행하면 `false`와 409가 나옵니다.
+- **근거:** 기록됨(노드 이름, 파라미터, 응답). 쿼리 본문은 재구성.
+
+> **자리표시자** `<OPSFLOW_DB_CREDENTIAL>`: DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)). 이름은 n8n → **Overview** → **Credentials**에서 확인합니다.
+
+#### 5A.7 이슈 만들고 키 저장
+
+- **할 일:**
+  1. **true** 출력에 **HTTP Request**를 추가하고 이름을 `Jira - 이슈 생성`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/issue`, **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`, **Send Body** 켜기, *JSON*, *Using JSON*, **Expression**으로 바꿔:
+
+     ```text
+     {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
+     ```
+
+     **Settings**: **Retry On Fail** 끄기. POST를 재시도하면 이슈가 두 번 생길 수 있습니다.
+  2. **Postgres**를 추가하고 이름을 `Postgres - Jira 키 저장`으로 합니다. 같은 자격 증명, *Execute Query*, SQL 파일의 3), **Query Parameters**:
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }}
+     ```
+
+     **Settings**: **Always Output Data** 켜기.
+  3. **Respond to Webhook**을 추가하고 이름을 `Respond - 등록 완료`로 합니다. *JSON*, **Response Code** `200`, **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify({ status: $json.status === 'succeeded' ? 'created' : 'created_unrecorded', intake_id: $('Code - 등록 요청 검증').first().json.intake_id, jira_key: $('Jira - 이슈 생성').first().json.key }) }}
+     ```
+
+- **성공 시:** Jira가 `201`과 `key`(예: `<JIRA_PROJECT_KEY>-12`)를 돌려주고, 선점 행이 그 키와 함께 `succeeded`가 되며, Webhook은 `created`를 돌려줍니다.
+- **실패 시 확인:** Jira의 400에는 틀린 필드가 나옵니다(대개 `<CF_*>` ID나 유형 ID). `created_unrecorded`는 이슈는 생겼지만 키를 저장하지 못한 것입니다. 다시 보내지 말고 5A.11을 봅니다.
+- **근거:** 기록됨(키 저장, 응답). `Jira - 이슈 생성` 설정은 Jira API를 바탕으로 재구성.
+
+> **자리표시자** `<JIRA_API_BASE>`(`https://api.atlassian.com/ex/jira/<CLOUD_ID>`), `<JIRA_CREDENTIAL>`: [Phase 3의 3.5와 3.8](phase-3.md#35-cloud-id-찾기)을 참고합니다.
+
+#### 5A.8 Publish하고 VM에서 403·400·200·409 확인
+
+- **화면:** n8n 편집기 → **Publish**, 이어서 VM 셸 `<PILOT_DIR>`.
+- **할 일:** Publish 타임라인에서 직전 버전을 확인하고 Publish합니다. 예: **Version name** `v1.0.0 - 등록 API 최초 구성`, **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성`([Publish 규칙](../../workflows/README.md#publish-버전)). 새 초안(Phase 4의 4.9)을 받아 `intake_id`, `options.customers`의 이름 하나, `options.origins`의 이름 하나, `options.assignees`의 `account_id` 하나(「미배정」이면 `""`)를 복사합니다. 정상 본문은 **테스트 이슈 1건**을 만듭니다.
 - **붙여 넣을 내용:**
 
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/submit
-  key=$(sed -n 's/^OPSFLOW_INTAKE_WEBHOOK_KEY=//p' "$HOME/opsflow-pilot/.env")
-  # 1) 잘못된 요청: 빈 제목, 불릿 없음 -> 400
-  curl -sS -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
-    -d '{"intake_id":"<초안의 intake_id>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'; echo
-  # 2) 정상 본문을 두 번 전송 -> 200, 409
+  curl -sS -o /dev/null -w 'no header: HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d '{}'
+  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  # A) 잘못된 요청: 빈 제목, 불릿 없음 -> 400
+  curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
+    -d '{"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'
+  # B, C) 정상 본문 두 번 -> 200, 409
   cat > /tmp/opsflow-submit.json <<'JSON'
-  {"intake_id":"<초안의 intake_id>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.","title":"[가상] 테스트 대시보드 접속 지연","customer":"<options.customers의 이름>","contact":"가상 담당자","origin":"<options.origins의 이름>","start_date":"2030-01-15","assignee_account_id":"<options.assignees의 account_id>","assignee_name":"가상 담당 엔지니어","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
+  {"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.\n김가상 드림","title":"[가상] 테스트 대시보드 접속 지연","customer":"<CUSTOMER_NAME>","contact":"김가상","origin":"<ORIGIN_NAME>","start_date":"2030-01-15","assignee_account_id":"<ASSIGNEE_ACCOUNT_ID>","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
   JSON
   for i in 1 2; do curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" --data-binary @/tmp/opsflow-submit.json; done
   rm /tmp/opsflow-submit.json; unset key
   ```
 
-- **성공 시:** 1번은 400과 필드별 오류, 정상 본문은 `created`와 `jira_key`, `HTTP 200`, 이어서 `duplicate`와 `HTTP 409`가 나옵니다. Jira에는 새 테스트 이슈가 정확히 1건입니다.
+- **성공 시:** `no header: HTTP 403`. A는 `invalid`와 필드별 오류, `HTTP 400`. B는 `created`와 `jira_key`, `HTTP 200`. C는 `duplicate`와 `HTTP 409`. Jira에는 검토한 불릿, `본문` 항목, 담당자가 들어간 새 테스트 이슈가 정확히 1건 있습니다.
 - **실패 시 확인:**
-  - 정상 본문에 `HTTP 500`: Jira에 없는 고객사·발생 경로 이름은 현재 500을 냅니다. 초안 응답의 이름을 그대로 복사합니다.
-  - `assignee_account_id`로 `400`: 그 계정이 더 이상 그룹의 활성 멤버가 아닙니다.
-  - 접수 ID 하나에 이슈 2건: 멈추고 5A.1을 확인합니다. 선점이 작동하지 않는 것입니다.
+  - B에서 `HTTP 500`: Jira에 없는 고객사·발생 경로 이름입니다(5A.5). 초안 응답의 이름을 그대로 복사합니다.
+  - `assignee_account_id`로 `400`: 그 계정이 그룹의 활성 멤버가 아닙니다.
+  - 접수 ID 하나에 이슈 2건: 멈추고 5A.1과 5A.6을 확인합니다.
 - **근거:** 기록됨(결과). 명령은 재구성.
 
-#### 5A.4 접수 웹 띄우기
+> **자리표시자** `<INTAKE_ID>`, `<CUSTOMER_NAME>`, `<ORIGIN_NAME>`, `<ASSIGNEE_ACCOUNT_ID>`: Phase 4의 4.9 초안 응답에서 `intake_id`, `options.customers` 중 하나, `options.origins` 중 하나, `options.assignees` 중 한 항목의 `account_id`를 씁니다. 접수 ID는 한 번만 쓸 수 있으므로 테스트마다 새 초안을 받습니다.
+
+#### 5A.9 접수 웹 띄우기
 
 - **화면:** VM 셸.
-- **할 일:** 파일럿 Compose 프로젝트에서 `intake-web` nginx 서비스를 실행합니다. 페이지 파일, `/etc/nginx/templates/` 아래 [nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 호스트 포트 `127.0.0.1:8080`, 비공개 `.env`의 `OPSFLOW_INTAKE_WEBHOOK_KEY`(선택: `OPSFLOW_JIRA_BROWSE_BASE`)를 씁니다. 그다음 경로를 확인합니다.
+- **할 일:** 저장소를 받고, 페이지와 템플릿을 `<PILOT_DIR>/intake-web/`에 복사하고, [Compose override](../../deploy/compose/compose.override.yaml)를 `compose.yaml` 옆에 둔 뒤 `intake-web`만 시작합니다. 결과 화면이 이슈로 연결되도록 `.env`의 `OPSFLOW_JIRA_BROWSE_BASE`를 채웁니다.
 - **붙여 넣을 내용:**
 
   ```bash
+  cd ~ && { [ -d msp-opsflow ] && git -C msp-opsflow pull --ff-only || git clone https://github.com/haksuperman/msp-opsflow.git; }
+  cd <PILOT_DIR>
+  sudo mkdir -p intake-web/html intake-web/templates
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -f intake-web/html/README.md
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.yaml compose.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo ss -ltn | grep ':8080 ' || echo '8080 free'
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
+  sudo docker compose config --services
+  sudo docker compose up -d --no-deps intake-web
   for p in / /assets/app.js /rest/login /webhook-test/x; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   sudo ss -ltnp | grep ':8080'
+  curl -s http://127.0.0.1:8080/assets/config.js
   ```
 
-- **성공 시:** `/`, `/assets/app.js`는 `200`, `/rest/login`, `/webhook-test/x`는 `404`이고, 수신 주소는 `127.0.0.1:8080`뿐입니다.
-- **실패 시 확인:** `0.0.0.0:8080`에서 수신하면 VM 밖으로 페이지가 열립니다. 계속하기 전에 포트 매핑을 고칩니다. API 경로에서 502가 나면 nginx가 Compose 네트워크의 `n8n` 서비스에 닿지 못하는 것입니다.
-- **근거:** 기록됨(결과와 템플릿). Compose 서비스 정의는 기록하지 않았습니다.
+- **성공 시:** `8080 free`. `config --services`에 `n8n`, `postgres`, `intake-web`. `/`, `/assets/app.js`는 `200`, `/rest/login`, `/webhook-test/x`는 `404`. 수신 주소는 `127.0.0.1:8080`뿐. `config.js`에 browse 주소가 보입니다.
+- **실패 시 확인:**
+  - `OPSFLOW_INTAKE_WEBHOOK_KEY is required`: 4.1을 건너뛰었습니다.
+  - `0.0.0.0:8080`에서 수신: VM 밖으로 페이지가 열립니다. 계속하기 전에 `ports`를 고칩니다.
+  - 빈 요청에 API 경로 404: 워크플로를 Publish하지 않았습니다. 502: nginx가 Compose 네트워크의 `n8n`에 닿지 못합니다.
+- **나중에 갱신:** `git -C ~/msp-opsflow pull --ff-only`, 위의 `cp` 두 줄 반복, `sudo docker compose restart intake-web`, 브라우저에서 Ctrl+Shift+R. 파일럿에는 이를 묶은 `deploy-intake-web.sh`도 있지만 내용은 기록하지 않았습니다.
+- **근거:** 기록됨(명령, override, 결과).
 
-#### 5A.5 브라우저에서 등록
+> **자리표시자** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<name>.atlassian.net`.
+
+#### 5A.10 브라우저에서 등록
 
 - **화면:** Tabby *Private VM* 프로필, 이어서 Windows 브라우저.
-- **할 일:** 비어 있는 로컬 포트에서 `127.0.0.1:8080`으로 가는 *Local* 포워딩을 추가하고 다시 연결합니다. 먼저 `http://localhost:<로컬 포트>/?mock=1`을 열어 API 호출 없이 가상 응답으로 화면을 확인합니다. 그다음 `?mock=1` 없이 열어 가상 요청을 붙여 넣고, 초안을 검토하고, 담당자를 고른 뒤 등록합니다.
-- **성공 시:** 결과 화면에 새 Jira 키가 보이고, 테스트 스페이스의 이슈에 검토한 제목, 불릿, 원문 블록, 담당자가 들어 있습니다.
-- **실패 시 확인:** *결과 확인 필요* 메시지는 API가 200·400·409 외의 결과를 돌려준 것입니다. 페이지에서 다시 보내지 말고, n8n **Executions**와 Jira에서 그 접수 ID부터 확인합니다.
-- **근거:** 기록됨(브라우저 등록 1건). 사용한 로컬 포트는 기록하지 않았습니다.
+- **할 일:** *Local* 포워딩 `<LOCAL_PORT>` → `127.0.0.1:8080`을 추가하고([Phase 1의 1.8](phase-1.md#18-tabby에-접속-저장하기)) 다시 연결합니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 API 호출 없이 가상 응답으로 화면을 확인합니다. 그다음 `?mock=1` 없이 열어 가상 요청을 붙여 넣고, 초안을 검토하고, 담당자(또는 「미배정」)를 고른 뒤 등록합니다.
+- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, `본문` 블록, 담당자가 들어 있으며, 보고자는 토큰 계정입니다.
+- **실패 시 확인:** *결과 확인 필요* 메시지는 API가 200·400·409 외의 결과를 돌려준 것입니다. 다시 보내지 말고 n8n **Executions**와 Jira에서 그 접수 ID부터 확인합니다.
+- **근거:** 기록됨(브라우저 등록 1건).
 
-#### 5A.6 생성 결과 미확정 시 복구 (보류)
+> **자리표시자** `<LOCAL_PORT>`: PC에서 비어 있는 포트. 다른 프로그램이 쓰지 않으면 `8080`도 됩니다. PowerShell에서 `netstat -ano | findstr :<LOCAL_PORT>`로 확인합니다(출력이 없으면 비어 있음).
 
-- **할 일(재개할 때):** 원래 접수 ID를 유지하고, 대조 필드로 Jira를 검색해 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
+#### 5A.11 생성 결과 미확정 시 복구 (보류)
+
+- **할 일(재개할 때):** 원래 접수 ID를 유지하고, `OpsFlow 접수 ID` 필드로 Jira를 검색해 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
 - **근거:** 설계만 있음. [구축 계획](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)을 참고하세요.
 
 ### 완료 확인
 
 승인된 가상 제출 1건이 Jira 이슈 1건을 만들고, 미리보기만 한 건, 같은 접수 ID, 결과가 미확정인 건은 이슈를 더 만들지 않습니다.
 
-### 아직 기록되지 않은 것
+---
 
-- 파일럿 `compose.yaml`의 `intake-web` 서비스 정의. VM에서 `sudo docker compose config --no-interpolate intake-web`으로 확인하고 비밀값을 지운 뒤 별도 변경에서 [`deploy/`](../../deploy/)에 추가합니다.
-- `jira_submission_guard` 구조(5A.1)와 내보낸 등록 워크플로([Phase 4](phase-4.md#아직-기록되지-않은-것) 참고).
-- Jira 생성 요청 본문(ADF 구성).
+**References / 참고 문서**
+
+- [n8n: Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)
+- [n8n: Respond to Webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/)
+- [n8n: If node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.if/)
+- [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
+- [n8n: HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
+- [Jira REST API v3: Create issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-post)
+- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+- [PostgreSQL: INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
+- [nginx Docker image: using environment variables in templates](https://hub.docker.com/_/nginx)
+- [Docker Compose: merge (override files)](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
