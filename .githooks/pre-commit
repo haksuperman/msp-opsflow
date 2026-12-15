@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# Optional local check before each commit. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+# Project-specific patterns go in .secrets/sensitive-patterns.txt (ignored by Git).
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+
+python3 scripts/check_sensitive.py --staged
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks git --staged --redact --no-banner .
+else
+  echo "note: gitleaks is not installed; only the sensitive value check ran." >&2
+fi
