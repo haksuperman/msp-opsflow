@@ -24,7 +24,7 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 ## 3. Customer issue follow-up
 
-- Record actual customer replies (time, channel and summary). Track assignee, status, last meaningful progress, next action, next check date, and the party being waited on. Use Jira views and scheduled rules to surface unassigned work, overdue checks, and no meaningful progress for a configurable period (initial test: seven days). Automation edits and SR sync must not reset the progress clock. Request and SR clocks run separately, including for unlinked items. If both linked records need action, combine the alert, not the clocks or Jira statuses.
+- Record actual customer replies (time, channel and summary). Track assignee, status, last meaningful progress, next action, next check date, and the party being waited on. Use Jira views and scheduled rules to surface unassigned work, overdue checks, and no meaningful progress for a configurable period (request side: three business days with no update). Automation edits and SR sync must not reset the progress clock. Request and SR clocks run separately, including for unlinked items. If both linked records need action, combine the alert, not the clocks or Jira statuses.
 - Honor a recorded reply commitment or next check date. Before the due date, a legitimate waiting state is not evidence of inaction.
 - AI can suggest next actor, action, evidence, and next check based on the selected issue's approved context. If evidence is incomplete, ask for verification instead of asserting a missing action. Suppress duplicate reminders for the same unresolved interval. Only approved internal recipients receive alerts.
 - Later, compare authorized historical cases or approved anonymized summaries, distinguishing similarities from evidence of the same cause. A human owns customer communications, transitions, and closure.
@@ -79,7 +79,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 
 ### 3. 고객 요청 후속 관리
 
-- 실제 고객 답변(시각·채널·요약), 담당자, 상태, 마지막 실질 진행, 다음 조치·확인일, 누구의 답을 기다리는지 기록합니다. Jira 보기와 예약 규칙으로 미배정·확인일 경과·실질 진행 없음(초기 시험은 7일)을 찾습니다.
+- 실제 고객 답변(시각·채널·요약), 담당자, 상태, 마지막 실질 진행, 다음 조치·확인일, 누구의 답을 기다리는지 기록합니다. Jira 보기와 예약 규칙으로 미배정·확인일 경과·실질 진행 없음(요청 쪽은 3영업일 동안 업데이트 없음)을 찾습니다.
 - 기록된 답변 약속이나 확인일을 우선합니다. 아직 기한 전이면 정상적인 대기로 봅니다. 자동 처리나 SR 동기화는 고객 요청의 진행 시점을 갱신하지 않습니다. 요청·SR은 각각 기한을 확인하고, 모두 조치가 필요한 연결 건만 알림을 묶습니다. 이슈 상태와 기한 자체는 합치지 않습니다.
 - AI는 승인된 자료에 근거해 다음 담당 주체·조치·근거·확인일을 제안합니다. 근거가 부족하면 확인이 필요하다고 알립니다. 해결되지 않은 같은 기간의 알림은 중복 발송하지 않으며 승인된 내부 수신자에게만 전달합니다.
 - 과거 사례 비교는 권한이 있거나 승인된 익명 자료에 한합니다. 유사성이 원인이 같다는 증거는 아닙니다. 고객 소통, 상태 변경 및 종료는 사람이 결정합니다.

@@ -2,10 +2,24 @@
 
 [English](#database) · [한국어](#한국어)
 
-This directory is reserved for versioned database migrations; none are shipped yet. See the [Phase 2 restore drill](../docs/phase-2-restore-drill.md) for the pilot database and restore record. Never commit database dumps.
+Versioned migrations for the `opsflow` database live in `migrations/`. They are applied by hand with `psql` as `opsflow_app` in the pilot Compose project; record each run in the rollout plan.
+
+| File | Purpose |
+| --- | --- |
+| [`0001_followup_alert.sql`](migrations/0001_followup_alert.sql) | Phase 5B follow-up alert tables |
+| [`0002_followup_alert_history.sql`](migrations/0002_followup_alert_history.sql) | `alert_sent` as per-run send history (daily briefing) |
+
+Migrations hold structure only, never channel IDs, site addresses or tokens. See the [Phase 2 restore drill](../docs/phase-2-restore-drill.md) for the pilot database and restore record. Never commit database dumps.
 
 ---
 
 ## 한국어
 
-이 디렉터리는 버전으로 관리하는 데이터베이스 마이그레이션을 위한 공간입니다. 현재 저장소에는 마이그레이션 파일이 없습니다. 파일럿의 데이터베이스 구성과 복원 검증은 [Phase 2 복원 문서](../docs/phase-2-restore-drill.md#한국어)를 참고하세요. 데이터베이스 덤프는 커밋하지 않습니다.
+`opsflow` DB의 버전별 마이그레이션은 `migrations/`에 둡니다. 파일럿 Compose 프로젝트에서 `opsflow_app` 계정으로 `psql`을 사용해 직접 적용하고, 적용 결과는 구축 계획에 기록합니다.
+
+| 파일 | 용도 |
+| --- | --- |
+| [`0001_followup_alert.sql`](migrations/0001_followup_alert.sql) | Phase 5B 후속 알림 테이블 |
+| [`0002_followup_alert_history.sql`](migrations/0002_followup_alert_history.sql) | 아침 브리핑용으로 `alert_sent`를 실행별 발송 이력으로 변경 |
+
+마이그레이션에는 구조만 두고 채널 ID, 사이트 주소, 토큰은 넣지 않습니다. 파일럿의 데이터베이스 구성과 복원 검증은 [Phase 2 복원 문서](../docs/phase-2-restore-drill.md#한국어)를 참고하세요. 데이터베이스 덤프는 커밋하지 않습니다.
