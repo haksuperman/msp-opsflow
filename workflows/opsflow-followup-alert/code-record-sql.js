@@ -23,7 +23,7 @@ const payload = {
   candidates: run.candidates,
   unmapped: run.unmapped_count,
   failed: failed.length,
-  detail: { today: run.today, unmapped: run.unmapped, failed },
+  detail: { today: run.today, unmapped: run.unmapped, failed, ai: run.ai || { enabled: false } },
 };
 const json = JSON.stringify(payload);
 const TAG = '$opsflow$';
