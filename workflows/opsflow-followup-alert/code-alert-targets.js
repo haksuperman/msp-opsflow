@@ -162,21 +162,22 @@ const groupBlock = (label, list) => {
   return [{ type: 'rich_text', elements }];
 };
 
-// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | AI 제안 | 비고
+// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | 다음 조치 또는 현재 상황(AI) | 비고
+// aiHead: AI 열 제목. MSP 차례·판단 어려움은 '다음 조치', 나머지는 '현재 상황', AI 꺼짐이나 AI 판단 없음은 null(열 없음)
 const cellText = text => ({ type: 'raw_text', text: String(text || '-') });
 const cellLink = e => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'link', url: e.url, text: e.key }] }] });
-const groupTable = (label, list, withAi) => {
+const groupTable = (label, list, aiHead) => {
   if (!list.length) return [];
-  const head = ['이슈', '제목', ...(withAi ? ['AI 제안'] : []), '비고'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
-  const rows = [head, ...list.slice(0, MAX_LINES).map(e => [cellLink(e), cellText(e.summary), ...(withAi ? [cellText(e.ai)] : []), cellText(e.tags.join(', '))])];
+  const head = ['이슈', '제목', ...(aiHead ? [aiHead] : []), '비고'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
+  const rows = [head, ...list.slice(0, MAX_LINES).map(e => [cellLink(e), cellText(e.summary), ...(aiHead ? [cellText(e.ai)] : []), cellText(e.tags.join(', '))])];
   const blocks = [
     { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },
-    { type: 'table', column_settings: [null, { is_wrapped: true }, ...(withAi ? [{ is_wrapped: true }] : []), null], rows },
+    { type: 'table', column_settings: [null, { is_wrapped: true }, ...(aiHead ? [{ is_wrapped: true }] : []), null], rows },
   ];
   if (list.length > MAX_LINES) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.` }] });
   return blocks;
 };
-const group = (label, list, withAi) => (LAYOUT === 'table' ? groupTable(label, list, withAi) : groupBlock(label, list));
+const group = (label, list, aiHead) => (LAYOUT === 'table' ? groupTable(label, list, aiHead) : groupBlock(label, list));
 
 const run = {
   candidates,
@@ -196,17 +197,17 @@ for (const c of byCustomer.values()) {
   if (!aiEnabled) {
     summary = when;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
-    blocks.push(...group('담당자 미배정', c.unassigned, false));
-    blocks.push(...group(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd, false));
+    blocks.push(...group('담당자 미배정', c.unassigned, null));
+    blocks.push(...group(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd, null));
   } else {
     const total = [...c.groups.values()].reduce((n, l) => n + l.length, 0);
     const counts = GROUPS.map(([key, label]) => [label, c.groups.get(key).length]).filter(x => x[1]);
     summary = `${when} · 열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     for (const [key, label] of GROUPS) {
-      blocks.push(...group(label, c.groups.get(key).sort((a, b) => b.idle - a.idle), key !== 'none'));
+      blocks.push(...group(label, c.groups.get(key).sort((a, b) => b.idle - a.idle), key === 'none' ? null : (key === 'us' || key === 'unclear' ? '다음 조치' : '현재 상황')));
     }
-    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? 'AI 제안 열' : '하위 줄'}은 AI가 Jira 기록을 읽고 제안한 내용입니다. MSP 차례는 다음 조치, 나머지는 지금 상황을 보여 줍니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
+    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: LAYOUT === 'table' ? '다음 조치와 현재 상황 열은 AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.' : '하위 줄은 AI가 Jira 기록을 읽고 정리한 내용입니다. MSP 차례는 다음 조치, 나머지는 지금 상황을 보여 줍니다. 확인한 뒤 Jira에서 직접 처리하세요.' }] });
   }
   out.push({ json: {
     channel_id: c.route.channel_id,

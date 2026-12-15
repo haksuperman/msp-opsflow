@@ -179,7 +179,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
   3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
 - **Success:**
-  - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under the bold titles `[MSP 차례] - n건`, `[완료 처리 가능] - n건`, `[고객 회신 대기] - n건`, `[Oracle 대기] - n건`, each followed by a table with the columns 이슈 (link), 제목, AI 제안 and 비고 (`미배정`, `N영업일 경과`). For *MSP 차례* the AI column shows the next action; for the other groups it shows the current status. The line under the header shows the run time and the counts; a grey AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
+  - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under the bold titles `[MSP 차례] - n건`, `[완료 처리 가능] - n건`, `[고객 회신 대기] - n건`, `[Oracle 대기] - n건`, each followed by a table with the columns 이슈 (link), 제목, an AI column and 비고 (`미배정`, `N영업일 경과`). The AI column is titled 다음 조치 for *MSP 차례* (and *판단 어려움*) and 현재 상황 for the other groups. The line under the header shows the run time and the counts; a grey AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
   - Second run: `If - AI 분석할 이슈 있음` takes **false** (nothing changed), no GenAI call is made, and the same groups are posted from `ai_issue_insight`.
 - **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
 - **Source:** Reconstructed. Record the result in the rollout plan.
@@ -383,7 +383,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
   3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
 - **성공 시:**
-  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 굵은 제목 `[MSP 차례] - n건`, `[완료 처리 가능] - n건`, `[고객 회신 대기] - n건`, `[Oracle 대기] - n건`과 그 아래 이슈(링크)·제목·AI 제안·비고(`미배정`, `N영업일 경과`) 열의 표로 묶입니다. *MSP 차례*의 AI 제안 열은 다음 조치, 나머지 묶음은 지금 상황입니다. 제목 아래 줄에 실행 시각과 건수가, 끝에 회색 AI 안내 문구가 있습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
+  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 굵은 제목 `[MSP 차례] - n건`, `[완료 처리 가능] - n건`, `[고객 회신 대기] - n건`, `[Oracle 대기] - n건`과 그 아래 이슈(링크)·제목·AI 열·비고(`미배정`, `N영업일 경과`) 열의 표로 묶입니다. AI 열 제목은 *MSP 차례*(와 *판단 어려움*)에서 다음 조치, 나머지 묶음에서 현재 상황입니다. 제목 아래 줄에 실행 시각과 건수가, 끝에 회색 AI 안내 문구가 있습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
   - 2회차: 바뀐 이슈가 없어 `If - AI 분석할 이슈 있음`이 **false**로 가고 GenAI를 부르지 않으며, `ai_issue_insight`에서 읽은 같은 묶음이 갑니다.
 - **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
 - **근거:** 재구성. 결과는 구축 계획에 기록합니다.
