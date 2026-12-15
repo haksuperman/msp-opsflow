@@ -133,34 +133,37 @@ for (const issue of issues) {
   c.groups.get(valid ? ins.turn : 'none').push(entry);
 }
 
-// Slack Block Kit: 묶음마다 rich_text 블록 하나, 이슈는 불릿, AI 판단은 하위 불릿
+// Slack Block Kit 목록형: 묶음마다 구분선, 굵은 제목(section), 불릿 목록(rich_text)
+// 이슈 줄(불릿 없음): 이슈 키(링크) 제목 `비고` `비고`. 그 아래 불릿 한 단계 두 줄: 상황:, 조치:
 const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'text', text });
 const issueItem = e => {
-  const els = [{ type: 'link', url: e.url, text: e.key }, tx('  ' + e.summary)];
-  if (e.tags.length) els.push(tx('  · ' + e.tags.join(' · '), { italic: true }));
+  const els = [{ type: 'link', url: e.url, text: e.key, style: { bold: true } }, tx('  ' + e.summary)];
+  // 비고는 제목과 섞이지 않게 인라인 코드(회색 배지)로 하나씩 표시
+  for (const t of e.tags) els.push(tx('  '), tx(t, { code: true }));
   return { type: 'rich_text_section', elements: els };
 };
-// 묶음마다 앞에 빈 줄 하나, 굵은 제목, 불릿 목록
+const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(label + ': ', { bold: true }), tx(text)] });
 const groupBlock = (label, list) => {
   if (!list.length) return [];
-  const elements = [
-    { type: 'rich_text_section', elements: [tx('\n')] },
-    { type: 'rich_text_section', elements: [tx(`[${label}] - ${list.length}건`, { bold: true })] },
-  ];
+  const elements = [];
   const push = (indent, item) => {
     const last = elements[elements.length - 1];
-    if (last.type === 'rich_text_list' && last.indent === indent) last.elements.push(item);
+    if (last && last.type === 'rich_text_list' && last.indent === indent) last.elements.push(item);
     else elements.push({ type: 'rich_text_list', style: 'bullet', indent, elements: [item] });
   };
   for (const e of list.slice(0, MAX_LINES)) {
-    push(0, issueItem(e));
-    const ai = [e.status, e.action].filter(Boolean).join(' → ');
-    if (ai) push(1, { type: 'rich_text_section', elements: [tx(ai)] });
+    elements.push(issueItem(e));
+    if (e.status) push(0, labeled('상황', e.status));
+    if (e.action) push(0, labeled('조치', e.action));
   }
   if (list.length > MAX_LINES) {
-    push(0, { type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
+    elements.push({ type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
-  return [{ type: 'rich_text', elements }];
+  return [
+    { type: 'divider' },
+    { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },
+    { type: 'rich_text', elements },
+  ];
 };
 
 // 표형: Slack은 메시지 하나에 table 블록을 하나만 받으므로 모든 묶음을 표 하나에 넣고,
@@ -214,7 +217,8 @@ for (const c of byCustomer.values()) {
     summary = `${when} · 열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     blocks.push(...render(GROUPS.map(([key, label]) => [label, c.groups.get(key).sort((a, b) => b.idle - a.idle)]), true));
-    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열' : '하위 줄'}은 AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
+    if (LAYOUT !== 'table') blocks.push({ type: 'divider' });
+    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열은' : '상황과 조치는'} AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
     channel_id: c.route.channel_id,
