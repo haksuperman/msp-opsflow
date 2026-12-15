@@ -218,6 +218,7 @@ for (const c of byCustomer.values()) {
     summary = `열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     blocks.push(...render(GROUPS.map(([key, label]) => [label, c.groups.get(key).sort((a, b) => b.idle - a.idle)]), true));
+    if (LAYOUT !== 'table') blocks.push({ type: 'section', text: { type: 'mrkdwn', text: '\u200b' } }); // 안내 문구 앞 빈 줄
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열은' : '상황과 조치는'} AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
