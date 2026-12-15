@@ -1,0 +1,98 @@
+# Checks every pull request (and every push to main) for secrets and for
+# values that must not reach this public repository.
+# It needs no secret. Environment-specific words (such as the real Jira space
+# key) are never written in this repository, not even as a search pattern.
+# Neither step prints the matched text: Actions logs of a public repository are public.
+name: Sensitive data check
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "tree: current files on the branch / history: every commit on every branch"
+        type: choice
+        options: [tree, history]
+        default: tree
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
+jobs:
+  scan:
+    name: Secrets and identifiers
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out with full history
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install gitleaks (checksum verified)
+        run: |
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL -o "$RUNNER_TEMP/$tarball" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${tarball}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$tarball" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$tarball" -C "$RUNNER_TEMP" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+
+      - name: Work out what to check
+        id: scope
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
+          DISPATCH_SCOPE: ${{ github.event.inputs.scope }}
+        run: |
+          zero=0000000000000000000000000000000000000000
+          case "$EVENT" in
+            pull_request) echo "mode=range" >> "$GITHUB_OUTPUT"
+                          echo "base=$PR_BASE" >> "$GITHUB_OUTPUT"
+                          echo "head=$PR_HEAD" >> "$GITHUB_OUTPUT" ;;
+            push) if [ "$PUSH_BEFORE" = "$zero" ]; then
+                    echo "mode=tree" >> "$GITHUB_OUTPUT"
+                  else
+                    echo "mode=range" >> "$GITHUB_OUTPUT"
+                    echo "base=$PUSH_BEFORE" >> "$GITHUB_OUTPUT"
+                    echo "head=$PUSH_AFTER" >> "$GITHUB_OUTPUT"
+                  fi ;;
+            *) echo "mode=${DISPATCH_SCOPE:-tree}" >> "$GITHUB_OUTPUT" ;;
+          esac
+
+      - name: Gitleaks
+        env:
+          MODE: ${{ steps.scope.outputs.mode }}
+          BASE: ${{ steps.scope.outputs.base }}
+          HEAD: ${{ steps.scope.outputs.head }}
+        run: |
+          case "$MODE" in
+            range)   gitleaks git --redact --no-banner --log-opts="${BASE}..${HEAD}" . ;;
+            history) gitleaks git --redact --no-banner --log-opts="--all" . ;;
+            *)       gitleaks dir --redact --no-banner . ;;
+          esac
+
+      - name: Sensitive value check (built-in rules)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+          MODE: ${{ steps.scope.outputs.mode }}
+          BASE: ${{ steps.scope.outputs.base }}
+          HEAD: ${{ steps.scope.outputs.head }}
+        run: |
+          case "$MODE" in
+            range)   python3 scripts/check_sensitive.py --range "$BASE" "$HEAD" --env-text PR_TITLE --env-text PR_BODY ;;
+            history) python3 scripts/check_sensitive.py --history ;;
+            *)       python3 scripts/check_sensitive.py --tree ;;
+          esac
