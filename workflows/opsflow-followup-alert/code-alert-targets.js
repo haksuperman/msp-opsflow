@@ -5,6 +5,7 @@
 //   두 규칙은 각 줄의 표시로 남깁니다. alert_sent에는 지금처럼 규칙에 걸린 건만 기록합니다.
 const STALE_BUSINESS_DAYS = 3;
 const MAX_LINES = 10;
+const LAYOUT = 'table'; // 'table': 묶음마다 Slack 표, 'list': 불릿 목록
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
 const aiEnabled = setting.ai_enabled === true;
@@ -111,8 +112,10 @@ for (const issue of issues) {
   const c = byCustomer.get(optionId);
   for (const h of hits) c.records.push({ issue_key: issue.key, rule: h.rule, basis: h.basis });
 
-  // 한 이슈 = { key, url, summary, tags, ai }
-  const entry = { key: issue.key, url: `${site}/browse/${issue.key}`, summary: String(f.summary ?? ''), tags: [], ai: '', idle };
+  // 한 이슈 = { key, url, summary, tags, status, action }
+  const entry = { key: issue.key, url: `${site}/browse/${issue.key}`, summary: String(f.summary ?? ''), tags: [], status: '', action: '', idle };
+  if (!f.assignee) entry.tags.push('미배정');
+  if (idle >= STALE_BUSINESS_DAYS) entry.tags.push(`${idle}영업일 경과`);
   if (!aiEnabled) {
     // 두 조건에 모두 걸리면 두 묶음에 각각 넣음
     for (const h of hits) c[h.rule].push(entry);
@@ -122,9 +125,11 @@ for (const issue of issues) {
   listed++;
   const ins = insights.get(issue.key);
   const valid = ins && String(ins.issue_updated) === String(f.updated);
-  if (!f.assignee) entry.tags.push('미배정');
-  if (idle >= STALE_BUSINESS_DAYS) entry.tags.push(`${idle}영업일 업데이트 없음`);
-  if (valid) entry.ai = ins.next_action ? `${ins.status_line} → ${ins.next_action}` : String(ins.status_line);
+  // AI가 읽은 지금 상황과 그에 따른 다음 조치를 함께 보여 줌
+  if (valid) {
+    entry.status = String(ins.status_line || '');
+    entry.action = String(ins.next_action || '');
+  }
   c.groups.get(valid ? ins.turn : 'none').push(entry);
 }
 
@@ -132,12 +137,16 @@ for (const issue of issues) {
 const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'text', text });
 const issueItem = e => {
   const els = [{ type: 'link', url: e.url, text: e.key }, tx('  ' + e.summary)];
-  for (const tag of e.tags) els.push(tx('  '), tx(tag, { code: true }));
+  if (e.tags.length) els.push(tx('  · ' + e.tags.join(' · '), { italic: true }));
   return { type: 'rich_text_section', elements: els };
 };
+// 묶음마다 앞에 빈 줄 하나, 굵은 제목, 불릿 목록
 const groupBlock = (label, list) => {
   if (!list.length) return [];
-  const elements = [{ type: 'rich_text_section', elements: [tx(`${label} ${list.length}건`, { bold: true })] }];
+  const elements = [
+    { type: 'rich_text_section', elements: [tx('\n')] },
+    { type: 'rich_text_section', elements: [tx(`${label} ${list.length}건`, { bold: true })] },
+  ];
   const push = (indent, item) => {
     const last = elements[elements.length - 1];
     if (last.type === 'rich_text_list' && last.indent === indent) last.elements.push(item);
@@ -145,13 +154,31 @@ const groupBlock = (label, list) => {
   };
   for (const e of list.slice(0, MAX_LINES)) {
     push(0, issueItem(e));
-    if (e.ai) push(1, { type: 'rich_text_section', elements: [tx(e.ai)] });
+    const ai = [e.status, e.action].filter(Boolean).join(' → ');
+    if (ai) push(1, { type: 'rich_text_section', elements: [tx(ai)] });
   }
   if (list.length > MAX_LINES) {
     push(0, { type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
   return [{ type: 'rich_text', elements }];
 };
+
+// 표형: 굵은 묶음 제목(section) + table 블록. 열: 이슈 | 제목 | 현재 상황 | 다음 조치 | 비고
+// withAi: AI가 정리한 두 열을 넣을지. AI 꺼짐이나 AI 판단 없음 묶음은 false
+const cellText = text => ({ type: 'raw_text', text: String(text || '-') });
+const cellLink = e => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [{ type: 'link', url: e.url, text: e.key }] }] });
+const groupTable = (label, list, withAi) => {
+  if (!list.length) return [];
+  const head = ['이슈', '제목', ...(withAi ? ['현재 상황', '다음 조치'] : []), '비고'].map(t => ({ type: 'rich_text', elements: [{ type: 'rich_text_section', elements: [tx(t, { bold: true })] }] }));
+  const rows = [head, ...list.slice(0, MAX_LINES).map(e => [cellLink(e), cellText(e.summary), ...(withAi ? [cellText(e.status), cellText(e.action)] : []), cellText(e.tags.join(', '))])];
+  const blocks = [
+    { type: 'section', text: { type: 'mrkdwn', text: `*[${esc(label)}] - ${list.length}건*` } },
+    { type: 'table', column_settings: [null, { is_wrapped: true }, ...(withAi ? [{ is_wrapped: true }, { is_wrapped: true }] : []), null], rows },
+  ];
+  if (list.length > MAX_LINES) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.` }] });
+  return blocks;
+};
+const group = (label, list, withAi) => (LAYOUT === 'table' ? groupTable(label, list, withAi) : groupBlock(label, list));
 
 const run = {
   candidates,
@@ -170,18 +197,18 @@ for (const c of byCustomer.values()) {
   let summary;
   if (!aiEnabled) {
     summary = when;
-    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: esc(summary) }] });
-    blocks.push(...groupBlock('담당자 미배정', c.unassigned));
-    blocks.push(...groupBlock(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd));
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
+    blocks.push(...group('담당자 미배정', c.unassigned, false));
+    blocks.push(...group(`미업데이트 ${STALE_BUSINESS_DAYS}영업일 경과`, c.stale_3bd, false));
   } else {
     const total = [...c.groups.values()].reduce((n, l) => n + l.length, 0);
     const counts = GROUPS.map(([key, label]) => [label, c.groups.get(key).length]).filter(x => x[1]);
     summary = `${when} · 열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
-    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: esc(summary) }] });
+    blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     for (const [key, label] of GROUPS) {
-      blocks.push(...groupBlock(label, c.groups.get(key).sort((a, b) => b.idle - a.idle)));
+      blocks.push(...group(label, c.groups.get(key).sort((a, b) => b.idle - a.idle), key !== 'none'));
     }
-    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: '하위 줄은 AI가 Jira 기록을 읽고 제안한 상황과 다음 조치입니다. 확인한 뒤 Jira에서 직접 처리하세요.' }] });
+    blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열' : '하위 줄'}은 AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
     channel_id: c.route.channel_id,
