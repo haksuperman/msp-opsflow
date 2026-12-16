@@ -5,6 +5,8 @@ const run = targets[0].run;
 const results = $input.all().map(i => i.json);
 
 const sentRecords = [];
+// 업무 중 확인(Phase 5E)이 스레드 답글을 달 수 있게 고객사별 브리핑 메시지 ts를 남김
+const messages = [];
 const failed = [];
 if (!targets[0].skip) {
   targets.forEach((t, i) => {
@@ -14,12 +16,17 @@ if (!targets[0].skip) {
       failed.push({ customer: t.customer_name, error: String(msg).slice(0, 300) });
     } else {
       sentRecords.push(...t.records);
+      const ts = r.ts || (r.message && r.message.ts);
+      if (t.option_id && ts && /^\d+\.\d+$/.test(String(ts))) {
+        messages.push({ option_id: String(t.option_id), channel_id: String(r.channel || t.channel_id), ts: String(ts) });
+      }
     }
   });
 }
 
 const payload = {
   records: sentRecords,
+  messages,
   candidates: run.candidates,
   unmapped: run.unmapped_count,
   failed: failed.length,
@@ -40,8 +47,14 @@ const sql = [
   '  INSERT INTO alert_sent (run_id, issue_key, rule, basis)',
   "  SELECT r.run_id, x->>'issue_key', x->>'rule', x->>'basis' FROM r, p, jsonb_array_elements(p.j->'records') x",
   '  RETURNING 1',
+  '),',
+  'm AS (',
+  '  INSERT INTO alert_message (day, customer_option_id, channel_id, ts, run_id)',
+  "  SELECT (p.j->'detail'->>'today')::date, x->>'option_id', x->>'channel_id', x->>'ts', r.run_id FROM r, p, jsonb_array_elements(p.j->'messages') x",
+  '  ON CONFLICT (day, customer_option_id) DO UPDATE SET channel_id = EXCLUDED.channel_id, ts = EXCLUDED.ts, run_id = EXCLUDED.run_id, created_at = now()',
+  '  RETURNING 1',
   ')',
-  'SELECT r.*, (SELECT count(*) FROM s) AS history_rows FROM r;',
+  'SELECT r.*, (SELECT count(*) FROM s) AS history_rows, (SELECT count(*) FROM m) AS message_rows FROM r;',
 ].join('\n');
 
 return [{ json: { sql, failed } }];

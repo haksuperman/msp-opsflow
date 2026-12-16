@@ -129,6 +129,16 @@ for (const issue of issues) {
   if (valid) {
     entry.status = String(ins.status_line || '');
     entry.action = String(ins.next_action || '');
+    // 약속일 경과(Phase 5E, AI-07): 기한이 지났고 그 뒤 댓글이 없으면 비고로 표시하고 기록
+    // 기록해 두면 업무 중 확인이 같은 약속을 다시 보내지 않습니다.
+    if (ins.promise_due) {
+      const due = new Date(ins.promise_due);
+      const last = ins.last_comment_at ? new Date(ins.last_comment_at) : null;
+      if (!isNaN(due) && due < now && (!last || last < due)) {
+        entry.tags.push('약속일 경과');
+        c.records.push({ issue_key: issue.key, rule: 'promise_overdue', basis: due.toISOString() });
+      }
+    }
   }
   c.groups.get(valid ? ins.turn : 'none').push(entry);
 }
@@ -206,7 +216,7 @@ const run = {
     : { enabled: false },
 };
 const out = [];
-for (const c of byCustomer.values()) {
+for (const [optionId, c] of byCustomer) {
   const title = `${c.route.name} 미처리 이슈 브리핑`;
   const when = `${today}(${weekday}) ${nowKst} KST`;
   // 제목 옆에 날짜, 그 아래 회색 줄에는 건수만
@@ -227,6 +237,7 @@ for (const c of byCustomer.values()) {
   }
   out.push({ json: {
     channel_id: c.route.channel_id,
+    option_id: optionId, // 업무 중 확인이 이 메시지에 스레드 답글을 달도록 기록 SQL에서 ts와 함께 저장
     customer_name: c.route.name,
     text: `[OpsFlow] ${title} · ${when}`, // 알림·검색용 대체 문구
     blocks_json: JSON.stringify({ blocks }),
