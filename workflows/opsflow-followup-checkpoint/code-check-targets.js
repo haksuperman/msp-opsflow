@@ -120,10 +120,10 @@ const RULES = {
   record_gap: { order: 4 },
   done_candidate: { order: 5 },
 };
-// 이슈 아래 줄 앞 표시: 사유는 💬, 다음 조치는 👉. 앞의 넓은 공백(em space) 한 칸이 들여쓰기
+// 이슈 아래 줄 앞 표시: 사유는 💬, 다음 조치는 👉🏻(밝은 피부색). 앞의 넓은 공백(em space) 한 칸이 들여쓰기
 // (Slack이 줄 앞의 일반 공백을 지울 수 있어 em space 사용)
 const REASON_MARK = '\u2003💬';
-const ACTION_MARK = '\u2003👉';
+const ACTION_MARK = '\u2003👉🏻';
 const TURN_LABEL = { us: 'MSP 차례', unclear: '판단 어려움', customer: '고객 회신 대기', oracle: 'Oracle 대기' };
 // 사유 문장(줄글). 업무 시간 9시간 미만은 시간, 이상은 영업일로 씀
 const TURN_PHRASE = { us: 'MSP가 할 차례인데', unclear: '진행 상황을 판단하기 어려운데', customer: '고객 회신을 기다리는 중인데', oracle: 'Oracle 답을 기다리는 중인데' };
