@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-16):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Step 5C.8, mail-file reading in the intake web, is written and checked locally with `?mock=1`; it is not yet on the pilot. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Matching with existing issues, Jira mail fields and attachment upload are planned.
+- **Status (2026-12-17):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Step 5C.8 (reading mail files) and steps 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) are written and checked locally; none is on the pilot yet. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, attachment upload, linking replies and GenAI help are planned.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
 - **Not verified:** a real Outlook `.msg` in the page (only public sample files were read), Korean-language Outlook, customers' mail clients, Jira attachment upload with the pilot token.
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
@@ -15,9 +15,11 @@
 - [Phase 5A](phase-5a.md) is complete: the intake web, the draft and submit APIs and the test space work.
 - Have open: the groupware webmail, classic Outlook connected to the same mailbox, and Notepad (or any plain text editor).
 
-## Workflow at a glance (planned)
+## Workflow at a glance
 
-`Intake web: drop .eml/.msg → parse in browser` → `Webhook - 메일 분석 요청 수신` → header match → `OCI GenAI - 메일 구조 분석` → quoted-block match → (no exact match) `OCI GenAI - 후보 이슈 판단` → (first mail) existing draft call on the new part → review screen with verdict → submit API: create issue, set mail fields, upload files, write `mail_message`.
+- **Built (local):** `Intake web: drop .eml/.msg → parse in browser` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → verdict under the mail card (blocks a registered mail; a reply or forward needs a tick) → existing draft call → submit API with `mail`: `Postgres - 접수 ID 선점` (2C) claims the intake ID and the mail together, refuses a mail already in `mail_message` with 409 `mail_duplicate` → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` (3C) puts the key on the mail row too.
+- **Planned:** mail fields in Jira, attachment upload, linking replies to the issue, `OCI GenAI` for unknown quote formats and candidate issues.
+- **Existing flows:** pasted requests are unchanged; the same-intake-ID guard (IN-07) and the unknown-result rule (IN-08) still apply. The 5D/5E briefings read the issue description, whose mail header lines carry names only (no addresses).
 
 ## Steps
 
@@ -119,7 +121,7 @@
 ### 5C.8 Read mail files in the intake web
 
 - **Where:** VM shell, then the browser through the SSH forward of [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
-- **Do:** update the page files only, as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web) (*Updates later*). No n8n or Jira change is needed: the page still calls the same draft and submit APIs.
+- **Do:** update the page files only, as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web) (*Updates later*). This step uses `?mock=1`, so no n8n or Jira change is needed yet. Without `?mock=1`, until 5C.10 to 5C.12 are done, the card says *등록된 메일인지 확인하지 못했습니다(HTTP 404)*; a first mail can still be registered and a reply needs the tick.
 - **Paste:**
 
   ```bash
@@ -136,7 +138,7 @@
   3. Click **파일 빼기**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
-- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue note *첫 메일로 보입니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and **상세 내용** starts with `제목:` lines followed by the body. The reply shows the yellow note with *본문에 이전 메일 인용 1개* and the quote is not in **상세 내용** until **이전 메일 인용도 상세 내용에 넣기** is ticked. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and **상세 내용** starts with `제목:` lines followed by the body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is not in **상세 내용** until **이전 메일 인용도 상세 내용에 넣기** is ticked. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
 - **If it fails:**
   - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
   - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
@@ -144,21 +146,139 @@
   - Dropping opens the file in a new tab: the page was not reloaded after the update.
 - **Source:** Checked locally on 2026-12-16 with `?mock=1` in Chromium: the two synthetic fixtures, two public sample `.msg` files from the msgreader project, and the six test mails of 5C.1 (classification matched 5C.3 for all six). Not yet run on the pilot.
 
-> **Note:** the mail file is read only in the browser. The page sends to n8n only the text in **상세 내용**, as before; attachments and the original file are not sent anywhere yet.
+> **Note:** the mail file is read only in the browser. Besides the text in **상세 내용**, the page sends only the mail key, reply-header Message-IDs and quoted-block lines (5C.10) and the subject, sender and sent time (5C.11); attachments and the original file are not sent anywhere yet.
 
 > **Placeholders**
 > - `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project).
 > - `<LOCAL_PORT>`: the local port of the SSH forward to `127.0.0.1:8080`, set in [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
 
-### Planned build steps (filled in by the build pull request)
+### 5C.9 Create the mail table
 
-These steps have no code yet. Each will get Where, Do, Paste, Success, If it fails and Source when it is built.
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** apply migration [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql). It adds `mail_message`: one row per registered mail, keyed by its Message-ID (or, when a mail has none, `nomid:` + sender + sent minute + normalised subject), with the intake ID, the Jira key (empty while the issue is being created), the sender, the sent time and the normalised subject. It changes no existing table.
+- **Paste:**
 
-1. **Mail table:** a migration for `mail_message` (Message-ID, sender, sent time, normalised subject, Jira key, role, created time).
-2. **Intake web, rest:** checkboxes in the file list, sending the files with the submit request, and the verdict from the analyze API on the review screen. (Reading the file is done in 5C.8.)
-3. **Analyze API:** workflow `opsflow-intake-mail-analyze-api`, webhook path `opsflow/intake/v1/mail-analyze`, nginx path `/api/intake/v1/mail-analyze`; header match, `OCI GenAI - 메일 구조 분석`, verbatim check and quoted-block match in code, `OCI GenAI - 후보 이슈 판단`, then the existing draft call on the new part.
-4. **Submit API:** set `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>`, upload the ticked files and the original mail file, write `mail_message`; the *link* choice writes only `mail_message`.
-5. **Publish** each workflow as `vX.Y.Z - <change summary>` (see [workflows](../../workflows/README.md#publish-versions)).
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  ```
+
+- **Success:** `BEGIN`, `CREATE TABLE`, `CREATE INDEX` twice, `COMMIT`; `\d` lists `message_key` as the primary key and the indexes `mail_message_subject_idx` and `mail_message_intake_idx`.
+- **If it fails:** `relation "mail_message" already exists` is not printed because of `IF NOT EXISTS`; if `\d` shows other columns, a different table with this name exists: stop and report the column list.
+- **Source:** Checked on 2026-12-17 on a local PostgreSQL 16 with the guard table of [5A.1](phase-5a.md#5a1-create-the-intake-guard-table). Not yet run on the pilot.
+
+### 5C.10 Build the mail-check API
+
+- **Where:** n8n → **Overview** → **Create workflow**.
+- **Do:** name `opsflow-intake-mail-check-api`, tags `opsflow`, `intake`, `api`. The page calls it right after reading a mail file. It only reads `mail_message`; it never writes or calls Jira. It receives no body text or attachments (ML-10), only the mail key, the Message-IDs in the reply headers and the quoted blocks (sender, sent minute, normalised subject).
+  1. **Webhook**, named `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/mail-check`; **Authentication** *Header Auth*, credential `opsflow-intake-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+  2. **Code**, named `Code - 메일 확인 요청 검증`, *Run Once for All Items*, JavaScript: paste [`code-mail-check-validate.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-validate.js).
+  3. **If**, named `If - 메일 확인 요청 통과`: **Boolean** → `{{ $json.ok }}` → *is true*. On **false** add **Respond to Webhook**, named `Respond - 메일 확인 검증 실패`: *JSON*, **Response Code** `400`, **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     ```
+
+  4. On **true** add **Postgres**, named `Postgres - 등록 메일 대조`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`; *Execute Query*; **Query**: the whole of [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql); **Options** → **Query Parameters** (Expression):
+
+     ```text
+     {{ [ $json.message_key, $json.references_json, $json.quotes_json ] }}
+     ```
+
+     **Settings** → **Always Output Data** on.
+  5. **Code**, named `Code - 메일 판정 응답 구성`, *Run Once for All Items*: paste [`code-mail-check-response.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-response.js).
+  6. **Respond to Webhook**, named `Respond - 메일 판정`: *JSON*, **Response Code** `200`, **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify($json) }}
+     ```
+
+  7. **Publish**: **Version name** `v1.0.0 - 메일 중복·회신 확인 API 추가`, **Describe changes** `Webhook·검증·등록 메일 대조·판정 응답 노드 구성`.
+- **Success:** the production URL ends with `/webhook/opsflow/intake/v1/mail-check`. The answer is `{"status":"ok","verdict":...,"same_mail":...,"issues":[...]}` where `verdict` is one of:
+  - `duplicate`: this very mail is already registered (`same_mail.jira_key`).
+  - `pending`: this mail was claimed but its Jira result is unknown (`same_mail.intake_id`, IN-08).
+  - `linked`: a registered mail is named in the reply headers (`reply_header`) or quoted in the body (`quoted_mail`); `issues` lists the Jira keys.
+  - `unknown`: nothing registered matches.
+- **If it fails:** `could not determine data type of parameter $2`: the **Query Parameters** field is not in Expression mode. An empty answer: **Always Output Data** is off on the Postgres node.
+- **Source:** The SQL and both Code nodes were run on 2026-12-17 against a local PostgreSQL 16 and an n8n-style test harness (same mail, Outlook reply header, groupware quoted block in KST seconds, wrong minute, quote without address). Not yet built in the pilot n8n.
+
+> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+
+### 5C.11 Make the submit API refuse a mail that is already registered
+
+- **Where:** n8n → `opsflow-intake-submit-api` (built in [Phase 5A](phase-5a.md)).
+- **Do:** five node changes. A pasted request (no mail file) behaves exactly as before.
+  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`) and returns `400` with `errors.mail` if it is malformed.
+  2. `Code - Jira 등록 데이터 구성`: replace the code with the current [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and enter again the values you replaced in [5A.5](phase-5a.md#5a5-build-the-jira-payload). Leave `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` as they are until 5C.4 and 5C.5 are done: while they are placeholders the two mail fields are skipped.
+  3. `Postgres - 접수 ID 선점`: **Query** → part **2C)** of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Query Parameters** (Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm ] }}
+     ```
+
+     The intake ID and the mail are claimed in one statement, so two people who drop the same mail at the same time get one issue.
+  4. `Postgres - Jira 키 저장`: **Query** → part **3C)** of the same file. **Query Parameters** stay as they are.
+  5. `Respond - 중복 접수`: **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, jira_key: $json.mail_jira_key ?? null }) }}
+     ```
+
+  6. **Publish**: check the previous version in the Publish Timeline and raise the minor number, for example **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
+- **Success:** a pasted request still returns `created` and makes one test issue. `SELECT count(*) FROM mail_message;` is unchanged by it.
+- **If it fails:** `relation "mail_message" does not exist`: 5C.9 was skipped. `400` with `mail`: the page sent a mail object the code rejects; report the error text.
+- **Source:** Code and SQL checked on 2026-12-17 locally (first claim, same mail again with a new intake ID → `mail_duplicate` with the stored key, key stored on the mail row, pasted request unchanged). Not yet run on the pilot.
+
+### 5C.12 Serve the mail-check path
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** copy the updated nginx template (it adds `location = /api/intake/v1/mail-check`, POST only, 20 s timeout) and the page files, then restart `intake-web`. The template is read when the container starts.
+- **Paste:**
+
+  ```bash
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo docker compose restart intake-web
+  curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
+    -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
+    http://127.0.0.1:8080/api/intake/v1/mail-check
+  ```
+
+- **Success:** `{"status":"ok","verdict":"unknown","same_mail":null,"issues":[]}` and `HTTP 200`.
+- **If it fails:** `HTTP 404` from nginx: the template was not copied or the container was not restarted. `HTTP 404` with an n8n message: the workflow of 5C.10 is not published. `HTTP 403`: the header credential in the webhook differs from `OPSFLOW_INTAKE_WEBHOOK_KEY`.
+- **Source:** Template written on 2026-12-17; not yet run on the pilot.
+
+### 5C.13 Check duplicates and replies end to end
+
+- **Where:** the browser through the SSH forward (without `?mock=1`), then the VM shell.
+- **Do:**
+  1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
+  2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
+  3. Click **파일 빼기** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**. Do not tick the box and do not register.
+  4. Check the table:
+
+     ```bash
+     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     ```
+
+- **Success:**
+  1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
+  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, no check box, and **초안 만들기** stops with *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*
+  3. A red note *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)* and the box *등록된 건과 다른 새 요청이 맞습니다*; without the tick the draft is refused.
+  4. One row: `<first-0001@example.com>`, the intake ID of step 1, the same Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
+- **If it fails:** the note says *등록된 메일인지 확인하지 못했습니다*: the mail-check path does not answer; run the `curl` of 5C.12. Step 2 is not blocked but the row exists: compare the `message_key` with the file's `Message-ID` line.
+- **To repeat the test:** the fixture's Message-ID is fixed, so remove its row first: `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';` (synthetic rows only).
+- **Source:** The same sequence was run on 2026-12-17 in local Chromium with `?mock=1`, which imitates the SQL rules; the non-mock path was checked only for the *could not check* note (HTTP 501 from a static server). Not yet run on the pilot.
+
+> **Placeholder** `<JIRA_PROJECT_KEY>`: the key of the request test space ([Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space)).
+
+### Remaining build steps (planned)
+
+1. **Jira mail fields** (after 5C.4 and 5C.5): replace `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` in `Code - Jira 등록 데이터 구성`.
+2. **Attachments:** checkboxes in the file list, sending the ticked files and the original mail file with the submit request, and uploading them after the issue is created (5C.7 is the manual test).
+3. **Link instead of create:** when the verdict is `linked`, record the reply as `role = 'linked'` on the existing issue (ML-09) instead of only refusing.
+4. **GenAI help:** when no exact match is found but the mail looks like a reply, ask OCI GenAI to read an unknown quote format and suggest candidate issues; a person still decides.
 
 ## Exit check
 
@@ -175,7 +295,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 상태와 범위
 
-- **상태 (2026-12-16):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8 접수 웹의 메일 파일 읽기는 작성해 로컬에서 `?mock=1`로 확인했고, 파일럿에는 아직 올리지 않았습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. 기존 이슈 대조, Jira 메일 필드, 첨부 업로드는 계획 단계입니다.
+- **상태 (2026-12-17):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기)과 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기)은 작성해 로컬에서 확인했고, 파일럿에는 아직 올리지 않았습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 첨부 업로드, 회신 연결, GenAI 보조는 계획 단계입니다.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
 - **미검증:** 실제 Outlook `.msg`를 페이지에서 읽기(공개 예제 파일만 읽어 봄), 한국어 Outlook, 고객사 메일 프로그램, 파일럿 토큰으로 Jira 첨부 업로드.
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
@@ -186,9 +306,11 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - [Phase 5A](phase-5a.md#한국어)를 마쳐 접수 웹, 초안·등록 API, 테스트 스페이스가 동작합니다.
 - 열어 둘 것: 그룹웨어 웹메일, 같은 메일함에 연결된 클래식 Outlook, 메모장(또는 일반 텍스트 편집기).
 
-### 워크플로 한눈에 보기 (계획)
+### 워크플로 한눈에 보기
 
-`접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `Webhook - 메일 분석 요청 수신` → 헤더 대조 → `OCI GenAI - 메일 구조 분석` → 인용 블록 대조 → (정확히 맞는 건이 없으면) `OCI GenAI - 후보 이슈 판단` → (첫 메일이면) 새로 쓴 부분으로 기존 초안 호출 → 판정을 보여 주는 검토 화면 → 등록 API: 이슈 생성, 메일 필드 입력, 파일 업로드, `mail_message` 기록
+- **구축(로컬):** `접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → 메일 카드 아래 판정(등록된 메일은 막고, 회신·전달은 체크해야 진행) → 기존 초안 호출 → `mail`을 담은 등록 API: `Postgres - 접수 ID 선점`(2C)이 접수 ID와 메일을 함께 선점하고 `mail_message`에 이미 있는 메일은 409 `mail_duplicate`로 거절 → `Jira - 이슈 생성` → `Postgres - Jira 키 저장`(3C)이 메일 행에도 키를 넣음.
+- **계획:** Jira 메일 필드, 첨부 업로드, 회신을 이슈에 연결, 처음 보는 인용 형식과 후보 이슈 판단에 `OCI GenAI`.
+- **기존 흐름:** 붙여넣은 요청은 그대로입니다. 같은 접수 ID 방지(IN-07)와 결과 미확정 규칙(IN-08)도 그대로 적용됩니다. 5D/5E 브리핑은 이슈 설명을 읽는데, 메일 머리글 줄에는 이름만 넣고 주소는 넣지 않습니다.
 
 ### 단계
 
@@ -290,7 +412,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.8 접수 웹에서 메일 파일 읽기
 
 - **화면:** VM 셸, 이어서 [Phase 5A의 5A.10](phase-5a.md#5a10-브라우저에서-등록)의 SSH 포워딩으로 연 브라우저.
-- **할 일:** [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)(*나중에 갱신*)처럼 페이지 파일만 바꿉니다. 페이지는 기존 초안·등록 API를 그대로 부르므로 n8n과 Jira는 바꾸지 않습니다.
+- **할 일:** [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)(*나중에 갱신*)처럼 페이지 파일만 바꿉니다. 이 단계는 `?mock=1`로 보므로 n8n과 Jira는 아직 바꾸지 않습니다. `?mock=1` 없이 열면 5C.10~5C.12를 마칠 때까지 카드에 *등록된 메일인지 확인하지 못했습니다(HTTP 404)*가 보입니다. 첫 메일은 그래도 등록할 수 있고, 회신은 체크해야 진행됩니다.
 - **붙여 넣을 내용:**
 
   ```bash
@@ -307,7 +429,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   3. **파일 빼기**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
-- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되며 **상세 내용**은 `제목:` 등 머리글 줄과 본문으로 채워집니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*가 보이고, **이전 메일 인용도 상세 내용에 넣기**를 체크하기 전에는 인용이 **상세 내용**에 들어가지 않습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되며 **상세 내용**은 `제목:` 등 머리글 줄과 본문으로 채워집니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 상세 내용에 넣기**를 체크하기 전에는 인용이 **상세 내용**에 들어가지 않습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
 - **실패 시 확인:**
   - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
   - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
@@ -315,21 +437,139 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - 놓으면 파일이 새 탭으로 열림: 갱신 뒤 페이지를 새로고침하지 않음.
 - **근거:** 2026-12-16 로컬 Chromium에서 `?mock=1`로 확인: 가상 픽스처 2개, msgreader 프로젝트의 공개 예제 `.msg` 2개, 5C.1의 테스트 메일 6통(여섯 통 모두 5C.3과 같은 판별). 파일럿에서는 아직 실행하지 않음.
 
-> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 n8n에 보내는 것은 지금처럼 **상세 내용**의 글뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
+> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 **상세 내용**의 글 말고 보내는 것은 메일 키, 회신 헤더의 Message-ID, 인용 블록 줄(5C.10)과 제목, 발신자, 보낸 시각(5C.11)뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
 
 > **자리표시자**
 > - `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 확인합니다.
 > - `<LOCAL_PORT>`: `127.0.0.1:8080`으로 가는 SSH 포워딩의 로컬 포트. [Phase 5A의 5A.10](phase-5a.md#5a10-브라우저에서-등록)에서 정했습니다.
 
-#### 구축 예정 단계 (구축 PR에서 채움)
+#### 5C.9 메일 기록 테이블 만들기
 
-아직 코드가 없는 단계입니다. 구축할 때 단계마다 화면, 할 일, 붙여 넣을 내용, 성공 시, 실패 시 확인, 근거를 채웁니다.
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 마이그레이션 [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql)을 적용합니다. 등록한 메일 한 통에 한 행인 `mail_message`를 추가합니다. 키는 Message-ID이고, Message-ID가 없는 메일은 `nomid:` + 발신자 + 보낸 시각(분) + 정규화한 제목입니다. 접수 ID, Jira 키(이슈를 만드는 중에는 빈 값), 발신자, 보낸 시각, 정규화한 제목을 함께 둡니다. 기존 테이블은 바꾸지 않습니다.
+- **붙여 넣을 내용:**
 
-1. **메일 테이블:** `mail_message`(Message-ID, 발신자, 보낸 시각, 정규화한 제목, Jira 키, 역할, 기록 시각) 마이그레이션.
-2. **접수 웹 나머지:** 파일 목록의 체크박스, 등록 요청에 파일 함께 보내기, 검토 화면에 분석 API 판정 표시. (파일 읽기는 5C.8에서 완료)
-3. **분석 API:** 워크플로 `opsflow-intake-mail-analyze-api`, Webhook 경로 `opsflow/intake/v1/mail-analyze`, nginx 경로 `/api/intake/v1/mail-analyze`. 헤더 대조, `OCI GenAI - 메일 구조 분석`, 코드로 글자 그대로 확인과 인용 블록 대조, `OCI GenAI - 후보 이슈 판단`, 이어서 새로 쓴 부분으로 기존 초안 호출.
-4. **등록 API:** `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>` 입력, 선택한 파일과 원본 메일 파일 업로드, `mail_message` 기록. *연결*을 고르면 `mail_message`만 기록.
-5. **Publish:** 워크플로마다 `vX.Y.Z - <변경 요약>` 형식([워크플로](../../workflows/README.md#publish-버전) 참고).
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  ```
+
+- **성공 시:** `BEGIN`, `CREATE TABLE`, `CREATE INDEX` 두 번, `COMMIT`. `\d`에 기본 키 `message_key`와 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
+- **실패 시 확인:** `IF NOT EXISTS`라 이미 있어도 오류가 나지 않습니다. `\d`에 다른 열이 보이면 같은 이름의 다른 테이블이 있는 것이니 멈추고 열 목록을 알려 주세요.
+- **근거:** 2026-12-17 로컬 PostgreSQL 16에서 [5A.1](phase-5a.md#5a1-접수-선점-테이블-만들기)의 선점 테이블과 함께 확인. 파일럿에서는 아직 실행하지 않음.
+
+#### 5C.10 메일 확인 API 만들기
+
+- **화면:** n8n → **Overview** → **Create workflow**.
+- **할 일:** 이름 `opsflow-intake-mail-check-api`, 태그 `opsflow`, `intake`, `api`. 페이지가 메일 파일을 읽은 직후 이 API를 부릅니다. `mail_message`를 읽기만 하고 쓰지 않으며 Jira도 부르지 않습니다. 본문과 첨부는 받지 않고(ML-10) 메일 키, 회신 헤더의 Message-ID, 본문 인용 블록(발신자, 보낸 시각(분), 정규화한 제목)만 받습니다.
+  1. **Webhook**, 이름 `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/mail-check`, **Authentication** *Header Auth*(자격 증명 `opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
+  2. **Code**, 이름 `Code - 메일 확인 요청 검증`, *Run Once for All Items*, JavaScript: [`code-mail-check-validate.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-validate.js)를 붙여 넣습니다.
+  3. **If**, 이름 `If - 메일 확인 요청 통과`: **Boolean** → `{{ $json.ok }}` → *is true*. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 메일 확인 검증 실패`로 합니다. *JSON*, **Response Code** `400`, **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     ```
+
+  4. **true** 출력에 **Postgres**, 이름 `Postgres - 등록 메일 대조`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`, *Execute Query*, **Query**는 [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql) 전체, **Options** → **Query Parameters**(Expression):
+
+     ```text
+     {{ [ $json.message_key, $json.references_json, $json.quotes_json ] }}
+     ```
+
+     **Settings** → **Always Output Data** 켜기.
+  5. **Code**, 이름 `Code - 메일 판정 응답 구성`, *Run Once for All Items*: [`code-mail-check-response.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-response.js)를 붙여 넣습니다.
+  6. **Respond to Webhook**, 이름 `Respond - 메일 판정`: *JSON*, **Response Code** `200`, **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify($json) }}
+     ```
+
+  7. **Publish**: **Version name** `v1.0.0 - 메일 중복·회신 확인 API 추가`, **Describe changes** `Webhook·검증·등록 메일 대조·판정 응답 노드 구성`.
+- **성공 시:** 운영 URL이 `/webhook/opsflow/intake/v1/mail-check`로 끝납니다. 응답은 `{"status":"ok","verdict":...,"same_mail":...,"issues":[...]}`이고 `verdict`는 다음 중 하나입니다.
+  - `duplicate`: 바로 이 메일이 이미 등록됨(`same_mail.jira_key`).
+  - `pending`: 이 메일로 선점했지만 Jira 결과가 확인되지 않음(`same_mail.intake_id`, IN-08).
+  - `linked`: 등록된 메일이 회신 헤더(`reply_header`)에 있거나 본문에 인용됨(`quoted_mail`). `issues`에 Jira 키가 있습니다.
+  - `unknown`: 맞는 등록 메일이 없음.
+- **실패 시 확인:** `could not determine data type of parameter $2`: **Query Parameters**가 Expression 모드가 아님. 응답이 비어 있음: Postgres 노드의 **Always Output Data**가 꺼져 있음.
+- **근거:** 2026-12-17 로컬 PostgreSQL 16과 n8n 형식의 시험 코드로 SQL과 두 Code 노드를 실행(같은 메일, Outlook 회신 헤더, 초 단위 KST 그룹웨어 인용 블록, 분이 다른 경우, 주소 없는 인용). 파일럿 n8n에는 아직 만들지 않음.
+
+> **참고** `<OPSFLOW_DB_CREDENTIAL>`: `opsflow` DB용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+
+#### 5C.11 이미 등록된 메일은 등록 API가 거절하게 하기
+
+- **화면:** n8n → `opsflow-intake-submit-api`([Phase 5A](phase-5a.md#한국어)에서 만든 워크플로).
+- **할 일:** 노드 다섯 곳을 바꿉니다. 메일 파일 없이 붙여넣은 요청은 전과 똑같이 동작합니다.
+  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다.
+  2. `Code - Jira 등록 데이터 구성`: 코드를 현재 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 [5A.5](phase-5a.md#5a5-jira-등록-데이터-만들기)에서 바꿨던 값을 다시 넣습니다. `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`는 5C.4·5C.5를 마칠 때까지 그대로 둡니다. 자리표시자인 동안에는 두 메일 필드를 넣지 않습니다.
+  3. `Postgres - 접수 ID 선점`: **Query**를 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 **2C)**로 바꾸고, **Query Parameters**(Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm ] }}
+     ```
+
+     접수 ID와 메일을 한 문장에서 함께 선점하므로, 두 사람이 같은 메일을 동시에 놓아도 이슈는 하나만 생깁니다.
+  4. `Postgres - Jira 키 저장`: **Query**를 같은 파일의 **3C)**로 바꿉니다. **Query Parameters**는 그대로 둡니다.
+  5. `Respond - 중복 접수`: **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, jira_key: $json.mail_jira_key ?? null }) }}
+     ```
+
+  6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
+- **성공 시:** 붙여넣은 요청은 여전히 `created`와 테스트 이슈 1건을 만듭니다. 이때 `SELECT count(*) FROM mail_message;`는 바뀌지 않습니다.
+- **실패 시 확인:** `relation "mail_message" does not exist`: 5C.9를 건너뜀. `mail` 오류와 함께 `400`: 페이지가 보낸 메일 값을 코드가 거절함. 오류 문구를 알려 주세요.
+- **근거:** 2026-12-17 로컬에서 코드와 SQL 확인(첫 선점, 새 접수 ID로 같은 메일 다시 보내면 저장된 키와 함께 `mail_duplicate`, 메일 행에 키 저장, 붙여넣은 요청은 그대로). 파일럿에서는 아직 실행하지 않음.
+
+#### 5C.12 메일 확인 경로 열기
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 갱신한 nginx 템플릿(`location = /api/intake/v1/mail-check` 추가, POST만, 20초 제한)과 페이지 파일을 복사하고 `intake-web`을 다시 시작합니다. 템플릿은 컨테이너가 시작할 때 읽습니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo docker compose restart intake-web
+  curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
+    -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
+    http://127.0.0.1:8080/api/intake/v1/mail-check
+  ```
+
+- **성공 시:** `{"status":"ok","verdict":"unknown","same_mail":null,"issues":[]}`와 `HTTP 200`.
+- **실패 시 확인:** nginx의 `HTTP 404`: 템플릿을 복사하지 않았거나 컨테이너를 다시 시작하지 않음. n8n 메시지가 있는 `HTTP 404`: 5C.10 워크플로가 Publish되지 않음. `HTTP 403`: Webhook의 헤더 자격 증명이 `OPSFLOW_INTAKE_WEBHOOK_KEY`와 다름.
+- **근거:** 2026-12-17 템플릿 작성. 파일럿에서는 아직 실행하지 않음.
+
+#### 5C.13 중복과 회신을 처음부터 끝까지 확인
+
+- **화면:** SSH 포워딩으로 연 브라우저(`?mock=1` 없이), 이어서 VM 셸.
+- **할 일:**
+  1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
+  2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
+  3. **파일 빼기**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다. 체크박스는 켜지 말고 등록하지 않습니다.
+  4. 테이블을 확인합니다.
+
+     ```bash
+     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     ```
+
+- **성공 시:**
+  1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
+  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, 체크박스 없음. **초안 만들기**는 *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*로 멈춥니다.
+  3. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)*과 체크박스 *등록된 건과 다른 새 요청이 맞습니다*. 체크하지 않으면 초안을 만들지 않습니다.
+  4. 한 행: `<first-0001@example.com>`, 1번의 접수 ID, 같은 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
+- **실패 시 확인:** 안내가 *등록된 메일인지 확인하지 못했습니다*: 메일 확인 경로가 응답하지 않음. 5C.12의 `curl`을 실행합니다. 2번이 막히지 않는데 행은 있음: `message_key`와 파일의 `Message-ID` 줄을 비교합니다.
+- **다시 시험하려면:** 픽스처의 Message-ID가 고정이라 먼저 그 행을 지웁니다. `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';`(가상 행에만).
+- **근거:** 2026-12-17 로컬 Chromium에서 SQL 규칙을 흉내 내는 `?mock=1`로 같은 순서를 실행. 실제 API 경로는 *확인하지 못했습니다* 안내만 확인(정적 서버의 HTTP 501). 파일럿에서는 아직 실행하지 않음.
+
+> **참고** `<JIRA_PROJECT_KEY>`: 요청 테스트 스페이스의 키([Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)).
+
+#### 남은 구축 단계 (계획)
+
+1. **Jira 메일 필드**(5C.4·5C.5 뒤): `Code - Jira 등록 데이터 구성`의 `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`를 바꿉니다.
+2. **첨부:** 파일 목록 체크박스, 체크한 파일과 원본 메일 파일을 등록 요청과 함께 보내기, 이슈를 만든 뒤 업로드(수동 시험은 5C.7).
+3. **새로 만들지 않고 연결:** 판정이 `linked`이면 거절만 하지 않고 회신을 기존 이슈에 `role = 'linked'`로 기록(ML-09).
+4. **GenAI 보조:** 정확히 맞는 건이 없는데 회신처럼 보이면 OCI GenAI가 처음 보는 인용 형식을 읽고 후보 이슈를 제안. 결정은 사람이 합니다.
 
 ### 완료 확인
 

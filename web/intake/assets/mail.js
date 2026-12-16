@@ -71,10 +71,44 @@
       let start = i;
       if (start > 0 && QUOTE_RULE.test(lines[start - 1])) start -= 1;
       else if (start > 1 && !lines[start - 1].trim() && QUOTE_RULE.test(lines[start - 2])) start -= 2;
-      blocks.push({ line: start, from: value(lines[i]), sent: value(win[di]), subject: value(win[si]) });
+      const from = value(lines[i]), sent = value(win[di]), subject = value(win[si]);
+      blocks.push({
+        line: start, from, sent, subject,
+        sender: addressOf(from), sentMinute: quoteMinute(sent), subjectNorm: normalizeSubject(subject).subject
+      });
       i += Math.max(di, si);
     }
     return blocks;
+  }
+
+  // 인용 머리글의 보낸 시각을 분 단위 ISO(KST)로 바꾼다. 시간대가 적혀 있지 않으면 KST로 본다.
+  // 받는 형식: 2026-12-15 23:13:37 (그룹웨어), Tuesday, December 15, 2026 11:15 PM (영문 Outlook),
+  // 2026년 12월 15일 화요일 오후 11:15 (한글 Outlook)
+  const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function quoteMinute(text) {
+    const s = String(text || "").trim();
+    let y, mo, d, h, mi, ap = "", m;
+    if ((m = s.match(/(\d{4})[-./](\d{1,2})[-./](\d{1,2})\.?\s+(?:\([^)]*\)\s*)?(오전|오후|AM|PM)?\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i))) {
+      [, y, mo, d, ap, h, mi] = m; ap = ap || m[7] || "";
+    } else if ((m = s.match(/([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i))) {
+      [, mo, d, y, h, mi, ap] = m; mo = MONTHS[mo.toLowerCase()]; ap = ap || "";
+    } else if ((m = s.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i))) {
+      [, d, mo, y, h, mi, ap] = m; mo = MONTHS[mo.toLowerCase()]; ap = ap || "";
+    } else if ((m = s.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일[^\d]*?(오전|오후)?\s*(\d{1,2}):(\d{2})/))) {
+      [, y, mo, d, ap, h, mi] = m; ap = ap || "";
+    } else return "";
+    h = +h; mi = +mi;
+    if (!mo || h > 23 || mi > 59) return "";
+    if (/^(오후|pm)$/i.test(ap) && h < 12) h += 12;
+    if (/^(오전|am)$/i.test(ap) && h === 12) h = 0;
+    const pad = n => String(n).padStart(2, "0");
+    return y + "-" + pad(mo) + "-" + pad(d) + "T" + pad(h) + ":" + pad(mi) + ":00+09:00";
+  }
+
+  function addressOf(text) {
+    const s = String(text || "");
+    const m = s.match(/<\s*([^<>\s@]+@[^<>\s]+)\s*>/) || s.match(/([^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[A-Za-z]{2,})/);
+    return m ? m[1].toLowerCase() : "";
   }
 
   // 본문을 새로 쓴 부분과 인용된 이전 메일로 나눈다.
@@ -109,6 +143,12 @@
     }).formatToParts(d).map(p => [p.type, p.value]));
     const day = parts.year + "-" + parts.month + "-" + parts.day;
     return { iso: day, text: day + " " + parts.hour + ":" + parts.minute };
+  }
+
+  function nameOnly(text) {
+    const s = String(text || "").trim();
+    const name = s.replace(/<[^<>]*>/g, "").replace(/["']/g, "").trim();
+    return name || s;
   }
 
   function person(p) {
@@ -149,6 +189,8 @@
       subjectNormalized: norm.subject,
       subjectHadPrefix: norm.hadPrefix,
       from: base.from || "",
+      sender: addressOf(base.from),
+      sentIso: base.date && !isNaN(new Date(base.date)) ? new Date(base.date).toISOString() : "",
       to: base.to || [],
       cc: base.cc || [],
       sentAt: sent.text,
@@ -162,6 +204,9 @@
       attachments: base.attachments || []
     };
     mail.kind = classify(mail);
+    // 등록 메일 키(ML-07): Message-ID, 없으면 발신자·보낸 시각(분)·정규화한 제목 조합
+    mail.key = mail.messageId ||
+      ("nomid:" + mail.sender + "|" + (mail.sentIso ? mail.sentIso.slice(0, 16) : "") + "|" + mail.subjectNormalized);
     return mail;
   }
 
@@ -245,16 +290,39 @@
   }
 
   // 「상세 내용」에 넣을 글: 메일 머리글 몇 줄과 새로 쓴 부분. 인용은 includeQuoted일 때만 붙인다.
+  // 상세 내용은 Jira 설명에 들어가고 5D AI 브리핑이 GenAI로 보내므로, 메일 주소는 빼고 이름만 적는다.
   function composeSource(mail, includeQuoted) {
+    const names = list => list.map(nameOnly).join(", ");
     const head = [
       "제목: " + mail.subject,
-      mail.from && "보낸 사람: " + mail.from,
-      mail.to.length && "받는 사람: " + mail.to.join(", "),
-      mail.cc.length && "참조: " + mail.cc.join(", "),
+      mail.from && "보낸 사람: " + nameOnly(mail.from),
+      mail.to.length && "받는 사람: " + names(mail.to),
+      mail.cc.length && "참조: " + names(mail.cc),
       mail.sentAt && "보낸 날짜: " + mail.sentAt + " (KST)"
     ].filter(Boolean).join("\n");
     const body = includeQuoted && mail.quoted ? mail.fresh + "\n\n" + mail.quoted : mail.fresh;
-    return head + "\n\n" + (body || "(본문 없음)");
+    let text = head + "\n\n" + (body || "(본문 없음)");
+    if (includeQuoted) text = text.replace(/<\s*[^<>\s@]+@[^<>\s]+\s*>/g, "").replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[A-Za-z]{2,}/g, "<메일 주소>");
+    return text;
+  }
+
+  // 메일 확인 API(/api/intake/v1/mail-check)와 등록 API의 mail 값
+  function checkRequest(mail) {
+    return {
+      message_key: mail.key,
+      references: [...new Set([mail.inReplyTo, ...mail.references].filter(Boolean))].slice(0, 50),
+      quotes: mail.quoteBlocks.filter(b => b.subjectNorm && b.sentMinute)
+        .map(b => ({ sender: b.sender, sent_minute: b.sentMinute, subject_norm: b.subjectNorm })).slice(0, 20)
+    };
+  }
+  function submitMail(mail) {
+    return {
+      message_key: mail.key,
+      sender: mail.sender,
+      sent_at: mail.sentIso,
+      subject: mail.subject.slice(0, 255),
+      subject_norm: mail.subjectNormalized.slice(0, 255)
+    };
   }
 
   function formatSize(n) {
@@ -264,7 +332,7 @@
     return (n / 1024 / 1024).toFixed(1) + " MB";
   }
 
-  const api = { parseFile, composeSource, formatSize, normalizeSubject, splitBody, findQuoteBlocks, formatKst, classify, MAX_BYTES };
+  const api = { parseFile, composeSource, checkRequest, submitMail, formatSize, normalizeSubject, splitBody, findQuoteBlocks, quoteMinute, addressOf, formatKst, classify, MAX_BYTES };
   if (typeof window !== "undefined") window.OpsFlowMail = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

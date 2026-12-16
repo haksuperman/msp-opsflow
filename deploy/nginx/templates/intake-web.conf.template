@@ -50,6 +50,18 @@ server {
         proxy_send_timeout 30s;
     }
 
+    # 메일 파일의 중복·회신 여부 확인(Phase 5C). 조회만 하고 Jira에는 쓰지 않는다.
+    location = /api/intake/v1/mail-check {
+        limit_except POST { deny all; }
+        proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/mail-check;
+        proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 20s;
+        proxy_send_timeout 10s;
+    }
+
     location = /api/intake/v1/submit {
         limit_except POST { deny all; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/submit;

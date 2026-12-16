@@ -24,7 +24,7 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 ## 2A. Mail-file intake (designed, not built)
 
-Requirements ML-01 to ML-10. *Status (2026-12-16): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); steps 2 to 7 are not built.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
+Requirements ML-01 to ML-10. *Status (2026-12-17): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); exact matching against `mail_message` (same mail, reply headers, quoted blocks) and the submit-time duplicate guard are written ([guide 5C.9 to 5C.13](phases/phase-5c.md#5c9-create-the-mail-table)); GenAI, candidates, linking, mail fields and attachments are not built. Only local checks so far.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
 
 `Mail file (.eml/.msg) → parse in browser → header match (code) → structure analysis (GenAI) → quoted-block match (code) → candidate ranking (GenAI, only without an exact match) → draft from the new part (existing GenAI call) → review with verdict and evidence → create, upload attachments, store mail details`
 
@@ -106,7 +106,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 
 ### 2A. 메일 파일 접수 (설계, 미구축)
 
-요구사항 ML-01~10. *상태(2026-12-16): 1단계인 브라우저에서 파일 읽기는 작성함([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). 2~7단계는 미구축.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
+요구사항 ML-01~10. *상태(2026-12-17): 1단계인 브라우저에서 파일 읽기 작성([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). `mail_message`와의 정확 대조(같은 메일, 회신 헤더, 인용 블록)와 등록 시 중복 방지 작성([가이드 5C.9~5C.13](phases/phase-5c.md#5c9-메일-기록-테이블-만들기)). GenAI, 후보, 연결, 메일 필드, 첨부는 미구축. 아직 로컬 확인만 함.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
 
 `메일 파일(.eml/.msg) → 브라우저에서 분석 → 헤더 대조(코드) → 구조 분석(GenAI) → 인용 블록 대조(코드) → 후보 순위(GenAI, 정확히 맞는 건이 없을 때만) → 새로 쓴 부분으로 초안(기존 GenAI 호출) → 판정과 근거를 보여 주는 검토 → 등록, 첨부 업로드, 메일 정보 저장`
 

@@ -1,22 +1,23 @@
 // OpsFlow 고객 요청 접수 웹 (정적 페이지)
-// 호출 경로: /api/intake/v1/draft, /api/intake/v1/submit (nginx가 n8n Webhook으로 전달)
+// 호출 경로: /api/intake/v1/draft, /api/intake/v1/submit, /api/intake/v1/mail-check (nginx가 n8n Webhook으로 전달)
 // 화면에 넣는 값은 모두 textContent로만 표시하고 innerHTML을 쓰지 않는다.
 (() => {
   "use strict";
 
   const API = {
     draft: "/api/intake/v1/draft",
-    submit: "/api/intake/v1/submit"
+    submit: "/api/intake/v1/submit",
+    mailCheck: "/api/intake/v1/mail-check"
   };
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
-  const TIMEOUT_MS = { draft: 130000, submit: 90000 };
+  const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000 };
   const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선" };
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { input: null, draft: null, submitting: false, locked: false, mail: null };
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null };
 
   // ---------- 공통 ----------
   const HEADLINES = {
@@ -141,8 +142,7 @@
       kind.textContent = "첫 메일로 보입니다. 회신·전달 헤더와 본문 인용이 없습니다.";
     } else {
       kind.className = "alert warn";
-      kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") +
-        ".\n이미 Jira에 등록된 건이면 새로 등록하지 마세요. 기존 이슈 자동 확인은 다음 단계에서 연결합니다.";
+      kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") + ".";
     }
 
     const list = $("#mail-files");
@@ -174,6 +174,82 @@
     sourceText.dispatchEvent(new Event("input"));
   }
 
+  // ---------- 1-2. 등록된 메일과 대조 (ML-02, ML-07) ----------
+  // 서버가 같은 메일(Message-ID)·회신 헤더·본문 인용으로 등록 기록을 찾는다.
+  // 막는 경우: 같은 메일이 이미 등록됐거나 결과 미확정이면 항상, 회신·전달이거나
+  // 첫 메일이 아닌 신호가 있으면 「새 요청이 맞습니다」를 체크할 때까지.
+  const MATCH_LABEL = { reply_header: "회신 헤더", quoted_mail: "본문 인용" };
+
+  function keyText(key) { return key || "(Jira 키 확인 중)"; }
+
+  function judgeMail() {
+    const mail = state.mail;
+    const c = state.mailCheck;
+    if (!mail) return { block: false, override: false };
+    if (!c) return { block: true, override: false, pending: true, message: "등록 여부를 확인하고 있습니다…", cls: "info" };
+    if (c.failed) {
+      const first = mail.kind.firstMail;
+      return {
+        block: !first, override: !first, cls: "warn",
+        message: "등록된 메일인지 확인하지 못했습니다(" + c.failed + "). " +
+          (first ? "같은 메일은 Jira 등록 단계에서 다시 확인해 막습니다."
+                 : "회신·전달 신호가 있으니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.")
+      };
+    }
+    if (c.verdict === "duplicate") {
+      return { block: true, override: false, cls: "danger", key: c.same_mail.jira_key,
+        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + ". 새로 등록하지 않습니다. 기존 이슈에 이어서 기록하세요." };
+    }
+    if (c.verdict === "pending") {
+      return { block: true, override: false, cls: "danger",
+        message: "이 메일로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다(접수 ID " + (c.same_mail.intake_id || "-") +
+          "). Jira에서 이 접수 ID로 먼저 검색하고, 없으면 OpsFlow 담당자에게 알리세요." };
+    }
+    if (c.verdict === "linked") {
+      const list = c.issues.map(i => keyText(i.jira_key) + "(" + i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
+      return { block: true, override: true, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n새 이슈로 만들지 말고 그 이슈에 이어서 기록하세요." };
+    }
+    if (!mail.kind.firstMail) {
+      return { block: true, override: true, cls: "warn",
+        message: "회신·전달로 보이지만 등록된 원래 메일을 찾지 못했습니다. 원래 메일이 OpsFlow 밖에서 등록됐을 수 있으니 Jira에서 메일 제목으로 먼저 찾아보세요." };
+    }
+    return { block: false, override: false, cls: "ok", message: "등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다." };
+  }
+
+  function renderMailCheck() {
+    const box = $("#mail-check");
+    const wrap = $("#mail-override-wrap");
+    if (!state.mail) { box.hidden = true; wrap.hidden = true; return; }
+    const j = judgeMail();
+    box.className = "alert " + (j.cls === "ok" ? "info" : j.cls);
+    box.textContent = j.message;
+    box.hidden = false;
+    wrap.hidden = !j.override;
+    if (!j.override) $("#mail-override").checked = false;
+  }
+
+  // 등록을 막아야 하면 이유를, 아니면 빈 문자열을 돌려준다.
+  function mailBlockReason() {
+    const j = judgeMail();
+    if (!j.block) return "";
+    if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
+    if (j.override && $("#mail-override").checked) return "";
+    return j.override ? "새 요청이 맞으면 「새 이슈로 등록합니다」를 체크하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
+  }
+
+  async function checkMail(mail) {
+    state.mailCheck = null;
+    renderMailCheck();
+    const res = await post(API.mailCheck, Mail.checkRequest(mail), TIMEOUT_MS.mailCheck);
+    if (state.mail !== mail) return; // 그사이 파일을 바꿨다
+    const d = res.data || {};
+    state.mailCheck = res.http === 200 && d.status === "ok" && ["duplicate", "pending", "linked", "unknown"].includes(d.verdict)
+      ? { verdict: d.verdict, same_mail: d.same_mail || {}, issues: Array.isArray(d.issues) ? d.issues : [] }
+      : { failed: res.http ? "HTTP " + res.http : res.aborted ? "응답 시간 초과" : "연결 실패" };
+    renderMailCheck();
+  }
+
   async function readMailFile(file) {
     if (!file || !Mail) return;
     if (sourceText.value.trim() && !state.mail &&
@@ -196,10 +272,14 @@
     renderMailCard(r.mail);
     fillSourceFromMail();
     setError(formInput, "source_text", "");
+    checkMail(r.mail);
   }
 
   function clearMail() {
     state.mail = null;
+    state.mailCheck = null;
+    $("#mail-override").checked = false;
+    renderMailCheck();
     mailInput.value = "";
     $("#mail-card").hidden = true;
     $("#mail-reading").hidden = true;
@@ -209,6 +289,7 @@
 
   mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
   $("#mail-include-quoted").addEventListener("change", fillSourceFromMail);
+  $("#mail-override").addEventListener("change", () => setError(formInput, "mail_file", ""));
   $("#btn-mail-clear").addEventListener("click", () => {
     const filled = state.mail && sourceText.value === Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source);
     clearMail();
@@ -254,6 +335,8 @@
     const text = sourceText.value;
     let ok = true;
     if (!channel) { setError(formInput, "source_channel", "접수 경로를 선택하세요."); ok = false; }
+    const mailBlock = mailBlockReason();
+    if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
     if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
@@ -732,6 +815,7 @@
       assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
       assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
+      ...(state.mail ? { mail: Mail.submitMail(state.mail) } : {}),
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
@@ -860,6 +944,11 @@
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
+    } else if (res.http === 409 && data.status === "duplicate" && data.mail_duplicate) {
+      renderResult("info", "i", "이미 등록된 메일입니다",
+        data.jira_key
+          ? "같은 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 기존 이슈에 이어서 기록하세요."
+          : "같은 메일로 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 메일 제목으로 기존 이슈를 먼저 찾아보세요.", data);
     } else if (res.http === 409 && data.status === "duplicate") {
       renderResult("info", "i", "이미 접수된 요청입니다",
         "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 접수 ID(" + (data.intake_id || payload.intake_id) + ")로 검색해 기존 이슈를 확인하세요.", data);
@@ -1040,7 +1129,36 @@
   // ---------- 미리보기 모드 (?mock=1, 가상 응답만 사용) ----------
   let mockCount = 0;
   const mockClaimed = new Set();
+  // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.
+  const mockMails = [];
+  const minuteOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? NaN : Math.floor(t / 60000); };
+  function mockMailCheck(body) {
+    const same = mockMails.filter(m => m.message_key === body.message_key);
+    if (same.length) {
+      const key = same[0].jira_key;
+      return { status: "ok", verdict: key ? "duplicate" : "pending", same_mail: { jira_key: key, intake_id: same[0].intake_id }, issues: [] };
+    }
+    const issues = new Map();
+    const add = (m, match) => {
+      const cur = issues.get(m.jira_key) || { jira_key: m.jira_key, pending: !m.jira_key, matches: [] };
+      if (!cur.matches.includes(match)) cur.matches.push(match);
+      issues.set(m.jira_key, cur);
+    };
+    for (const m of mockMails) {
+      if ((body.references || []).includes(m.message_key)) add(m, "reply_header");
+      for (const q of body.quotes || []) {
+        if (q.subject_norm === m.subject_norm && minuteOf(q.sent_minute) === minuteOf(m.sent_at) &&
+            (!q.sender || !m.sender || q.sender === m.sender)) add(m, "quoted_mail");
+      }
+    }
+    return { status: "ok", verdict: issues.size ? "linked" : "unknown", same_mail: null, issues: [...issues.values()].slice(0, 5) };
+  }
+
   async function mockPost(url, body) {
+    if (url === API.mailCheck) {
+      await new Promise(r => setTimeout(r, 400));
+      return { http: 200, data: mockMailCheck(body) };
+    }
     await new Promise(r => setTimeout(r, url === API.draft ? 1200 : 700));
     if (url === API.draft) {
       mockCount += 1;
@@ -1071,8 +1189,14 @@
     if (mockClaimed.has(body.intake_id)) {
       return { http: 409, data: { status: "duplicate", intake_id: body.intake_id } };
     }
+    if (body.mail) {
+      const prev = mockMails.find(m => m.message_key === body.mail.message_key);
+      if (prev) return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: true, jira_key: prev.jira_key } };
+    }
     mockClaimed.add(body.intake_id);
-    return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: "MOCK-" + mockCount } };
+    const jiraKey = "MOCK-" + mockCount;
+    if (body.mail) mockMails.push(Object.assign({ intake_id: body.intake_id, jira_key: jiraKey }, body.mail));
+    return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: jiraKey } };
   }
 
   if (MOCK) $("#mock-badge").hidden = false;

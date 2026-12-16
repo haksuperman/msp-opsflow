@@ -15,7 +15,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); matching, mail fields and attachment upload not built |
+| 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); candidates, GenAI, linking, mail fields and attachment upload not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
@@ -43,7 +43,7 @@ Added 2026-12-15. The goal: register only the **first mail** of a conversation, 
 - **ML-02** Only the first mail of a conversation creates a new issue. A reply or forward of a registered case does not, even when its subject was edited or the `RE:`/`FW:` prefix removed.
 - **ML-03** The first-mail check runs in this order, and each result is shown to the reviewer with its evidence:
   1. **Headers:** an `In-Reply-To` or `References` value that matches a stored Message-ID means the mail belongs to that issue. A value that matches nothing still means the mail is not a first mail.
-  2. **Quoted blocks in the body:** every quoted header block (sender, sent time, subject) is compared with stored mails. Sender address and subject must match exactly after prefix removal, and the time to the minute.
+  2. **Quoted blocks in the body:** every quoted header block (sender, sent time, subject) is compared with stored mails. Sender address and subject must match exactly after prefix removal, and the time to the minute. When the quoted block shows a name without an address, subject and minute alone count as a match.
   3. **Candidates:** the subject without reply or forward prefixes (with or without a following space, repeated, in English or Korean), the sender and the customer are used to list recent open issues that may be the same case.
   4. **Human decision:** the reviewer chooses *register as new*, *link to an existing issue* or *skip*. Only a repeated Message-ID (ML-07) is blocked automatically.
 - **ML-04** GenAI is used where formats vary: it splits the body into the newly written part and quoted earlier mails, reads each quoted header block, classifies the mail (first, reply, forward, reply that raises a new request, unclear) with a one-line reason, and ranks candidate issues when nothing matches exactly. Code checks that every value the model extracted appears verbatim in the mail before using it, and IDs and times are compared by code, not by the model. The existing draft call receives only the newly written part.
@@ -153,6 +153,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-15 | Daytime checks designed (Phase 5E): unassigned, no first record, record gap by AI turn, promise overdue (AI-07) and can close (AI-09) at 13:30 and 16:30 as thread replies under the morning briefing with assignee mentions (AI-13 to AI-19). AI-10 withdrawn because the space is an internal log written by assignees; AI-08, AI-11 and AI-12 stay planned. |
 | 2026-12-15 | Added 2A AI briefing and signals (AI-01 to AI-12): AI morning briefing for every open request of routed customers, grouped by whose turn it is, re-analysed only when Jira `updated` changes, behind its own switch; signals AI-07 to AI-12 planned. 2A becomes the current priority. PX-02 note added. |
 | 2026-12-15 | Added 1A mail-file intake (ML-01 to ML-10): `.eml`/`.msg` files dropped by the engineer, first mail only, mail subject field, attachments and original file in Jira, header plus quoted-block matching with GenAI help. IN-01 and IN-06 revised. Mailbox connection stays out of scope. |
+| 2026-12-17 | 1A, at the owner's request: before a draft is made, the intake web checks a dropped mail against registered mails. The same mail is refused (also by the submit API, claimed together with the intake ID, IN-07), a mail whose earlier attempt has an unknown result is refused (IN-08), and a reply or forward of a registered mail, or a mail with reply signs but no registered original, needs the reviewer to tick *new request*. ML-03 step 2 also matches a quoted name without an address. Mail header lines in the source text carry names only, because the 5D/5E AI reads the description. |
 | 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
 | 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
@@ -175,7 +176,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 대조·메일 필드·첨부 업로드 미구축 |
+| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 후보·GenAI·연결·메일 필드·첨부 업로드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
@@ -203,7 +204,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **ML-02** 대화의 첫 메일만 새 이슈를 만듭니다. 등록된 건의 회신·전달은 제목을 고치거나 `RE:`/`FW:` 접두어를 지웠더라도 새 이슈를 만들지 않습니다.
 - **ML-03** 첫 메일 판별은 아래 순서로 하고, 결과마다 근거를 검토자에게 보여 줍니다.
   1. **헤더:** `In-Reply-To`나 `References` 값이 저장된 Message-ID와 같으면 그 이슈의 메일입니다. 아무것과도 맞지 않는 값이 있어도 첫 메일은 아닙니다.
-  2. **본문 인용 블록:** 인용된 머리글 블록(보낸 사람, 보낸 시각, 제목)을 모두 찾아 저장된 메일과 비교합니다. 발신자 주소와 접두어를 뗀 제목은 정확히 같아야 하고, 시각은 분 단위까지 같아야 합니다.
+  2. **본문 인용 블록:** 인용된 머리글 블록(보낸 사람, 보낸 시각, 제목)을 모두 찾아 저장된 메일과 비교합니다. 발신자 주소와 접두어를 뗀 제목은 정확히 같아야 하고, 시각은 분 단위까지 같아야 합니다. 인용 블록에 주소 없이 이름만 있으면 제목과 분 단위 시각만으로 맞춥니다.
   3. **후보:** 회신·전달 접두어(뒤에 공백이 있든 없든, 반복되든, 영문이든 한글이든)를 뗀 제목, 발신자, 고객사로 같은 건일 수 있는 최근 미완료 이슈를 보여 줍니다.
   4. **사람이 결정:** 검토자가 *새 건으로 등록*, *기존 이슈에 연결*, *건너뛰기* 중에서 고릅니다. 자동으로 막는 것은 같은 Message-ID(ML-07)뿐입니다.
 - **ML-04** 형식이 제각각인 부분은 GenAI를 씁니다. 본문을 새로 쓴 부분과 인용된 이전 메일로 나누고, 인용 머리글 블록을 읽고, 메일 성격(첫 메일, 회신, 전달, 회신이지만 새 요청, 불확실)을 근거 한 줄과 함께 분류하고, 정확히 맞는 건이 없을 때 후보 이슈의 순위를 매깁니다. 모델이 뽑은 값은 메일에 글자 그대로 있는지 코드로 확인한 뒤에만 쓰고, ID와 시각 비교는 모델이 아니라 코드가 합니다. 기존 초안 호출에는 새로 쓴 부분만 넣습니다.
@@ -313,6 +314,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-15 | 업무 중 확인 알림 설계(Phase 5E): 미배정, 첫 기록 없음, AI 차례별 기록 공백, 약속일 경과(AI-07), 완료 처리 가능(AI-09)을 13:30·16:30에 아침 브리핑 스레드 답글과 담당자 멘션으로 보냄(AI-13~19). 스페이스가 진행자가 쓰는 내부 기록이라 AI-10 폐기. AI-08·11·12는 예정 유지. |
 | 2026-12-15 | 2A AI 브리핑과 신호 알림(AI-01~12) 추가: 경로가 있는 고객사의 열린 요청 전체를 누구 차례인지로 묶는 AI 아침 브리핑, Jira `updated`가 바뀐 이슈만 재분석, 별도 스위치. 신호 알림 AI-07~12는 예정. 2A를 현재 우선순위로 지정. PX-02에 메모 추가. |
 | 2026-12-15 | 1A 메일 파일 접수 추가(ML-01~10): 엔지니어가 고른 `.eml`·`.msg` 파일, 첫 메일만 등록, 메일 제목 필드, 첨부와 원본 파일 Jira 첨부, 헤더와 인용 블록 대조에 GenAI 활용. IN-01·IN-06 수정. 메일함 연결은 계속 범위 밖. |
+| 2026-12-17 | 1A, 소유자 요청: 초안을 만들기 전에 접수 웹이 놓은 메일을 등록된 메일과 대조. 같은 메일은 거절(등록 API도 접수 ID와 함께 선점해 거절, IN-07), 이전 시도 결과가 미확정인 메일도 거절(IN-08), 등록된 메일의 회신·전달이나 회신 신호가 있는데 원래 메일을 못 찾은 메일은 검토자가 *새 요청* 체크를 해야 진행. ML-03의 2단계는 주소 없이 이름만 인용된 경우도 맞춤. 5D/5E AI가 설명을 읽으므로 원문의 메일 머리글 줄에는 이름만 넣음. |
 | 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |
 | 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |
