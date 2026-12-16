@@ -120,6 +120,10 @@ const RULES = {
   record_gap: { order: 4 },
   done_candidate: { order: 5 },
 };
+// 이슈 아래 줄 앞 표시: 사유는 💬, 다음 조치는 👉. 앞의 넓은 공백(em space) 한 칸이 들여쓰기
+// (Slack이 줄 앞의 일반 공백을 지울 수 있어 em space 사용)
+const REASON_MARK = '\u2003💬';
+const ACTION_MARK = '\u2003👉';
 const TURN_LABEL = { us: 'MSP 차례', unclear: '판단 어려움', customer: '고객 회신 대기', oracle: 'Oracle 대기' };
 // 사유 문장(줄글). 업무 시간 9시간 미만은 시간, 이상은 영업일로 씀
 const TURN_PHRASE = { us: 'MSP가 할 차례인데', unclear: '진행 상황을 판단하기 어려운데', customer: '고객 회신을 기다리는 중인데', oracle: 'Oracle 답을 기다리는 중인데' };
@@ -182,13 +186,12 @@ for (const issue of issues) {
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
-    // 이슈마다: '이슈 키(링크): 제목', 그 아래 불릿으로 사유 문장, AI 판단이 최신이면 '다음 조치: …'
-    url: `${site}/browse/${issue.key}`,
-    summary: String(f.summary ?? '').slice(0, 60),
-    bullets: [
-      fresh.map(h => h.reason).join(' '),
-      ...(valid && valid.next_action ? [`다음 조치: ${valid.next_action}`] : []),
-    ],
+    // 이슈마다: '이슈 키(링크): 제목', 그 아래 💬 “사유 문장”, AI 판단이 최신이면 👉 다음 조치: …
+    text: [
+      `<${site}/browse/${issue.key}|${issue.key}>: ${esc(String(f.summary ?? '').slice(0, 60))}`,
+      `${REASON_MARK} “${esc(fresh.map(h => h.reason).join(' '))}”`,
+      ...(valid && valid.next_action ? [`${ACTION_MARK} 다음 조치: ${esc(valid.next_action)}`] : []),
+    ].join('\n'),
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
 }
@@ -207,31 +210,13 @@ for (const [optionId, c] of byCustomer) {
   // 맨 위에 고객사 정·부 담당을 한 번 멘션하고, 그 아래 제목과 이슈 줄
   const owners = [c.route.owner, c.route.backup].filter(u => u && /^[UW][A-Z0-9]{8,}$/.test(u));
   const head = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title].join('\n');
-  // 이슈 목록은 아침 브리핑과 같은 rich_text 불릿. 이슈 사이 빈 줄은 폭 없는 공백 한 글자 줄
-  // (Slack은 줄 앞의 줄바꿈을 지워서 별도 줄로 넣음)
-  const BLANK_LINE = { type: 'rich_text_section', elements: [{ type: 'text', text: '\u200b' }] };
-  const elements = [];
-  shown.forEach((l, i) => {
-    if (i > 0) elements.push(BLANK_LINE);
-    elements.push({ type: 'rich_text_section', elements: [
-      { type: 'link', url: l.url, text: l.key },
-      { type: 'text', text: ': ' + l.summary },
-    ] });
-    elements.push({ type: 'rich_text_list', style: 'bullet', indent: 0, elements: l.bullets.map(t => (
-      { type: 'rich_text_section', elements: [{ type: 'text', text: t }] }
-    )) });
-  });
-  if (lines.length > shown.length) {
-    elements.push(BLANK_LINE);
-    elements.push({ type: 'rich_text_section', elements: [{ type: 'text', text: `외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다.`, style: { italic: true } }] });
-  }
+  // 이슈 사이 빈 줄 하나(mrkdwn 한 블록)
+  const body = [head, ...shown.map(l => l.text)];
+  if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [
-      { type: 'section', text: { type: 'mrkdwn', text: head } },
-      { type: 'rich_text', elements },
-    ],
+    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
   };
