@@ -21,7 +21,7 @@
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["원문을 붙여넣으세요", "접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 메일은 .eml·.msg 파일을 끌어다 놓아도 됩니다. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["요청을 접수하세요", "메일은 .eml·.msg 파일을 끌어다 놓고, 메신저·유선은 상세 내용을 적으세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -168,11 +168,33 @@
     $("#mail-card").hidden = false;
   }
 
-  function fillSourceFromMail() {
-    if (!state.mail) return;
-    sourceText.value = Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source);
-    sourceText.dispatchEvent(new Event("input"));
+  // 메일 경로의 원문: 상세 내용 칸 없이 메일 파일에서 만든다(머리글 줄 + 새로 쓴 본문, 인용은 선택 시).
+  function mailSource() {
+    return state.mail ? Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source) : "";
   }
+
+  // 접수 경로에 따라 입력 칸을 나눈다: 메일은 파일만, 메신저·유선은 상세 내용만.
+  const NOTES = {
+    email: "메일 머리글과 새로 쓴 본문으로 초안을 만들고, 시작일은 메일 보낸 날짜로 채웁니다.",
+    messaging: "날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.",
+    phone: "통화한 날짜를 적어 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 적지 마세요."
+  };
+  function currentChannel() {
+    const c = formInput.querySelector('input[name="source_channel"]:checked');
+    return c ? c.value : "";
+  }
+  function applyChannel() {
+    const ch = currentChannel();
+    $("#channel-hint").hidden = Boolean(ch);
+    $("#mail-field").hidden = ch !== "email";
+    $("#text-field").hidden = !ch || ch === "email";
+    $("#compose-note").textContent = NOTES[ch] || "비밀번호, 키, 개인정보는 넣지 마세요.";
+    if (ch && ch !== "email" && state.mail) clearMail();
+  }
+  formInput.querySelectorAll('input[name="source_channel"]').forEach(r => r.addEventListener("change", () => {
+    setError(formInput, "source_channel", "");
+    applyChannel();
+  }));
 
   // ---------- 1-2. 등록된 메일과 대조 (ML-02, ML-07) ----------
   // 서버가 같은 메일(Message-ID)·회신 헤더·본문 인용으로 등록 기록을 찾는다.
@@ -252,8 +274,6 @@
 
   async function readMailFile(file) {
     if (!file || !Mail) return;
-    if (sourceText.value.trim() && !state.mail &&
-        !window.confirm("상세 내용에 적힌 글을 메일 파일 내용으로 바꿀까요?")) return;
     setError(formInput, "mail_file", "");
     $("#draft-alert").hidden = true;
     $("#mail-reading").hidden = false;
@@ -269,9 +289,8 @@
     const email = formInput.querySelector('input[name="source_channel"][value="email"]');
     email.checked = true;
     setError(formInput, "source_channel", "");
+    applyChannel();
     renderMailCard(r.mail);
-    fillSourceFromMail();
-    setError(formInput, "source_text", "");
     checkMail(r.mail);
   }
 
@@ -288,13 +307,8 @@
   }
 
   mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
-  $("#mail-include-quoted").addEventListener("change", fillSourceFromMail);
   $("#mail-override").addEventListener("change", () => setError(formInput, "mail_file", ""));
-  $("#btn-mail-clear").addEventListener("click", () => {
-    const filled = state.mail && sourceText.value === Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source);
-    clearMail();
-    if (filled) { sourceText.value = ""; sourceText.dispatchEvent(new Event("input")); }
-  });
+  $("#btn-mail-clear").addEventListener("click", clearMail);
 
   // 입력 화면 어디에 놓아도 받는다. 다른 화면에서는 브라우저가 파일을 열지 않게만 막는다.
   let dragDepth = 0;
@@ -332,12 +346,15 @@
     $("#draft-alert").hidden = true;
 
     const channel = formInput.querySelector('input[name="source_channel"]:checked');
-    const text = sourceText.value;
+    const isMail = channel && channel.value === "email";
+    const text = isMail ? mailSource() : sourceText.value;
     let ok = true;
     if (!channel) { setError(formInput, "source_channel", "접수 경로를 선택하세요."); ok = false; }
-    const mailBlock = mailBlockReason();
-    if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
-    if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
+    else if (isMail) {
+      const mailBlock = state.mail ? mailBlockReason() : "메일 파일을 놓거나 「파일 선택」으로 고르세요.";
+      if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
+      else if (!text.trim()) { setError(formInput, "mail_file", "메일에 본문이 없습니다. 메신저·유선처럼 상세 내용을 직접 적어 접수하세요."); ok = false; }
+    } else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
     }
@@ -815,7 +832,7 @@
       assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
       assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
-      ...(state.mail ? { mail: Mail.submitMail(state.mail) } : {}),
+      ...(state.mail && state.input.source_channel === "email" ? { mail: Mail.submitMail(state.mail) } : {}),
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
@@ -1116,6 +1133,7 @@
     state.lastPayload = null;
     formInput.reset();
     clearMail();
+    applyChannel();
     sourceText.dispatchEvent(new Event("input"));
     clearErrors(formInput);
     $("#draft-alert").hidden = true;
@@ -1200,5 +1218,6 @@
   }
 
   if (MOCK) $("#mock-badge").hidden = false;
+  applyChannel();
   show("input");
 })();

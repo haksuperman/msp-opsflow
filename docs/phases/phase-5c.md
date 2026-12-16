@@ -138,7 +138,7 @@
   3. Click **파일 빼기**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
-- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and **상세 내용** starts with `제목:` lines followed by the body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is not in **상세 내용** until **이전 메일 인용도 상세 내용에 넣기** is ticked. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용**; dropping a mail file there switches back to **메일**. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
 - **If it fails:**
   - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
   - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
@@ -146,7 +146,7 @@
   - Dropping opens the file in a new tab: the page was not reloaded after the update.
 - **Source:** Checked locally on 2026-12-16 with `?mock=1` in Chromium: the two synthetic fixtures, two public sample `.msg` files from the msgreader project, and the six test mails of 5C.1 (classification matched 5C.3 for all six). Not yet run on the pilot.
 
-> **Note:** the mail file is read only in the browser. Besides the text in **상세 내용**, the page sends only the mail key, reply-header Message-IDs and quoted-block lines (5C.10) and the subject, sender and sent time (5C.11); attachments and the original file are not sent anywhere yet.
+> **Note:** the mail file is read only in the browser. Besides the source text made from the mail (header lines with names only, and the newly written body), the page sends only the mail key, reply-header Message-IDs and quoted-block lines (5C.10) and the subject, sender and sent time (5C.11); attachments and the original file are not sent anywhere yet.
 
 > **Placeholders**
 > - `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project).
@@ -429,7 +429,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   3. **파일 빼기**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
-- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되며 **상세 내용**은 `제목:` 등 머리글 줄과 본문으로 채워집니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 상세 내용에 넣기**를 체크하기 전에는 인용이 **상세 내용**에 들어가지 않습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며, 그 상태에서 메일 파일을 놓으면 다시 **메일**로 바뀝니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
 - **실패 시 확인:**
   - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
   - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
@@ -437,7 +437,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - 놓으면 파일이 새 탭으로 열림: 갱신 뒤 페이지를 새로고침하지 않음.
 - **근거:** 2026-12-16 로컬 Chromium에서 `?mock=1`로 확인: 가상 픽스처 2개, msgreader 프로젝트의 공개 예제 `.msg` 2개, 5C.1의 테스트 메일 6통(여섯 통 모두 5C.3과 같은 판별). 파일럿에서는 아직 실행하지 않음.
 
-> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 **상세 내용**의 글 말고 보내는 것은 메일 키, 회신 헤더의 Message-ID, 인용 블록 줄(5C.10)과 제목, 발신자, 보낸 시각(5C.11)뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
+> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 메일로 만든 원문(이름만 넣은 머리글 줄과 새로 쓴 본문) 말고 보내는 것은 메일 키, 회신 헤더의 Message-ID, 인용 블록 줄(5C.10)과 제목, 발신자, 보낸 시각(5C.11)뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
 
 > **자리표시자**
 > - `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 확인합니다.

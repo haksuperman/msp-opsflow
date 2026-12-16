@@ -71,7 +71,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-mail"/></svg>
                 <span class="channel-name">메일</span>
-                <span class="channel-desc">파일을 놓거나 본문 붙여넣기</span>
+                <span class="channel-desc">.eml·.msg 파일을 놓기</span>
               </span>
             </label>
             <label class="channel">
@@ -79,7 +79,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-chat"/></svg>
                 <span class="channel-name">메신저</span>
-                <span class="channel-desc">관련 대화만 골라 붙여넣기</span>
+                <span class="channel-desc">관련 대화만 골라 상세 내용에 적기</span>
               </span>
             </label>
             <label class="channel">
@@ -94,8 +94,10 @@
           <p class="error" data-error-for="source_channel"></p>
         </fieldset>
 
-        <div class="field" id="mail-field">
-          <span class="label" id="mail-label">메일 파일 <span class="label-sub">선택</span></span>
+        <p class="hint" id="channel-hint">접수 경로를 고르세요. 메일 파일은 화면 어디에 놓아도 됩니다.</p>
+
+        <div class="field" id="mail-field" hidden>
+          <span class="label" id="mail-label">메일 파일</span>
           <label class="dropzone" id="dropzone" for="mail-file">
             <input type="file" id="mail-file" class="visually-hidden" accept=".eml,.msg" aria-labelledby="mail-label" aria-describedby="dropzone-desc">
             <svg class="ico"><use href="#i-drop"/></svg>
@@ -127,24 +129,24 @@
             </div>
             <label class="check" id="mail-quoted-wrap" hidden>
               <input type="checkbox" id="mail-include-quoted">
-              <span>이전 메일 인용도 상세 내용에 넣기</span>
+              <span>이전 메일 인용도 AI 초안 분석에 넣기</span>
             </label>
           </div>
           <p class="error" data-error-for="mail_file"></p>
         </div>
 
-        <div class="field">
+        <div class="field" id="text-field" hidden>
           <label class="label" for="source_text">상세 내용</label>
           <div class="textarea-wrap">
             <textarea id="source_text" name="source_text" rows="13" maxlength="30000"
-              placeholder="메일·메신저 본문이나 통화 메모를 그대로 붙여넣으세요.&#10;서명과 이전에 주고받은 대화는 빼 주세요."></textarea>
+              placeholder="메신저 대화나 통화 메모를 그대로 적거나 붙여넣으세요.&#10;요청과 관련 없는 대화는 빼 주세요."></textarea>
             <span class="counter in-box"><span id="source_count">0</span> / 30,000자</span>
           </div>
           <p class="error" data-error-for="source_text"></p>
         </div>
 
         <div class="compose-foot">
-          <p class="note">보낸 날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.</p>
+          <p class="note" id="compose-note">비밀번호, 키, 개인정보는 넣지 마세요.</p>
           <button type="submit" class="btn primary" id="btn-draft">
             <span>초안 만들기</span>
           </button>
