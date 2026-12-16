@@ -162,7 +162,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 
 ## Phase 5E: daytime checks
 
-Designed 2026-12-15 (owner decisions); not built. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
+Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally with synthetic data; not yet run in n8n. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
 
 **Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the checks run twice a day, reply in the morning briefing's thread and notify only the person who has to act.
 
@@ -191,7 +191,21 @@ Designed 2026-12-15 (owner decisions); not built. Requirements AI-07, AI-09 and 
 - **Storage:** `alert_sent.rule` accepts `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate`; new `alert_message` (day, channel, Slack message ID of the morning briefing); new `alert_person` (Jira account ID → Slack member ID); optional `alert_route.triage_slack_user`.
 - **Slack:** the existing `chat:write` token posts replies with `thread_ts`; `reply_broadcast` only for an unassigned line with no triage person. No new scope.
 
-**Open questions to settle while building:** whether the search's `comment` field returns the latest comments for every issue or a separate comment call is needed (5D uses a separate call); how assignment time reads from the changelog when an assignee was changed more than once (use the latest change).
+**Settled while building (2026-12-16):**
+
+- **Comment facts:** the comment count and last comment time are stored with each AI judgement (`ai_issue_insight.comment_count`, `last_comment_at`) from the comment call 5D already makes. A new comment changes Jira `updated`, so the issue is re-analysed before the check. The search's `comment` field is not used. With `ai_enabled = false` only *unassigned* is checked.
+- **Assignment time:** the search asks for `expand: "names,changelog"` and the check uses the latest history entry that set an assignee. Jira search returns only recent entries per issue (about 40); when the history is cut and holds no assignment, *no first record* is skipped for that issue and listed in `run.unknown`. With no assignment in a complete history, the assignee was set at creation.
+- **Delivery:** an HTTP Request node calls `chat.postMessage` with the Slack bot credential, because the Slack node's reply field is a number and can drop a trailing zero of the message ID. No briefing that day (no `alert_message` row) means a channel message.
+- **Once per crossing (AI-19), as built:** the check sends a condition the first time it finds it with a new basis. The morning briefing marks only overdue promises (badge `약속일 경과`, recorded in `alert_sent` so the check does not repeat it). Other conditions that become true between 16:30 and 18:00 are sent at the next day's 13:30 check rather than marked in the morning briefing. Lines beyond ten per customer are not recorded and follow at the next check.
+
+**Verification**
+
+| Check | Result |
+| --- | --- |
+| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Not yet applied on the pilot. |
+| Code with synthetic data | Verified locally with Node: the five rules, mentions from `alert_person`, triage mention or channel broadcast, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
+| n8n run, Slack thread, publish | Not verified. |
+| Real customer data | Not approved (PR-04). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
 
@@ -368,7 +382,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5E: 업무 중 확인 알림
 
-2026-12-15 설계(소유자 결정), 미구현. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
+2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 가상 데이터로 로컬 확인. n8n에서는 아직 실행하지 않음. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
 
 **이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 하루 두 번만 확인하고, 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
 
@@ -397,7 +411,21 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **저장:** `alert_sent.rule`에 `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate` 추가, 새 `alert_message`(날짜, 채널, 아침 브리핑의 Slack 메시지 ID), 새 `alert_person`(Jira 계정 ID → Slack 멤버 ID), 선택 칸 `alert_route.triage_slack_user`.
 - **Slack:** 기존 `chat:write` 토큰으로 `thread_ts`를 넣어 답글을 답니다. 배정 책임자가 없는 미배정 줄이 있을 때만 `reply_broadcast`를 씁니다. 새 권한은 없습니다.
 
-**구축하면서 정할 것:** 검색의 `comment` 필드가 모든 이슈의 최신 댓글을 돌려주는지, 아니면 별도 댓글 호출이 필요한지(5D는 별도 호출). 담당자가 여러 번 바뀐 경우 변경 이력에서 지정 시각을 어떻게 읽을지(가장 최근 변경 기준).
+**구축하면서 정한 것 (2026-12-16):**
+
+- **댓글 정보:** 5D가 이미 하는 댓글 호출에서 댓글 수와 마지막 댓글 시각을 AI 판단과 함께 저장합니다(`ai_issue_insight.comment_count`, `last_comment_at`). 새 댓글이 달리면 Jira `updated`가 바뀌어 확인 전에 다시 분석합니다. 검색의 `comment` 필드는 쓰지 않습니다. `ai_enabled = false`면 *미배정*만 확인합니다.
+- **지정 시각:** 검색에 `expand: "names,changelog"`를 넣고 담당자를 지정한 가장 최근 이력을 씁니다. Jira 검색은 이슈마다 최근 이력 일부(약 40개)만 주므로, 이력이 잘렸는데 지정 기록이 없으면 그 이슈는 *첫 기록 없음*을 건너뛰고 `run.unknown`에 남깁니다. 잘리지 않은 이력에 지정 기록이 없으면 생성 때 지정된 것으로 봅니다.
+- **발송:** Slack 노드의 답글 칸은 숫자형이라 메시지 ID 끝의 0이 빠질 수 있어, HTTP Request 노드로 Slack 봇 자격 증명을 써서 `chat.postMessage`를 부릅니다. 그날 브리핑이 없으면(`alert_message` 줄 없음) 채널 메시지로 보냅니다.
+- **한 번만 알림(AI-19) 구현 방식:** 확인은 새 기준으로 처음 찾은 조건을 보냅니다. 아침 브리핑은 기한 지난 약속만 표시하고(`약속일 경과` 배지, 확인이 다시 보내지 않도록 `alert_sent`에 기록), 16:30~18:00에 참이 된 다른 조건은 아침 브리핑 표시 대신 다음 날 13:30 확인에서 보냅니다. 고객사마다 10줄을 넘는 줄은 기록하지 않고 다음 확인에서 보냅니다.
+
+**검증 기록**
+
+| 항목 | 결과 |
+| --- | --- |
+| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 파일럿 미적용. |
+| 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, `alert_person` 멘션, 분배 담당자 멘션 또는 채널 동시 표시, 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
+| n8n 실행, Slack 스레드, Publish | 미검증. |
+| 실제 고객 데이터 | 미승인(PR-04). |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
 

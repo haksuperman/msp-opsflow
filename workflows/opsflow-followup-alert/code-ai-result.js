@@ -7,6 +7,18 @@ const TURNS = ['us', 'customer', 'oracle', 'done_candidate', 'unclear'];
 const reqs = $('Code - AI 요청 구성').all().map(i => i.json);
 const res = $input.all().map(i => i.json);
 
+// 약속: { text, due_date: 'YYYY-MM-DD', due_time: 'HH:MM' | null } -> { promise_text, promise_due(ISO, KST) }
+// 시각이 없으면 그날 18:00(업무 종료)까지로 봅니다. 형식이 맞지 않으면 약속 없음으로 둡니다.
+const readPromise = p => {
+  if (!p || typeof p !== 'object') return { promise_text: null, promise_due: null };
+  const date = String(p.due_date || '');
+  const time = p.due_time == null || p.due_time === '' ? '18:00' : String(p.due_time);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { promise_text: null, promise_due: null };
+  const due = new Date(`${date}T${time}:00+09:00`);
+  if (isNaN(due)) return { promise_text: null, promise_due: null };
+  const text = typeof p.text === 'string' ? p.text.replace(/\s+/g, ' ').trim().slice(0, 80) : '';
+  return { promise_text: text || '약속', promise_due: due.toISOString() };
+};
 const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replace(/[.。]$/, '').slice(0, 80) : '');
 const fresh = [];
 const failed = [];
@@ -36,6 +48,9 @@ reqs.forEach((q, i) => {
       status_line: statusLine,
       next_action: clean(d.next_action),
       evidence: clean(d.evidence),
+      ...readPromise(d.promise),
+      comment_count: Number.isInteger(q.comment_count) ? q.comment_count : null,
+      last_comment_at: q.last_comment_at || null,
       input_truncated: Boolean(q.input_truncated),
       comments_ok: Boolean(q.comments_ok),
       model: String(q.genai_body && q.genai_body.model || ''),
@@ -53,14 +68,18 @@ if (json.includes(TAG)) throw new Error('AI 결과에 예약된 구분자가 들
 const sql = [
   `WITH p AS (SELECT ${TAG}${json}${TAG}::jsonb AS j),`,
   'ins AS (',
-  '  INSERT INTO ai_issue_insight (issue_key, issue_updated, turn, status_line, next_action, evidence, input_truncated, model, analyzed_at)',
+  '  INSERT INTO ai_issue_insight (issue_key, issue_updated, turn, status_line, next_action, evidence, input_truncated, model, analyzed_at,',
+  '                                comment_count, last_comment_at, promise_text, promise_due)',
   "  SELECT x->>'issue_key', x->>'issue_updated', x->>'turn', x->>'status_line', x->>'next_action', x->>'evidence',",
-  "         (x->>'input_truncated')::boolean, x->>'model', now()",
+  "         (x->>'input_truncated')::boolean, x->>'model', now(),",
+  "         (x->>'comment_count')::int, (x->>'last_comment_at')::timestamptz, x->>'promise_text', (x->>'promise_due')::timestamptz",
   '  FROM p, jsonb_array_elements(p.j) x',
   '  ON CONFLICT (issue_key) DO UPDATE SET',
   '    issue_updated = EXCLUDED.issue_updated, turn = EXCLUDED.turn, status_line = EXCLUDED.status_line,',
   '    next_action = EXCLUDED.next_action, evidence = EXCLUDED.evidence,',
-  '    input_truncated = EXCLUDED.input_truncated, model = EXCLUDED.model, analyzed_at = now()',
+  '    input_truncated = EXCLUDED.input_truncated, model = EXCLUDED.model, analyzed_at = now(),',
+  '    comment_count = EXCLUDED.comment_count, last_comment_at = EXCLUDED.last_comment_at,',
+  '    promise_text = EXCLUDED.promise_text, promise_due = EXCLUDED.promise_due',
   '  RETURNING 1',
   ')',
   'SELECT count(*)::int AS saved FROM ins;',
