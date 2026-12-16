@@ -114,13 +114,16 @@ const assignedAt = issue => {
 };
 
 const RULES = {
-  unassigned_2h: { order: 1, icon: '🆕' },
-  no_first_record: { order: 2, icon: '📝' },
-  promise_overdue: { order: 3, icon: '⏰' },
-  record_gap: { order: 4, icon: '⏳' },
-  done_candidate: { order: 5, icon: '✅' },
+  unassigned_2h: { order: 1 },
+  no_first_record: { order: 2 },
+  promise_overdue: { order: 3 },
+  record_gap: { order: 4 },
+  done_candidate: { order: 5 },
 };
 const TURN_LABEL = { us: 'MSP 차례', unclear: '판단 어려움', customer: '고객 회신 대기', oracle: 'Oracle 대기' };
+// 사유 문장(줄글). 업무 시간 9시간 미만은 시간, 이상은 영업일로 씀
+const TURN_PHRASE = { us: 'MSP가 할 차례인데', unclear: '진행 상황을 판단하기 어려운데', customer: '고객 회신을 기다리는 중인데', oracle: 'Oracle 답을 기다리는 중인데' };
+const span = h => (h < 9 ? `업무 시간 ${Math.floor(h)}시간` : `${Math.floor(h / 9)}영업일`);
 
 const byCustomer = new Map();
 for (const issue of issues) {
@@ -138,13 +141,13 @@ for (const issue of issues) {
   if (!f.assignee) {
     const created = toDate(f.created);
     const h = businessHours(created, now);
-    if (h >= HOURS.unassigned_2h) hits.push({ rule: 'unassigned_2h', basis: iso(created), reason: `미배정 ${Math.floor(h)}시간`, hours: h });
+    if (h >= HOURS.unassigned_2h) hits.push({ rule: 'unassigned_2h', basis: iso(created), reason: `담당자가 ${span(h)}째 배정되지 않았어요.`, hours: h });
   } else if (valid && valid.comment_count === 0) {
     const at = assignedAt(issue);
     if (!at) run.unknown.push({ issue_key: issue.key, why: 'assignment_time' });
     else {
       const h = businessHours(at, now);
-      if (h >= HOURS.no_first_record) hits.push({ rule: 'no_first_record', basis: iso(at), reason: `배정 후 ${Math.floor(h)}시간째 기록 없음`, hours: h });
+      if (h >= HOURS.no_first_record) hits.push({ rule: 'no_first_record', basis: iso(at), reason: `담당자가 배정된 뒤 ${span(h)}이 지났는데 아직 기록이 없어요.`, hours: h });
     }
   }
   if (!valid) {
@@ -153,17 +156,17 @@ for (const issue of issues) {
     if (valid.promise_due) {
       const due = toDate(valid.promise_due);
       if (!isNaN(due) && due < now && (!lastComment || lastComment < due)) {
-        const what = valid.promise_text ? `, ${String(valid.promise_text).slice(0, 30)}` : '';
-        hits.push({ rule: 'promise_overdue', basis: iso(due), reason: `약속일 경과(${md(due)}${what})`, hours: businessHours(due, now) });
+        const what = valid.promise_text ? `(${String(valid.promise_text).slice(0, 30)})` : '';
+        hits.push({ rule: 'promise_overdue', basis: iso(due), reason: `${md(due)}까지로 한 약속${what}이 지났는데 그 뒤 기록이 없어요.`, hours: businessHours(due, now) });
       }
     }
     if (lastComment && valid.comment_count > 0 && TURN_LABEL[valid.turn]) {
       const limit = ['customer', 'oracle'].includes(valid.turn) ? HOURS.record_gap_wait : HOURS.record_gap_us;
       const h = businessHours(lastComment, now);
-      if (h >= limit) hits.push({ rule: 'record_gap', basis: iso(lastComment), reason: `${TURN_LABEL[valid.turn]}, ${Math.floor(h / 9)}영업일째 기록 없음`, hours: h });
+      if (h >= limit) hits.push({ rule: 'record_gap', basis: iso(lastComment), reason: `${TURN_PHRASE[valid.turn]} ${span(h)}째 기록이 없어요.`, hours: h });
     }
     if (valid.turn === 'done_candidate') {
-      hits.push({ rule: 'done_candidate', basis: lastComment ? iso(lastComment) : String(f.updated), reason: '완료 처리 가능', hours: 0 });
+      hits.push({ rule: 'done_candidate', basis: lastComment ? iso(lastComment) : String(f.updated), reason: '조치가 끝난 것으로 보여 완료 처리해도 될 것 같아요.', hours: 0 });
     }
   }
   if (!hits.length) continue;
@@ -179,7 +182,12 @@ for (const issue of issues) {
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
-    text: `${RULES[fresh[0].rule].icon} <${site}/browse/${issue.key}|${issue.key}> : ${esc(String(f.summary ?? '').slice(0, 60))} · ${esc(fresh.map(h => h.reason).join(' · '))}`,
+    // 이슈마다: 굵은 이슈 키(링크)와 제목, 그 아래 '↳ 사유 문장', AI 판단이 최신이면 '↳ 다음 조치: …'
+    text: [
+      `*<${site}/browse/${issue.key}|${issue.key}>* ${esc(String(f.summary ?? '').slice(0, 60))}`,
+      `↳ ${esc(fresh.map(h => h.reason).join(' '))}`,
+      ...(valid && valid.next_action ? [`↳ 다음 조치: ${esc(valid.next_action)}`] : []),
+    ].join('\n'),
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
 }
@@ -197,12 +205,14 @@ for (const [optionId, c] of byCustomer) {
     : `*${esc(c.route.name)} ${today}(${weekday}) ${nowKst} 방치 이슈 확인* · ${shown.length}건 (오늘 아침 브리핑이 없어 채널에 보냅니다)`;
   // 맨 위에 고객사 정·부 담당을 한 번 멘션하고, 그 아래 제목과 이슈 줄
   const owners = [c.route.owner, c.route.backup].filter(u => u && /^[UW][A-Z0-9]{8,}$/.test(u));
-  const body = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title, ...shown.map(l => l.text)];
+  const head = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title].join('\n');
+  // 이슈 사이 빈 줄 하나
+  const body = [head, ...shown.map(l => l.text)];
   if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n').slice(0, 3000) } }],
+    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
   };

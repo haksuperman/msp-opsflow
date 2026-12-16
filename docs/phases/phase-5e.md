@@ -8,15 +8,15 @@
 - **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs once a day at 14:00 KST on business days. After the 09:00 briefing has shown every open issue, it replies in that briefing's thread with the issues still left without a record or an assignee, and mentions the person who has to act. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals); design in the [rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks).
 - **Conditions** (business hours are 09:00–18:00 KST on business days; one business day is nine business hours):
 
-  | Icon | Rule | When |
+  | Rule | When | Sentence in the reply |
   | --- | --- | --- |
-  | 🆕 | `unassigned_2h` | No assignee two business hours after creation |
-  | 📝 | `no_first_record` | No comment four business hours after the latest assignment |
-  | ⏰ | `promise_overdue` | A dated promise the AI read in the record has passed with no comment after it (18:00 when no time is given) |
-  | ⏳ | `record_gap` | No comment for one business day (MSP's turn, unclear) or two (waiting for the customer or Oracle) |
-  | ✅ | `done_candidate` | The AI judges the work finished while the issue is open |
+  | `unassigned_2h` | No assignee two business hours after creation | `담당자가 업무 시간 3시간째 배정되지 않았어요.` |
+  | `no_first_record` | No comment four business hours after the latest assignment | `담당자가 배정된 뒤 업무 시간 5시간이 지났는데 아직 기록이 없어요.` |
+  | `promise_overdue` | A dated promise the AI read in the record has passed with no comment after it (18:00 when no time is given) | `12/16 18:00까지로 한 약속(원인 회신)이 지났는데 그 뒤 기록이 없어요.` |
+  | `record_gap` | No comment for one business day (MSP's turn, unclear) or two (waiting for the customer or Oracle) | `MSP가 할 차례인데 1영업일째 기록이 없어요.` |
+  | `done_candidate` | The AI judges the work finished while the issue is open | `조치가 끝난 것으로 보여 완료 처리해도 될 것 같아요.` |
 
-- **Who is tagged:** each customer's main owner and backup owner, set once in `alert_route`. The reply starts with one line `@main, @backup`, then the title and the issue lines `<icon> <issue key> : <summary> · <reason>`. With no owner set, the reply is also shown in the channel.
+- **Who is tagged:** each customer's main owner and backup owner, set once in `alert_route`. The reply starts with one line `@main, @backup`, then the title and, for each issue, the bold issue key with its summary, below it `↳` and the reason as a sentence, and `↳ 다음 조치:` with the AI's next action from the morning analysis when that judgement is current. A blank line separates issues. With no owner set, the reply is also shown in the channel.
 - Each condition is sent once per issue, rule and basis (creation, assignment, last comment or promise due time). A new comment or a new assignment is a new basis.
 - The morning briefing also changes: it stores its Slack message ID for the thread replies and marks overdue promises with the badge `약속일 경과`.
 - AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval.
@@ -185,7 +185,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
   3. After that time, **Execute workflow** in `opsflow-followup-checkpoint`. Then **Execute workflow** again without changing Jira.
 - **Success:**
-  - First run: one reply in the thread of today's briefing, starting with one line `@정담당, @부담당`, then `*<HH:MM> 방치 이슈 확인* · n건` and one line per issue such as `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)`. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten lines; the rest follow the next business day. With no owner set for the customer, the reply is also shown in the channel.
+  - First run: one reply in the thread of today's briefing, starting with one line `@정담당, @부담당`, then `*<HH:MM> 방치 이슈 확인* · n건` and for each issue `OPS-n 제목` (bold key), `↳ MSP가 할 차례인데 1영업일째 기록이 없어요.` and `↳ 다음 조치: MSP가 …`, with a blank line between issues. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten issues; the rest follow the next business day. With no owner set for the customer, the reply is also shown in the channel.
   - Second run: no Slack message; `Code - 확인 대상 계산` returns `skip: true, reason: "nothing_new"` (or only the lines that did not fit the first time).
   - The newest `alert_run.detail` has `kind: "checkpoint"`.
 - **If it fails:**
@@ -224,15 +224,15 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 14:00(KST)에 하루 한 번 돕니다. 09:00 브리핑으로 열린 이슈 전체를 먼저 본 뒤, 그때까지 기록이나 담당자 없이 남은 이슈를 그 브리핑의 스레드에 답글로 달고 해야 할 사람을 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19, 설계는 [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)에 있습니다.
 - **조건**(업무 시간은 영업일 09:00~18:00 KST, 1영업일 = 업무 시간 9시간):
 
-  | 아이콘 | 규칙 | 조건 |
+  | 규칙 | 조건 | 답글 문장 |
   | --- | --- | --- |
-  | 🆕 | `unassigned_2h` | 생성 후 업무 시간 2시간 동안 담당자 없음 |
-  | 📝 | `no_first_record` | 마지막 지정 후 업무 시간 4시간 동안 댓글 없음 |
-  | ⏰ | `promise_overdue` | AI가 기록에서 읽은 날짜 있는 약속이 지났고 그 뒤 댓글 없음(시각이 없으면 18:00) |
-  | ⏳ | `record_gap` | MSP 차례·판단 어려움은 1영업일, 고객 회신 대기·Oracle 대기는 2영업일 동안 댓글 없음 |
-  | ✅ | `done_candidate` | AI가 조치 완료로 판단했는데 이슈가 열려 있음 |
+  | `unassigned_2h` | 생성 후 업무 시간 2시간 동안 담당자 없음 | `담당자가 업무 시간 3시간째 배정되지 않았어요.` |
+  | `no_first_record` | 마지막 지정 후 업무 시간 4시간 동안 댓글 없음 | `담당자가 배정된 뒤 업무 시간 5시간이 지났는데 아직 기록이 없어요.` |
+  | `promise_overdue` | AI가 기록에서 읽은 날짜 있는 약속이 지났고 그 뒤 댓글 없음(시각이 없으면 18:00) | `12/16 18:00까지로 한 약속(원인 회신)이 지났는데 그 뒤 기록이 없어요.` |
+  | `record_gap` | MSP 차례·판단 어려움은 1영업일, 고객 회신 대기·Oracle 대기는 2영업일 동안 댓글 없음 | `MSP가 할 차례인데 1영업일째 기록이 없어요.` |
+  | `done_candidate` | AI가 조치 완료로 판단했는데 이슈가 열려 있음 | `조치가 끝난 것으로 보여 완료 처리해도 될 것 같아요.` |
 
-- **태그 대상:** 고객사마다 `alert_route`에 한 번 정해 둔 정 담당과 부 담당입니다. 답글 맨 위에 `@정담당, @부담당` 한 줄을 달고, 그 아래에 제목과 이슈 줄 `<아이콘> <이슈 키> : <요약> · <사유>`을 씁니다. 담당을 정하지 않았으면 답글을 채널에도 표시합니다.
+- **태그 대상:** 고객사마다 `alert_route`에 한 번 정해 둔 정 담당과 부 담당입니다. 답글 맨 위에 `@정담당, @부담당` 한 줄을 달고, 그 아래에 제목을 쓰고, 이슈마다 굵은 이슈 키와 요약 한 줄, 그 아래 `↳ 사유 문장`, AI 판단이 최신이면 `↳ 다음 조치:` 줄을 씁니다. 이슈 사이는 한 줄 띄웁니다. 담당을 정하지 않았으면 답글을 채널에도 표시합니다.
 - 조건마다 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속 기한)별로 한 번만 보냅니다. 새 댓글이나 새 지정은 새 기준입니다.
 - 아침 브리핑도 바뀝니다. 스레드 답글을 달 수 있게 Slack 메시지 ID를 저장하고, 기한이 지난 약속에 `약속일 경과` 배지를 붙입니다.
 - AI는 제안만 합니다. Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이고, 실제 고객 이슈는 PR-04 승인이 필요합니다.
@@ -401,7 +401,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
   3. 그 시각이 지나면 `opsflow-followup-checkpoint`에서 **Execute workflow**. Jira를 바꾸지 않고 한 번 더 **Execute workflow**.
 - **성공 시:**
-  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. 맨 위에 `@정담당, @부담당` 한 줄, 이어서 `*<HH:MM> 방치 이슈 확인* · n건`과 `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)` 같은 이슈 줄이 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10줄 나오고, 나머지는 다음 영업일에 나옵니다. 고객사에 담당을 정하지 않았으면 답글이 채널에도 보입니다.
+  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. 맨 위에 `@정담당, @부담당` 한 줄, 이어서 `*<HH:MM> 방치 이슈 확인* · n건`, 그 아래 이슈마다 `OPS-n 제목`(굵은 키), `↳ MSP가 할 차례인데 1영업일째 기록이 없어요.`, `↳ 다음 조치: MSP가 …` 같은 줄이 있고 이슈 사이는 한 줄 띄워져 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10건 나오고, 나머지는 다음 영업일에 나옵니다. 고객사에 담당을 정하지 않았으면 답글이 채널에도 보입니다.
   - 두 번째 실행: Slack 메시지 없음. `Code - 확인 대상 계산`이 `skip: true, reason: "nothing_new"`를 돌려줍니다(첫 실행에 못 보낸 줄이 있으면 그 줄만 보냄).
   - 최신 `alert_run.detail`에 `kind: "checkpoint"`가 있습니다.
 - **실패 시 확인:**
