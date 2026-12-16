@@ -175,13 +175,13 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | 11:00 | OPS-24 assigned to engineer K, no comment yet | — |
 | 12:12 | OPS-21 crosses two business hours unassigned | — (waits for 14:00) |
 | 13:00 | OPS-15 (MSP's turn) reaches one business day since its last comment at 13:00 yesterday | — |
-| 14:00 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간` mentioning A고객사's triage person, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. |
+| 14:00 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간` mentioning A고객사's triage person, `@J` over `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음`. |
 | 14:05 | K assigns OPS-21 to themself | — |
 | 15:00 | OPS-24 crosses four business hours without a comment | — (waits for the next day's 14:00) |
 | 17:10 | J comments on OPS-15 | — (new basis; nothing to send) |
 | 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — |
 | Next day 09:00 | — | Morning briefing shows OPS-12 with the marker `약속일 경과`. |
-| Next day 14:00 | — | Thread reply: `📝 OPS-24 : … · 배정 후 12시간째 기록 없음 @K` if still no comment. OPS-21 and OPS-12 are not repeated. |
+| Next day 14:00 | — | Thread reply: `@K` over `📝 OPS-24 : … · 배정 후 12시간째 기록 없음` if still no comment. OPS-21 and OPS-12 are not repeated. |
 
 **What does not trigger:** routed customers only; done issues; weekends and listed holidays; conditions already reported for the same basis; field edits; an issue waiting for the customer or Oracle before two business days.
 
@@ -396,13 +396,13 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 11:00 | OPS-24를 엔지니어 K에게 지정, 댓글 없음 | — |
 | 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(14:00까지 대기) |
 | 13:00 | OPS-15(MSP 차례)가 어제 13:00 마지막 댓글 후 1영업일 | — |
-| 14:00 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간`(A고객사 분배 담당자 멘션), `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J` |
+| 14:00 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간`(A고객사 분배 담당자 멘션), `@J` 줄 아래 `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음` |
 | 14:05 | K가 OPS-21을 자신에게 지정 | — |
 | 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김 | —(다음 날 14:00까지 대기) |
 | 17:10 | J가 OPS-15에 댓글 | —(기준이 바뀜, 보낼 것 없음) |
 | 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | — |
 | 다음 날 09:00 | — | 아침 브리핑에서 OPS-12에 `약속일 경과` 표시 |
-| 다음 날 14:00 | — | 아직 댓글이 없으면 스레드 답글: `📝 OPS-24 : … · 배정 후 12시간째 기록 없음 @K`. OPS-21과 OPS-12는 다시 보내지 않음 |
+| 다음 날 14:00 | — | 아직 댓글이 없으면 스레드 답글: `@K` 줄 아래 `📝 OPS-24 : … · 배정 후 12시간째 기록 없음`. OPS-21과 OPS-12는 다시 보내지 않음 |
 
 **알리지 않는 경우:** 경로 없는 고객사, 완료된 이슈, 주말과 등록된 공휴일, 같은 기준으로 이미 알린 조건, 필드 수정, 고객·Oracle 대기 중 2영업일 전인 이슈.
 
