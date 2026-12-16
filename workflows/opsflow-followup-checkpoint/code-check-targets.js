@@ -13,6 +13,8 @@
 // 댓글 수와 마지막 댓글 시각은 AI 분석(ai_issue_insight)에서 읽으므로, 판단이 최신이 아닌 이슈는
 // 댓글 기준 조건을 건너뛰고 run.unknown에 남깁니다.
 const MAX_LINES = 10;
+// 부 담당(참여자) 필드: Jira 필드 표시 이름 중 처음 찾은 것. 사용자 하나 또는 여러 명 필드
+const PARTICIPANT_FIELD_NAMES = ['참여자', '요청 참여자', 'Request participants'];
 const HOURS = { unassigned_2h: 2, no_first_record: 4, record_gap_us: 9, record_gap_wait: 18 };
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
@@ -33,6 +35,8 @@ const customerFieldId = Object.keys(names).find(id => names[id] === '고객사')
 if (!customerFieldId) {
   throw new Error('Jira 검색 결과에서 "고객사" 필드를 찾지 못했습니다. Jira - 후보 검색 노드 Body의 "expand"에 names가 있는지 확인하세요.');
 }
+// 참여자 필드가 없으면 부 담당 태그 없이 정 담당만 태그합니다(run.participant_field = null).
+const participantFieldId = PARTICIPANT_FIELD_NAMES.map(n => Object.keys(names).find(id => names[id] === n)).find(Boolean) || null;
 
 // AI 판단: 저장된 판단 + 이번 실행에서 새로 읽은 판단
 const executed = name => {
@@ -88,7 +92,7 @@ const today = kstDay(now);
 const nowKstDate = new Date(now.getTime() + 9 * H);
 const nowKst = nowKstDate.toISOString().slice(11, 16);
 const weekday = '일월화수목금토'[nowKstDate.getUTCDay()];
-const run = { kind: 'checkpoint', today, at: nowKst, candidates: 0, already_sent: 0, unknown: [], deferred: 0 };
+const run = { kind: 'checkpoint', today, at: nowKst, participant_field: participantFieldId ? names[participantFieldId] : null, candidates: 0, already_sent: 0, unknown: [], deferred: 0 };
 
 if (!isBusinessDay(today)) {
   return [{ json: { skip: true, reason: 'not_business_day', run } }];
@@ -174,17 +178,24 @@ for (const issue of issues) {
   if (!fresh.length) continue;
   fresh.sort((a, b) => RULES[a.rule].order - RULES[b.rule].order);
 
-  // 멘션: 담당자는 alert_person 매핑, 없으면 Jira 표시 이름. 미배정은 고객사 분배 담당자
-  let mention = '';
+  // 멘션: 정 담당은 Jira 담당자, 부 담당은 참여자 필드의 사용자. alert_person으로 Slack 멤버를 찾고,
+  // 연결이 없으면 Jira 표시 이름만 씀. 미배정이면 정 담당 자리에 고객사 분배 담당자를 태그
+  const tag = u => (persons[u.accountId] ? `<@${persons[u.accountId]}>` : esc(u.displayName || '이름 없음'));
+  let main = '';
   let needsBroadcast = false;
   if (f.assignee) {
-    const slack = persons[f.assignee.accountId];
-    mention = slack ? `<@${slack}>` : `(담당: ${esc(f.assignee.displayName || '이름 없음')})`;
+    main = persons[f.assignee.accountId] ? tag(f.assignee) : `(담당: ${tag(f.assignee)})`;
   } else if (route.triage) {
-    mention = `<@${route.triage}>`;
+    main = `<@${route.triage}>`;
   } else {
     needsBroadcast = true;
   }
+  const raw = participantFieldId ? f[participantFieldId] : null;
+  const subs = (Array.isArray(raw) ? raw : raw ? [raw] : [])
+    .filter(u => u && u.accountId && (!f.assignee || u.accountId !== f.assignee.accountId))
+    .filter((u, i, a) => a.findIndex(x => x.accountId === u.accountId) === i);
+  const sub = subs.length ? `부: ${subs.map(tag).join(' ')}` : '';
+  const mention = [main, sub].filter(Boolean).join(' · ');
 
   if (!byCustomer.has(optionId)) byCustomer.set(optionId, { route, lines: [] });
   byCustomer.get(optionId).lines.push({

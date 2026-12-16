@@ -16,6 +16,7 @@
   | ⏳ | `record_gap` | No comment for one business day (MSP's turn, unclear) or two (waiting for the customer or Oracle) |
   | ✅ | `done_candidate` | The AI judges the work finished while the issue is open |
 
+- **Who is tagged:** the Jira assignee as the main owner and the users in the `참여자` field as co-owners (`@main · 부: @co-owner`), looked up in `alert_person`; a person without a mapping is shown by Jira display name. An unassigned issue tags the customer's triage person in the main place, or with none set the reply is also shown in the channel. The field name is looked up among `참여자`, `요청 참여자` and `Request participants`; with no such field only the assignee is tagged.
 - Each condition is sent once per issue, rule and basis (creation, assignment, last comment or promise due time). A new comment or a new assignment is a new basis.
 - The morning briefing also changes: it stores its Slack message ID for the thread replies and marks overdue promises with the badge `약속일 경과`.
 - AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval.
@@ -82,7 +83,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 - **Where:** n8n execution of step 5E.2, Slack, VM shell.
 - **Do:**
-  1. In the execution, open `Jira - 후보 검색` output and note `fields.assignee.accountId` and `displayName` for each assignee.
+  1. In the execution, open `Jira - 후보 검색` output and note `accountId` and `displayName` for each assignee (`fields.assignee`) and each participant (the `참여자` field, a `customfield_…` id listed under `names`).
   2. In Slack, click the person → **View full profile** → **⋮** → **Copy member ID**.
   3. Insert one row per person (repeat the `VALUES` line):
 
@@ -242,6 +243,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   | ⏳ | `record_gap` | MSP 차례·판단 어려움은 1영업일, 고객 회신 대기·Oracle 대기는 2영업일 동안 댓글 없음 |
   | ✅ | `done_candidate` | AI가 조치 완료로 판단했는데 이슈가 열려 있음 |
 
+- **태그 대상:** Jira 담당자를 정 담당, `참여자` 필드의 사용자를 부 담당으로 태그합니다(`@정담당 · 부: @부담당`). Slack 멤버는 `alert_person`에서 찾고, 연결이 없으면 Jira 표시 이름만 씁니다. 미배정 이슈는 정 담당 자리에 고객사 분배 담당자를 태그하고, 없으면 답글을 채널에도 표시합니다. 필드는 `참여자`, `요청 참여자`, `Request participants` 이름 순으로 찾고, 없으면 담당자만 태그합니다.
 - 조건마다 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속 기한)별로 한 번만 보냅니다. 새 댓글이나 새 지정은 새 기준입니다.
 - 아침 브리핑도 바뀝니다. 스레드 답글을 달 수 있게 Slack 메시지 ID를 저장하고, 기한이 지난 약속에 `약속일 경과` 배지를 붙입니다.
 - AI는 제안만 합니다. Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이고, 실제 고객 이슈는 PR-04 승인이 필요합니다.
@@ -308,7 +310,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 - **화면:** 5E.2 실행 기록, Slack, VM 셸.
 - **할 일:**
-  1. 실행 기록에서 `Jira - 후보 검색` 출력을 열고 담당자마다 `fields.assignee.accountId`와 `displayName`을 적어 둡니다.
+  1. 실행 기록에서 `Jira - 후보 검색` 출력을 열고 담당자(`fields.assignee`)와 참여자(`참여자` 필드, `names`에 나오는 `customfield_…` ID)마다 `accountId`와 `displayName`을 적어 둡니다.
   2. Slack에서 그 사람 이름 클릭 → **전체 프로필 보기** → **⋮** → **멤버 ID 복사**.
   3. 사람마다 한 줄씩 넣습니다(`VALUES` 줄을 반복):
 
