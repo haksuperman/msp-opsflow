@@ -149,30 +149,41 @@ for (const issue of issues) {
   c.groups.get(valid ? ins.turn : 'none').push(entry);
 }
 
-// Slack Block Kit 목록형: 묶음마다 빈 줄, 굵은 제목과 이슈 줄(mrkdwn section)
+// Slack Block Kit 목록형: 묶음마다 빈 줄과 굵은 제목(section), 불릿 목록(rich_text)
+// 이슈 줄(불릿 없음): 이슈 키(링크): 제목 `비고` `비고`. 그 아래 불릿 한 단계 두 줄: 상황:, 조치:
 const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'text', text });
-// 이슈마다(mrkdwn): 이슈 키(링크): 제목 `비고` `비고`
-// 그 아래 한 칸 들여쓰기(em space)와 💬 상황: …, 👉 조치: … 줄. 오후 방치 이슈 답글과 같은 표시
-const SITUATION_MARK = '\u2003💬';
-const ACTION_MARK = '\u2003👉';
-const issueText = e => [
-  `<${e.url}|${e.key}>: ${esc(e.summary)}${e.tags.map(t => '  `' + t.replace(/`/g, "'") + '`').join('')}`,
-  ...(e.status ? [`${SITUATION_MARK} 상황: ${esc(e.status)}`] : []),
-  ...(e.action ? [`${ACTION_MARK} 조치: ${esc(e.action)}`] : []),
-].join('\n');
+// 이슈 사이 빈 줄: 폭 없는 공백 한 글자만 든 줄(Slack은 줄 앞의 줄바꿈을 지워서 별도 줄로 넣음)
+const BLANK_LINE = { type: 'rich_text_section', elements: [{ type: 'text', text: '\u200b' }] };
+const issueItem = e => {
+  const els = [{ type: 'link', url: e.url, text: e.key }, tx(': ' + e.summary)];
+  // 비고는 제목과 섞이지 않게 인라인 코드(회색 배지)로 하나씩 표시
+  for (const t of e.tags) els.push(tx('  '), tx(t, { code: true }));
+  return { type: 'rich_text_section', elements: els };
+};
+const labeled = (label, text) => ({ type: 'rich_text_section', elements: [tx(`${label}: ${text}`)] });
 const groupBlock = (label, list) => {
   if (!list.length) return [];
-  const parts = list.slice(0, MAX_LINES).map(issueText);
-  if (list.length > MAX_LINES) parts.push(`_외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요._`);
-  // 묶음 앞 빈 줄 하나: 폭 없는 공백 줄 + 줄바꿈(Slack은 앞쪽 빈 줄만 있으면 지움), 이슈 사이 빈 줄 하나
-  // section 하나는 3000자까지라 넘으면 나눔
-  const sections = [];
-  let cur = `\u200b\n${groupIcon(label)} *[${esc(label)}] - ${list.length}건*`;
-  for (const part of parts) {
-    if (cur.length + part.length + 2 > 2900) { sections.push(cur); cur = part; } else cur += '\n\n' + part;
+  const elements = [];
+  const push = (indent, item) => {
+    const last = elements[elements.length - 1];
+    if (last && last.type === 'rich_text_list' && last.indent === indent) last.elements.push(item);
+    else elements.push({ type: 'rich_text_list', style: 'bullet', indent, elements: [item] });
+  };
+  list.slice(0, MAX_LINES).forEach((e, i) => {
+    if (i > 0) elements.push(BLANK_LINE);
+    elements.push(issueItem(e));
+    if (e.status) push(0, labeled('상황', e.status));
+    if (e.action) push(0, labeled('조치', e.action));
+  });
+  if (list.length > MAX_LINES) {
+    elements.push(BLANK_LINE);
+    elements.push({ type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
-  sections.push(cur);
-  return sections.map(text => ({ type: 'section', text: { type: 'mrkdwn', text } }));
+  return [
+    // 구분선 대신 빈 줄 하나: 폭 없는 공백 줄 + 줄바꿈(Slack은 앞쪽 빈 줄만 있으면 지움)
+    { type: 'section', text: { type: 'mrkdwn', text: `\u200b\n${groupIcon(label)} *[${esc(label)}] - ${list.length}건*` } },
+    { type: 'rich_text', elements },
+  ];
 };
 
 // 표형: Slack은 메시지 하나에 table 블록을 하나만 받으므로 모든 묶음을 표 하나에 넣고,
