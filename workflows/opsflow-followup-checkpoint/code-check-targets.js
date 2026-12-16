@@ -187,11 +187,12 @@ for (const issue of issues) {
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
     // 이슈마다: '이슈 키(링크): 제목', 그 아래 💬 “사유 문장”, AI 판단이 최신이면 👉 다음 조치: …
-    text: [
-      `<${site}/browse/${issue.key}|${issue.key}>: ${esc(String(f.summary ?? '').slice(0, 60))}`,
-      `${REASON_MARK} “${esc(fresh.map(h => h.reason).join(' '))}”`,
-      ...(valid && valid.next_action ? [`${ACTION_MARK} 다음 조치: ${esc(valid.next_action)}`] : []),
-    ].join('\n'),
+    url: `${site}/browse/${issue.key}`,
+    summary: String(f.summary ?? '').slice(0, 60),
+    subs: [
+      `${REASON_MARK} “${fresh.map(h => h.reason).join(' ')}”`,
+      ...(valid && valid.next_action ? [`${ACTION_MARK} 다음 조치: ${valid.next_action}`] : []),
+    ],
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
 }
@@ -210,13 +211,27 @@ for (const [optionId, c] of byCustomer) {
   // 맨 위에 고객사 정·부 담당을 한 번 멘션하고, 그 아래 제목과 이슈 줄
   const owners = [c.route.owner, c.route.backup].filter(u => u && /^[UW][A-Z0-9]{8,}$/.test(u));
   const head = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title].join('\n');
-  // 이슈 사이 빈 줄 하나(mrkdwn 한 블록). Slack이 빈 줄을 좁게 줄이므로 폭 없는 공백 한 글자 줄로 넣음
-  const body = [head, ...shown.map(l => l.text)];
-  if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
+  // 이슈 목록은 rich_text 한 블록(아침 브리핑과 같은 방식). mrkdwn의 빈 줄은 Slack이 좁게 줄여서,
+  // 이슈 사이에 폭 없는 공백 한 글자만 든 줄을 따로 넣음(아침 브리핑에서 넓게 보인 방식)
+  const BLANK_LINE = { type: 'rich_text_section', elements: [{ type: 'text', text: '\u200b' }] };
+  const line = (...els) => ({ type: 'rich_text_section', elements: els });
+  const elements = [];
+  shown.forEach((l, i) => {
+    if (i > 0) elements.push(BLANK_LINE);
+    elements.push(line({ type: 'link', url: l.url, text: l.key }, { type: 'text', text: `: ${l.summary}` }));
+    for (const t of l.subs) elements.push(line({ type: 'text', text: t }));
+  });
+  if (lines.length > shown.length) {
+    elements.push(BLANK_LINE);
+    elements.push(line({ type: 'text', text: `외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다.`, style: { italic: true } }));
+  }
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\u200b\n').slice(0, 3000) } }],
+    blocks: [
+      { type: 'section', text: { type: 'mrkdwn', text: head } },
+      { type: 'rich_text', elements },
+    ],
     unfurl_links: false,
     unfurl_media: false,
   };
