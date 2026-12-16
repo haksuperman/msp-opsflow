@@ -182,7 +182,7 @@ for (const issue of issues) {
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
-    // 이슈마다: 이슈 키(링크)와 제목, 그 아래 불릿으로 사유 문장, AI 판단이 최신이면 '다음 조치: …'
+    // 이슈마다: '이슈 키(링크): 제목', 그 아래 불릿으로 사유 문장, AI 판단이 최신이면 '다음 조치: …'
     url: `${site}/browse/${issue.key}`,
     summary: String(f.summary ?? '').slice(0, 60),
     bullets: [
@@ -215,7 +215,7 @@ for (const [optionId, c] of byCustomer) {
     if (i > 0) elements.push(BLANK_LINE);
     elements.push({ type: 'rich_text_section', elements: [
       { type: 'link', url: l.url, text: l.key },
-      { type: 'text', text: ' ' + l.summary },
+      { type: 'text', text: ': ' + l.summary },
     ] });
     elements.push({ type: 'rich_text_list', style: 'bullet', indent: 0, elements: l.bullets.map(t => (
       { type: 'rich_text_section', elements: [{ type: 'text', text: t }] }
