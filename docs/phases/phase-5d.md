@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; the first scheduled 09:00 KST run is still to be checked.
+- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; later publishes on 2026-12-17 are `v1.2.0` (00:03, step 5E.2) and the display fix at 01:16, mistakenly named `v1.2.0` and counted as v1.2.1. Step 5D.12 (people names as role labels, `v1.2.2`) is written and checked locally, not yet in n8n.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](phase-5e.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - **Building from scratch after 2026-12-16:** the current code files also store promise and comment facts and the message ID, which need migration 0004. Run [Phase 5E step 5E.1](phase-5e.md#5e1-add-the-tables-and-switch) right after 5D.1, and in step 5D.4 use the query of [step 5E.2](phase-5e.md#5e2-update-the-morning-briefing).
@@ -192,6 +192,28 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 - **If it fails:** a 09:00 run without AI lines: check `ai_enabled` and the run's `If - AI 분석할 이슈 있음` output.
 - **Source:** Reconstructed.
 
+### 5D.12 Mask people names (v1.2.2)
+
+Added 2026-12-17 (AI-05). People mentioned in Jira go to GenAI as `@MSP담당1`, `@MSP담당2` (the same person keeps the same label within an issue), and so do their names where they are typed as text. Names typed as text without ever being mentioned, such as a customer's name, cannot be recognised and still go through. The prompt also tells the model not to use these labels in `상황` and `조치`. Stored judgements stay valid; only issues analysed from now on use the labels, so `TRUNCATE ai_issue_insight;` is not needed.
+
+- **Where:** Jira test space, then *n8n editor → `opsflow-followup-alert`*.
+- **Do:**
+  1. In Jira, add a synthetic comment to one open test issue of the routed customer that mentions a teammate with `@` and also types the same name as plain text, for example the comment below. This changes the issue's `updated`, so the next run analyses it.
+  2. In n8n, open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
+  3. With that node open, select **Execute step**. n8n runs the nodes before it only; nothing is sent to Slack.
+  4. Open **Publish** ▾ → **Publish Timeline** and check that the latest entry is the 01:16 `v1.2.0 - 브리핑 가독성 개선(…)` (counted as v1.2.1). **Publish** with **Version name** `v1.2.2 - GenAI 입력의 사람 이름을 역할 표시로` and **Describe changes** `Code - AI 요청 구성: 멘션과 멘션된 이름을 @MSP담당N으로 바꾸고, 프롬프트에 표시를 조치 문구에 쓰지 않도록 추가`.
+- **Paste** (Jira comment, fixed text):
+
+  ```text
+  @<TEAMMATE> 로그 받으면 분석 부탁드립니다. <TEAMMATE>님 내일 오전 회신 예정
+  ```
+
+  > **Note:** `<TEAMMATE>` is a teammate in the Jira assignee group. In the comment editor type `@` and pick the person, then type the same display name as plain text after it.
+
+- **Success:** in the step's output, `genai_body.messages[1].content` shows `@MSP담당1 로그 받으면 …` and `@MSP담당1님 내일 오전 …`, and the teammate's name does not appear anywhere in that item. The Publish timeline shows `v1.2.2`; the next 09:00 KST briefing's `상황`/`조치` lines contain no `@MSP담당` labels.
+- **If it fails:** the name is still there: the node still has the old code (search the node for `maskNames`). No item for the issue: the comment did not change `updated` since the last stored judgement, or the issue's customer has no route; check `Code - AI 분석 대상 고르기`. A label shows up in Slack: send the issue key and the stored `next_action` so the prompt can be adjusted.
+- **Source:** Reconstructed. The masking itself was checked locally with Node and synthetic comments; see the rollout plan.
+
 ## Exit check
 
 With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the routed customer; a second run makes no GenAI call; with `ai_enabled = false` the Phase 5B briefing comes back unchanged.
@@ -211,7 +233,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 ### 상태와 범위
 
-- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤고, 첫 정기 09:00 KST 실행 확인이 남았습니다.
+- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤습니다. 2026-12-17에는 `v1.2.0`(00:03, 5E.2)과 표시 수정(01:16)을 Publish했는데, 01:16 것은 `v1.2.0`으로 잘못 적어 v1.2.1로 봅니다. 5D.12(사람 이름을 역할 표시로, `v1.2.2`)는 작성하고 로컬 확인했으며 n8n 반영 전입니다.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](phase-5e.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - **2026-12-16 이후 처음부터 구축할 때:** 현재 코드 파일은 약속·댓글 정보와 메시지 ID도 저장하므로 마이그레이션 0004가 필요합니다. 5D.1 바로 뒤에 [Phase 5E의 5E.1](phase-5e.md#5e1-테이블과-스위치-추가)을 실행하고, 5D.4에서는 [5E.2](phase-5e.md#5e2-아침-브리핑-갱신)의 쿼리를 씁니다.
@@ -398,6 +420,28 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **성공 시:** Publish timeline에 `v1.1.0`이 보이고, 다음 평일 09:00 KST 브리핑이 차례별로 묶여 옵니다.
 - **실패 시 확인:** 09시 실행에 AI 문구가 없으면 `ai_enabled`와 그 실행의 `If - AI 분석할 이슈 있음` 출력을 봅니다.
 - **근거:** 재구성.
+
+#### 5D.12 사람 이름 가리기 (v1.2.2)
+
+2026-12-17 추가(AI-05). Jira에서 멘션한 사람은 GenAI에 `@MSP담당1`, `@MSP담당2`로 보내고(한 이슈 안에서 같은 사람은 같은 표시), 그 사람의 이름이 글자로 적힌 곳도 같은 표시로 바꿉니다. 멘션한 적 없이 글자로만 적은 이름(예: 고객 이름)은 코드가 알아볼 수 없어 그대로 갑니다. 프롬프트에는 이 표시를 `상황`·`조치` 문구에 쓰지 말라는 줄을 더했습니다. 저장된 판단은 그대로 쓰고, 앞으로 분석하는 이슈부터 표시가 적용되므로 `TRUNCATE ai_issue_insight;`는 하지 않아도 됩니다.
+
+- **화면:** Jira 테스트 스페이스, 이어서 *n8n 편집기 → `opsflow-followup-alert`*.
+- **할 일:**
+  1. Jira에서 경로가 있는 고객사의 열린 테스트 이슈 하나에, 팀원을 `@`로 멘션하고 같은 이름을 글자로도 적은 가상 댓글을 답니다(아래 예). 이슈의 `updated`가 바뀌어 다음 실행에서 다시 분석됩니다.
+  2. n8n에서 `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
+  3. 그 노드를 연 채로 **Execute step**을 누릅니다. 앞 노드까지만 실행되고 Slack으로는 보내지 않습니다.
+  4. **Publish** ▾ → **Publish Timeline**에서 마지막이 01:16 `v1.2.0 - 브리핑 가독성 개선(…)`(v1.2.1로 봄)인지 확인하고, **Version name** `v1.2.2 - GenAI 입력의 사람 이름을 역할 표시로`, **Describe changes** `Code - AI 요청 구성: 멘션과 멘션된 이름을 @MSP담당N으로 바꾸고, 프롬프트에 표시를 조치 문구에 쓰지 않도록 추가`로 **Publish**합니다.
+- **붙여 넣을 내용**(Jira 댓글, 고정 값):
+
+  ```text
+  @<TEAMMATE> 로그 받으면 분석 부탁드립니다. <TEAMMATE>님 내일 오전 회신 예정
+  ```
+
+  > **참고:** `<TEAMMATE>`는 Jira 담당자 그룹에 있는 팀원입니다. 댓글 편집기에서 `@`를 치고 그 사람을 고른 뒤, 뒤에 같은 표시 이름을 글자로 한 번 더 적습니다.
+
+- **성공 시:** 단계 출력의 `genai_body.messages[1].content`에 `@MSP담당1 로그 받으면 …`, `@MSP담당1님 내일 오전 …`이 보이고, 그 항목 어디에도 팀원 이름이 없습니다. Publish timeline에 `v1.2.2`가 보이고, 다음 09:00 KST 브리핑의 `상황`·`조치` 줄에 `@MSP담당` 표시가 없습니다.
+- **실패 시 확인:** 이름이 그대로면 노드에 예전 코드가 남아 있는 것입니다(노드에서 `maskNames`를 검색). 그 이슈 항목이 없으면 마지막 저장 판단 뒤 `updated`가 바뀌지 않았거나 고객사 경로가 없는 것이니 `Code - AI 분석 대상 고르기`를 봅니다. Slack에 표시가 보이면 이슈 키와 저장된 `next_action`을 알려 주세요. 프롬프트를 고칩니다.
+- **근거:** 재구성. 가리기 자체는 Node와 가상 댓글로 로컬 확인했고, 구축 계획에 기록했습니다.
 
 ### 완료 확인
 
