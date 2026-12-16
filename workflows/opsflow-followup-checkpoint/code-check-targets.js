@@ -184,7 +184,7 @@ for (const issue of issues) {
   let main = '';
   let needsBroadcast = false;
   if (f.assignee) {
-    main = persons[f.assignee.accountId] ? tag(f.assignee) : `(담당: ${tag(f.assignee)})`;
+    main = tag(f.assignee);
   } else if (route.triage) {
     main = `<@${route.triage}>`;
   } else {
@@ -194,15 +194,16 @@ for (const issue of issues) {
   const subs = (Array.isArray(raw) ? raw : raw ? [raw] : [])
     .filter(u => u && u.accountId && (!f.assignee || u.accountId !== f.assignee.accountId))
     .filter((u, i, a) => a.findIndex(x => x.accountId === u.accountId) === i);
-  const sub = subs.length ? `부: ${subs.map(tag).join(' ')}` : '';
-  const mention = [main, sub].filter(Boolean).join(' · ');
+  // 이슈마다 첫 줄에 '@정담당, @부담당', 그 아래 줄에 내용
+  const mention = [main, ...subs.map(tag)].filter(Boolean).join(', ');
 
   if (!byCustomer.has(optionId)) byCustomer.set(optionId, { route, lines: [] });
   byCustomer.get(optionId).lines.push({
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
-    text: `${RULES[fresh[0].rule].icon} <${site}/browse/${issue.key}|${issue.key}> : ${esc(String(f.summary ?? '').slice(0, 60))} · ${esc(fresh.map(h => h.reason).join(' · '))}${mention ? ' ' + mention : ''}`,
+    text: `${RULES[fresh[0].rule].icon} <${site}/browse/${issue.key}|${issue.key}> : ${esc(String(f.summary ?? '').slice(0, 60))} · ${esc(fresh.map(h => h.reason).join(' · '))}`,
+    mention,
     needsBroadcast,
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
@@ -219,12 +220,13 @@ for (const [optionId, c] of byCustomer) {
   const title = threadTs
     ? `*${nowKst} 방치 이슈 확인* · ${shown.length}건`
     : `*${esc(c.route.name)} ${today}(${weekday}) ${nowKst} 방치 이슈 확인* · ${shown.length}건 (오늘 아침 브리핑이 없어 채널에 보냅니다)`;
-  const body = [title, ...shown.map(l => l.text)];
+  // 이슈 사이에는 빈 줄 하나
+  const body = [title, ...shown.map(l => (l.mention ? `${l.mention}\n${l.text}` : l.text))];
   if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n').slice(0, 3000) } }],
+    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
   };
