@@ -137,7 +137,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 - **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
 - **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
 - **Switch:** `alert_setting.ai_enabled`, off by default. Off lists only the two 5B rule groups.
-- **Message format (2026-12-16):** Slack Block Kit: a header `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, a grey line with the counts only (`열린 이슈 N건 · …`), then per group a bold title `[<group>] - n건` and Slack rich-text bullets: `이슈 키: 제목 [비고]` (flags shown as grey inline-code badges), as a plain line (no bullet) followed by two one-level bullets `상황: …` (current situation) and `조치: …` (next action) in plain text, and a blank line between issues and between groups; one sub-line `상황 → 조치` and two bullet levels were too dense in Slack. 현재 상황 is the AI's reading of the record and 다음 조치 the follow-up it calls for, starting with who acts (MSP, customer or Oracle). A table layout was tried and dropped: one table per group returned `invalid_blocks` because Slack accepts only one table per message, and the owner found a single table with group rows less readable. `LAYOUT = 'table'` in the Code node keeps that single-table option. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
+- **Message format (2026-12-16):** Slack Block Kit: a header `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, a grey line with the counts only (`열린 이슈 N건 · …`), then per group a bold title `[<group>] - n건` and Slack rich-text bullets: `이슈 키: 제목 [비고]` (the key is a plain link, not bold, since 2026-12-17; flags shown as grey inline-code badges), as a plain line (no bullet) followed by two one-level bullets `상황: …` (current situation) and `조치: …` (next action) in plain text, and a blank line between issues and between groups; one sub-line `상황 → 조치` and two bullet levels were too dense in Slack. 현재 상황 is the AI's reading of the record and 다음 조치 the follow-up it calls for, starting with who acts (MSP, customer or Oracle). A table layout was tried and dropped: one table per group returned `invalid_blocks` because Slack accepts only one table per message, and the owner found a single table with group rows less readable. `LAYOUT = 'table'` in the Code node keeps that single-table option. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
 - **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
 - **Daytime checks** (AI-07, AI-09, AI-13 to AI-19) are designed in [Phase 5E](#phase-5e-daytime-checks); AI-10 was withdrawn and AI-08, AI-11 and AI-12 stay planned.
 
@@ -162,7 +162,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 
 ## Phase 5E: daytime checks
 
-Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally with synthetic data; not yet run in n8n. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
+Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally; built on the pilot with synthetic data and published on 2026-12-17. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
 
 **Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the check runs once a day at 14:00, after the 09:00 briefing has shown everything (owner decision, 2026-12-16; first designed at 13:30 and 16:30), replies in the morning briefing's thread and notify only the person who has to act.
 
@@ -203,9 +203,11 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 
 | Check | Result |
 | --- | --- |
-| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Not yet applied on the pilot. |
+| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Applied on the pilot 2026-12-17. |
 | Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
-| n8n run, Slack thread, publish | Not verified. |
+| Morning briefing update (5E.2) | Verified by the operator 2026-12-17: today's message ID stored in `alert_message`, comment facts filled, an issue whose description promised a date was marked `약속일 경과`. |
+| Check run and Slack thread (5E.8) | Verified by the operator 2026-12-17: one thread reply under the briefing, the owner mentioned once at the top, seven issues as `↳` sentences with the AI's next action. A second run with nothing new and the promise rule in the check are still to do. |
+| Publish (5E.9) | Done by the operator 2026-12-17; the first scheduled 14:00 KST run is still to be checked. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
@@ -358,7 +360,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
 - **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
 - **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B의 두 규칙 묶음만 보냅니다.
-- **메시지 형식 (2026-12-16):** Slack Block Kit. 제목 `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, 건수만 담은 회색 줄(`열린 이슈 N건 · …`), 이어서 묶음마다 굵은 제목 `[<묶음>] - n건`과 Slack 불릿 목록: `이슈 키: 제목 [비고]` (비고는 회색 인라인 코드 배지), 이슈 줄은 불릿 없이, 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`(굵게 하지 않음), 이슈 사이·묶음 사이 빈 줄. 한 줄 `상황 → 조치`와 두 단계 불릿은 Slack에서 빽빽해 바꿈. 현재 상황은 AI가 기록을 읽고 판단한 상황, 다음 조치는 그에 따른 후속 조치이며 할 주체(MSP, 고객, Oracle)로 시작. 표 형식은 시도 후 접음: 묶음마다 표를 넣으면 Slack이 메시지 하나에 표를 하나만 받아 `invalid_blocks`가 나고, 표 하나에 묶음 줄을 넣는 방식은 소유자 판단으로 가독성이 떨어짐. Code 노드의 `LAYOUT = 'table'`로 그 표 하나 방식을 쓸 수 있음. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
+- **메시지 형식 (2026-12-16):** Slack Block Kit. 제목 `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, 건수만 담은 회색 줄(`열린 이슈 N건 · …`), 이어서 묶음마다 굵은 제목 `[<묶음>] - n건`과 Slack 불릿 목록: `이슈 키: 제목 [비고]` (이슈 키는 굵게 하지 않은 링크(2026-12-17부터), 비고는 회색 인라인 코드 배지), 이슈 줄은 불릿 없이, 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`(굵게 하지 않음), 이슈 사이·묶음 사이 빈 줄. 한 줄 `상황 → 조치`와 두 단계 불릿은 Slack에서 빽빽해 바꿈. 현재 상황은 AI가 기록을 읽고 판단한 상황, 다음 조치는 그에 따른 후속 조치이며 할 주체(MSP, 고객, Oracle)로 시작. 표 형식은 시도 후 접음: 묶음마다 표를 넣으면 Slack이 메시지 하나에 표를 하나만 받아 `invalid_blocks`가 나고, 표 하나에 묶음 줄을 넣는 방식은 소유자 판단으로 가독성이 떨어짐. Code 노드의 `LAYOUT = 'table'`로 그 표 하나 방식을 쓸 수 있음. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
 - **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
 - **업무 중 확인 알림**(AI-07, AI-09, AI-13~19)은 [Phase 5E](#phase-5e-업무-중-확인-알림)에 설계했습니다. AI-10은 폐기했고 AI-08·11·12는 예정으로 둡니다.
 
@@ -383,7 +385,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5E: 업무 중 확인 알림
 
-2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 가상 데이터로 로컬 확인. n8n에서는 아직 실행하지 않음. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
+2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 로컬 확인. 2026-12-17 가상 데이터로 파일럿에 구축하고 Publish. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
 
 **이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 09:00 브리핑으로 전체를 먼저 본 뒤 14:00에 하루 한 번만 확인하고(소유자 결정, 2026-12-16. 처음 설계는 13:30·16:30), 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
 
@@ -424,9 +426,11 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 | 항목 | 결과 |
 | --- | --- |
-| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 파일럿 미적용. |
+| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 2026-12-17 파일럿 적용. |
 | 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
-| n8n 실행, Slack 스레드, Publish | 미검증. |
+| 아침 브리핑 갱신(5E.2) | 운영자 확인(2026-12-17): `alert_message`에 오늘 메시지 ID 저장, 댓글 정보 채워짐, 본문에 날짜 약속이 있는 이슈에 `약속일 경과` 표시. |
+| 확인 실행과 Slack 스레드(5E.8) | 운영자 확인(2026-12-17): 브리핑 스레드에 답글 하나, 맨 위 담당 멘션 한 번, 이슈 7건을 `↳` 문장과 AI 다음 조치로 표시. 새 것이 없는 두 번째 실행과 확인의 약속일 규칙은 남음. |
+| Publish(5E.9) | 운영자 완료(2026-12-17). 첫 정기 실행(14:00 KST) 확인 남음. |
 | 실제 고객 데이터 | 미승인(PR-04). |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
