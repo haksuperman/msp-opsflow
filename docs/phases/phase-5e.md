@@ -5,7 +5,7 @@
 ## Status and scope
 
 - **Status (2026-12-16):** code, migration and this guide are written and checked locally (PostgreSQL 16 and Node with synthetic data). Nothing has run in n8n yet; every step below is *Reconstructed*.
-- **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs on business days at 13:30 and 16:30 KST. It replies in the thread of that day's morning briefing with the issues that need someone now, and mentions the assignee. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals); design in the [rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks).
+- **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs once a day at 14:00 KST on business days. After the 09:00 briefing has shown every open issue, it replies in that briefing's thread with the issues still left without a record or an assignee, and mentions the person who has to act. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals); design in the [rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks).
 - **Conditions** (business hours are 09:00–18:00 KST on business days; one business day is nine business hours):
 
   | Icon | Rule | When |
@@ -30,7 +30,7 @@
 
 ## Workflow at a glance
 
-`Schedule - 평일 13:30·16:30` → `Postgres - 알림 설정 읽기` → `If - 확인 켜짐` → `Jira - 후보 검색` → `Postgres - AI 분석 캐시 읽기` → `Code - AI 분석 대상 고르기` → `If - AI 분석할 이슈 있음`
+`Schedule - 평일 14시` → `Postgres - 알림 설정 읽기` → `If - 확인 켜짐` → `Jira - 후보 검색` → `Postgres - AI 분석 캐시 읽기` → `Code - AI 분석 대상 고르기` → `If - AI 분석할 이슈 있음`
 
 - true → `Jira - 최근 댓글 조회` → `Code - AI 요청 구성` → `OCI GenAI - 이슈 분석` → `Code - AI 결과 정리` → `Postgres - AI 분석 저장` → `Code - 확인 대상 계산`
 - false → `Code - 확인 대상 계산`
@@ -118,7 +118,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 - **Where:** n8n → **Overview**.
 - **Do:**
   1. On `opsflow-followup-alert` open **⋯** → **Duplicate**; name `opsflow-followup-checkpoint`.
-  2. In the copy, rename `Schedule - 평일 9시` to `Schedule - 평일 13:30·16:30`; **Cron Expression** `30 13,16 * * 1-5`.
+  2. In the copy, rename `Schedule - 평일 9시` to `Schedule - 평일 14시`; **Cron Expression** `0 14 * * 1-5`.
   3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
 - **Success:** the copy is saved and not published; the schedule shows the new expression.
 - **If it fails:** no **Duplicate** in the menu: open the workflow, then **⋯** → **Duplicate** in the editor.
@@ -195,7 +195,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
   3. After that time, **Execute workflow** in `opsflow-followup-checkpoint`. Then **Execute workflow** again without changing Jira.
 - **Success:**
-  - First run: one reply in the thread of today's briefing, starting `*<HH:MM> 확인* · n건`, with lines like `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …) @담당자`. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten lines; the rest follow at the next check. An assignee without a mapping is shown as `(담당: 이름)`. With no triage person, a reply with an unassigned line is also shown in the channel.
+  - First run: one reply in the thread of today's briefing, starting `*<HH:MM> 방치 이슈 확인* · n건`, with lines like `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …) @담당자`. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten lines; the rest follow the next business day. An assignee without a mapping is shown as `(담당: 이름)`. With no triage person, a reply with an unassigned line is also shown in the channel.
   - Second run: no Slack message; `Code - 확인 대상 계산` returns `skip: true, reason: "nothing_new"` (or only the lines that did not fit the first time).
   - The newest `alert_run.detail` has `kind: "checkpoint"`.
 - **If it fails:**
@@ -207,8 +207,8 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 ### 5E.9 Publish
 
-- **Do:** **Publish** with **Version name** `v1.0.0 - 업무 중 확인 최초 배포` and **Describe changes** `아침 브리핑 워크플로를 복제해 13:30·16:30 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`.
-- **Success:** the Publish timeline shows `v1.0.0`; at the next 13:30 or 16:30 KST on a business day, **Executions** shows a run started by the schedule.
+- **Do:** **Publish** with **Version name** `v1.0.0 - 업무 중 확인 최초 배포` and **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`.
+- **Success:** the Publish timeline shows `v1.0.0`; at 14:00 KST on the next business day, **Executions** shows a run started by the schedule.
 - **If it fails:** no run: check the workflow time zone and that the version is published, not only saved.
 - **Source:** Reconstructed.
 
@@ -219,7 +219,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 ## Notes
 
 - **Turn checks off:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` The morning briefing is not affected.
-- **First run after turning on:** every condition that is already true is sent once, ten lines per customer and check. To start with a smaller backlog, turn the checks on in the morning after the briefing.
+- **First run after turning on:** every condition that is already true is sent once, ten lines per customer and day. Turn it on before 14:00 on a day you can review the first reply.
 - **Checks need AI:** with `ai_enabled = false` only *unassigned* is checked, because comment facts come from the AI analysis.
 - **Holidays:** the check skips days in `alert_holiday`; business hours also skip them.
 - **Thresholds** (2, 4, 9 and 18 business hours) and the ten-line limit are at the top of `code-check-targets.js`; a change there is a `Z` version bump.
@@ -231,7 +231,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 ### 상태와 범위
 
 - **상태 (2026-12-16):** 코드, 마이그레이션, 이 가이드를 작성하고 로컬(PostgreSQL 16, Node, 가상 데이터)에서 확인했습니다. n8n에서는 아직 실행하지 않았습니다. 아래 단계는 모두 *재구성*입니다.
-- **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 13:30과 16:30(KST)에 돕니다. 지금 누군가 챙겨야 하는 이슈를 그날 아침 브리핑의 스레드에 답글로 달고 담당자를 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19, 설계는 [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)에 있습니다.
+- **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 14:00(KST)에 하루 한 번 돕니다. 09:00 브리핑으로 열린 이슈 전체를 먼저 본 뒤, 그때까지 기록이나 담당자 없이 남은 이슈를 그 브리핑의 스레드에 답글로 달고 해야 할 사람을 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19, 설계는 [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)에 있습니다.
 - **조건**(업무 시간은 영업일 09:00~18:00 KST, 1영업일 = 업무 시간 9시간):
 
   | 아이콘 | 규칙 | 조건 |
@@ -256,7 +256,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 ### 워크플로 한눈에 보기
 
-`Schedule - 평일 13:30·16:30` → `Postgres - 알림 설정 읽기` → `If - 확인 켜짐` → `Jira - 후보 검색` → `Postgres - AI 분석 캐시 읽기` → `Code - AI 분석 대상 고르기` → `If - AI 분석할 이슈 있음`
+`Schedule - 평일 14시` → `Postgres - 알림 설정 읽기` → `If - 확인 켜짐` → `Jira - 후보 검색` → `Postgres - AI 분석 캐시 읽기` → `Code - AI 분석 대상 고르기` → `If - AI 분석할 이슈 있음`
 
 - true → `Jira - 최근 댓글 조회` → `Code - AI 요청 구성` → `OCI GenAI - 이슈 분석` → `Code - AI 결과 정리` → `Postgres - AI 분석 저장` → `Code - 확인 대상 계산`
 - false → `Code - 확인 대상 계산`
@@ -344,7 +344,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **화면:** n8n → **Overview**.
 - **할 일:**
   1. `opsflow-followup-alert`의 **⋯** → **Duplicate**, 이름 `opsflow-followup-checkpoint`.
-  2. 복사본에서 `Schedule - 평일 9시`를 `Schedule - 평일 13:30·16:30`으로 바꾸고 **Cron Expression** `30 13,16 * * 1-5`.
+  2. 복사본에서 `Schedule - 평일 9시`를 `Schedule - 평일 14시`으로 바꾸고 **Cron Expression** `0 14 * * 1-5`.
   3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
 - **성공 시:** 복사본이 저장되고 Publish되지 않은 상태이며, 예약에 새 식이 보입니다.
 - **실패 시 확인:** 목록 메뉴에 **Duplicate**가 없으면 워크플로를 연 뒤 편집 화면의 **⋯** → **Duplicate**.
@@ -421,7 +421,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
   3. 그 시각이 지나면 `opsflow-followup-checkpoint`에서 **Execute workflow**. Jira를 바꾸지 않고 한 번 더 **Execute workflow**.
 - **성공 시:**
-  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. `*<HH:MM> 확인* · n건`으로 시작하고 `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …) @담당자` 같은 줄이 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10줄 나오고, 나머지는 다음 확인 때 나옵니다. 연결이 없는 담당자는 `(담당: 이름)`으로 보입니다. 분배 담당자가 없으면 미배정 줄이 든 답글은 채널에도 보입니다.
+  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. `*<HH:MM> 방치 이슈 확인* · n건`으로 시작하고 `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …) @담당자` 같은 줄이 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10줄 나오고, 나머지는 다음 영업일에 나옵니다. 연결이 없는 담당자는 `(담당: 이름)`으로 보입니다. 분배 담당자가 없으면 미배정 줄이 든 답글은 채널에도 보입니다.
   - 두 번째 실행: Slack 메시지 없음. `Code - 확인 대상 계산`이 `skip: true, reason: "nothing_new"`를 돌려줍니다(첫 실행에 못 보낸 줄이 있으면 그 줄만 보냄).
   - 최신 `alert_run.detail`에 `kind: "checkpoint"`가 있습니다.
 - **실패 시 확인:**
@@ -433,8 +433,8 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 #### 5E.9 Publish
 
-- **할 일:** **Version name** `v1.0.0 - 업무 중 확인 최초 배포`, **Describe changes** `아침 브리핑 워크플로를 복제해 13:30·16:30 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`으로 **Publish**합니다.
-- **성공 시:** Publish Timeline에 `v1.0.0`이 보이고, 다음 영업일 13:30이나 16:30(KST)에 **Executions**에 예약 실행이 보입니다.
+- **할 일:** **Version name** `v1.0.0 - 업무 중 확인 최초 배포`, **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`으로 **Publish**합니다.
+- **성공 시:** Publish Timeline에 `v1.0.0`이 보이고, 다음 영업일 14:00(KST)에 **Executions**에 예약 실행이 보입니다.
 - **실패 시 확인:** 실행이 없으면 워크플로 시간대와, 저장만 하지 않고 Publish했는지 확인합니다.
 - **근거:** 재구성.
 
@@ -445,7 +445,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 ### 참고
 
 - **확인 끄기:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` 아침 브리핑에는 영향이 없습니다.
-- **켠 뒤 첫 실행:** 이미 참인 조건이 모두 한 번씩 나갑니다(고객사·확인마다 10줄). 밀린 양을 줄이려면 아침 브리핑 뒤 오전에 켜세요.
+- **켠 뒤 첫 실행:** 이미 참인 조건이 모두 한 번씩 나갑니다(고객사마다 하루 10줄). 첫 답글을 살펴볼 수 있는 날 14:00 전에 켜세요.
 - **AI가 필요함:** `ai_enabled = false`면 댓글 정보가 없어 *미배정*만 확인합니다.
 - **공휴일:** `alert_holiday`에 있는 날은 확인하지 않고, 업무 시간 계산에서도 뺍니다.
 - **기준값**(업무 시간 2, 4, 9, 18시간)과 10줄 제한은 `code-check-targets.js` 맨 위에 있습니다. 바꾸면 `Z` 버전을 올립니다.

@@ -1,5 +1,5 @@
 -- OpsFlow Phase 5E: daytime checks (opsflow database, owner opsflow_app)
--- 업무 중 확인(13:30, 16:30). 아침 브리핑 메시지에 스레드 답글로 담당자를 멘션합니다.
+-- 업무 중 확인(영업일 14:00 하루 한 번). 아침 브리핑 메시지에 스레드 답글로 담당자를 멘션합니다.
 -- Slack 멤버 ID와 Jira 계정 ID는 운영자가 직접 넣고 저장소에는 넣지 않습니다.
 BEGIN;
 

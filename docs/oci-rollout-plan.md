@@ -164,29 +164,30 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 
 Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally with synthetic data; not yet run in n8n. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
 
-**Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the checks run twice a day, reply in the morning briefing's thread and notify only the person who has to act.
+**Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the check runs once a day at 14:00, after the 09:00 briefing has shown everything (owner decision, 2026-12-16; first designed at 13:30 and 16:30), replies in the morning briefing's thread and notify only the person who has to act.
 
 **A day with synthetic data (A고객사, Wednesday)**
 
 | Time | In Jira | In Slack |
 | --- | --- | --- |
-| 09:00 | — | Morning briefing (Phase 5D). Its message ID is stored for the day's replies. |
+| 09:00 | — | Morning briefing (Phase 5D): every open issue. Its message ID is stored for the day's reply. |
 | 10:12 | OPS-21 created through intake, no assignee | — |
 | 11:00 | OPS-24 assigned to engineer K, no comment yet | — |
-| 12:12 | OPS-21 crosses two business hours unassigned | — (waits for the next check) |
-| 13:30 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 2시간` mentioning A고객사's triage person. |
+| 12:12 | OPS-21 crosses two business hours unassigned | — (waits for 14:00) |
+| 13:00 | OPS-15 (MSP's turn) reaches one business day since its last comment at 13:00 yesterday | — |
+| 14:00 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간` mentioning A고객사's triage person, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. |
 | 14:05 | K assigns OPS-21 to themself | — |
-| 15:00 | OPS-24 crosses four business hours without a comment; OPS-15 (MSP's turn) reaches one business day since its last comment at 15:00 yesterday | — |
-| 16:30 | — | Thread reply: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. OPS-21 is not repeated. |
+| 15:00 | OPS-24 crosses four business hours without a comment | — (waits for the next day's 14:00) |
 | 17:10 | J comments on OPS-15 | — (new basis; nothing to send) |
-| 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — (outside check times) |
+| 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — |
 | Next day 09:00 | — | Morning briefing shows OPS-12 with the marker `약속일 경과`. |
+| Next day 14:00 | — | Thread reply: `📝 OPS-24 : … · 배정 후 12시간째 기록 없음 @K` if still no comment. OPS-21 and OPS-12 are not repeated. |
 
 **What does not trigger:** routed customers only; done issues; weekends and listed holidays; conditions already reported for the same basis; field edits; an issue waiting for the customer or Oracle before two business days.
 
 **Design**
 
-- **Workflow `opsflow-followup-checkpoint`**, schedule `30 13,16 * * 1-5` in `Asia/Seoul`, skipping `alert_holiday`. Nodes, in outline: settings and routes → open-issue search with comments → stored AI judgements (re-analyse issues with new comments, as in 5D) → assignment times from the changelog for assigned issues without comments → rule and crossing calculation → one Slack reply per customer → history.
+- **Workflow `opsflow-followup-checkpoint`**, schedule `0 14 * * 1-5` in `Asia/Seoul`, skipping `alert_holiday`. Nodes, in outline: settings and routes → open-issue search with comments → stored AI judgements (re-analyse issues with new comments, as in 5D) → assignment times from the changelog for assigned issues without comments → rule and crossing calculation → one Slack reply per customer → history.
 - **AI output** gains `promise` (`text`, `due_date`, optional `due_time`, or null), stored in new `ai_issue_insight` columns (migration 0004).
 - **Storage:** `alert_sent.rule` accepts `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate`; new `alert_message` (day, channel, Slack message ID of the morning briefing); new `alert_person` (Jira account ID → Slack member ID); optional `alert_route.triage_slack_user`.
 - **Slack:** the existing `chat:write` token posts replies with `thread_ts`; `reply_broadcast` only for an unassigned line with no triage person. No new scope.
@@ -196,7 +197,7 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 - **Comment facts:** the comment count and last comment time are stored with each AI judgement (`ai_issue_insight.comment_count`, `last_comment_at`) from the comment call 5D already makes. A new comment changes Jira `updated`, so the issue is re-analysed before the check. The search's `comment` field is not used. With `ai_enabled = false` only *unassigned* is checked.
 - **Assignment time:** the search asks for `expand: "names,changelog"` and the check uses the latest history entry that set an assignee. Jira search returns only recent entries per issue (about 40); when the history is cut and holds no assignment, *no first record* is skipped for that issue and listed in `run.unknown`. With no assignment in a complete history, the assignee was set at creation.
 - **Delivery:** an HTTP Request node calls `chat.postMessage` with the Slack bot credential, because the Slack node's reply field is a number and can drop a trailing zero of the message ID. No briefing that day (no `alert_message` row) means a channel message.
-- **Once per crossing (AI-19), as built:** the check sends a condition the first time it finds it with a new basis. The morning briefing marks only overdue promises (badge `약속일 경과`, recorded in `alert_sent` so the check does not repeat it). Other conditions that become true between 16:30 and 18:00 are sent at the next day's 13:30 check rather than marked in the morning briefing. Lines beyond ten per customer are not recorded and follow at the next check.
+- **Once per crossing (AI-19), as built:** the check sends a condition the first time it finds it with a new basis. The morning briefing marks only overdue promises (badge `약속일 경과`, recorded in `alert_sent` so the check does not repeat it). Other conditions that become true after 14:00 are sent at the next day's 14:00 check rather than marked in the morning briefing. Lines beyond ten per customer are not recorded and follow the next business day.
 
 **Verification**
 
@@ -384,29 +385,30 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 가상 데이터로 로컬 확인. n8n에서는 아직 실행하지 않음. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
 
-**이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 하루 두 번만 확인하고, 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
+**이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 09:00 브리핑으로 전체를 먼저 본 뒤 14:00에 하루 한 번만 확인하고(소유자 결정, 2026-12-16. 처음 설계는 13:30·16:30), 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
 
 **가상 데이터로 본 하루 (A고객사, 수요일)**
 
 | 시각 | Jira | Slack |
 | --- | --- | --- |
-| 09:00 | — | 아침 브리핑(Phase 5D). 그날 답글을 달 수 있게 메시지 ID를 저장 |
+| 09:00 | — | 아침 브리핑(Phase 5D): 열린 이슈 전체. 그날 답글을 달 수 있게 메시지 ID를 저장 |
 | 10:12 | 접수 웹으로 OPS-21 생성, 담당자 없음 | — |
 | 11:00 | OPS-24를 엔지니어 K에게 지정, 댓글 없음 | — |
-| 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(다음 확인 시점까지 대기) |
-| 13:30 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 2시간`, A고객사 배정 책임자 멘션 |
+| 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(14:00까지 대기) |
+| 13:00 | OPS-15(MSP 차례)가 어제 13:00 마지막 댓글 후 1영업일 | — |
+| 14:00 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간`(A고객사 분배 담당자 멘션), `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J` |
 | 14:05 | K가 OPS-21을 자신에게 지정 | — |
-| 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김. OPS-15(MSP 차례)는 어제 15:00 마지막 댓글 후 1영업일 | — |
-| 16:30 | — | 스레드 답글: `📝 OPS-24 : … · 배정 후 4시간째 기록 없음 @K`, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음 @J`. OPS-21은 다시 보내지 않음 |
+| 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김 | —(다음 날 14:00까지 대기) |
 | 17:10 | J가 OPS-15에 댓글 | —(기준이 바뀜, 보낼 것 없음) |
-| 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | —(확인 시간 밖) |
+| 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | — |
 | 다음 날 09:00 | — | 아침 브리핑에서 OPS-12에 `약속일 경과` 표시 |
+| 다음 날 14:00 | — | 아직 댓글이 없으면 스레드 답글: `📝 OPS-24 : … · 배정 후 12시간째 기록 없음 @K`. OPS-21과 OPS-12는 다시 보내지 않음 |
 
 **알리지 않는 경우:** 경로 없는 고객사, 완료된 이슈, 주말과 등록된 공휴일, 같은 기준으로 이미 알린 조건, 필드 수정, 고객·Oracle 대기 중 2영업일 전인 이슈.
 
 **설계**
 
-- **워크플로 `opsflow-followup-checkpoint`**, 예약 `30 13,16 * * 1-5`(`Asia/Seoul`), `alert_holiday`면 건너뜀. 노드 개요: 설정·경로 읽기 → 댓글 포함 열린 이슈 검색 → 저장된 AI 판단 읽기(새 댓글이 생긴 이슈는 5D처럼 다시 분석) → 댓글 없는 배정 이슈만 변경 이력에서 지정 시각 읽기 → 규칙·경과 시점 계산 → 고객사별 Slack 답글 하나 → 이력 기록.
+- **워크플로 `opsflow-followup-checkpoint`**, 예약 `0 14 * * 1-5`(`Asia/Seoul`), `alert_holiday`면 건너뜀. 노드 개요: 설정·경로 읽기 → 댓글 포함 열린 이슈 검색 → 저장된 AI 판단 읽기(새 댓글이 생긴 이슈는 5D처럼 다시 분석) → 댓글 없는 배정 이슈만 변경 이력에서 지정 시각 읽기 → 규칙·경과 시점 계산 → 고객사별 Slack 답글 하나 → 이력 기록.
 - **AI 출력**에 `promise`(`text`, `due_date`, 선택 `due_time`, 또는 null)를 더하고 `ai_issue_insight` 새 칸에 저장합니다(마이그레이션 0004).
 - **저장:** `alert_sent.rule`에 `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate` 추가, 새 `alert_message`(날짜, 채널, 아침 브리핑의 Slack 메시지 ID), 새 `alert_person`(Jira 계정 ID → Slack 멤버 ID), 선택 칸 `alert_route.triage_slack_user`.
 - **Slack:** 기존 `chat:write` 토큰으로 `thread_ts`를 넣어 답글을 답니다. 배정 책임자가 없는 미배정 줄이 있을 때만 `reply_broadcast`를 씁니다. 새 권한은 없습니다.
@@ -416,7 +418,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **댓글 정보:** 5D가 이미 하는 댓글 호출에서 댓글 수와 마지막 댓글 시각을 AI 판단과 함께 저장합니다(`ai_issue_insight.comment_count`, `last_comment_at`). 새 댓글이 달리면 Jira `updated`가 바뀌어 확인 전에 다시 분석합니다. 검색의 `comment` 필드는 쓰지 않습니다. `ai_enabled = false`면 *미배정*만 확인합니다.
 - **지정 시각:** 검색에 `expand: "names,changelog"`를 넣고 담당자를 지정한 가장 최근 이력을 씁니다. Jira 검색은 이슈마다 최근 이력 일부(약 40개)만 주므로, 이력이 잘렸는데 지정 기록이 없으면 그 이슈는 *첫 기록 없음*을 건너뛰고 `run.unknown`에 남깁니다. 잘리지 않은 이력에 지정 기록이 없으면 생성 때 지정된 것으로 봅니다.
 - **발송:** Slack 노드의 답글 칸은 숫자형이라 메시지 ID 끝의 0이 빠질 수 있어, HTTP Request 노드로 Slack 봇 자격 증명을 써서 `chat.postMessage`를 부릅니다. 그날 브리핑이 없으면(`alert_message` 줄 없음) 채널 메시지로 보냅니다.
-- **한 번만 알림(AI-19) 구현 방식:** 확인은 새 기준으로 처음 찾은 조건을 보냅니다. 아침 브리핑은 기한 지난 약속만 표시하고(`약속일 경과` 배지, 확인이 다시 보내지 않도록 `alert_sent`에 기록), 16:30~18:00에 참이 된 다른 조건은 아침 브리핑 표시 대신 다음 날 13:30 확인에서 보냅니다. 고객사마다 10줄을 넘는 줄은 기록하지 않고 다음 확인에서 보냅니다.
+- **한 번만 알림(AI-19) 구현 방식:** 확인은 새 기준으로 처음 찾은 조건을 보냅니다. 아침 브리핑은 기한 지난 약속만 표시하고(`약속일 경과` 배지, 확인이 다시 보내지 않도록 `alert_sent`에 기록), 14:00 뒤에 참이 된 다른 조건은 아침 브리핑 표시 대신 다음 날 14:00 확인에서 보냅니다. 고객사마다 10줄을 넘는 줄은 기록하지 않고 다음 영업일에 보냅니다.
 
 **검증 기록**
 

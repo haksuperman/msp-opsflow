@@ -1,7 +1,7 @@
 // OpsFlow 업무 중 확인 기록 SQL 구성 (n8n Code 노드 "Code - 확인 기록 SQL 구성", Run Once for All Items)
 // 입력: Slack - 확인 답글 전송 결과(On Error: Continue) 또는 If - 보낼 메시지 있음의 false 쪽(skip 항목)
 // Slack Web API는 실패해도 HTTP 200에 { ok: false, error }를 돌려주므로 ok까지 확인합니다.
-// 보낸 줄만 alert_sent에 남기므로, 실패하거나 10줄을 넘어 못 보낸 줄은 다음 확인 때 다시 보냅니다.
+// 보낸 줄만 alert_sent에 남기므로, 실패하거나 10줄을 넘어 못 보낸 줄은 다음 영업일에 다시 보냅니다.
 const targets = $('Code - 확인 대상 계산').all().map(i => i.json);
 const run = targets[0].run;
 const results = $input.all().map(i => i.json);

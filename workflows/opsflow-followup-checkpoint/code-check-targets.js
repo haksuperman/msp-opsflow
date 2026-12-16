@@ -1,5 +1,5 @@
 // OpsFlow 업무 중 확인 구성 (n8n Code 노드 "Code - 확인 대상 계산", Run Once for All Items)
-// 워크플로: opsflow-followup-checkpoint (영업일 13:30, 16:30 KST)
+// 워크플로: opsflow-followup-checkpoint (영업일 14:00 KST 하루 한 번, 아침 브리핑 뒤 방치된 이슈 확인)
 // 입력: Postgres - AI 분석 저장 또는 If - AI 분석할 이슈 있음의 false 쪽. 데이터는 노드 이름으로 읽습니다.
 // 출력: 보낼 고객사마다 item 하나 { channel_id, option_id, customer_name, slack_body, records, run },
 //       보낼 것이 없으면 { skip: true, run } 하나
@@ -206,13 +206,13 @@ for (const [optionId, c] of byCustomer) {
   // 그날 아침 브리핑이 같은 채널에 있으면 그 스레드에 답글, 없으면 채널에 새 메시지
   const threadTs = briefing && briefing.ts && briefing.channel_id === c.route.channel_id ? String(briefing.ts) : '';
   const title = threadTs
-    ? `*${nowKst} 확인* · ${shown.length}건`
-    : `*${esc(c.route.name)} ${today}(${weekday}) ${nowKst} 확인* · ${shown.length}건 (오늘 아침 브리핑이 없어 채널에 보냅니다)`;
+    ? `*${nowKst} 방치 이슈 확인* · ${shown.length}건`
+    : `*${esc(c.route.name)} ${today}(${weekday}) ${nowKst} 방치 이슈 확인* · ${shown.length}건 (오늘 아침 브리핑이 없어 채널에 보냅니다)`;
   const body = [title, ...shown.map(l => l.text)];
-  if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 확인 때 이어서 보냅니다._`);
+  if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
-    text: `[OpsFlow] ${c.route.name} ${nowKst} 확인 ${shown.length}건`,
+    text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
     blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
