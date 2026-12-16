@@ -210,13 +210,13 @@ for (const [optionId, c] of byCustomer) {
   // 맨 위에 고객사 정·부 담당을 한 번 멘션하고, 그 아래 제목과 이슈 줄
   const owners = [c.route.owner, c.route.backup].filter(u => u && /^[UW][A-Z0-9]{8,}$/.test(u));
   const head = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title].join('\n');
-  // 이슈 사이 빈 줄 하나(mrkdwn 한 블록)
+  // 이슈 사이 빈 줄 하나(mrkdwn 한 블록). Slack이 빈 줄을 좁게 줄이므로 폭 없는 공백 한 글자 줄로 넣음
   const body = [head, ...shown.map(l => l.text)];
   if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\n').slice(0, 3000) } }],
+    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\u200b\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
   };

@@ -180,8 +180,9 @@ const groupBlock = (label, list) => {
     elements.push({ type: 'rich_text_section', elements: [tx(`외 ${list.length - MAX_LINES}건은 Jira에서 확인하세요.`, { italic: true })] });
   }
   return [
-    // 구분선 대신 빈 줄 하나: 폭 없는 공백 줄 + 줄바꿈(Slack은 앞쪽 빈 줄만 있으면 지움)
-    { type: 'section', text: { type: 'mrkdwn', text: `\u200b\n${groupIcon(label)} *[${esc(label)}] - ${list.length}건*` } },
+    // 묶음마다 구분선, 그 아래 아이콘과 굵은 제목
+    { type: 'divider' },
+    { type: 'section', text: { type: 'mrkdwn', text: `${groupIcon(label)} *[${esc(label)}] - ${list.length}건*` } },
     { type: 'rich_text', elements },
   ];
 };
@@ -238,7 +239,7 @@ for (const [optionId, c] of byCustomer) {
     summary = `열린 이슈 ${total}건 · ${counts.map(([label, n]) => `${label} ${n}`).join(' · ')}`;
     blocks.push({ type: 'section', text: { type: 'mrkdwn', text: esc(summary) } });
     blocks.push(...render(GROUPS.map(([key, label]) => [label, c.groups.get(key).sort((a, b) => b.idle - a.idle)]), true));
-    if (LAYOUT !== 'table') blocks.push({ type: 'section', text: { type: 'mrkdwn', text: '\u200b' } }); // 안내 문구 앞 빈 줄
+    if (LAYOUT !== 'table') blocks.push({ type: 'divider' }); // 안내 문구 앞 구분선
     blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `${LAYOUT === 'table' ? '현재 상황과 다음 조치 열은' : '상황과 조치는'} AI가 Jira 기록을 읽고 정리한 내용입니다. 확인한 뒤 Jira에서 직접 처리하세요.` }] });
   }
   out.push({ json: {
