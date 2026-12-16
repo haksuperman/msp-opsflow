@@ -81,6 +81,12 @@ const GROUPS = [
   ['unclear', '판단 어려움'],
   ['none', 'AI 판단 없음'],
 ];
+// 묶음 제목 앞 아이콘: 묶음의 뜻을 한눈에(누가 움직일 차례인지)
+const GROUP_ICON = {
+  'MSP 차례': '🛠️', '완료 처리 가능': '✅', '고객 회신 대기': '⏳', 'Oracle 대기': '🎫',
+  '판단 어려움': '❓', 'AI 판단 없음': '⚪', '담당자 미배정': '🙋',
+};
+const groupIcon = label => GROUP_ICON[label] || (label.startsWith('미업데이트') ? '🕒' : '▪️');
 
 const byCustomer = new Map();
 const unmapped = [];
@@ -175,7 +181,7 @@ const groupBlock = (label, list) => {
   }
   return [
     // 구분선 대신 빈 줄 하나: 폭 없는 공백 줄 + 줄바꿈(Slack은 앞쪽 빈 줄만 있으면 지움)
-    { type: 'section', text: { type: 'mrkdwn', text: `\u200b\n*[${esc(label)}] - ${list.length}건*` } },
+    { type: 'section', text: { type: 'mrkdwn', text: `\u200b\n${groupIcon(label)} *[${esc(label)}] - ${list.length}건*` } },
     { type: 'rich_text', elements },
   ];
 };
