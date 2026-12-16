@@ -130,7 +130,7 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 ## Phase 5C: register the first mail from a mail file
 
-**Status (2026-12-15):** designed, not built. Requested by the owner on 2026-12-15; when to build it relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
+**Status (2026-12-16):** partly built. Requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
 
 The company mail runs on its own groupware server, not Gmail or Microsoft 365, so the design uses mail files the engineer drops on the intake web rather than a mailbox connection. A later IMAP-based list view is possible if the server offers IMAP and OCI is allowed to reach it; neither is checked.
 
@@ -149,6 +149,8 @@ Real header values were not copied into this repository; only formats are record
 | Inline images | Verified: each test mail from both clients carries one inline image part (a signature image). |
 | `.msg` headers (`Message-ID`, reply headers) | Not verified. |
 | Korean-language Outlook, customers' mail clients | Not verified. |
+| Intake web reads a dropped mail file (2026-12-16, local Chromium with `?mock=1`) | Verified locally: two synthetic fixtures (`fixtures/mail/`) showed subject, sender, KST time, inline image, attachment and original file; the reply's quoted block was kept out of the source text; the start date came from the mail. Two public sample `.msg` files from the msgreader project were read, including an attached mail. The six test mails above were classified as in this table: two first mails, four replies or forwards. |
+| Intake web on the pilot (step 5C.8), a real Outlook `.msg` in the page | Not verified. |
 
 The test files were shared as pasted text cut at about 100 KB; headers and the text part were complete, the HTML and image parts were not checked.
 
@@ -381,7 +383,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5C: 메일 파일에서 첫 메일만 등록
 
-**상태 (2026-12-15):** 설계, 미구축. 소유자가 2026-12-15에 요청했고, Phase 6과의 순서는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
+**상태 (2026-12-16):** 일부 구축. 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
 
 회사 메일은 Gmail이나 Microsoft 365가 아닌 자체 그룹웨어 서버라서, 메일함을 연결하지 않고 엔지니어가 접수 웹에 메일 파일을 끌어다 놓는 방식으로 설계했습니다. 서버가 IMAP을 제공하고 OCI에서 접속이 허용되면 나중에 IMAP 기반 목록 화면도 가능하지만, 둘 다 확인하지 않았습니다.
 
@@ -400,6 +402,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 인라인 이미지 | 확인: 두 메일 프로그램의 테스트 메일마다 인라인 이미지 파트(서명 이미지) 1개 |
 | `.msg`의 헤더(`Message-ID`, 회신 헤더) | 미검증 |
 | 한국어 Outlook, 고객사 메일 프로그램 | 미검증 |
+| 접수 웹에서 놓은 메일 파일 읽기(2026-12-16, 로컬 Chromium, `?mock=1`) | 로컬 확인: 가상 픽스처 2개(`fixtures/mail/`)에서 제목, 보낸 사람, KST 시각, 인라인 이미지, 첨부, 원본 파일이 보이고, 회신의 인용 블록은 상세 내용에서 빠지며, 시작일은 메일 날짜로 채워짐. msgreader 프로젝트의 공개 예제 `.msg` 2개(첨부 메일 포함)를 읽음. 위 테스트 메일 6통은 이 표와 같이 판별됨(첫 메일 2, 회신·전달 4) |
+| 파일럿의 접수 웹(5C.8), 실제 Outlook `.msg`를 페이지에서 읽기 | 미검증 |
 
 테스트 파일은 약 100KB에서 잘린 붙여넣기 텍스트로 받았습니다. 헤더와 텍스트 파트는 온전했고, HTML과 이미지 파트는 확인하지 않았습니다.
 

@@ -4,9 +4,9 @@
 
 ## Status and scope
 
-- **Status (2026-12-15):** designed, not built. This is a draft guide: steps 5C.1 to 5C.3 were done with synthetic test mails, steps 5C.4 to 5C.7 prepare Jira and are not yet done, and the build steps are listed as planned without code.
+- **Status (2026-12-16):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Step 5C.8, mail-file reading in the intake web, is written and checked locally with `?mock=1`; it is not yet on the pilot. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Matching with existing issues, Jira mail fields and attachment upload are planned.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
-- **Not verified:** headers inside `.msg` files, Korean-language Outlook, customers' mail clients, Jira attachment upload with the pilot token.
+- **Not verified:** a real Outlook `.msg` in the page (only public sample files were read), Korean-language Outlook, customers' mail clients, Jira attachment upload with the pilot token.
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
 
@@ -116,12 +116,46 @@
 > - `<CLOUD_ID>`: see [Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id).
 > - `<TEST_ISSUE_KEY>`: the key of a synthetic issue in the test space, shown at the top of the issue (for example `<KEY>-12`).
 
+### 5C.8 Read mail files in the intake web
+
+- **Where:** VM shell, then the browser through the SSH forward of [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
+- **Do:** update the page files only, as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web) (*Updates later*). No n8n or Jira change is needed: the page still calls the same draft and submit APIs.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  cd <PILOT_DIR>
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo docker compose restart intake-web
+  for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
+  ```
+
+  Then in the browser (Ctrl+Shift+R first):
+  1. Open `http://localhost:<LOCAL_PORT>/?mock=1`.
+  2. Drag [`fixtures/mail/first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml) onto the page, or click **파일 선택**.
+  3. Click **파일 빼기**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
+  4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
+  5. With the first synthetic mail, click **초안 만들기**.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue note *첫 메일로 보입니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and **상세 내용** starts with `제목:` lines followed by the body. The reply shows the yellow note with *본문에 이전 메일 인용 1개* and the quote is not in **상세 내용** until **이전 메일 인용도 상세 내용에 넣기** is ticked. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **If it fails:**
+  - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
+  - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
+  - *메일 형식을 알아보지 못했습니다*: the file is not a mail file, or is damaged; open it in Notepad (`.eml`) or Outlook (`.msg`).
+  - Dropping opens the file in a new tab: the page was not reloaded after the update.
+- **Source:** Checked locally on 2026-12-16 with `?mock=1` in Chromium: the two synthetic fixtures, two public sample `.msg` files from the msgreader project, and the six test mails of 5C.1 (classification matched 5C.3 for all six). Not yet run on the pilot.
+
+> **Note:** the mail file is read only in the browser. The page sends to n8n only the text in **상세 내용**, as before; attachments and the original file are not sent anywhere yet.
+
+> **Placeholders**
+> - `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project).
+> - `<LOCAL_PORT>`: the local port of the SSH forward to `127.0.0.1:8080`, set in [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
+
 ### Planned build steps (filled in by the build pull request)
 
 These steps have no code yet. Each will get Where, Do, Paste, Success, If it fails and Source when it is built.
 
 1. **Mail table:** a migration for `mail_message` (Message-ID, sender, sent time, normalised subject, Jira key, role, created time).
-2. **Intake web:** a drop area for `.eml`/`.msg`, parsing with `postal-mime` and `@kenjiuno/msgreader` bundled with the page, a file list with checkboxes, and the verdict banner on the review screen.
+2. **Intake web, rest:** checkboxes in the file list, sending the files with the submit request, and the verdict from the analyze API on the review screen. (Reading the file is done in 5C.8.)
 3. **Analyze API:** workflow `opsflow-intake-mail-analyze-api`, webhook path `opsflow/intake/v1/mail-analyze`, nginx path `/api/intake/v1/mail-analyze`; header match, `OCI GenAI - 메일 구조 분석`, verbatim check and quoted-block match in code, `OCI GenAI - 후보 이슈 판단`, then the existing draft call on the new part.
 4. **Submit API:** set `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>`, upload the ticked files and the original mail file, write `mail_message`; the *link* choice writes only `mail_message`.
 5. **Publish** each workflow as `vX.Y.Z - <change summary>` (see [workflows](../../workflows/README.md#publish-versions)).
@@ -141,9 +175,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 상태와 범위
 
-- **상태 (2026-12-15):** 설계, 미구축. 가이드 초안입니다. 5C.1~5C.3은 가상 테스트 메일로 했고, 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았으며, 구축 단계는 코드 없이 계획만 적었습니다.
+- **상태 (2026-12-16):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8 접수 웹의 메일 파일 읽기는 작성해 로컬에서 `?mock=1`로 확인했고, 파일럿에는 아직 올리지 않았습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. 기존 이슈 대조, Jira 메일 필드, 첨부 업로드는 계획 단계입니다.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
-- **미검증:** `.msg` 파일 안의 헤더, 한국어 Outlook, 고객사 메일 프로그램, 파일럿 토큰으로 Jira 첨부 업로드.
+- **미검증:** 실제 Outlook `.msg`를 페이지에서 읽기(공개 예제 파일만 읽어 봄), 한국어 Outlook, 고객사 메일 프로그램, 파일럿 토큰으로 Jira 첨부 업로드.
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
 
@@ -253,12 +287,46 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 > - `<CLOUD_ID>`: [Phase 3의 3.5](phase-3.md#35-cloud-id-찾기)를 참고합니다.
 > - `<TEST_ISSUE_KEY>`: 테스트 스페이스에 있는 가상 이슈의 키. 이슈 화면 맨 위에 보입니다(예: `<KEY>-12`).
 
+#### 5C.8 접수 웹에서 메일 파일 읽기
+
+- **화면:** VM 셸, 이어서 [Phase 5A의 5A.10](phase-5a.md#5a10-브라우저에서-등록)의 SSH 포워딩으로 연 브라우저.
+- **할 일:** [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)(*나중에 갱신*)처럼 페이지 파일만 바꿉니다. 페이지는 기존 초안·등록 API를 그대로 부르므로 n8n과 Jira는 바꾸지 않습니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  cd <PILOT_DIR>
+  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo docker compose restart intake-web
+  for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
+  ```
+
+  이어서 브라우저에서(먼저 Ctrl+Shift+R):
+  1. `http://localhost:<LOCAL_PORT>/?mock=1`을 엽니다.
+  2. [`fixtures/mail/first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 페이지에 끌어다 놓거나 **파일 선택**을 누릅니다.
+  3. **파일 빼기**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
+  4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
+  5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되며 **상세 내용**은 `제목:` 등 머리글 줄과 본문으로 채워집니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*가 보이고, **이전 메일 인용도 상세 내용에 넣기**를 체크하기 전에는 인용이 **상세 내용**에 들어가지 않습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **실패 시 확인:**
+  - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
+  - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
+  - *메일 형식을 알아보지 못했습니다*: 메일 파일이 아니거나 손상됨. 메모장(`.eml`)이나 Outlook(`.msg`)으로 열어 확인.
+  - 놓으면 파일이 새 탭으로 열림: 갱신 뒤 페이지를 새로고침하지 않음.
+- **근거:** 2026-12-16 로컬 Chromium에서 `?mock=1`로 확인: 가상 픽스처 2개, msgreader 프로젝트의 공개 예제 `.msg` 2개, 5C.1의 테스트 메일 6통(여섯 통 모두 5C.3과 같은 판별). 파일럿에서는 아직 실행하지 않음.
+
+> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 n8n에 보내는 것은 지금처럼 **상세 내용**의 글뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
+
+> **자리표시자**
+> - `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 확인합니다.
+> - `<LOCAL_PORT>`: `127.0.0.1:8080`으로 가는 SSH 포워딩의 로컬 포트. [Phase 5A의 5A.10](phase-5a.md#5a10-브라우저에서-등록)에서 정했습니다.
+
 #### 구축 예정 단계 (구축 PR에서 채움)
 
 아직 코드가 없는 단계입니다. 구축할 때 단계마다 화면, 할 일, 붙여 넣을 내용, 성공 시, 실패 시 확인, 근거를 채웁니다.
 
 1. **메일 테이블:** `mail_message`(Message-ID, 발신자, 보낸 시각, 정규화한 제목, Jira 키, 역할, 기록 시각) 마이그레이션.
-2. **접수 웹:** `.eml`/`.msg` 놓는 영역, 페이지에 함께 넣은 `postal-mime`·`@kenjiuno/msgreader`로 분석, 체크박스가 있는 파일 목록, 검토 화면의 판정 배너.
+2. **접수 웹 나머지:** 파일 목록의 체크박스, 등록 요청에 파일 함께 보내기, 검토 화면에 분석 API 판정 표시. (파일 읽기는 5C.8에서 완료)
 3. **분석 API:** 워크플로 `opsflow-intake-mail-analyze-api`, Webhook 경로 `opsflow/intake/v1/mail-analyze`, nginx 경로 `/api/intake/v1/mail-analyze`. 헤더 대조, `OCI GenAI - 메일 구조 분석`, 코드로 글자 그대로 확인과 인용 블록 대조, `OCI GenAI - 후보 이슈 판단`, 이어서 새로 쓴 부분으로 기존 초안 호출.
 4. **등록 API:** `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>` 입력, 선택한 파일과 원본 메일 파일 업로드, `mail_message` 기록. *연결*을 고르면 `mail_message`만 기록.
 5. **Publish:** 워크플로마다 `vX.Y.Z - <변경 요약>` 형식([워크플로](../../workflows/README.md#publish-버전) 참고).

@@ -15,7 +15,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 1A. Mail-file intake | 5C | Designed (2026-12-15); header and quote formats checked on synthetic test mails; not built |
+| 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); matching, mail fields and attachment upload not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
@@ -175,7 +175,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 가상 테스트 메일로 헤더·인용 형식 확인, 미구축 |
+| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 대조·메일 필드·첨부 업로드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |

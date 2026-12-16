@@ -1,0 +1,63 @@
+Message-ID: <first-0001@example.com>
+Date: Tue, 15 Dec 2026 10:05:00 +0900
+Subject: =?utf-8?b?W+qwgOyDgV0gQuqzoOqwneyCrCDthYzsiqTtirggVk0g7KCR7IaNIA==?=
+ =?utf-8?b?7KeA7JewIOusuOydmA==?=
+From: =?utf-8?b?6rmA6rCA7IOB?= <kim.gasang@example.com>
+To: OpsFlow =?utf-8?b?7YWM7Iqk7Yq4?= <opsflow-test@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============6758353074059554632=="
+
+--===============6758353074059554632==
+Content-Type: multipart/alternative;
+ boundary="===============4445968046197467830=="
+
+--===============4445968046197467830==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+안녕하세요. B고객사 김가상입니다.
+
+오늘 오전 10시부터 테스트 VM 접속이 느립니다.
+원인 확인 부탁드립니다. 로그를 첨부합니다.
+
+감사합니다.
+
+--===============4445968046197467830==
+MIME-Version: 1.0
+Content-Type: multipart/related;
+ boundary="===============1798579797944109073=="
+
+--===============1798579797944109073==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+PHA+7JWI64WV7ZWY7IS47JqULiBC6rOg6rCd7IKsIOq5gOqwgOyDgeyeheuLiOuLpC48L3A+PHA+
+7Jik64qYIOyYpOyghCAxMOyLnOu2gO2EsCDthYzsiqTtirggVk0g7KCR7IaN7J20IOuKkOumveuL
+iOuLpC48YnI+7JuQ7J24IO2ZleyduCDrtoDtg4Hrk5zrpr3ri4jri6QuIOuhnOq3uOulvCDssqjr
+toDtlanri4jri6QuPC9wPjxwPuqwkOyCrO2VqeuLiOuLpC48L3A+PGltZyBzcmM9ImNpZDpzaWdA
+ZXhhbXBsZS5pbnZhbGlkIj4NCg==
+
+--===============1798579797944109073==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="image_1"
+Content-ID: <sig@example.invalid>
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+
+--===============1798579797944109073==--
+
+--===============4445968046197467830==--
+
+--===============6758353074059554632==
+Content-Type: text/plain
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+ filename*=utf-8''%EA%B0%80%EC%83%81-%EC%98%A4%EB%A5%98%EB%A1%9C%EA%B7%B8.txt
+MIME-Version: 1.0
+
+MjAyNi0xMi0xNSAxMDowMjoxMSBFUlJPUiBzeW50aGV0aWMgbG9nIGxpbmUK
+
+--===============6758353074059554632==--

@@ -16,11 +16,11 @@
 
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { input: null, draft: null, submitting: false, locked: false };
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null };
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["원문을 붙여넣으세요", "접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["원문을 붙여넣으세요", "접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 메일은 .eml·.msg 파일을 끌어다 놓아도 됩니다. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -101,6 +101,149 @@
   const formInput = $("#form-input");
   const sourceText = $("#source_text");
   bindCounter(sourceText, $("#source_count"), LIMITS.source);
+
+  // ---------- 1-1. 메일 파일 (.eml, .msg) ----------
+  // 파일은 브라우저에서만 읽고, 「상세 내용」에는 메일 머리글과 새로 쓴 본문만 넣는다(ML-01).
+  const Mail = window.OpsFlowMail;
+  const dropzone = $("#dropzone");
+  const mailInput = $("#mail-file");
+  const MAIL_ERRORS = {
+    type: ".eml이나 .msg 파일만 놓을 수 있습니다.",
+    size: "50MB가 넘는 메일 파일은 읽지 않습니다. 첨부를 빼고 다시 저장하세요.",
+    read: "파일을 읽지 못했습니다. 다시 저장한 뒤 놓아 주세요.",
+    vendor: "메일 분석 기능을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
+    parse: "메일 형식을 알아보지 못했습니다. 원문을 직접 붙여넣어 주세요."
+  };
+
+  function addMeta(dl, label, value, cls) {
+    if (!value) return;
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    if (cls) dd.className = cls;
+    dl.append(dt, dd);
+  }
+
+  function renderMailCard(mail) {
+    $("#mail-file-name").textContent = mail.fileName;
+    const meta = $("#mail-meta");
+    meta.replaceChildren();
+    addMeta(meta, "제목", mail.subject || "(제목 없음)", "subject");
+    addMeta(meta, "보낸 사람", mail.from);
+    addMeta(meta, "받는 사람", mail.to.join(", "));
+    addMeta(meta, "참조", mail.cc.join(", "));
+    addMeta(meta, "보낸 날짜", mail.sentAt ? mail.sentAt + " (KST)" : "확인 안 됨");
+
+    const kind = $("#mail-kind");
+    if (mail.kind.firstMail) {
+      kind.className = "alert info";
+      kind.textContent = "첫 메일로 보입니다. 회신·전달 헤더와 본문 인용이 없습니다.";
+    } else {
+      kind.className = "alert warn";
+      kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") +
+        ".\n이미 Jira에 등록된 건이면 새로 등록하지 마세요. 기존 이슈 자동 확인은 다음 단계에서 연결합니다.";
+    }
+
+    const list = $("#mail-files");
+    list.replaceChildren();
+    const item = (name, size, tag, tagClass) => {
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.className = "name"; n.textContent = name; n.title = name;
+      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(size);
+      const g = document.createElement("span"); g.className = "tag" + (tagClass ? " " + tagClass : ""); g.textContent = tag;
+      li.append(n, s, g);
+      list.append(li);
+    };
+    for (const a of mail.attachments) item(a.name, a.size, a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부");
+    item(mail.fileName, mail.fileSize, "원본 메일", "original");
+    const files = mail.attachments.length;
+    const inline = mail.attachments.filter(a => a.inline).length;
+    $("#mail-files-title").textContent = "Jira에 올릴 파일 " + (files + 1) + "개" +
+      (files ? " (첨부 " + (files - inline) + " · 본문 이미지 " + inline + " · 원본 메일 1)" : " (원본 메일)");
+
+    $("#mail-quoted-wrap").hidden = !mail.quoted;
+    $("#mail-include-quoted").checked = false;
+    dropzone.hidden = true;
+    $("#mail-card").hidden = false;
+  }
+
+  function fillSourceFromMail() {
+    if (!state.mail) return;
+    sourceText.value = Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source);
+    sourceText.dispatchEvent(new Event("input"));
+  }
+
+  async function readMailFile(file) {
+    if (!file || !Mail) return;
+    if (sourceText.value.trim() && !state.mail &&
+        !window.confirm("상세 내용에 적힌 글을 메일 파일 내용으로 바꿀까요?")) return;
+    setError(formInput, "mail_file", "");
+    $("#draft-alert").hidden = true;
+    $("#mail-reading").hidden = false;
+    dropzone.hidden = true;
+    const r = await Mail.parseFile(file);
+    $("#mail-reading").hidden = true;
+    if (r.error) {
+      dropzone.hidden = !$("#mail-card").hidden;
+      setError(formInput, "mail_file", MAIL_ERRORS[r.error] || MAIL_ERRORS.parse);
+      return;
+    }
+    state.mail = r.mail;
+    const email = formInput.querySelector('input[name="source_channel"][value="email"]');
+    email.checked = true;
+    setError(formInput, "source_channel", "");
+    renderMailCard(r.mail);
+    fillSourceFromMail();
+    setError(formInput, "source_text", "");
+  }
+
+  function clearMail() {
+    state.mail = null;
+    mailInput.value = "";
+    $("#mail-card").hidden = true;
+    $("#mail-reading").hidden = true;
+    dropzone.hidden = false;
+    setError(formInput, "mail_file", "");
+  }
+
+  mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
+  $("#mail-include-quoted").addEventListener("change", fillSourceFromMail);
+  $("#btn-mail-clear").addEventListener("click", () => {
+    const filled = state.mail && sourceText.value === Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source);
+    clearMail();
+    if (filled) { sourceText.value = ""; sourceText.dispatchEvent(new Event("input")); }
+  });
+
+  // 입력 화면 어디에 놓아도 받는다. 다른 화면에서는 브라우저가 파일을 열지 않게만 막는다.
+  let dragDepth = 0;
+  const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const onInput = () => !$("#view-input").hidden && !formInput.querySelector("textarea").disabled;
+  window.addEventListener("dragenter", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (onInput() && ++dragDepth === 1) document.body.classList.add("is-dragging");
+  });
+  window.addEventListener("dragleave", e => {
+    if (!hasFiles(e)) return;
+    if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("is-dragging"); }
+  });
+  window.addEventListener("dragover", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = onInput() ? "copy" : "none";
+  });
+  window.addEventListener("drop", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("is-dragging");
+    if (!onInput()) return;
+    const files = [...e.dataTransfer.files];
+    if (files[0]) readMailFile(files[0]).then(() => {
+      if (files.length > 1 && state.mail) setError(formInput, "mail_file", "메일 파일은 한 번에 하나씩 놓아 주세요. 첫 파일만 읽었습니다.");
+    });
+  });
 
   formInput.addEventListener("submit", async e => {
     e.preventDefault();
@@ -210,16 +353,28 @@
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-source").textContent = state.input.source_text;
+    const reviewMail = $("#review-mail");
+    reviewMail.replaceChildren();
+    reviewMail.hidden = !state.mail;
+    if (state.mail) {
+      addMeta(reviewMail, "메일 제목", state.mail.subject || "(제목 없음)", "subject");
+      addMeta(reviewMail, "메일 파일", state.mail.fileName);
+      addMeta(reviewMail, "첨부", state.mail.attachments.length ? state.mail.attachments.map(a => a.name).join(", ") : "없음");
+    }
 
     const draft = d.draft || {};
     const title = $("#f-title");
     title.value = draft.title || "";
     title.dispatchEvent(new Event("input"));
     $("#f-contact").value = draft.contact || "";
-    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "";
+    const mailDate = state.mail && state.mail.sentDate && state.mail.sentDate <= todayKst() ? state.mail.sentDate : "";
+    const startDate = mailDate || (/^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "");
     setStartDate(startDate, false);
     const startHint = $("#start-date-hint");
-    if (startDate) {
+    if (mailDate) {
+      startHint.className = "hint";
+      startHint.textContent = "메일을 보낸 날짜입니다. 고객이 연락했거나 우리가 먼저 연락한 날이 맞는지 확인하세요.";
+    } else if (startDate) {
       startHint.className = "hint";
       startHint.textContent = "원문에서 찾은 날짜입니다. 고객이 연락했거나 우리가 먼저 연락한 날이 맞는지 확인하세요.";
     } else {
@@ -871,6 +1026,7 @@
     state.locked = false;
     state.lastPayload = null;
     formInput.reset();
+    clearMail();
     sourceText.dispatchEvent(new Event("input"));
     clearErrors(formInput);
     $("#draft-alert").hidden = true;

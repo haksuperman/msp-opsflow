@@ -14,6 +14,8 @@ Static page that replaces the two n8n forms for customer request intake (IN-01 t
 - n8n validates every value again and maps customer and origin names to Jira option IDs from current metadata.
 - n8n setup, node by node: [Phase 4 guide](../../docs/phases/phase-4.md) (draft) and [Phase 5A guide](../../docs/phases/phase-5a.md) (submit and this page).
 - Configuration comes from environment variables in the private `.env`: `OPSFLOW_INTAKE_WEBHOOK_KEY` and optional `OPSFLOW_JIRA_BROWSE_BASE`. See [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template).
+- **Mail files (Phase 5C, ML-01):** an `.eml` (groupware **원문 받기**) or `.msg` (dragged out of classic Outlook) can be dropped anywhere on the first screen or chosen with **파일 선택**. [`assets/mail.js`](assets/mail.js) reads it in the browser with the bundle in [`assets/vendor/`](assets/vendor/), loaded only on the first drop. The page shows the subject, sender, recipients, sent time (KST), the attachments (inline images marked) and the original file, a rule-based note when the mail looks like a reply or forward, and fills **상세 내용** with header lines and the newly written body (quoted earlier mails only on request). The start date on the review screen comes from the mail. Nothing extra is sent: the draft and submit requests are unchanged, and attachments are not uploaded yet. Synthetic test files: [`fixtures/mail/`](../../fixtures/mail/).
+- **Rebuilding the bundle:** in [`vendor-src/`](vendor-src/) run `npm ci` (or `npm install`) and `npm run build`; versions are pinned in its `package.json`, and licenses are in [`assets/vendor/THIRD-PARTY-LICENSES.txt`](assets/vendor/THIRD-PARTY-LICENSES.txt). Do not copy `vendor-src/` to the server.
 - `?mock=1` shows the page with synthetic responses and makes no API call.
 - Fonts are served from this page only: Pretendard Variable (SIL Open Font License 1.1, see `assets/fonts/Pretendard-LICENSE.txt`). No CDN or external font is loaded.
 
@@ -35,6 +37,8 @@ Status: deployed on the pilot VM and checked with synthetic data. See the [rollo
 - n8n이 모든 값을 다시 검증하고, 고객사·발생 경로 이름을 현재 메타데이터의 Jira 옵션 ID로 바꿉니다.
 - n8n 노드별 구성: [Phase 4 가이드](../../docs/phases/phase-4.md#한국어)(초안), [Phase 5A 가이드](../../docs/phases/phase-5a.md#한국어)(등록과 이 페이지).
 - 설정은 비공개 `.env`의 환경 변수로 넣습니다: `OPSFLOW_INTAKE_WEBHOOK_KEY`, 선택 항목 `OPSFLOW_JIRA_BROWSE_BASE`. [`deploy/nginx/templates/intake-web.conf.template`](../../deploy/nginx/templates/intake-web.conf.template)를 참고하세요.
+- **메일 파일(Phase 5C, ML-01):** `.eml`(그룹웨어 **원문 받기**)이나 `.msg`(클래식 Outlook에서 끌어낸 파일)를 첫 화면 어디에나 놓거나 **파일 선택**으로 고를 수 있습니다. [`assets/mail.js`](assets/mail.js)가 처음 놓을 때만 불러오는 [`assets/vendor/`](assets/vendor/)의 묶음 파일로 브라우저 안에서 읽습니다. 화면에는 제목, 보낸 사람, 받는 사람, 보낸 시각(KST), 첨부(본문 이미지 표시)와 원본 파일, 회신·전달로 보일 때의 규칙 기반 안내가 보이고, **상세 내용**은 머리글 줄과 새로 쓴 본문으로 채워집니다(인용된 이전 메일은 선택할 때만). 검토 화면의 시작일은 메일 날짜로 채웁니다. 추가로 보내는 값은 없습니다. 초안·등록 요청은 그대로이고 첨부는 아직 올리지 않습니다. 가상 테스트 파일: [`fixtures/mail/`](../../fixtures/mail/).
+- **묶음 파일 다시 만들기:** [`vendor-src/`](vendor-src/)에서 `npm ci`(또는 `npm install`)와 `npm run build`를 실행합니다. 버전은 그 폴더의 `package.json`에 고정했고, 라이선스는 [`assets/vendor/THIRD-PARTY-LICENSES.txt`](assets/vendor/THIRD-PARTY-LICENSES.txt)에 있습니다. `vendor-src/`는 서버에 복사하지 않습니다.
 - `?mock=1`로 열면 API를 호출하지 않고 가상 응답으로 화면을 확인할 수 있습니다.
 - 글꼴은 이 서버에서만 제공합니다: Pretendard Variable(SIL Open Font License 1.1, `assets/fonts/Pretendard-LICENSE.txt`). CDN이나 외부 글꼴은 불러오지 않습니다.
 

@@ -24,11 +24,11 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 ## 2A. Mail-file intake (designed, not built)
 
-Requirements ML-01 to ML-10. The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
+Requirements ML-01 to ML-10. *Status (2026-12-16): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); steps 2 to 7 are not built.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
 
 `Mail file (.eml/.msg) → parse in browser → header match (code) → structure analysis (GenAI) → quoted-block match (code) → candidate ranking (GenAI, only without an exact match) → draft from the new part (existing GenAI call) → review with verdict and evidence → create, upload attachments, store mail details`
 
-1. **Browser.** The intake web parses `.eml` with `postal-mime` and `.msg` with `@kenjiuno/msgreader`, both bundled with the page (no CDN, the page is private). It extracts headers (`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), the text body (HTML converted to text when there is no text part) and every file part. Files stay in the browser until submit.
+1. **Browser.** The intake web parses `.eml` with `postal-mime` and `.msg` with `@kenjiuno/msgreader`, bundled into one file loaded only when a mail file is dropped ([`assets/vendor/`](../web/intake/assets/vendor/), no CDN). Until step 2 exists, the page also splits off quoted earlier mails with rules for the two known formats and shows a rule-based note (reply headers, subject prefix, quoted blocks). It extracts headers (`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), the text body (HTML converted to text when there is no text part) and every file part. Files stay in the browser until submit.
 2. **Analyze API** (`/api/intake/v1/mail-analyze`, workflow `opsflow-intake-mail-analyze-api`). Code first compares `In-Reply-To` and `References` with the stored Message-IDs. An exact match returns *reply to `<ISSUE_KEY>`* without calling GenAI.
 3. **GenAI structure analysis.** One structured call returns: the newly written part, each quoted header block (sender, sent time as written, subject), the mail kind (first, reply, forward, reply with a new request, unclear) and a one-line reason. Code keeps a quoted value only if it occurs verbatim in the body, parses the time (business timezone when none is given) and compares sender, normalised subject and minute with stored mails.
 4. **Candidates.** Without an exact match, a Jira search lists recent open issues of the same customer or sender domain, and a second GenAI call ranks whether each is the same case, with a reason. Ranking is advice only.
@@ -106,11 +106,11 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 
 ### 2A. 메일 파일 접수 (설계, 미구축)
 
-요구사항 ML-01~10. 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
+요구사항 ML-01~10. *상태(2026-12-16): 1단계인 브라우저에서 파일 읽기는 작성함([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). 2~7단계는 미구축.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
 
 `메일 파일(.eml/.msg) → 브라우저에서 분석 → 헤더 대조(코드) → 구조 분석(GenAI) → 인용 블록 대조(코드) → 후보 순위(GenAI, 정확히 맞는 건이 없을 때만) → 새로 쓴 부분으로 초안(기존 GenAI 호출) → 판정과 근거를 보여 주는 검토 → 등록, 첨부 업로드, 메일 정보 저장`
 
-1. **브라우저.** 접수 웹이 `.eml`은 `postal-mime`, `.msg`는 `@kenjiuno/msgreader`로 읽습니다. 두 라이브러리는 페이지에 함께 넣습니다(비공개 페이지라 CDN을 쓰지 않음). 헤더(`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), 텍스트 본문(텍스트 파트가 없으면 HTML을 텍스트로 변환), 모든 파일 파트를 꺼냅니다. 파일은 등록 때까지 브라우저에 둡니다.
+1. **브라우저.** 접수 웹이 `.eml`은 `postal-mime`, `.msg`는 `@kenjiuno/msgreader`로 읽습니다. 두 라이브러리는 파일 하나로 묶어 메일 파일을 놓았을 때만 불러옵니다([`assets/vendor/`](../web/intake/assets/vendor/), CDN 없음). 2단계가 생기기 전까지는 페이지가 알려진 두 형식의 규칙으로 인용된 이전 메일을 떼어 내고, 규칙 기반 안내(회신 헤더, 제목 접두어, 인용 블록)를 보여 줍니다. 헤더(`Message-ID`, `In-Reply-To`, `References`, `From`, `To`, `Cc`, `Date`, `Subject`), 텍스트 본문(텍스트 파트가 없으면 HTML을 텍스트로 변환), 모든 파일 파트를 꺼냅니다. 파일은 등록 때까지 브라우저에 둡니다.
 2. **분석 API**(`/api/intake/v1/mail-analyze`, 워크플로 `opsflow-intake-mail-analyze-api`). 먼저 코드가 `In-Reply-To`·`References`를 저장된 Message-ID와 비교합니다. 정확히 맞으면 GenAI를 부르지 않고 *`<ISSUE_KEY>`의 회신*으로 돌려줍니다.
 3. **GenAI 구조 분석.** 구조화된 호출 한 번으로 새로 쓴 부분, 인용 머리글 블록마다 보낸 사람·보낸 시각(적힌 그대로)·제목, 메일 성격(첫 메일, 회신, 전달, 회신이지만 새 요청, 불확실)과 근거 한 줄을 받습니다. 코드는 인용 값이 본문에 글자 그대로 있을 때만 쓰고, 시각을 해석한 뒤(시간대가 없으면 업무 시간대) 발신자, 정규화한 제목, 분 단위 시각을 저장된 메일과 비교합니다.
 4. **후보.** 정확히 맞는 건이 없으면 같은 고객사나 발신 도메인의 최근 미완료 이슈를 Jira에서 찾고, 두 번째 GenAI 호출로 같은 건일 가능성의 순위와 이유를 받습니다. 순위는 참고용입니다.
