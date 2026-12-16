@@ -71,8 +71,8 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-16** *Record gap:* no comment for one business day when the AI turn is *MSP's turn* or *unclear*, and for two business days when it is *waiting for the customer* or *waiting for Oracle*. Measured from the last comment, not from Jira `updated`, because field edits are not progress records. The turn comes from the AI-01 judgement.
 - **AI-07** *Promise overdue:* the AI reads open promises with a date from comments (for example "we will reply by Friday"), and the date has passed with no comment after it. A promise without a time is due at 18:00 on that day. The AI returns only promises that later comments do not show as kept. This implements the explicit-commitment part of FU-02.
 - **AI-09** *Can close:* the AI judges the last comment as finished work (turn *can close*) while the issue is still open.
-- **AI-17** *Delivery:* one thread reply per customer and day, under that day's morning briefing message, with up to ten issues, each as a line of Slack mentions (assignee, then participants) above `<icon> <issue key link> : <summary> · <reason>`. If no briefing was posted that day, the check posts one channel message instead. Nothing is sent when nothing matched.
-- **AI-18** *Mentions:* each line tags the Jira assignee as the main owner and the users of the `참여자` field as co-owners. A private table maps a Jira account ID to a Slack member ID, filled by an operator. No Slack scope is added. An assignee without a mapping is shown by Jira display name without a mention. *Unassigned* lines mention the customer's optional triage person from `alert_route`; with none set, that reply is also sent to the channel so someone sees it.
+- **AI-17** *Delivery:* one thread reply per customer and day, under that day's morning briefing message, starting with one line that mentions the customer's main and backup owner, then up to ten lines of `<icon> <issue key link> : <summary> · <reason>`. If no briefing was posted that day, the check posts one channel message instead. Nothing is sent when nothing matched.
+- **AI-18** *Mentions:* each customer has a fixed main owner and backup owner, stored as Slack member IDs in `alert_route` by an operator. The check reply mentions both once at the top; issue lines carry no mentions. No Slack scope is added. With no owner set, the reply is also sent to the channel so someone sees it.
 - **AI-19** *Once per crossing:* each condition is reported once, at the first check after it becomes true; an overdue promise is also marked in the morning briefing and then not repeated by the check. The key is the issue, the rule and its basis (creation, assignment, last comment or promise), stored in `alert_sent`. A new comment or a new assignment starts a new basis.
 - **AI-01 marker:** the morning briefing also marks overdue promises (AI-07) so that promises that fall due overnight are not missed.
 
@@ -123,7 +123,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | Date | Change |
 | --- | --- |
-| 2026-12-16 | Mentions add the users of the `참여자` field as co-owners next to the assignee (AI-18), at the owner's request. |
+| 2026-12-16 | Mentions go to each customer's fixed main and backup owner, set in `alert_route`, once at the top of the reply instead of per issue (AI-17, AI-18), at the owner's request. |
 | 2026-12-16 | Daytime check moved to once a day at 14:00 KST (AI-13, AI-17, AI-19), at the owner's request: the 09:00 briefing shows everything first and 14:00 points at what was left. An overdue promise is marked in the morning briefing; other conditions wait for the next 14:00. |
 | 2026-12-16 | AI-01 wording: the *our turn* group is renamed *MSP's turn* (MSP 차례) at the owner's request; the briefing uses Slack blocks without colour icons: a bold `[<group>] - n건` title and bullets per group, each issue as a plain line with flags as inline-code badges, then one-level bullets `상황:` and `조치:`, and a blank line between groups; 다음 조치 starts with who acts. Slack accepts only one table per message, so per-group tables were dropped. |
 | 2026-12-15 | Daytime checks designed (Phase 5E): unassigned, no first record, record gap by AI turn, promise overdue (AI-07) and can close (AI-09) at 13:30 and 16:30 as thread replies under the morning briefing with assignee mentions (AI-13 to AI-19). AI-10 withdrawn because the space is an internal log written by assignees; AI-08, AI-11 and AI-12 stay planned. |
@@ -206,8 +206,8 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-16** *기록 공백:* AI 판단이 *MSP 차례*나 *판단 어려움*이면 1영업일, *고객 회신 대기*나 *Oracle 대기*면 2영업일 동안 댓글이 없음. 필드 수정은 진행 기록이 아니므로 Jira `updated`가 아니라 마지막 댓글 시각으로 셉니다. 차례는 AI-01 판단을 씁니다.
 - **AI-07** *약속일 경과:* AI가 댓글에서 날짜가 있는 약속(예: "금요일까지 회신")을 읽었는데, 그 날짜가 지나도록 이후 댓글이 없음. 시각이 없는 약속은 그날 18:00까지로 봅니다. AI는 이후 댓글로 지켜진 것이 확인되지 않은 약속만 돌려줍니다. FU-02의 "약속한 기한 우선"을 구현합니다.
 - **AI-09** *완료 처리 가능:* AI가 마지막 댓글을 조치 완료로 판단했는데(차례 *완료 처리 가능*) 이슈가 열려 있음.
-- **AI-17** *전달:* 하루 한 번 고객사별로 그날 아침 브리핑 메시지에 스레드 답글 하나를 답니다. 이슈는 최대 10개이고, 이슈마다 Slack 멘션 줄(담당자, 이어서 참여자) 아래에 `<아이콘> <이슈 키 링크> : <요약> · <사유>`를 씁니다. 그날 브리핑이 없었으면 채널 메시지 하나로 보냅니다. 걸린 게 없으면 보내지 않습니다.
-- **AI-18** *멘션:* 줄마다 Jira 담당자를 정 담당으로, `참여자` 필드의 사용자를 부 담당으로 태그합니다. 운영자가 채우는 비공개 표로 Jira 계정 ID와 Slack 멤버 ID를 연결합니다. Slack 권한은 추가하지 않습니다. 연결이 없는 담당자는 멘션 없이 Jira 표시 이름만 씁니다. *미배정* 줄은 `alert_route`에 선택으로 둔 고객사별 배정 책임자를 멘션하고, 없으면 그 답글을 채널에도 함께 보내 누군가 보게 합니다.
+- **AI-17** *전달:* 하루 한 번 고객사별로 그날 아침 브리핑 메시지에 스레드 답글 하나를 답니다. 맨 위 한 줄에 고객사 정 담당과 부 담당을 멘션하고, 그 아래 최대 10줄을 `<아이콘> <이슈 키 링크> : <요약> · <사유>`로 씁니다. 그날 브리핑이 없었으면 채널 메시지 하나로 보냅니다. 걸린 게 없으면 보내지 않습니다.
+- **AI-18** *멘션:* 고객사마다 정 담당과 부 담당이 정해져 있고, 운영자가 Slack 멤버 ID로 `alert_route`에 넣습니다. 확인 답글 맨 위에서 두 사람을 한 번 멘션하고, 이슈 줄에는 멘션을 달지 않습니다. Slack 권한은 추가하지 않습니다. 담당을 정하지 않았으면 답글을 채널에도 함께 보내 누군가 보게 합니다.
 - **AI-19** *한 번만:* 조건마다 처음 참이 된 뒤 첫 확인에서 한 번만 알립니다. 기한 지난 약속은 아침 브리핑에도 표시하고, 그 뒤 확인에서는 다시 보내지 않습니다. 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속)을 `alert_sent`에 기록하고, 새 댓글이나 새 지정이 생기면 기준이 바뀝니다.
 - **AI-01 표시:** 밤사이 기한이 지난 약속을 놓치지 않도록 아침 브리핑에도 약속일 경과(AI-07)를 표시합니다.
 
@@ -258,7 +258,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | 날짜 | 변경 |
 | --- | --- |
-| 2026-12-16 | 소유자 요청으로 멘션에 담당자(정 담당)와 함께 `참여자` 필드의 사용자(부 담당)를 태그(AI-18). |
+| 2026-12-16 | 소유자 요청으로 멘션을 이슈별 담당자 대신 `alert_route`에 정한 고객사별 정·부 담당에게, 답글 맨 위에 한 번 보냄(AI-17, AI-18). |
 | 2026-12-16 | 소유자 요청으로 업무 중 확인을 14:00(KST) 하루 한 번으로 변경(AI-13, AI-17, AI-19): 09:00 브리핑으로 전체를 먼저 보고 14:00에 남은 것을 짚음. 기한 지난 약속은 아침 브리핑에 표시하고, 다른 조건은 다음 14:00까지 기다림. |
 | 2026-12-16 | AI-01 문구: 소유자 요청으로 *우리 차례* 묶음을 *MSP 차례*로 바꾸고, 브리핑을 색 아이콘 없이 묶음마다 굵은 `[묶음] - n건` 제목과 불릿을 둔 Slack 블록으로 표시. 이슈 줄은 불릿 없이 비고를 인라인 코드 배지로, 그 아래 한 단계 불릿 `상황:`, `조치:`와 묶음 사이 빈 줄을 두고, 다음 조치는 할 주체로 시작. Slack은 메시지 하나에 표를 하나만 받아 묶음별 표는 접음. |
 | 2026-12-15 | 업무 중 확인 알림 설계(Phase 5E): 미배정, 첫 기록 없음, AI 차례별 기록 공백, 약속일 경과(AI-07), 완료 처리 가능(AI-09)을 13:30·16:30에 아침 브리핑 스레드 답글과 담당자 멘션으로 보냄(AI-13~19). 스페이스가 진행자가 쓰는 내부 기록이라 AI-10 폐기. AI-08·11·12는 예정 유지. |

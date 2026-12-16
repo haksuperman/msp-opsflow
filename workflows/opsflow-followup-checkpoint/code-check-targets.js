@@ -1,6 +1,7 @@
 // OpsFlow 업무 중 확인 구성 (n8n Code 노드 "Code - 확인 대상 계산", Run Once for All Items)
 // 워크플로: opsflow-followup-checkpoint (영업일 14:00 KST 하루 한 번, 아침 브리핑 뒤 방치된 이슈 확인)
 // 입력: Postgres - AI 분석 저장 또는 If - AI 분석할 이슈 있음의 false 쪽. 데이터는 노드 이름으로 읽습니다.
+// 멘션: 답글 맨 위에 alert_route의 고객사 정 담당(owner_slack_user)과 부 담당(backup_slack_user)을 한 번
 // 출력: 보낼 고객사마다 item 하나 { channel_id, option_id, customer_name, slack_body, records, run },
 //       보낼 것이 없으면 { skip: true, run } 하나
 // 조건(요구사항 AI-07, AI-09, AI-14~19). 업무 시간은 영업일 09:00~18:00 KST, 1영업일 = 9시간.
@@ -13,14 +14,11 @@
 // 댓글 수와 마지막 댓글 시각은 AI 분석(ai_issue_insight)에서 읽으므로, 판단이 최신이 아닌 이슈는
 // 댓글 기준 조건을 건너뛰고 run.unknown에 남깁니다.
 const MAX_LINES = 10;
-// 부 담당(참여자) 필드: Jira 필드 표시 이름 중 처음 찾은 것. 사용자 하나 또는 여러 명 필드
-const PARTICIPANT_FIELD_NAMES = ['참여자', '요청 참여자', 'Request participants'];
 const HOURS = { unassigned_2h: 2, no_first_record: 4, record_gap_us: 9, record_gap_wait: 18 };
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
 const routes = new Map((setting.routes || []).map(r => [String(r.option_id), r]));
 const holidays = new Set(setting.holidays || []);
-const persons = setting.persons || {};
 const briefings = setting.briefings || {};
 const sentKeys = new Set(setting.sent || []);
 const site = String(setting.jira_site_url || '').replace(/\/+$/, '');
@@ -35,8 +33,6 @@ const customerFieldId = Object.keys(names).find(id => names[id] === '고객사')
 if (!customerFieldId) {
   throw new Error('Jira 검색 결과에서 "고객사" 필드를 찾지 못했습니다. Jira - 후보 검색 노드 Body의 "expand"에 names가 있는지 확인하세요.');
 }
-// 참여자 필드가 없으면 부 담당 태그 없이 정 담당만 태그합니다(run.participant_field = null).
-const participantFieldId = PARTICIPANT_FIELD_NAMES.map(n => Object.keys(names).find(id => names[id] === n)).find(Boolean) || null;
 
 // AI 판단: 저장된 판단 + 이번 실행에서 새로 읽은 판단
 const executed = name => {
@@ -92,7 +88,7 @@ const today = kstDay(now);
 const nowKstDate = new Date(now.getTime() + 9 * H);
 const nowKst = nowKstDate.toISOString().slice(11, 16);
 const weekday = '일월화수목금토'[nowKstDate.getUTCDay()];
-const run = { kind: 'checkpoint', today, at: nowKst, participant_field: participantFieldId ? names[participantFieldId] : null, candidates: 0, already_sent: 0, unknown: [], deferred: 0 };
+const run = { kind: 'checkpoint', today, at: nowKst, candidates: 0, already_sent: 0, unknown: [], deferred: 0 };
 
 if (!isBusinessDay(today)) {
   return [{ json: { skip: true, reason: 'not_business_day', run } }];
@@ -178,33 +174,12 @@ for (const issue of issues) {
   if (!fresh.length) continue;
   fresh.sort((a, b) => RULES[a.rule].order - RULES[b.rule].order);
 
-  // 멘션: 정 담당은 Jira 담당자, 부 담당은 참여자 필드의 사용자. alert_person으로 Slack 멤버를 찾고,
-  // 연결이 없으면 Jira 표시 이름만 씀. 미배정이면 정 담당 자리에 고객사 분배 담당자를 태그
-  const tag = u => (persons[u.accountId] ? `<@${persons[u.accountId]}>` : esc(u.displayName || '이름 없음'));
-  let main = '';
-  let needsBroadcast = false;
-  if (f.assignee) {
-    main = tag(f.assignee);
-  } else if (route.triage) {
-    main = `<@${route.triage}>`;
-  } else {
-    needsBroadcast = true;
-  }
-  const raw = participantFieldId ? f[participantFieldId] : null;
-  const subs = (Array.isArray(raw) ? raw : raw ? [raw] : [])
-    .filter(u => u && u.accountId && (!f.assignee || u.accountId !== f.assignee.accountId))
-    .filter((u, i, a) => a.findIndex(x => x.accountId === u.accountId) === i);
-  // 이슈마다 첫 줄에 '@정담당, @부담당', 그 아래 줄에 내용
-  const mention = [main, ...subs.map(tag)].filter(Boolean).join(', ');
-
   if (!byCustomer.has(optionId)) byCustomer.set(optionId, { route, lines: [] });
   byCustomer.get(optionId).lines.push({
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
     text: `${RULES[fresh[0].rule].icon} <${site}/browse/${issue.key}|${issue.key}> : ${esc(String(f.summary ?? '').slice(0, 60))} · ${esc(fresh.map(h => h.reason).join(' · '))}`,
-    mention,
-    needsBroadcast,
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
 }
@@ -220,20 +195,21 @@ for (const [optionId, c] of byCustomer) {
   const title = threadTs
     ? `*${nowKst} 방치 이슈 확인* · ${shown.length}건`
     : `*${esc(c.route.name)} ${today}(${weekday}) ${nowKst} 방치 이슈 확인* · ${shown.length}건 (오늘 아침 브리핑이 없어 채널에 보냅니다)`;
-  // 이슈 사이에는 빈 줄 하나
-  const body = [title, ...shown.map(l => (l.mention ? `${l.mention}\n${l.text}` : l.text))];
+  // 맨 위에 고객사 정·부 담당을 한 번 멘션하고, 그 아래 제목과 이슈 줄
+  const owners = [c.route.owner, c.route.backup].filter(u => u && /^[UW][A-Z0-9]{8,}$/.test(u));
+  const body = [...(owners.length ? [[...new Set(owners)].map(u => `<@${u}>`).join(', ')] : []), title, ...shown.map(l => l.text)];
   if (lines.length > shown.length) body.push(`_외 ${lines.length - shown.length}건은 다음 영업일에 이어서 보냅니다._`);
   const slackBody = {
     channel: c.route.channel_id,
     text: `[OpsFlow] ${c.route.name} ${nowKst} 방치 이슈 확인 ${shown.length}건`,
-    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n\n').slice(0, 3000) } }],
+    blocks: [{ type: 'section', text: { type: 'mrkdwn', text: body.join('\n').slice(0, 3000) } }],
     unfurl_links: false,
     unfurl_media: false,
   };
   if (threadTs) {
     slackBody.thread_ts = threadTs;
-    // 분배 담당자가 없는 미배정 줄이 있으면 채널에도 보여 누군가 보게 함
-    if (shown.some(l => l.needsBroadcast)) slackBody.reply_broadcast = true;
+    // 정·부 담당이 정해지지 않았으면 채널에도 보여 누군가 보게 함
+    if (!owners.length) slackBody.reply_broadcast = true;
   }
   out.push({ json: {
     channel_id: c.route.channel_id,

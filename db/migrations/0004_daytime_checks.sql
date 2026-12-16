@@ -1,16 +1,17 @@
 -- OpsFlow Phase 5E: daytime checks (opsflow database, owner opsflow_app)
--- 업무 중 확인(영업일 14:00 하루 한 번). 아침 브리핑 메시지에 스레드 답글로 담당자를 멘션합니다.
--- Slack 멤버 ID와 Jira 계정 ID는 운영자가 직접 넣고 저장소에는 넣지 않습니다.
+-- 업무 중 확인(영업일 14:00 하루 한 번). 아침 브리핑 메시지에 스레드 답글로 고객사 정·부 담당을 멘션합니다.
+-- Slack 멤버 ID는 운영자가 직접 넣고 저장소에는 넣지 않습니다.
 BEGIN;
 
 -- Separate switch for the daytime checks. Off (default) until the operator turns it on.
 -- 업무 중 확인 스위치. 꺼져 있으면(기본값) 확인 워크플로가 아무것도 보내지 않습니다.
 ALTER TABLE alert_setting ADD COLUMN check_enabled boolean NOT NULL DEFAULT false;
 
--- Optional triage person per customer, mentioned on unassigned lines.
--- 고객사별 선택 항목: 미배정 줄에 멘션할 분배 담당자의 Slack 멤버 ID.
-ALTER TABLE alert_route ADD COLUMN triage_slack_user text
-  CHECK (triage_slack_user ~ '^[UW][A-Z0-9]{8,}$');
+-- Main and backup owner per customer, mentioned once at the top of the check reply.
+-- 고객사별 정 담당과 부 담당의 Slack 멤버 ID. 확인 답글 맨 위에 한 번 멘션합니다.
+ALTER TABLE alert_route
+  ADD COLUMN owner_slack_user text CHECK (owner_slack_user ~ '^[UW][A-Z0-9]{8,}$'),
+  ADD COLUMN backup_slack_user text CHECK (backup_slack_user ~ '^[UW][A-Z0-9]{8,}$');
 
 -- Comment facts and the open promise read with each AI judgement.
 -- AI 판단과 함께 읽은 댓글 수, 마지막 댓글 시각, 지켜졌는지 확인되지 않은 약속.
@@ -39,16 +40,6 @@ CREATE TABLE alert_message (
   run_id bigint REFERENCES alert_run (run_id),
   created_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (day, customer_option_id)
-);
-
--- Jira account ID to Slack member ID, filled by an operator.
--- Jira 계정 ID와 Slack 멤버 ID 연결. 운영자가 직접 넣습니다.
-CREATE TABLE alert_person (
-  jira_account_id text PRIMARY KEY,
-  slack_user_id text NOT NULL CHECK (slack_user_id ~ '^[UW][A-Z0-9]{8,}$'),
-  display_name text NOT NULL DEFAULT '',
-  enabled boolean NOT NULL DEFAULT true,
-  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 -- Re-analyse every issue so the new columns are filled.

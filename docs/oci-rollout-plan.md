@@ -175,13 +175,13 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | 11:00 | OPS-24 assigned to engineer K, no comment yet | — |
 | 12:12 | OPS-21 crosses two business hours unassigned | — (waits for 14:00) |
 | 13:00 | OPS-15 (MSP's turn) reaches one business day since its last comment at 13:00 yesterday | — |
-| 14:00 | — | Thread reply: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간` mentioning A고객사's triage person, `@J` over `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음`. |
+| 14:00 | — | Thread reply: `@정담당, @부담당` of A고객사 on top, then `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간` and `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음`. |
 | 14:05 | K assigns OPS-21 to themself | — |
 | 15:00 | OPS-24 crosses four business hours without a comment | — (waits for the next day's 14:00) |
 | 17:10 | J comments on OPS-15 | — (new basis; nothing to send) |
 | 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — |
 | Next day 09:00 | — | Morning briefing shows OPS-12 with the marker `약속일 경과`. |
-| Next day 14:00 | — | Thread reply: `@K` over `📝 OPS-24 : … · 배정 후 12시간째 기록 없음` if still no comment. OPS-21 and OPS-12 are not repeated. |
+| Next day 14:00 | — | Thread reply with the same two mentions and `📝 OPS-24 : … · 배정 후 12시간째 기록 없음` if still no comment. OPS-21 and OPS-12 are not repeated. |
 
 **What does not trigger:** routed customers only; done issues; weekends and listed holidays; conditions already reported for the same basis; field edits; an issue waiting for the customer or Oracle before two business days.
 
@@ -189,8 +189,8 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 
 - **Workflow `opsflow-followup-checkpoint`**, schedule `0 14 * * 1-5` in `Asia/Seoul`, skipping `alert_holiday`. Nodes, in outline: settings and routes → open-issue search with comments → stored AI judgements (re-analyse issues with new comments, as in 5D) → assignment times from the changelog for assigned issues without comments → rule and crossing calculation → one Slack reply per customer → history.
 - **AI output** gains `promise` (`text`, `due_date`, optional `due_time`, or null), stored in new `ai_issue_insight` columns (migration 0004).
-- **Storage:** `alert_sent.rule` accepts `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate`; new `alert_message` (day, channel, Slack message ID of the morning briefing); new `alert_person` (Jira account ID → Slack member ID); optional `alert_route.triage_slack_user`.
-- **Slack:** the existing `chat:write` token posts replies with `thread_ts`; `reply_broadcast` only for an unassigned line with no triage person. No new scope.
+- **Storage:** `alert_sent.rule` accepts `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate`; new `alert_message` (day, channel, Slack message ID of the morning briefing); `alert_route.owner_slack_user` and `backup_slack_user` (each customer's fixed main and backup owner, owner decision 2026-12-16; this replaced the first design of per-issue assignee mentions through an `alert_person` table and a triage person).
+- **Slack:** the existing `chat:write` token posts replies with `thread_ts`; `reply_broadcast` only when the customer has no owner set. No new scope.
 
 **Settled while building (2026-12-16):**
 
@@ -204,7 +204,7 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | Check | Result |
 | --- | --- |
 | Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Not yet applied on the pilot. |
-| Code with synthetic data | Verified locally with Node: the five rules, mentions from `alert_person`, triage mention or channel broadcast, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
+| Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
 | n8n run, Slack thread, publish | Not verified. |
 | Real customer data | Not approved (PR-04). |
 
@@ -396,13 +396,13 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 11:00 | OPS-24를 엔지니어 K에게 지정, 댓글 없음 | — |
 | 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(14:00까지 대기) |
 | 13:00 | OPS-15(MSP 차례)가 어제 13:00 마지막 댓글 후 1영업일 | — |
-| 14:00 | — | 스레드 답글: `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간`(A고객사 분배 담당자 멘션), `@J` 줄 아래 `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음` |
+| 14:00 | — | 스레드 답글: 맨 위에 A고객사의 `@정담당, @부담당`, 그 아래 `🆕 OPS-21 : 버킷 접근 오류 · 미배정 3시간`, `⏳ OPS-15 : … · MSP 차례, 1영업일째 기록 없음` |
 | 14:05 | K가 OPS-21을 자신에게 지정 | — |
 | 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김 | —(다음 날 14:00까지 대기) |
 | 17:10 | J가 OPS-15에 댓글 | —(기준이 바뀜, 보낼 것 없음) |
 | 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | — |
 | 다음 날 09:00 | — | 아침 브리핑에서 OPS-12에 `약속일 경과` 표시 |
-| 다음 날 14:00 | — | 아직 댓글이 없으면 스레드 답글: `@K` 줄 아래 `📝 OPS-24 : … · 배정 후 12시간째 기록 없음`. OPS-21과 OPS-12는 다시 보내지 않음 |
+| 다음 날 14:00 | — | 아직 댓글이 없으면 같은 두 멘션과 `📝 OPS-24 : … · 배정 후 12시간째 기록 없음` 스레드 답글. OPS-21과 OPS-12는 다시 보내지 않음 |
 
 **알리지 않는 경우:** 경로 없는 고객사, 완료된 이슈, 주말과 등록된 공휴일, 같은 기준으로 이미 알린 조건, 필드 수정, 고객·Oracle 대기 중 2영업일 전인 이슈.
 
@@ -410,8 +410,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 - **워크플로 `opsflow-followup-checkpoint`**, 예약 `0 14 * * 1-5`(`Asia/Seoul`), `alert_holiday`면 건너뜀. 노드 개요: 설정·경로 읽기 → 댓글 포함 열린 이슈 검색 → 저장된 AI 판단 읽기(새 댓글이 생긴 이슈는 5D처럼 다시 분석) → 댓글 없는 배정 이슈만 변경 이력에서 지정 시각 읽기 → 규칙·경과 시점 계산 → 고객사별 Slack 답글 하나 → 이력 기록.
 - **AI 출력**에 `promise`(`text`, `due_date`, 선택 `due_time`, 또는 null)를 더하고 `ai_issue_insight` 새 칸에 저장합니다(마이그레이션 0004).
-- **저장:** `alert_sent.rule`에 `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate` 추가, 새 `alert_message`(날짜, 채널, 아침 브리핑의 Slack 메시지 ID), 새 `alert_person`(Jira 계정 ID → Slack 멤버 ID), 선택 칸 `alert_route.triage_slack_user`.
-- **Slack:** 기존 `chat:write` 토큰으로 `thread_ts`를 넣어 답글을 답니다. 배정 책임자가 없는 미배정 줄이 있을 때만 `reply_broadcast`를 씁니다. 새 권한은 없습니다.
+- **저장:** `alert_sent.rule`에 `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate` 추가, 새 `alert_message`(날짜, 채널, 아침 브리핑의 Slack 메시지 ID), `alert_route.owner_slack_user`, `backup_slack_user`(고객사별로 정해진 정·부 담당, 2026-12-16 소유자 결정. 처음 설계한 `alert_person` 표의 이슈별 담당자 멘션과 분배 담당자를 대신함).
+- **Slack:** 기존 `chat:write` 토큰으로 `thread_ts`를 넣어 답글을 답니다. 고객사에 담당을 정하지 않았을 때만 `reply_broadcast`를 씁니다. 새 권한은 없습니다.
 
 **구축하면서 정한 것 (2026-12-16):**
 
@@ -425,7 +425,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 항목 | 결과 |
 | --- | --- |
 | 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 파일럿 미적용. |
-| 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, `alert_person` 멘션, 분배 담당자 멘션 또는 채널 동시 표시, 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
+| 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
 | n8n 실행, Slack 스레드, Publish | 미검증. |
 | 실제 고객 데이터 | 미승인(PR-04). |
 

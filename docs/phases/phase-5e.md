@@ -16,7 +16,7 @@
   | ⏳ | `record_gap` | No comment for one business day (MSP's turn, unclear) or two (waiting for the customer or Oracle) |
   | ✅ | `done_candidate` | The AI judges the work finished while the issue is open |
 
-- **Who is tagged:** the Jira assignee as the main owner and the users in the `참여자` field as co-owners, looked up in `alert_person`. Each issue takes two lines: `@main, @co-owner` and below it `<icon> <issue key> : <summary> · <reason>`, with a blank line between issues; a person without a mapping is shown by Jira display name. An unassigned issue tags the customer's triage person in the main place, or with none set the reply is also shown in the channel. The field name is looked up among `참여자`, `요청 참여자` and `Request participants`; with no such field only the assignee is tagged.
+- **Who is tagged:** each customer's main owner and backup owner, set once in `alert_route`. The reply starts with one line `@main, @backup`, then the title and the issue lines `<icon> <issue key> : <summary> · <reason>`. With no owner set, the reply is also shown in the channel.
 - Each condition is sent once per issue, rule and basis (creation, assignment, last comment or promise due time). A new comment or a new assignment is a new basis.
 - The morning briefing also changes: it stores its Slack message ID for the thread replies and marks overdue promises with the badge `약속일 경과`.
 - AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval.
@@ -79,38 +79,28 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 - **If it fails:** no `alert_message` row: open `Slack - 알림 전송` output and check that it shows `ts`; open `Postgres - 발송 기록 저장` and check `message_rows`. `comment_count` empty: the rows were analysed before this step; they fill in when the issue changes, or run `TRUNCATE ai_issue_insight;` and execute again.
 - **Source:** Reconstructed (code verified locally with synthetic Slack and GenAI answers).
 
-### 5E.3 Map people for mentions
+### 5E.3 Set each customer's owners
 
-- **Where:** n8n execution of step 5E.2, Slack, VM shell.
+- **Where:** Slack, then the VM shell.
 - **Do:**
-  1. In the execution, open `Jira - 후보 검색` output and note `accountId` and `displayName` for each assignee (`fields.assignee`) and each participant (the `참여자` field, a `customfield_…` id listed under `names`).
-  2. In Slack, click the person → **View full profile** → **⋮** → **Copy member ID**.
-  3. Insert one row per person (repeat the `VALUES` line):
+  1. In Slack, click the main owner → **View full profile** → **⋮** → **Copy member ID**. Do the same for the backup owner.
+  2. Open `psql`, list the routes and set both owners per customer:
 
      ```bash
      sudo docker compose exec postgres psql -U opsflow_app -d opsflow
      ```
 
      ```sql
-     INSERT INTO alert_person (jira_account_id, slack_user_id, display_name) VALUES
-       ('<JIRA_ACCOUNT_ID>', '<SLACK_MEMBER_ID>', '<DISPLAY_NAME>')
-     ON CONFLICT (jira_account_id) DO UPDATE SET slack_user_id = EXCLUDED.slack_user_id, display_name = EXCLUDED.display_name, enabled = true, updated_at = now();
+     SELECT customer_option_id, customer_name, owner_slack_user, backup_slack_user FROM alert_route;
+     UPDATE alert_route SET owner_slack_user = '<OWNER_SLACK_MEMBER_ID>', backup_slack_user = '<BACKUP_SLACK_MEMBER_ID>', updated_at = now() WHERE customer_option_id = '<CUSTOMER_OPTION_ID>';
      ```
 
-  4. Optional, per customer: the person mentioned on unassigned lines.
-
-     ```sql
-     SELECT customer_option_id, customer_name FROM alert_route;
-     UPDATE alert_route SET triage_slack_user = '<TRIAGE_SLACK_MEMBER_ID>', updated_at = now() WHERE customer_option_id = '<CUSTOMER_OPTION_ID>';
-     ```
-
-- **Success:** `INSERT 0 1` per person; `UPDATE 1` for the triage person.
-- **If it fails:** `violates check constraint`: a Slack member ID starts with `U` or `W` and has capital letters and digits only; a channel ID (`C…`) is not accepted.
+- **Success:** `UPDATE 1` per customer; the `SELECT` shows both IDs.
+- **If it fails:** `violates check constraint`: a Slack member ID starts with `U` or `W` and has capital letters and digits only; a channel ID (`C…`) is not accepted. A customer with no backup: leave `backup_slack_user` out of the `UPDATE`.
 - **Source:** Reconstructed.
 
 > **Placeholders**
-> - `<JIRA_ACCOUNT_ID>` and `<DISPLAY_NAME>`: `fields.assignee.accountId` and `displayName` in the `Jira - 후보 검색` output.
-> - `<SLACK_MEMBER_ID>` and `<TRIAGE_SLACK_MEMBER_ID>`: Slack profile → **⋮** → **Copy member ID**.
+> - `<OWNER_SLACK_MEMBER_ID>` and `<BACKUP_SLACK_MEMBER_ID>`: Slack profile → **⋮** → **Copy member ID** of the customer's main and backup owner.
 > - `<CUSTOMER_OPTION_ID>`: `customer_option_id` from the `SELECT` above.
 > These values stay in the database; do not commit them.
 
@@ -132,16 +122,15 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
      ```sql
      SELECT s.check_enabled, s.ai_enabled, s.jira_site_url,
-       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'triage', triage_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'owner', owner_slack_user, 'backup', backup_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
        COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
-       COALESCE((SELECT json_object_agg(jira_account_id, slack_user_id) FROM alert_person WHERE enabled), '{}'::json) AS persons,
        COALESCE((SELECT json_object_agg(customer_option_id, json_build_object('channel_id', channel_id, 'ts', ts)) FROM alert_message WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date), '{}'::json) AS briefings,
        COALESCE((SELECT json_agg(DISTINCT issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE rule IN ('unassigned_2h', 'no_first_record', 'record_gap', 'promise_overdue', 'done_candidate') AND sent_at > now() - interval '180 days'), '[]'::json) AS sent
      FROM alert_setting s WHERE s.id = 1;
      ```
 
   2. Rename `If - 알림 켜짐` to `If - 확인 켜짐`; condition `{{ $json.check_enabled }}` → **Boolean** → *is true*.
-- **Success:** **Execute step** shows `check_enabled: false`, `persons` with the rows of step 5E.3 and `briefings` with today's message.
+- **Success:** **Execute step** shows `check_enabled: false`, `routes` with `owner` and `backup` from step 5E.3 and `briefings` with today's message.
 - **If it fails:** `column s.check_enabled does not exist`: run step 5E.1.
 - **Source:** Reconstructed (query verified locally).
 
@@ -196,7 +185,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
   3. After that time, **Execute workflow** in `opsflow-followup-checkpoint`. Then **Execute workflow** again without changing Jira.
 - **Success:**
-  - First run: one reply in the thread of today's briefing, starting `*<HH:MM> 방치 이슈 확인* · n건`, then for each issue a line `@담당자, @참여자` and below it `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)`, with a blank line between issues. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten lines; the rest follow the next business day. A person without a mapping is shown by name without a tag. With no triage person, a reply with an unassigned line is also shown in the channel.
+  - First run: one reply in the thread of today's briefing, starting with one line `@정담당, @부담당`, then `*<HH:MM> 방치 이슈 확인* · n건` and one line per issue such as `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)`. Old synthetic issues also appear the first time (unassigned, record gap, can close), up to ten lines; the rest follow the next business day. With no owner set for the customer, the reply is also shown in the channel.
   - Second run: no Slack message; `Code - 확인 대상 계산` returns `skip: true, reason: "nothing_new"` (or only the lines that did not fit the first time).
   - The newest `alert_run.detail` has `kind: "checkpoint"`.
 - **If it fails:**
@@ -243,7 +232,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   | ⏳ | `record_gap` | MSP 차례·판단 어려움은 1영업일, 고객 회신 대기·Oracle 대기는 2영업일 동안 댓글 없음 |
   | ✅ | `done_candidate` | AI가 조치 완료로 판단했는데 이슈가 열려 있음 |
 
-- **태그 대상:** Jira 담당자를 정 담당, `참여자` 필드의 사용자를 부 담당으로 태그합니다. 이슈마다 `@정담당, @부담당` 줄 아래에 `<아이콘> <이슈 키> : <요약> · <사유>` 줄을 두고, 이슈 사이는 한 줄 띄웁니다. Slack 멤버는 `alert_person`에서 찾고, 연결이 없으면 Jira 표시 이름만 씁니다. 미배정 이슈는 정 담당 자리에 고객사 분배 담당자를 태그하고, 없으면 답글을 채널에도 표시합니다. 필드는 `참여자`, `요청 참여자`, `Request participants` 이름 순으로 찾고, 없으면 담당자만 태그합니다.
+- **태그 대상:** 고객사마다 `alert_route`에 한 번 정해 둔 정 담당과 부 담당입니다. 답글 맨 위에 `@정담당, @부담당` 한 줄을 달고, 그 아래에 제목과 이슈 줄 `<아이콘> <이슈 키> : <요약> · <사유>`을 씁니다. 담당을 정하지 않았으면 답글을 채널에도 표시합니다.
 - 조건마다 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속 기한)별로 한 번만 보냅니다. 새 댓글이나 새 지정은 새 기준입니다.
 - 아침 브리핑도 바뀝니다. 스레드 답글을 달 수 있게 Slack 메시지 ID를 저장하고, 기한이 지난 약속에 `약속일 경과` 배지를 붙입니다.
 - AI는 제안만 합니다. Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이고, 실제 고객 이슈는 PR-04 승인이 필요합니다.
@@ -306,38 +295,28 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **실패 시 확인:** `alert_message` 줄이 없음: `Slack - 알림 전송` 출력에 `ts`가 있는지, `Postgres - 발송 기록 저장`의 `message_rows`를 봅니다. `comment_count`가 비어 있음: 이 단계 전에 분석된 줄입니다. 이슈가 바뀌면 채워지고, 바로 채우려면 `TRUNCATE ai_issue_insight;` 후 다시 실행합니다.
 - **근거:** 재구성(가상 Slack·GenAI 응답으로 로컬에서 코드 확인).
 
-#### 5E.3 멘션할 사람 연결
+#### 5E.3 고객사별 정·부 담당 정하기
 
-- **화면:** 5E.2 실행 기록, Slack, VM 셸.
+- **화면:** Slack, 이어서 VM 셸.
 - **할 일:**
-  1. 실행 기록에서 `Jira - 후보 검색` 출력을 열고 담당자(`fields.assignee`)와 참여자(`참여자` 필드, `names`에 나오는 `customfield_…` ID)마다 `accountId`와 `displayName`을 적어 둡니다.
-  2. Slack에서 그 사람 이름 클릭 → **전체 프로필 보기** → **⋮** → **멤버 ID 복사**.
-  3. 사람마다 한 줄씩 넣습니다(`VALUES` 줄을 반복):
+  1. Slack에서 정 담당 이름 클릭 → **전체 프로필 보기** → **⋮** → **멤버 ID 복사**. 부 담당도 같은 방법으로 복사합니다.
+  2. `psql`을 열고 경로를 확인한 뒤 고객사마다 두 사람을 넣습니다.
 
      ```bash
      sudo docker compose exec postgres psql -U opsflow_app -d opsflow
      ```
 
      ```sql
-     INSERT INTO alert_person (jira_account_id, slack_user_id, display_name) VALUES
-       ('<JIRA_ACCOUNT_ID>', '<SLACK_MEMBER_ID>', '<DISPLAY_NAME>')
-     ON CONFLICT (jira_account_id) DO UPDATE SET slack_user_id = EXCLUDED.slack_user_id, display_name = EXCLUDED.display_name, enabled = true, updated_at = now();
+     SELECT customer_option_id, customer_name, owner_slack_user, backup_slack_user FROM alert_route;
+     UPDATE alert_route SET owner_slack_user = '<OWNER_SLACK_MEMBER_ID>', backup_slack_user = '<BACKUP_SLACK_MEMBER_ID>', updated_at = now() WHERE customer_option_id = '<CUSTOMER_OPTION_ID>';
      ```
 
-  4. 선택: 고객사별로 미배정 줄에 멘션할 분배 담당자.
-
-     ```sql
-     SELECT customer_option_id, customer_name FROM alert_route;
-     UPDATE alert_route SET triage_slack_user = '<TRIAGE_SLACK_MEMBER_ID>', updated_at = now() WHERE customer_option_id = '<CUSTOMER_OPTION_ID>';
-     ```
-
-- **성공 시:** 사람마다 `INSERT 0 1`, 분배 담당자는 `UPDATE 1`.
-- **실패 시 확인:** `violates check constraint`: Slack 멤버 ID는 `U`나 `W`로 시작하고 대문자와 숫자만 있습니다. 채널 ID(`C…`)는 넣을 수 없습니다.
+- **성공 시:** 고객사마다 `UPDATE 1`, `SELECT`에 두 ID가 보입니다.
+- **실패 시 확인:** `violates check constraint`: Slack 멤버 ID는 `U`나 `W`로 시작하고 대문자와 숫자만 있습니다. 채널 ID(`C…`)는 넣을 수 없습니다. 부 담당이 없는 고객사는 `UPDATE`에서 `backup_slack_user`를 빼세요.
 - **근거:** 재구성.
 
 > **참고**
-> - `<JIRA_ACCOUNT_ID>`, `<DISPLAY_NAME>`: `Jira - 후보 검색` 출력의 `fields.assignee.accountId`, `displayName`.
-> - `<SLACK_MEMBER_ID>`, `<TRIAGE_SLACK_MEMBER_ID>`: Slack 프로필 → **⋮** → **멤버 ID 복사**.
+> - `<OWNER_SLACK_MEMBER_ID>`, `<BACKUP_SLACK_MEMBER_ID>`: 고객사 정 담당과 부 담당의 Slack 프로필 → **⋮** → **멤버 ID 복사**.
 > - `<CUSTOMER_OPTION_ID>`: 위 `SELECT`의 `customer_option_id`.
 > 이 값들은 DB에만 두고 저장소에 넣지 않습니다.
 
@@ -359,16 +338,15 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
      ```sql
      SELECT s.check_enabled, s.ai_enabled, s.jira_site_url,
-       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'triage', triage_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'owner', owner_slack_user, 'backup', backup_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
        COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
-       COALESCE((SELECT json_object_agg(jira_account_id, slack_user_id) FROM alert_person WHERE enabled), '{}'::json) AS persons,
        COALESCE((SELECT json_object_agg(customer_option_id, json_build_object('channel_id', channel_id, 'ts', ts)) FROM alert_message WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date), '{}'::json) AS briefings,
        COALESCE((SELECT json_agg(DISTINCT issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE rule IN ('unassigned_2h', 'no_first_record', 'record_gap', 'promise_overdue', 'done_candidate') AND sent_at > now() - interval '180 days'), '[]'::json) AS sent
      FROM alert_setting s WHERE s.id = 1;
      ```
 
   2. `If - 알림 켜짐`을 `If - 확인 켜짐`으로 바꾸고 조건을 `{{ $json.check_enabled }}` → **Boolean** → *is true*로 합니다.
-- **성공 시:** **Execute step**에 `check_enabled: false`, 5E.3에서 넣은 `persons`, 오늘 메시지가 든 `briefings`가 보입니다.
+- **성공 시:** **Execute step**에 `check_enabled: false`, 5E.3에서 넣은 `owner`·`backup`이 든 `routes`, 오늘 메시지가 든 `briefings`가 보입니다.
 - **실패 시 확인:** `column s.check_enabled does not exist`: 5E.1을 실행합니다.
 - **근거:** 재구성(로컬에서 쿼리 확인).
 
@@ -423,7 +401,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
   3. 그 시각이 지나면 `opsflow-followup-checkpoint`에서 **Execute workflow**. Jira를 바꾸지 않고 한 번 더 **Execute workflow**.
 - **성공 시:**
-  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. `*<HH:MM> 방치 이슈 확인* · n건`으로 시작하고 이슈마다 `@담당자, @참여자` 줄 아래에 `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)` 같은 줄이 있고, 이슈 사이는 한 줄 띄워져 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10줄 나오고, 나머지는 다음 영업일에 나옵니다. 연결이 없는 사람은 태그 없이 이름만 보입니다. 분배 담당자가 없으면 미배정 줄이 든 답글은 채널에도 보입니다.
+  - 첫 실행: 오늘 브리핑 스레드에 답글 하나. 맨 위에 `@정담당, @부담당` 한 줄, 이어서 `*<HH:MM> 방치 이슈 확인* · n건`과 `⏰ OPS-n : 제목 · 약속일 경과(12/16 14:10, …)` 같은 이슈 줄이 있습니다. 첫 실행에는 기존 가상 이슈(미배정, 기록 공백, 완료 처리 가능)도 최대 10줄 나오고, 나머지는 다음 영업일에 나옵니다. 고객사에 담당을 정하지 않았으면 답글이 채널에도 보입니다.
   - 두 번째 실행: Slack 메시지 없음. `Code - 확인 대상 계산`이 `skip: true, reason: "nothing_new"`를 돌려줍니다(첫 실행에 못 보낸 줄이 있으면 그 줄만 보냄).
   - 최신 `alert_run.detail`에 `kind: "checkpoint"`가 있습니다.
 - **실패 시 확인:**
