@@ -25,7 +25,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 ### 1. Customer request intake
 
-- **IN-01** An engineer drops a mail file they chose (see [1A](#1a-mail-file-intake)), or pastes selected messenger text or writes call notes, into an internal form. Mail is taken only as a file; messenger and phone only as text. OpsFlow does not connect to or monitor mailboxes, forward messages or send replies.
+- **IN-01** An engineer drops a mail file they chose (see [1A](#1a-mail-file-intake)), or pastes selected messenger text or writes call notes, into an internal form. For mail the engineer chooses *upload a file* or *type it in*; messenger and phone are typed in. Duplicate and first-mail checks (ML-02, ML-07) apply only to mail files. OpsFlow does not connect to or monitor mailboxes, forward messages or send replies.
 - **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank.
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
@@ -154,7 +154,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-15 | Added 2A AI briefing and signals (AI-01 to AI-12): AI morning briefing for every open request of routed customers, grouped by whose turn it is, re-analysed only when Jira `updated` changes, behind its own switch; signals AI-07 to AI-12 planned. 2A becomes the current priority. PX-02 note added. |
 | 2026-12-15 | Added 1A mail-file intake (ML-01 to ML-10): `.eml`/`.msg` files dropped by the engineer, first mail only, mail subject field, attachments and original file in Jira, header plus quoted-block matching with GenAI help. IN-01 and IN-06 revised. Mailbox connection stays out of scope. |
 | 2026-12-17 | 1A, at the owner's request: before a draft is made, the intake web checks a dropped mail against registered mails. The same mail is refused (also by the submit API, claimed together with the intake ID, IN-07), a mail whose earlier attempt has an unknown result is refused (IN-08), and a reply or forward of a registered mail, or a mail with reply signs but no registered original, needs the reviewer to tick *new request*. ML-03 step 2 also matches a quoted name without an address. Mail header lines in the source text carry names only, because the 5D/5E AI reads the description. |
-| 2026-12-17 | IN-01, at the owner's request: the intake web splits input by channel. **메일** takes only a mail file and has no text box (the source text is built from the file); **메신저** and **유선** take only typed or pasted text. Pasting mail text is no longer offered. A mailbox-connected list with checkboxes is a later step. |
+| 2026-12-17 | IN-01, at the owner's request: the intake web splits input by channel. **메일** offers *파일 올리기* (mail file, no text box; the source text is built from the file) or *직접 입력* (text box, no mail checks); **메신저** and **유선** take only typed or pasted text. A mailbox-connected list with checkboxes is a later step. |
 | 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
 | 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
@@ -187,7 +187,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 #### 1. 고객 요청 접수
 
-- **IN-01** 엔지니어가 직접 고른 메일 파일을 끌어다 놓거나([1A](#1a-메일-파일-접수) 참고), 선택한 메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 메일은 파일로만, 메신저·유선은 글로만 받습니다. 메일함 연결·자동 수집, 전달, 자동 답장은 하지 않습니다.
+- **IN-01** 엔지니어가 직접 고른 메일 파일을 끌어다 놓거나([1A](#1a-메일-파일-접수) 참고), 선택한 메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 메일은 *파일 올리기*와 *직접 입력* 중에서 고르고, 메신저·유선은 직접 입력합니다. 중복·첫 메일 확인(ML-02, ML-07)은 메일 파일에만 적용됩니다. 메일함 연결·자동 수집, 전달, 자동 답장은 하지 않습니다.
 - **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다.
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
@@ -316,7 +316,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-15 | 2A AI 브리핑과 신호 알림(AI-01~12) 추가: 경로가 있는 고객사의 열린 요청 전체를 누구 차례인지로 묶는 AI 아침 브리핑, Jira `updated`가 바뀐 이슈만 재분석, 별도 스위치. 신호 알림 AI-07~12는 예정. 2A를 현재 우선순위로 지정. PX-02에 메모 추가. |
 | 2026-12-15 | 1A 메일 파일 접수 추가(ML-01~10): 엔지니어가 고른 `.eml`·`.msg` 파일, 첫 메일만 등록, 메일 제목 필드, 첨부와 원본 파일 Jira 첨부, 헤더와 인용 블록 대조에 GenAI 활용. IN-01·IN-06 수정. 메일함 연결은 계속 범위 밖. |
 | 2026-12-17 | 1A, 소유자 요청: 초안을 만들기 전에 접수 웹이 놓은 메일을 등록된 메일과 대조. 같은 메일은 거절(등록 API도 접수 ID와 함께 선점해 거절, IN-07), 이전 시도 결과가 미확정인 메일도 거절(IN-08), 등록된 메일의 회신·전달이나 회신 신호가 있는데 원래 메일을 못 찾은 메일은 검토자가 *새 요청* 체크를 해야 진행. ML-03의 2단계는 주소 없이 이름만 인용된 경우도 맞춤. 5D/5E AI가 설명을 읽으므로 원문의 메일 머리글 줄에는 이름만 넣음. |
-| 2026-12-17 | IN-01, 소유자 요청: 접수 웹 입력을 경로별로 나눔. **메일**은 메일 파일만 받고 글 칸이 없음(원문은 파일에서 만듦), **메신저**·**유선**은 적거나 붙여넣은 글만 받음. 메일 본문 붙여넣기는 더 이상 받지 않음. 메일함 연동 목록에서 체크해 등록하는 방식은 다음 단계. |
+| 2026-12-17 | IN-01, 소유자 요청: 접수 웹 입력을 경로별로 나눔. **메일**은 *파일 올리기*(메일 파일, 글 칸 없음, 원문은 파일에서 만듦)와 *직접 입력*(글 칸, 메일 확인 없음) 중에서 고르고, **메신저**·**유선**은 적거나 붙여넣은 글만 받음. 메일함 연동 목록에서 체크해 등록하는 방식은 다음 단계. |
 | 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |
 | 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |

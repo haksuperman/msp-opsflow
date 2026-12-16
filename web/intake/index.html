@@ -71,7 +71,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-mail"/></svg>
                 <span class="channel-name">메일</span>
-                <span class="channel-desc">.eml·.msg 파일을 놓기</span>
+                <span class="channel-desc">파일을 올리거나 직접 입력</span>
               </span>
             </label>
             <label class="channel">
@@ -95,6 +95,14 @@
         </fieldset>
 
         <p class="hint" id="channel-hint">접수 경로를 고르세요. 메일 파일은 화면 어디에 놓아도 됩니다.</p>
+
+        <fieldset class="field" id="mail-mode-field" hidden>
+          <legend class="label">메일 입력 방식</legend>
+          <div class="segmented" role="radiogroup">
+            <label><input type="radio" name="mail_mode" value="file" checked><span><svg class="ico"><use href="#i-file"/></svg>파일 올리기</span></label>
+            <label><input type="radio" name="mail_mode" value="text"><span><svg class="ico"><use href="#i-mail"/></svg>직접 입력</span></label>
+          </div>
+        </fieldset>
 
         <div class="field" id="mail-field" hidden>
           <span class="label" id="mail-label">메일 파일</span>
