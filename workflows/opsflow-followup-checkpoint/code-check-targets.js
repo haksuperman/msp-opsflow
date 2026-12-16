@@ -182,9 +182,12 @@ for (const issue of issues) {
     key: issue.key,
     order: RULES[fresh[0].rule].order,
     hours: Math.max(...fresh.map(h => h.hours)),
-    // 이슈마다 두 줄: 굵은 이슈 키(링크)와 제목, 그 아래 사유 문장과 AI가 정리한 다음 조치
-    text: `*<${site}/browse/${issue.key}|${issue.key}>* ${esc(String(f.summary ?? '').slice(0, 60))}\n`
-      + esc(fresh.map(h => h.reason).join(' ') + (valid && valid.next_action ? ` 다음 조치: ${valid.next_action}` : '')),
+    // 이슈마다: 굵은 이슈 키(링크)와 제목, 그 아래 '↳ 사유 문장', AI 판단이 최신이면 '↳ 다음 조치: …'
+    text: [
+      `*<${site}/browse/${issue.key}|${issue.key}>* ${esc(String(f.summary ?? '').slice(0, 60))}`,
+      `↳ ${esc(fresh.map(h => h.reason).join(' '))}`,
+      ...(valid && valid.next_action ? [`↳ 다음 조치: ${esc(valid.next_action)}`] : []),
+    ].join('\n'),
     records: fresh.map(h => ({ issue_key: issue.key, rule: h.rule, basis: h.basis })),
   });
 }
