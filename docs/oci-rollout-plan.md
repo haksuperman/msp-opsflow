@@ -162,7 +162,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 
 ## Phase 5E: daytime checks
 
-Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally with synthetic data; not yet run in n8n. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
+Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally; built on the pilot with synthetic data and published on 2026-12-17. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
 
 **Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the check runs once a day at 14:00, after the 09:00 briefing has shown everything (owner decision, 2026-12-16; first designed at 13:30 and 16:30), replies in the morning briefing's thread and notify only the person who has to act.
 
@@ -203,9 +203,11 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 
 | Check | Result |
 | --- | --- |
-| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Not yet applied on the pilot. |
+| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Applied on the pilot 2026-12-17. |
 | Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
-| n8n run, Slack thread, publish | Not verified. |
+| Morning briefing update (5E.2) | Verified by the operator 2026-12-17: today's message ID stored in `alert_message`, comment facts filled, an issue whose description promised a date was marked `약속일 경과`. |
+| Check run and Slack thread (5E.8) | Verified by the operator 2026-12-17: one thread reply under the briefing, the owner mentioned once at the top, seven issues as `↳` sentences with the AI's next action. A second run with nothing new and the promise rule in the check are still to do. |
+| Publish (5E.9) | Done by the operator 2026-12-17; the first scheduled 14:00 KST run is still to be checked. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
@@ -383,7 +385,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5E: 업무 중 확인 알림
 
-2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 가상 데이터로 로컬 확인. n8n에서는 아직 실행하지 않음. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
+2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 로컬 확인. 2026-12-17 가상 데이터로 파일럿에 구축하고 Publish. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
 
 **이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 09:00 브리핑으로 전체를 먼저 본 뒤 14:00에 하루 한 번만 확인하고(소유자 결정, 2026-12-16. 처음 설계는 13:30·16:30), 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
 
@@ -424,9 +426,11 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 | 항목 | 결과 |
 | --- | --- |
-| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 파일럿 미적용. |
+| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 2026-12-17 파일럿 적용. |
 | 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
-| n8n 실행, Slack 스레드, Publish | 미검증. |
+| 아침 브리핑 갱신(5E.2) | 운영자 확인(2026-12-17): `alert_message`에 오늘 메시지 ID 저장, 댓글 정보 채워짐, 본문에 날짜 약속이 있는 이슈에 `약속일 경과` 표시. |
+| 확인 실행과 Slack 스레드(5E.8) | 운영자 확인(2026-12-17): 브리핑 스레드에 답글 하나, 맨 위 담당 멘션 한 번, 이슈 7건을 `↳` 문장과 AI 다음 조치로 표시. 새 것이 없는 두 번째 실행과 확인의 약속일 규칙은 남음. |
+| Publish(5E.9) | 운영자 완료(2026-12-17). 첫 정기 실행(14:00 KST) 확인 남음. |
 | 실제 고객 데이터 | 미승인(PR-04). |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
