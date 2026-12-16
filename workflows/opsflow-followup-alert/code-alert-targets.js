@@ -149,7 +149,7 @@ const tx = (text, style) => (style ? { type: 'text', text, style } : { type: 'te
 // 이슈 사이 빈 줄: 폭 없는 공백 한 글자만 든 줄(Slack은 줄 앞의 줄바꿈을 지워서 별도 줄로 넣음)
 const BLANK_LINE = { type: 'rich_text_section', elements: [{ type: 'text', text: '\u200b' }] };
 const issueItem = e => {
-  const els = [{ type: 'link', url: e.url, text: e.key, style: { bold: true } }, tx(': ' + e.summary)];
+  const els = [{ type: 'link', url: e.url, text: e.key }, tx(': ' + e.summary)];
   // 비고는 제목과 섞이지 않게 인라인 코드(회색 배지)로 하나씩 표시
   for (const t of e.tags) els.push(tx('  '), tx(t, { code: true }));
   return { type: 'rich_text_section', elements: els };
