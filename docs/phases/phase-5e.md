@@ -200,7 +200,20 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 - **Do:** **Publish** with **Version name** `v1.0.0 - 업무 중 확인 최초 배포` and **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`.
 - **Success:** the Publish timeline shows `v1.0.0`; at 14:00 KST on the next business day, **Executions** shows a run started by the schedule.
 - **If it fails:** no run: check the workflow time zone and that the version is published, not only saved.
-- **Source:** Recorded (2026-12-17). The first scheduled 14:00 KST run is still to be checked.
+- **Source:** Recorded (2026-12-17 00:23 KST). Then `v1.0.1 - 답글 표시 정리(💬 사유·👉🏻 다음 조치)` at 01:16 with the display changes of PRs 42 to 45. The first scheduled 14:00 KST run is still to be checked.
+
+### 5E.10 Mask people names (v1.0.2)
+
+The checkpoint workflow was copied from the morning workflow, so it has its own copy of `Code - AI 요청 구성`. Give it the same change as [Phase 5D step 5D.12](phase-5d.md#5d12-mask-people-names-v122): people mentioned in Jira and their names typed as text go to GenAI as `@MSP담당1`, `@MSP담당2`.
+
+- **Where:** *n8n editor → `opsflow-followup-checkpoint`*.
+- **Do:**
+  1. Open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) (the same file as the morning workflow).
+  2. To check before 14:00, add another synthetic comment like the one in step 5D.12 to a routed test issue, then open `Code - AI 요청 구성` and select **Execute step**. Only the nodes before it run; nothing is sent to Slack.
+  3. In **Publish Timeline** check that the latest entry is `v1.0.1`, then **Publish** with **Version name** `v1.0.2 - GenAI 입력의 사람 이름을 역할 표시로` and **Describe changes** `Code - AI 요청 구성: 멘션과 멘션된 이름을 @MSP담당N으로 바꾸고, 프롬프트에 표시를 조치 문구에 쓰지 않도록 추가`.
+- **Success:** the step output shows `@MSP담당1` where the teammate was mentioned or named, and the name appears nowhere in that item. The timeline shows `v1.0.2`; the next 14:00 reply's `👉🏻 다음 조치` lines contain no `@MSP담당` labels.
+- **If it fails:** see [step 5D.12](phase-5d.md#5d12-mask-people-names-v122).
+- **Source:** Reconstructed.
 
 ## Exit check
 
@@ -211,7 +224,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **Turn checks off:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` The morning briefing is not affected.
 - **First run after turning on:** every condition that is already true is sent once, ten lines per customer and day. Turn it on before 14:00 on a day you can review the first reply.
 - **Checks need AI:** with `ai_enabled = false` only *unassigned* is checked, because comment facts come from the AI analysis.
-- **Holidays:** the check skips days in `alert_holiday`; business hours also skip them.
+- **Holidays:** the check skips days in `alert_holiday`; business hours also skip them. The owner decided on 2026-12-17 not to list public holidays, so the table stays empty and only weekends are skipped.
 - **Thresholds** (2, 4, 9 and 18 business hours) and the ten-line limit are at the top of `code-check-targets.js`; a change there is a `Z` version bump.
 
 ---
@@ -416,7 +429,20 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **할 일:** **Version name** `v1.0.0 - 업무 중 확인 최초 배포`, **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`으로 **Publish**합니다.
 - **성공 시:** Publish Timeline에 `v1.0.0`이 보이고, 다음 영업일 14:00(KST)에 **Executions**에 예약 실행이 보입니다.
 - **실패 시 확인:** 실행이 없으면 워크플로 시간대와, 저장만 하지 않고 Publish했는지 확인합니다.
-- **근거:** 기록(2026-12-17). 첫 정기 실행(14:00 KST)은 아직 확인하지 않음.
+- **근거:** 기록(2026-12-17 00:23 KST). 이어서 01:16에 PR 42~45 표시 변경으로 `v1.0.1 - 답글 표시 정리(💬 사유·👉🏻 다음 조치)`. 첫 정기 실행(14:00 KST)은 아직 확인하지 않음.
+
+#### 5E.10 사람 이름 가리기 (v1.0.2)
+
+확인 워크플로는 아침 워크플로를 복제해 만들어서 `Code - AI 요청 구성`이 따로 있습니다. [Phase 5D의 5D.12](phase-5d.md#5d12-사람-이름-가리기-v122)와 같은 변경을 넣습니다. Jira에서 멘션한 사람과 글자로 적힌 그 사람의 이름을 `@MSP담당1`, `@MSP담당2`로 바꿔 GenAI에 보냅니다.
+
+- **화면:** *n8n 편집기 → `opsflow-followup-checkpoint`*.
+- **할 일:**
+  1. `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)(아침 워크플로와 같은 파일)를 붙여 넣습니다.
+  2. 14:00 전에 확인하려면 경로가 있는 테스트 이슈에 5D.12 같은 가상 댓글을 하나 더 달고, `Code - AI 요청 구성`을 연 채로 **Execute step**을 누릅니다. 앞 노드까지만 실행되고 Slack으로는 보내지 않습니다.
+  3. **Publish Timeline**에서 마지막이 `v1.0.1`인지 확인하고, **Version name** `v1.0.2 - GenAI 입력의 사람 이름을 역할 표시로`, **Describe changes** `Code - AI 요청 구성: 멘션과 멘션된 이름을 @MSP담당N으로 바꾸고, 프롬프트에 표시를 조치 문구에 쓰지 않도록 추가`로 **Publish**합니다.
+- **성공 시:** 단계 출력에서 팀원을 멘션하거나 이름을 적은 곳이 `@MSP담당1`로 보이고, 그 항목 어디에도 이름이 없습니다. Timeline에 `v1.0.2`가 보이고, 다음 14:00 답글의 `👉🏻 다음 조치` 줄에 `@MSP담당` 표시가 없습니다.
+- **실패 시 확인:** [5D.12](phase-5d.md#5d12-사람-이름-가리기-v122)를 봅니다.
+- **근거:** 재구성.
 
 ### 완료 확인
 
@@ -427,7 +453,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **확인 끄기:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` 아침 브리핑에는 영향이 없습니다.
 - **켠 뒤 첫 실행:** 이미 참인 조건이 모두 한 번씩 나갑니다(고객사마다 하루 10줄). 첫 답글을 살펴볼 수 있는 날 14:00 전에 켜세요.
 - **AI가 필요함:** `ai_enabled = false`면 댓글 정보가 없어 *미배정*만 확인합니다.
-- **공휴일:** `alert_holiday`에 있는 날은 확인하지 않고, 업무 시간 계산에서도 뺍니다.
+- **공휴일:** `alert_holiday`에 있는 날은 확인하지 않고, 업무 시간 계산에서도 뺍니다. 2026-12-17 소유자 결정으로 공휴일은 등록하지 않아 표는 비어 있고 주말만 뺍니다.
 - **기준값**(업무 시간 2, 4, 9, 18시간)과 10줄 제한은 `code-check-targets.js` 맨 위에 있습니다. 바꾸면 `Z` 버전을 올립니다.
 
 ---
