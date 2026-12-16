@@ -96,7 +96,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 
 **Request-side decisions (2026-12-14)**
 
-- **Rules:** an open request with no assignee, and an open request with no Jira update for three business days (weekends and listed holidays excluded). Next check dates are not normally used, so there is no passed-check rule. A two-business-day stage was considered and dropped.
+- **Rules:** an open request with no assignee, and an open request with no Jira update for three business days (weekends excluded; public holidays are not listed, owner decision 2026-12-17). Next check dates are not normally used, so there is no passed-check rule. A two-business-day stage was considered and dropped.
 - **Daily briefing:** each weekday run posts every matching issue again, like a morning briefing (owner decision, 2026-12-14). Repeat filtering was dropped.
 - **Delivery:** a dedicated Slack app, `OpsFlow`, posts with a `chat:write` bot token. Each run sends at most one message per customer to that customer's internal channel, looked up by channel ID; each section lists up to ten issues. There is no shared fallback channel. Unrouted customers, channels without the bot and send failures are recorded in the database and n8n executions only.
 - **Storage:** tables in the private OpsFlow database ([migration](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting` (on/off switch and Jira site for links), `alert_route` (customer option ID to channel ID), `alert_sent` (send history per run), `alert_run` (per-run counts) and `alert_holiday`.
@@ -121,7 +121,8 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Daily briefing: every run posts again, history in `alert_sent` | Partly verified: a manual run posted `[OpsFlow] A고객사 미처리 이슈 브리핑 · 2026-12-15(화) 00:10 KST` in the expected format; a repeated post on the next run is not yet confirmed. |
 | Enable switch and Publish | Verified: `If - 알림 켜짐` passed with `enabled = true`, the full run succeeded, and the workflow was published with a weekday 09:00 schedule. |
 | First scheduled run (2026-12-15 09:00 KST) | Verified by the operator: the briefing arrived in the routed Slack channel at 09:00. |
-| More than 100 results, holidays | Not verified. |
+| More than 100 results | Not verified. |
+| Holidays | Not needed: the owner decided on 2026-12-17 not to list public holidays, so only weekends are skipped and `alert_holiday` stays empty. |
 
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
 
@@ -152,6 +153,92 @@ Real header values were not copied into this repository; only formats are record
 The test files were shared as pasted text cut at about 100 KB; headers and the text part were complete, the HTML and image parts were not checked.
 
 **Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images, and the original mail file; replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
+## Phase 5D: AI morning briefing
+
+Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16 as `v1.1.0 - AI 아침 브리핑 추가`.
+
+**Decisions (2026-12-15)**
+
+- **Scope:** the existing `opsflow-followup-alert` workflow gains an AI path; no new workflow and no new Slack scope. The search now returns every open request; the two 5B rules stay as markers and in `alert_sent`.
+- **Judgement:** for each open issue of a routed customer, `openai.gpt-oss-120b` on OCI Generative AI (the Phase 4 endpoint and credential) returns `status_line`, `turn` (`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action` and `evidence`. Input: title, status, whether an assignee exists, dates, description (up to 3,000 characters) and the ten latest comments (up to 1,500 characters each), each cut marked in the text. No customer or people names.
+- **Cost:** results are stored per issue in `ai_issue_insight` ([migration 0003](../db/migrations/0003_ai_briefing.sql)) with the Jira `updated` value they were made from; only changed issues are re-analysed, at most 30 per run.
+- **Switch:** `alert_setting.ai_enabled`, off by default. Off lists only the two 5B rule groups.
+- **Message format (2026-12-16):** Slack Block Kit: a header `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, a grey line with the counts only (`열린 이슈 N건 · …`), then per group an icon and a bold title `[<group>] - n건` (🛠️ MSP 차례, ✅ 완료 처리 가능, ⏳ 고객 회신 대기, 🎫 Oracle 대기, ❓ 판단 어려움, ⚪ AI 판단 없음; with AI off 🙋 담당자 미배정, 🕒 미업데이트, since 2026-12-17) and Slack rich-text bullets: `이슈 키: 제목 [비고]` (the key is a plain link, not bold, since 2026-12-17; flags shown as grey inline-code badges), as a plain line (no bullet) followed by two one-level bullets `상황: …` (current situation) and `조치: …` (next action) in plain text, a blank line between issues and, since 2026-12-17, a divider before each group and before the AI notice; one sub-line `상황 → 조치` and two bullet levels were too dense in Slack. 현재 상황 is the AI's reading of the record and 다음 조치 the follow-up it calls for, starting with who acts (MSP, customer or Oracle). A table layout was tried and dropped: one table per group returned `invalid_blocks` because Slack accepts only one table per message, and the owner found a single table with group rows less readable. `LAYOUT = 'table'` in the Code node keeps that single-table option. `text` stays as the notification fallback. The Slack node sends `blocks_json`.
+- **Failure:** GenAI, comment or save errors do not stop the briefing; the issue is listed under *AI 판단 없음* and the run's `alert_run.detail.ai` records counts and failures.
+- **Daytime checks** (AI-07, AI-09, AI-13 to AI-19) are designed in [Phase 5E](#phase-5e-daytime-checks); AI-10 was withdrawn and AI-08, AI-11 and AI-12 stay planned.
+
+**Build guide:** [Phase 5D step by step](phases/phase-5d.md).
+
+**Verification record (2026-12-15, synthetic data)**
+
+| Check | Result |
+| --- | --- |
+| Five Code nodes run in order with a mocked `$` and synthetic Jira, comment and GenAI responses | Verified locally (Node.js 22): changed issues selected, cached issue reused, comment failure and non-JSON answer handled, message grouped by turn with rule markers. |
+| `ai_enabled = false` output | Verified locally: identical sections to the 5B briefing. |
+| Migration 0003 and the save and record SQL | Verified on a local PostgreSQL 16: upsert runs twice without error; an empty list saves 0 rows; `alert_run.detail.ai` recorded. |
+| Steps 5D.1 to 5D.10 in n8n (2026-12-16) | Verified by the operator: with AI off the briefing kept the 5B format; with AI on, 17 open A고객사 issues were analysed and the briefing was grouped by turn. |
+| Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. |
+| Prompt change: situation → follow-up with who acts (2026-12-16) | Verified by the operator: after `TRUNCATE ai_issue_insight;` all 17 issues were re-analysed and lines read like `조치: MSP가 … 확인하고 결과 회신`. |
+| Message format in Slack (2026-12-16) | Verified by the operator, step by step: bullets with "MSP 차례"; one table per group was rejected with `invalid_blocks` (Slack allows one table per message), so the list format was kept; date in the header, counts-only line, `이슈 키: 제목` with badge flags, `상황:`/`조치:` bullets and a blank line between groups shown as designed. A line break placed before an issue line was dropped by Slack; the fix (a separate zero-width line between issues) is merged but not yet seen in Slack. |
+| Second run calls no GenAI | Partly verified: after the cache was filled, the operator's runs took the **false** branch of `If - AI 분석할 이슈 있음`; a clean run with the GenAI node checked is still to do. |
+| Publish (5D.11) | Done by the operator as `v1.1.0 - AI 아침 브리핑 추가` (2026-12-16 08:13 KST); the first scheduled 09:00 KST briefing is still to be checked. |
+| Later publishes of `opsflow-followup-alert` | Operator, 2026-12-17 (Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장` (step 5E.2); 01:16 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)` with the code of PRs 42 to 45. The 01:16 publish was a fix and should have been `v1.2.1`; the timeline cannot be edited, so it counts as v1.2.1 and the next fix is `v1.2.2` ([step 5D.12](phases/phase-5d.md#5d12-mask-people-names-v122)). |
+| Role labels instead of names (AI-05, 2026-12-17) | Verified locally with Node and synthetic comments: two mentioned people became `@MSP담당1` and `@MSP담당2`, a mentioned name typed as text was replaced, an unmentioned customer name stayed. Not yet pasted into n8n. |
+| Real customer data | Not approved (PR-04). |
+
+**Exit:** with `ai_enabled = true` on the pilot, a manual run posts a grouped briefing for A고객사, a second run calls GenAI only for issues that changed, and turning the switch off restores the 5B briefing.
+
+## Phase 5E: daytime checks
+
+Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E guide](phases/phase-5e.md) written 2026-12-16 and checked locally; built on the pilot with synthetic data and published on 2026-12-17. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](requirements.md#2a-ai-briefing-and-signals). Builds on Phase 5D: it reads the same `ai_issue_insight` judgements and the morning briefing message.
+
+**Why:** the request space is an internal log that assignees keep with comments. A quiet issue usually means a missing record. Customer channels also carry event and threshold alarms, so the check runs once a day at 14:00, after the 09:00 briefing has shown everything (owner decision, 2026-12-16; first designed at 13:30 and 16:30), replies in the morning briefing's thread and notify only the person who has to act.
+
+**A day with synthetic data (A고객사, Wednesday)**
+
+| Time | In Jira | In Slack |
+| --- | --- | --- |
+| 09:00 | — | Morning briefing (Phase 5D): every open issue. Its message ID is stored for the day's reply. |
+| 10:12 | OPS-21 created through intake, no assignee | — |
+| 11:00 | OPS-24 assigned to engineer K, no comment yet | — |
+| 12:12 | OPS-21 crosses two business hours unassigned | — (waits for 14:00) |
+| 13:00 | OPS-15 (MSP's turn) reaches one business day since its last comment at 13:00 yesterday | — |
+| 14:00 | — | Thread reply: `@정담당, @부담당` of A고객사 on top, then `OPS-21 버킷 접근 오류` / `담당자가 업무 시간 3시간째 배정되지 않았어요.` and `OPS-15 …` / `MSP가 할 차례인데 1영업일째 기록이 없어요. 다음 조치: …`. |
+| 14:05 | K assigns OPS-21 to themself | — |
+| 15:00 | OPS-24 crosses four business hours without a comment | — (waits for the next day's 14:00) |
+| 17:10 | J comments on OPS-15 | — (new basis; nothing to send) |
+| 18:00 | A promise in OPS-12 ("reply by today") falls due with no later comment | — |
+| Next day 09:00 | — | Morning briefing shows OPS-12 with the marker `약속일 경과`. |
+| Next day 14:00 | — | Thread reply with the same two mentions and `OPS-24 …` / `담당자가 배정된 뒤 1영업일이 지났는데 아직 기록이 없어요. 다음 조치: …` if still no comment. OPS-21 and OPS-12 are not repeated. |
+
+**What does not trigger:** routed customers only; done issues; weekends; conditions already reported for the same basis; field edits; an issue waiting for the customer or Oracle before two business days.
+
+**Design**
+
+- **Workflow `opsflow-followup-checkpoint`**, schedule `0 14 * * 1-5` in `Asia/Seoul`, skipping `alert_holiday`. Nodes, in outline: settings and routes → open-issue search with comments → stored AI judgements (re-analyse issues with new comments, as in 5D) → assignment times from the changelog for assigned issues without comments → rule and crossing calculation → one Slack reply per customer → history.
+- **AI output** gains `promise` (`text`, `due_date`, optional `due_time`, or null), stored in new `ai_issue_insight` columns (migration 0004).
+- **Storage:** `alert_sent.rule` accepts `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate`; new `alert_message` (day, channel, Slack message ID of the morning briefing); `alert_route.owner_slack_user` and `backup_slack_user` (each customer's fixed main and backup owner, owner decision 2026-12-16; this replaced the first design of per-issue assignee mentions through an `alert_person` table and a triage person).
+- **Slack:** the existing `chat:write` token posts replies with `thread_ts`; `reply_broadcast` only when the customer has no owner set. No new scope.
+
+**Settled while building (2026-12-16):**
+
+- **Comment facts:** the comment count and last comment time are stored with each AI judgement (`ai_issue_insight.comment_count`, `last_comment_at`) from the comment call 5D already makes. A new comment changes Jira `updated`, so the issue is re-analysed before the check. The search's `comment` field is not used. With `ai_enabled = false` only *unassigned* is checked.
+- **Assignment time:** the search asks for `expand: "names,changelog"` and the check uses the latest history entry that set an assignee. Jira search returns only recent entries per issue (about 40); when the history is cut and holds no assignment, *no first record* is skipped for that issue and listed in `run.unknown`. With no assignment in a complete history, the assignee was set at creation.
+- **Delivery:** an HTTP Request node calls `chat.postMessage` with the Slack bot credential, because the Slack node's reply field is a number and can drop a trailing zero of the message ID. No briefing that day (no `alert_message` row) means a channel message.
+- **Once per crossing (AI-19), as built:** the check sends a condition the first time it finds it with a new basis. The morning briefing marks only overdue promises (badge `약속일 경과`, recorded in `alert_sent` so the check does not repeat it). Other conditions that become true after 14:00 are sent at the next day's 14:00 check rather than marked in the morning briefing. Lines beyond ten per customer are not recorded and follow the next business day.
+
+**Verification**
+
+| Check | Result |
+| --- | --- |
+| Migration 0004 | Verified on a local PostgreSQL 16 after 0001 to 0003. Applied on the pilot 2026-12-17. |
+| Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
+| Morning briefing update (5E.2) | Verified by the operator 2026-12-17: today's message ID stored in `alert_message`, comment facts filled, an issue whose description promised a date was marked `약속일 경과`. |
+| Check run and Slack thread (5E.8) | Verified by the operator 2026-12-17: one thread reply under the briefing, the owner mentioned once at the top, seven issues as sentences with the AI's next action (first shown with `↳`; since PRs 42 to 45 each issue is `key: summary` with an indented 💬 reason line and 👉🏻 next-action line). A second run with nothing new and the promise rule in the check are still to do. |
+| Publish (5E.9) | Done by the operator 2026-12-17 00:23 KST as `v1.0.0 - 업무 중 확인 최초 배포`, then 01:16 `v1.0.1 - 답글 표시 정리` with the code of PRs 42 to 45. The next fix is `v1.0.2` ([step 5E.10](phases/phase-5e.md#5e10-mask-people-names-v102)). The first scheduled 14:00 KST run is still to be checked. |
+| Real customer data | Not approved (PR-04). |
+
+**Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
 
 ## Phase 6: sync one approved Oracle tenancy
 
@@ -260,7 +347,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 **요청 쪽 결정 (2026-12-14)**
 
-- **규칙:** 담당자가 없는 미완료 요청, 3영업일(주말과 등록된 공휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 다음 확인일은 평소 쓰지 않아 확인일 경과 규칙은 두지 않습니다. 2영업일 단계도 검토했지만 뺐습니다.
+- **규칙:** 담당자가 없는 미완료 요청, 3영업일(주말 제외. 공휴일은 따로 등록하지 않음, 소유자 결정 2026-12-17) 동안 Jira 업데이트가 없는 미완료 요청. 다음 확인일은 평소 쓰지 않아 확인일 경과 규칙은 두지 않습니다. 2영업일 단계도 검토했지만 뺐습니다.
 - **아침 브리핑:** 평일 실행마다 조건에 걸린 이슈 전체를 다시 보냅니다(소유자 결정, 2026-12-14). 재발송 방지는 뺐습니다.
 - **전송:** 전용 Slack 앱 `OpsFlow`가 `chat:write` 봇 토큰으로 보냅니다. 실행마다 고객사별 내부 채널(채널 ID로 찾음)에 메시지를 최대 하나 보내고, 구역마다 최대 10건을 적습니다. 공통 채널은 두지 않습니다. 경로가 없는 고객사, 봇이 없는 채널, 전송 실패는 DB와 n8n 실행 기록에만 남깁니다.
 - **저장:** 비공개 OpsFlow DB의 테이블([마이그레이션](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting`(켜기 스위치, 링크용 Jira 사이트), `alert_route`(고객사 옵션 ID와 채널 ID), `alert_sent`(실행별 발송 이력), `alert_run`(실행별 건수), `alert_holiday`.
@@ -285,7 +372,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 아침 브리핑: 매 실행 다시 전송, `alert_sent` 이력 | 일부 확인: 수동 실행으로 `[OpsFlow] A고객사 미처리 이슈 브리핑 · 2026-12-15(화) 00:10 KST`가 형식대로 도착. 다음 실행의 반복 전송은 아직 확인하지 않음 |
 | 켜기 스위치와 Publish | 확인: `enabled = true`로 `If - 알림 켜짐`을 통과해 전체 실행이 성공했고, 평일 9시 예약으로 Publish함 |
 | 첫 예약 실행(2026-12-15 09:00 KST) | 운영자 확인: 09시에 등록된 Slack 채널로 브리핑 도착 |
-| 100건 초과, 공휴일 | 미검증 |
+| 100건 초과 | 미검증 |
+| 공휴일 | 해당 없음: 2026-12-17 소유자 결정으로 공휴일을 등록하지 않고 주말만 뺌. `alert_holiday`는 비워 둠 |
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
@@ -316,6 +404,92 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 테스트 파일은 약 100KB에서 잘린 붙여넣기 텍스트로 받았습니다. 헤더와 텍스트 파트는 온전했고, HTML과 이미지 파트는 확인하지 않았습니다.
 
 **완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일과 원본 메일 파일이 들어갑니다. 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
+### Phase 5D: AI 아침 브리핑
+
+2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 `v1.1.0 - AI 아침 브리핑 추가`로 Publish.
+
+**결정 (2026-12-15)**
+
+- **범위:** 기존 `opsflow-followup-alert` 워크플로에 AI 경로를 더합니다. 새 워크플로와 새 Slack 범위는 없습니다. 검색은 열린 요청 전체를 가져오고, 5B의 두 규칙은 줄의 표시와 `alert_sent` 기록으로 남깁니다.
+- **판단:** 경로가 있는 고객사의 열린 이슈마다 OCI Generative AI의 `openai.gpt-oss-120b`(Phase 4와 같은 엔드포인트·자격 증명)가 `status_line`, `turn`(`us`, `customer`, `oracle`, `done_candidate`, `unclear`), `next_action`, `evidence`를 돌려줍니다. 입력은 제목, 상태, 담당자 유무, 날짜, 본문(최대 3,000자), 최신 댓글 10개(각 최대 1,500자)이고, 자른 곳은 본문에 표시합니다. 고객사·사람 이름은 보내지 않습니다.
+- **비용:** 결과는 판단에 쓴 Jira `updated` 값과 함께 `ai_issue_insight`([마이그레이션 0003](../db/migrations/0003_ai_briefing.sql))에 이슈별로 저장하고, 바뀐 이슈만 실행당 최대 30건 다시 분석합니다.
+- **스위치:** `alert_setting.ai_enabled`, 기본 꺼짐. 끄면 5B의 두 규칙 묶음만 보냅니다.
+- **메시지 형식 (2026-12-16):** Slack Block Kit. 제목 `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, 건수만 담은 회색 줄(`열린 이슈 N건 · …`), 이어서 묶음마다 아이콘과 굵은 제목 `[<묶음>] - n건`(2026-12-17부터 🛠️ MSP 차례, ✅ 완료 처리 가능, ⏳ 고객 회신 대기, 🎫 Oracle 대기, ❓ 판단 어려움, ⚪ AI 판단 없음, AI 꺼짐이면 🙋 담당자 미배정, 🕒 미업데이트)과 Slack 불릿 목록: `이슈 키: 제목 [비고]` (이슈 키는 굵게 하지 않은 링크(2026-12-17부터), 비고는 회색 인라인 코드 배지), 이슈 줄은 불릿 없이, 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`(굵게 하지 않음), 이슈 사이 빈 줄, 묶음 앞과 AI 안내 문구 앞 구분선(2026-12-17부터). 한 줄 `상황 → 조치`와 두 단계 불릿은 Slack에서 빽빽해 바꿈. 현재 상황은 AI가 기록을 읽고 판단한 상황, 다음 조치는 그에 따른 후속 조치이며 할 주체(MSP, 고객, Oracle)로 시작. 표 형식은 시도 후 접음: 묶음마다 표를 넣으면 Slack이 메시지 하나에 표를 하나만 받아 `invalid_blocks`가 나고, 표 하나에 묶음 줄을 넣는 방식은 소유자 판단으로 가독성이 떨어짐. Code 노드의 `LAYOUT = 'table'`로 그 표 하나 방식을 쓸 수 있음. `text`는 알림용 대체 문구로 남기고, Slack 노드는 `blocks_json`을 보냅니다.
+- **실패:** GenAI·댓글 조회·저장 오류가 나도 브리핑은 보냅니다. 그 이슈는 *AI 판단 없음*에 두고, `alert_run.detail.ai`에 건수와 실패를 기록합니다.
+- **업무 중 확인 알림**(AI-07, AI-09, AI-13~19)은 [Phase 5E](#phase-5e-업무-중-확인-알림)에 설계했습니다. AI-10은 폐기했고 AI-08·11·12는 예정으로 둡니다.
+
+**구성 가이드:** [Phase 5D 단계별 가이드](phases/phase-5d.md#한국어)
+
+**검증 기록 (2026-12-15, 가상 데이터)**
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 가짜 `$`와 가상 Jira·댓글·GenAI 응답으로 Code 노드 다섯 개를 순서대로 실행 | 로컬 확인(Node.js 22): 바뀐 이슈 선택, 저장된 판단 재사용, 댓글 조회 실패와 JSON 아닌 응답 처리, 차례별 묶음과 규칙 표시 |
+| `ai_enabled = false` 출력 | 로컬 확인: 5B 브리핑과 같은 구역 |
+| 마이그레이션 0003, 저장·기록 SQL | 로컬 PostgreSQL 16에서 확인: 같은 내용 두 번 저장해도 오류 없음, 빈 목록은 0건 저장, `alert_run.detail.ai` 기록 |
+| n8n에서 5D.1~5D.10 (2026-12-16) | 운영자 확인: AI 꺼짐에서는 5B 형식 그대로, AI 켬에서는 A고객사 열린 이슈 17건을 분석해 차례별로 묶은 브리핑 도착 |
+| 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단 |
+| 프롬프트 변경: 상황 → 할 주체가 있는 후속 조치 (2026-12-16) | 운영자 확인: `TRUNCATE ai_issue_insight;` 뒤 17건을 다시 분석했고 `조치: MSP가 … 확인하고 결과 회신` 같은 문구가 나옴 |
+| Slack 메시지 형식 (2026-12-16) | 운영자가 단계별로 확인: "MSP 차례"와 불릿. 묶음별 표는 `invalid_blocks`로 거부됨(Slack은 메시지당 표 하나) → 목록 형식 유지. 제목 옆 날짜, 건수만 있는 줄, `이슈 키: 제목`과 배지 비고, `상황:`/`조치:` 불릿, 묶음 사이 빈 줄은 설계대로 표시. 이슈 줄 앞에 넣은 줄바꿈은 Slack이 지움. 고친 방식(이슈 사이 폭 없는 공백 줄)은 merge했으나 Slack 미확인 |
+| 2회차 실행에서 GenAI 미호출 | 일부 확인: 캐시가 찬 뒤 운영자 실행이 `If - AI 분석할 이슈 있음`의 **false**로 감. GenAI 노드를 확인한 깨끗한 실행은 남음 |
+| Publish (5D.11) | 운영자 완료, `v1.1.0 - AI 아침 브리핑 추가`(2026-12-16 08:13 KST). 첫 정기 09:00 KST 브리핑 확인은 남음 |
+| 이후 `opsflow-followup-alert` Publish | 운영자(2026-12-17, Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장`(5E.2), 01:16 PR 42~45 코드로 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)`. 01:16 것은 수정이라 `v1.2.1`이 맞음. Publish 기록은 고칠 수 없어 v1.2.1로 보고, 다음 수정은 `v1.2.2`([5D.12](phases/phase-5d.md#5d12-사람-이름-가리기-v122)) |
+| 이름 대신 역할 표시(AI-05, 2026-12-17) | Node와 가상 댓글로 로컬 확인: 멘션한 두 사람이 `@MSP담당1`, `@MSP담당2`로, 글자로 적힌 멘션 대상 이름도 바뀌고, 멘션하지 않은 고객 이름은 남음. n8n 반영 전 |
+| 실제 고객 데이터 | 미승인(PR-04) |
+
+**완료 기준:** 파일럿에서 `ai_enabled = true`로 수동 실행하면 A고객사에 묶음 브리핑이 오고, 두 번째 실행은 바뀐 이슈만 GenAI를 부르며, 스위치를 끄면 5B 브리핑으로 돌아옵니다.
+
+### Phase 5E: 업무 중 확인 알림
+
+2026-12-15 설계(소유자 결정). 2026-12-16 코드, 마이그레이션 0004, [Phase 5E 가이드](phases/phase-5e.md#한국어)를 작성하고 로컬 확인. 2026-12-17 가상 데이터로 파일럿에 구축하고 Publish. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19입니다. Phase 5D 위에 만듭니다. 같은 `ai_issue_insight` 판단과 아침 브리핑 메시지를 씁니다.
+
+**이유:** 요청 스페이스는 진행자가 댓글로 채우는 내부 기록입니다. 조용한 이슈는 대개 기록이 빠진 것입니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 09:00 브리핑으로 전체를 먼저 본 뒤 14:00에 하루 한 번만 확인하고(소유자 결정, 2026-12-16. 처음 설계는 13:30·16:30), 아침 브리핑 스레드에 답글로 달며, 조치할 사람에게만 알림이 가게 합니다.
+
+**가상 데이터로 본 하루 (A고객사, 수요일)**
+
+| 시각 | Jira | Slack |
+| --- | --- | --- |
+| 09:00 | — | 아침 브리핑(Phase 5D): 열린 이슈 전체. 그날 답글을 달 수 있게 메시지 ID를 저장 |
+| 10:12 | 접수 웹으로 OPS-21 생성, 담당자 없음 | — |
+| 11:00 | OPS-24를 엔지니어 K에게 지정, 댓글 없음 | — |
+| 12:12 | OPS-21이 미배정 업무 시간 2시간 넘김 | —(14:00까지 대기) |
+| 13:00 | OPS-15(MSP 차례)가 어제 13:00 마지막 댓글 후 1영업일 | — |
+| 14:00 | — | 스레드 답글: 맨 위에 A고객사의 `@정담당, @부담당`, 그 아래 `OPS-21 버킷 접근 오류` / `담당자가 업무 시간 3시간째 배정되지 않았어요.`, `OPS-15 …` / `MSP가 할 차례인데 1영업일째 기록이 없어요. 다음 조치: …` |
+| 14:05 | K가 OPS-21을 자신에게 지정 | — |
+| 15:00 | OPS-24가 댓글 없이 업무 시간 4시간 넘김 | —(다음 날 14:00까지 대기) |
+| 17:10 | J가 OPS-15에 댓글 | —(기준이 바뀜, 보낼 것 없음) |
+| 18:00 | OPS-12의 약속("오늘 중 회신")이 이후 댓글 없이 기한 지남 | — |
+| 다음 날 09:00 | — | 아침 브리핑에서 OPS-12에 `약속일 경과` 표시 |
+| 다음 날 14:00 | — | 아직 댓글이 없으면 같은 두 멘션과 `OPS-24 …` / `담당자가 배정된 뒤 1영업일이 지났는데 아직 기록이 없어요. 다음 조치: …` 스레드 답글. OPS-21과 OPS-12는 다시 보내지 않음 |
+
+**알리지 않는 경우:** 경로 없는 고객사, 완료된 이슈, 주말, 같은 기준으로 이미 알린 조건, 필드 수정, 고객·Oracle 대기 중 2영업일 전인 이슈.
+
+**설계**
+
+- **워크플로 `opsflow-followup-checkpoint`**, 예약 `0 14 * * 1-5`(`Asia/Seoul`), `alert_holiday`면 건너뜀. 노드 개요: 설정·경로 읽기 → 댓글 포함 열린 이슈 검색 → 저장된 AI 판단 읽기(새 댓글이 생긴 이슈는 5D처럼 다시 분석) → 댓글 없는 배정 이슈만 변경 이력에서 지정 시각 읽기 → 규칙·경과 시점 계산 → 고객사별 Slack 답글 하나 → 이력 기록.
+- **AI 출력**에 `promise`(`text`, `due_date`, 선택 `due_time`, 또는 null)를 더하고 `ai_issue_insight` 새 칸에 저장합니다(마이그레이션 0004).
+- **저장:** `alert_sent.rule`에 `unassigned_2h`, `no_first_record`, `record_gap`, `promise_overdue`, `done_candidate` 추가, 새 `alert_message`(날짜, 채널, 아침 브리핑의 Slack 메시지 ID), `alert_route.owner_slack_user`, `backup_slack_user`(고객사별로 정해진 정·부 담당, 2026-12-16 소유자 결정. 처음 설계한 `alert_person` 표의 이슈별 담당자 멘션과 분배 담당자를 대신함).
+- **Slack:** 기존 `chat:write` 토큰으로 `thread_ts`를 넣어 답글을 답니다. 고객사에 담당을 정하지 않았을 때만 `reply_broadcast`를 씁니다. 새 권한은 없습니다.
+
+**구축하면서 정한 것 (2026-12-16):**
+
+- **댓글 정보:** 5D가 이미 하는 댓글 호출에서 댓글 수와 마지막 댓글 시각을 AI 판단과 함께 저장합니다(`ai_issue_insight.comment_count`, `last_comment_at`). 새 댓글이 달리면 Jira `updated`가 바뀌어 확인 전에 다시 분석합니다. 검색의 `comment` 필드는 쓰지 않습니다. `ai_enabled = false`면 *미배정*만 확인합니다.
+- **지정 시각:** 검색에 `expand: "names,changelog"`를 넣고 담당자를 지정한 가장 최근 이력을 씁니다. Jira 검색은 이슈마다 최근 이력 일부(약 40개)만 주므로, 이력이 잘렸는데 지정 기록이 없으면 그 이슈는 *첫 기록 없음*을 건너뛰고 `run.unknown`에 남깁니다. 잘리지 않은 이력에 지정 기록이 없으면 생성 때 지정된 것으로 봅니다.
+- **발송:** Slack 노드의 답글 칸은 숫자형이라 메시지 ID 끝의 0이 빠질 수 있어, HTTP Request 노드로 Slack 봇 자격 증명을 써서 `chat.postMessage`를 부릅니다. 그날 브리핑이 없으면(`alert_message` 줄 없음) 채널 메시지로 보냅니다.
+- **한 번만 알림(AI-19) 구현 방식:** 확인은 새 기준으로 처음 찾은 조건을 보냅니다. 아침 브리핑은 기한 지난 약속만 표시하고(`약속일 경과` 배지, 확인이 다시 보내지 않도록 `alert_sent`에 기록), 14:00 뒤에 참이 된 다른 조건은 아침 브리핑 표시 대신 다음 날 14:00 확인에서 보냅니다. 고객사마다 10줄을 넘는 줄은 기록하지 않고 다음 영업일에 보냅니다.
+
+**검증 기록**
+
+| 항목 | 결과 |
+| --- | --- |
+| 마이그레이션 0004 | 로컬 PostgreSQL 16에서 0001~0003 뒤에 적용 확인. 2026-12-17 파일럿 적용. |
+| 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
+| 아침 브리핑 갱신(5E.2) | 운영자 확인(2026-12-17): `alert_message`에 오늘 메시지 ID 저장, 댓글 정보 채워짐, 본문에 날짜 약속이 있는 이슈에 `약속일 경과` 표시. |
+| 확인 실행과 Slack 스레드(5E.8) | 운영자 확인(2026-12-17): 브리핑 스레드에 답글 하나, 맨 위 담당 멘션 한 번, 이슈 7건을 문장과 AI 다음 조치로 표시(처음엔 `↳`, PR 42~45부터 이슈마다 `키: 요약` 아래 들여 쓴 💬 사유 줄과 👉🏻 다음 조치 줄). 새 것이 없는 두 번째 실행과 확인의 약속일 규칙은 남음. |
+| Publish(5E.9) | 운영자 완료(2026-12-17 00:23 KST, `v1.0.0 - 업무 중 확인 최초 배포`), 01:16 PR 42~45 코드로 `v1.0.1 - 답글 표시 정리`. 다음 수정은 `v1.0.2`([5E.10](phases/phase-5e.md#5e10-사람-이름-가리기-v102)). 첫 정기 실행(14:00 KST) 확인 남음. |
+| 실제 고객 데이터 | 미승인(PR-04). |
+
+**완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 

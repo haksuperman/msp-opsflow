@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-15):** steps 1 to 9 done; the first scheduled run delivered. Not yet verified: more than 100 results and holidays.
+- **Status (2026-12-15):** steps 1 to 9 done; the first scheduled run delivered. Not yet verified: more than 100 results. Holidays are not listed (owner decision, 2026-12-17).
 - **Verified (synthetic):** both rules find issues in Jira; one message per routed customer, titled by run time, with up to ten issues per section; an unrouted customer is recorded, not posted; each run writes one `alert_run` row and its `alert_sent` history; the workflow is published with a weekday 09:00 KST schedule.
 - **Not recorded:** which Jira credential and scopes passed the search in step 5B.7.
 - Decisions and the verification table are in the [rollout plan, Phase 5B](../oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks); requirements are FU-02, FU-07 and FU-09 to FU-11 in the [requirements](../requirements.md). The SR side is not part of this guide.
@@ -13,7 +13,7 @@
 ## Before you start
 
 - [Phase 5A](phase-5a.md) is complete: the test space has issues created through intake, and the OpsFlow database credential from [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials) exists.
-- Rules (owner decisions, 2026-12-14): an open request with no assignee, and an open request with no Jira update for three business days (weekends and listed holidays excluded). No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
+- Rules (owner decisions, 2026-12-14): an open request with no assignee, and an open request with no Jira update for three business days (weekends excluded; public holidays are not listed, 2026-12-17). No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
 - Sources: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ## Workflow at a glance
@@ -95,24 +95,23 @@
 
 > **Placeholders** `<PILOT_DIR>` ([Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project)) and `<JIRA_SITE>` ([Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids)): type the full address, for example `https://<name>.atlassian.net`.
 
-### 5B.5 Route one customer and list holidays
+### 5B.5 Route one customer
 
 - **Where:** a browser signed in to Jira, then the VM shell.
 - **Do:**
   1. Open `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`, find `"고객사"`, and note the `"id"` next to the customer's `"value"`.
-  2. Insert the route and the holidays inside `psql`:
+  2. Insert the route inside `psql`:
 
      ```text
      \prompt 'Customer option ID: ' oid
      \prompt 'Channel ID: ' cid
      INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
-     INSERT INTO alert_holiday (holiday, name) VALUES ('2030-01-01', '신정') ON CONFLICT DO NOTHING;
      \q
      ```
 
 - **Success:** `INSERT 0 1` for the route.
 - **If it fails:** a check-constraint error means the channel ID has spaces or does not start with `C`.
-- **Source:** Recorded (route for A고객사; B고객사 left unrouted on purpose). The holiday line is reconstructed from the table and uses a synthetic date; replace it with the year's public holidays. Repeat this step to add a customer.
+- **Source:** Recorded (route for A고객사; B고객사 left unrouted on purpose). Repeat this step to add a customer. Public holidays are not listed (owner decision, 2026-12-17): `alert_holiday` stays empty and only weekends are skipped. To skip a day later, insert it with `INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<NAME>');`.
 
 > **Placeholders** `<ISSUE_KEY>`: any issue in the space that has `고객사` on its edit screen, for example one created in Phase 5A. The customer option ID is the `id` (digits) in `allowedValues` of `고객사`; the channel ID is from step 5B.2.
 
@@ -197,6 +196,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 - **Add a customer:** repeat steps 5B.2 (invite and channel ID) and 5B.5 (route). No workflow change is needed.
 - **Turn alerts off:** `UPDATE alert_setting SET enabled = false, updated_at = now();` The schedule still runs and stops at `If - 알림 켜짐`.
+- **AI briefing:** [Phase 5D](phase-5d.md) extends this workflow. The current `code-alert-targets.js` reads the search by node name and, while `ai_enabled` is off or missing, produces exactly the briefing described here, so it can also be pasted in step 5B.7.
 
 ---
 
@@ -204,7 +204,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 ### 상태와 범위
 
-- **상태 (2026-12-15):** 1~9단계 완료, 첫 예약 실행 도착 확인. 미검증: 100건 초과, 공휴일.
+- **상태 (2026-12-15):** 1~9단계 완료, 첫 예약 실행 도착 확인. 미검증: 100건 초과. 공휴일은 등록하지 않음(소유자 결정, 2026-12-17).
 - **검증(가상 데이터):** 두 규칙이 Jira에서 이슈를 찾음. 경로가 있는 고객사마다 실행 시각 제목의 메시지 1건, 구역마다 최대 10건. 경로 없는 고객사는 보내지 않고 기록만 함. 실행마다 `alert_run` 1줄과 `alert_sent` 이력을 남김. 평일 09:00 KST 예약으로 Publish함.
 - **기록 없음:** 5B.7의 검색을 통과한 Jira 자격 증명과 범위.
 - 결정과 검증 표는 [구축 계획 Phase 5B](../oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증)에, 요구사항은 [요구사항](../requirements.md#한국어)의 FU-02, FU-07, FU-09~11에 있습니다. SR 쪽은 이 가이드에 포함하지 않습니다.
@@ -213,7 +213,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 ### 시작 전에
 
 - [Phase 5A](phase-5a.md#한국어)를 마쳐 테스트 스페이스에 접수로 만든 이슈가 있고, [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)의 OpsFlow DB 자격 증명이 있습니다.
-- 규칙(소유자 결정, 2026-12-14): 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 공휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
+- 규칙(소유자 결정, 2026-12-14): 담당자가 없는 미완료 요청, 3영업일(주말 제외. 공휴일은 등록하지 않음, 2026-12-17) 동안 Jira 업데이트가 없는 미완료 요청. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
 - 소스: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ### 워크플로 한눈에 보기
@@ -295,24 +295,23 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 > **자리표시자** `<PILOT_DIR>`([Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)), `<JIRA_SITE>`([Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)): 전체 주소를 입력합니다. 예: `https://<이름>.atlassian.net`.
 
-#### 5B.5 고객사 경로와 공휴일 등록
+#### 5B.5 고객사 경로 등록
 
 - **화면:** Jira에 로그인된 브라우저, 이어서 VM 셸.
 - **할 일:**
   1. `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`를 열고 `"고객사"`를 찾아, 해당 고객사 `"value"` 옆 `"id"`를 메모합니다.
-  2. `psql` 안에서 경로와 공휴일을 넣습니다.
+  2. `psql` 안에서 경로를 넣습니다.
 
      ```text
      \prompt '고객사 옵션 ID: ' oid
      \prompt '채널 ID: ' cid
      INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
-     INSERT INTO alert_holiday (holiday, name) VALUES ('2030-01-01', '신정') ON CONFLICT DO NOTHING;
      \q
      ```
 
 - **성공 시:** 경로에 `INSERT 0 1`.
 - **실패 시 확인:** 체크 제약 오류는 채널 ID에 공백이 있거나 C로 시작하지 않는 경우입니다.
-- **근거:** 기록됨(A고객사 경로. B고객사는 경로 없음 확인용으로 일부러 등록하지 않음). 공휴일 줄은 테이블 구조를 바탕으로 한 재구성이며 날짜는 가상입니다. 그해 공휴일로 바꿔 넣습니다. 고객사를 추가할 때 이 단계를 반복합니다.
+- **근거:** 기록됨(A고객사 경로. B고객사는 경로 없음 확인용으로 일부러 등록하지 않음). 고객사를 추가할 때 이 단계를 반복합니다. 공휴일은 등록하지 않습니다(소유자 결정, 2026-12-17). `alert_holiday`는 비워 두고 주말만 뺍니다. 나중에 쉬는 날을 넣으려면 `INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<NAME>');`로 넣습니다.
 
 > **자리표시자** `<ISSUE_KEY>`: 편집 화면에 `고객사`가 있는 스페이스의 이슈 아무거나(예: Phase 5A에서 만든 이슈). 고객사 옵션 ID는 `고객사`의 `allowedValues` 안 `id`(숫자), 채널 ID는 5B.2에서 확인합니다.
 
@@ -397,6 +396,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 - **고객사 추가:** 5B.2(초대와 채널 ID)와 5B.5(경로 등록)를 반복합니다. 워크플로는 바꾸지 않습니다.
 - **알림 끄기:** `UPDATE alert_setting SET enabled = false, updated_at = now();` 예약 실행은 계속 돌지만 `If - 알림 켜짐`에서 멈춥니다.
+- **AI 브리핑:** [Phase 5D](phase-5d.md#한국어)가 이 워크플로를 확장합니다. 현재 `code-alert-targets.js`는 검색 결과를 노드 이름으로 읽고, `ai_enabled`가 꺼져 있거나 없으면 여기 적힌 브리핑을 그대로 만들므로 5B.7에 붙여 넣어도 됩니다.
 
 ---
 
