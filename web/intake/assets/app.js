@@ -173,6 +173,7 @@
   const formInput = $("#form-input");
   const sourceText = $("#source_text");
   bindCounter(sourceText, $("#source_count"), LIMITS.source);
+  sourceText.addEventListener("input", () => updateDraftGate());
 
   // ---------- 1-1. 메일 파일 (.eml, .msg) ----------
   // 파일은 브라우저에서만 읽고, 「상세 내용」에는 메일 머리글과 새로 쓴 본문만 넣는다(ML-01).
@@ -397,11 +398,15 @@
     const btn = $("#btn-draft");
     const note = $("#compose-note");
     if (!$("#draft-loading").hidden) return;
-    // 메일 경로인데 파일이 없으면 버튼을 막고 무엇을 하면 되는지 알려 준다.
-    const noFile = usesMailFile() && !state.mail;
-    const reason = noFile ? "메일 파일을 올리면 초안을 만들 수 있습니다." : usesMailFile() && state.mail ? mailBlockReason() : "";
+    // 아직 입력이 없으면(경로 미선택, 메일 파일 없음, 상세 내용 빈칸) 버튼을 막고 무엇을 하면 되는지 알려 준다.
+    // 이 안내는 오류가 아니라서 빨간색(blocked)으로 보이지 않는다.
+    const ch = currentChannel();
+    const empty = !ch ? "접수 경로를 고르면 초안을 만들 수 있습니다."
+      : usesMailFile() ? (state.mail ? "" : "메일 파일을 올리면 초안을 만들 수 있습니다.")
+      : sourceText.value.trim() ? "" : "상세 내용을 입력하면 초안을 만들 수 있습니다. 비밀번호, 키, 개인정보는 지우고 적으세요.";
+    const reason = empty || (usesMailFile() && state.mail ? mailBlockReason() : "");
     btn.disabled = Boolean(reason);
-    note.classList.toggle("blocked", Boolean(reason) && !noFile);
+    note.classList.toggle("blocked", Boolean(reason) && !empty);
     // 중복 확인란을 체크하고 넘어가면, 초안을 꼭 검토하라는 안내를 남긴다.
     const overridden = !reason && usesMailFile() && state.mail && judgeMail().block && $("#mail-override").checked;
     note.textContent = reason || (overridden ? (judgeMail().overrideKind === "otherCustomer" ? "등록된 이슈와 별개의 건으로 진행합니다. " : "새 요청으로 진행합니다. ") + "만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||

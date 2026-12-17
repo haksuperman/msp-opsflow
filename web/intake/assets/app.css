@@ -481,8 +481,10 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .dropzone-text strong { font-size: 15px; font-weight: 650; }
 .dropzone-text span { font-size: 13px; color: var(--text-3); line-height: 1.5; }
 .dropzone-text u { color: var(--accent); text-underline-offset: 3px; }
-.dropzone:hover { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone:hover { border-color: var(--accent); }
 .dropzone:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+/* 입력 칸은 세 경로가 같은 규칙: 마우스를 올리면 테두리만 초록, 입력 중이면 테두리와 둘레 강조, 파일을 끌고 올 때만 배경을 채운다. */
+#source_text:hover:not(:focus) { border-color: var(--accent); }
 .dropzone.is-over, body.is-dragging .dropzone { border-color: var(--accent); background: var(--accent-soft); }
 .mail-reading { display: flex; align-items: center; gap: 12px; padding: 14px 4px; font-size: 14px; color: var(--text-2); }
 
