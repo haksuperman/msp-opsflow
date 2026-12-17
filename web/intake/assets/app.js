@@ -210,13 +210,11 @@
 
     // 첫 메일인지(규칙 판단)는 따로 띄우지 않고, 아래 등록 여부 판정 안내 하나에 합쳐 보여 준다(judgeMail).
 
-    // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 원본 그대로 남기려고 모두 올린다(고르지 않는다).
+    // Jira에 올릴 파일: 첨부와 본문 이미지. 고르지 않고 모두 올린다. 원본 메일 파일(.eml·.msg)은 올리지 않는다.
     // 내용을 꺼내지 못했거나 너무 크면 올리지 않고, Jira에서 직접 첨부하도록 안내한다.
-    state.mailFiles = [
-      ...mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
-        tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" })),
-      { name: mail.fileName, size: mail.fileSize, blob: mail.file, tag: "원본 메일", original: true }
-    ].map(f => Object.assign(f, {
+    state.mailFiles = mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
+      tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" }))
+    .map(f => Object.assign(f, {
       note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과 · 직접 첨부" : "",
       pick: Boolean(f.blob) && f.size <= ATTACH_MAX
     }));
@@ -226,7 +224,7 @@
       const li = document.createElement("li");
       li.classList.toggle("off", !f.pick);
       // 종류 딱지를 앞에 두어 목록을 위에서 아래로 훑을 때 종류가 한 줄로 맞춰 보이게 한다.
-      const g = document.createElement("span"); g.className = "tag" + (f.original ? " original" : ""); g.textContent = f.tag;
+      const g = document.createElement("span"); g.className = "tag"; g.textContent = f.tag;
       const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
       const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
       li.append(g, n, s);
@@ -236,8 +234,11 @@
     });
     const files = mail.attachments.length;
     const inline = mail.attachments.filter(a => a.inline).length;
-    $("#mail-files-title").textContent = "Jira에 올릴 파일 " + (files + 1) + "개" +
-      (files ? " (첨부 " + (files - inline) + " · 본문 이미지 " + inline + " · 원본 메일 1)" : " (원본 메일)");
+    $("#mail-files-title").textContent = files
+      ? "Jira에 올릴 파일 " + files + "개 (첨부 " + (files - inline) + " · 본문 이미지 " + inline + ")"
+      : "첨부 없음";
+    list.hidden = !files;
+    $("#mail-files-note").hidden = !files;
 
     $("#mail-quoted-wrap").hidden = !mail.quoted;
     $("#mail-include-quoted").checked = false;

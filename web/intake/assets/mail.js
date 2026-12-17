@@ -216,7 +216,7 @@
       format: base.format,
       fileName: base.fileName,
       fileSize: base.fileSize,
-      // 원본 메일 파일. 등록 뒤 Jira 첨부로 올린다(ML-10, 서버에는 저장하지 않음).
+      // 원본 메일 파일. 브라우저에서 읽기만 하고 Jira에는 올리지 않는다(서버에도 저장하지 않음).
       file: base.file || null,
       subject: String(base.subject || "").trim(),
       subjectNormalized: norm.subject,
@@ -234,13 +234,18 @@
       fresh: body.fresh,
       quoted: body.quoted,
       quoteBlocks: body.blocks,
-      attachments: base.attachments || []
+      // 본문 이미지는 이미지 파일만. Outlook은 일반 첨부에도 본문용 ID를 붙일 때가 있어 엑셀 등이 본문 이미지로 잡히지 않게 한다.
+      attachments: (base.attachments || []).map(a => Object.assign(a, { inline: Boolean(a.inline) && isImage(a) }))
     };
     mail.kind = classify(mail);
     // 등록 메일 키(ML-07): Message-ID, 없으면 발신자·보낸 시각(분)·정규화한 제목 조합
     mail.key = mail.messageId ||
       ("nomid:" + mail.sender + "|" + (mail.sentIso ? mail.sentIso.slice(0, 16) : "") + "|" + mail.subjectNormalized);
     return mail;
+  }
+
+  function isImage(a) {
+    return /^image\//i.test(a.mime || "") || /\.(png|jpe?g|gif|bmp|webp|tiff?|emf|wmf)$/i.test(a.name || "");
   }
 
   // ---------- 파일 형식별 읽기 ----------

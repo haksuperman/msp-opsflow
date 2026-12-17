@@ -160,11 +160,12 @@ Real header values were not copied into this repository; only formats are record
 | Draft button gate for every channel (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: disabled with no channel, with **메신저**/**유선** and empty or blank text, enabled after text, disabled again when cleared and after *새 접수*; a phone request is drafted and registered; mail flows (first, duplicate, tick, three-file upload) unchanged. Not yet on the pilot. |
 | Mail drop only on the drop area (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: a file dropped with no channel or outside the area is ignored, a file dropped on the area after **메일** is read; the first screen opens with **메일** selected, the short lead and one grey note, also after *새 접수*; channel cards turn green-bordered on hover; mail and phone flows unchanged. Not yet on the pilot. |
 | One-line quote headers (2026-12-18, after a real Outlook reply on the pilot, Node and local Chromium with `?mock=1`) | Verified locally: Korean *…님이 작성:* (also wrapped over three lines and with spaces in the date), English *On … wrote:*, the Outlook From/Sent/Subject block unchanged, a date inside a sentence not taken as a quote; new synthetic `reply-gmail.synthetic.eml` → only the new text in the draft, and after registering the first mail it is shown as a reply of that issue. Not yet on the pilot. |
+| Jira attachment upload on the pilot (2026-12-18, real mail, pilot token) | Partly verified: first try failed with HTTP 502 because Jira returned 400 *Required part 'file' is not present* (body row was *Form Data*); after switching it to *n8n Binary File* (attach API v1.0.1) the upload succeeded. Korean filenames and image previews not yet recorded |
 | Intake web on the pilot (steps 5C.8 to 5C.13), a real Outlook `.msg` in the page | Not verified. |
 
 The test files were shared as pasted text cut at about 100 KB; headers and the text part were complete, the HTML and image parts were not checked.
 
-**Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images, and the original mail file; replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
+**Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images (the original mail file itself is not uploaded); replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
 ## Phase 5D: AI morning briefing
 
 Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16 as `v1.1.0 - AI 아침 브리핑 추가`.
@@ -423,11 +424,12 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 모든 경로의 초안 버튼 제어(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택, **메신저**·**유선**에서 빈칸이나 공백만 있으면 꺼짐, 글을 적으면 켜짐, 지우거나 *새 접수* 뒤 다시 꺼짐. 유선 요청 초안·등록 정상. 메일 흐름(첫 메일, 중복, 확인란, 파일 3개 업로드)은 그대로. 파일럿 미적용 |
 | 메일 파일은 놓는 칸에만(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택이나 칸 밖에 놓은 파일은 무시, **메일**을 고르고 칸에 놓으면 읽음. 첫 화면은 **메일** 선택 상태, 짧은 위 설명, 회색 안내 하나로 열리고 *새 접수* 뒤에도 같음. 경로 카드 호버는 테두리만 초록. 메일·유선 흐름은 그대로. 파일럿 미적용 |
 | 한 줄짜리 인용 머리글(2026-12-18, 파일럿의 실제 Outlook 회신 뒤, Node와 로컬 Chromium `?mock=1`) | 로컬 확인: 한국어 *…님이 작성:*(세 줄로 접힌 경우, 날짜에 띄어쓰기가 있는 경우 포함), 영어 *On … wrote:*, 기존 Outlook 보낸 사람·보낸 날짜·제목 블록은 그대로, 문장 속 날짜는 인용으로 보지 않음. 새 가상 파일 `reply-gmail.synthetic.eml`은 초안에 새 본문만 들어가고, 첫 메일을 등록한 뒤에는 그 이슈의 회신으로 표시됨. 파일럿 미적용 |
+| 파일럿 Jira 첨부 업로드(2026-12-18, 실제 메일, 파일럿 토큰) | 일부 검증: 처음엔 Jira가 400 *Required part 'file' is not present*를 돌려줘 HTTP 502로 실패(Body 줄이 *Form Data*). *n8n Binary File*로 바꾼 뒤(첨부 API v1.0.1) 업로드 성공. 한글 파일 이름과 이미지 미리보기는 아직 기록하지 않음 |
 | 파일럿의 접수 웹(5C.8~5C.13), 실제 Outlook `.msg`를 페이지에서 읽기 | 미검증 |
 
 테스트 파일은 약 100KB에서 잘린 붙여넣기 텍스트로 받았습니다. 헤더와 텍스트 파트는 온전했고, HTML과 이미지 파트는 확인하지 않았습니다.
 
-**완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일과 원본 메일 파일이 들어갑니다. 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
+**완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일이 들어갑니다(원본 메일 파일 자체는 올리지 않음). 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
 ### Phase 5D: AI 아침 브리핑
 
 2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 `v1.1.0 - AI 아침 브리핑 추가`로 Publish.

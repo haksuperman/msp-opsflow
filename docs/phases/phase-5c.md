@@ -6,7 +6,8 @@
 
 - **Status (2026-12-17):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Step 5C.8 (reading mail files) and steps 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) are written and checked locally; none is on the pilot yet. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, attachment upload, linking replies and GenAI help are planned.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
-- **Not verified:** a real Outlook `.msg` in the page (only public sample files were read), Korean-language Outlook, customers' mail clients, Jira attachment upload with the pilot token.
+- **Not verified:** a real Outlook `.msg` in the page (only public sample files were read), Korean-language Outlook, customers' mail clients.
+- **Partly verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; Korean filenames and image previews in Jira not yet recorded.
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
 
@@ -138,7 +139,7 @@
   3. Click **파일 빼기 (이전으로)**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Do the same with [`fixtures/mail/reply-gmail.synthetic.eml`](../../fixtures/mail/reply-gmail.synthetic.eml), a reply whose quote starts with the one-line header *…님이 작성:*: the yellow note shows *근거: 제목의 Re·Fw · 본문의 이전 메일 인용 1개*, and after the tick the draft source holds only *추가로 확인 부탁드립니다. 감사합니다.*
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
-- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, one blue note below the card *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows one yellow note that the registered original was not found, with *근거: 본문의 이전 메일 인용 1개* and the tick box *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용** (its border turns green on hover like the drop area, which fills only while a file is dragged over it, and **초안 만들기** stays disabled with *상세 내용을 입력하면 초안을 만들 수 있습니다* until text is entered; **메일** is selected when the page opens and after *새 접수*); a mail file is accepted only in the **메일 파일** area after **메일** is chosen; dropped elsewhere it is ignored (changed 2026-12-18 at the owner's request). **메일** has no text box: mail is taken only as a file, and **초안 만들기** stays disabled with *메일 파일을 올리면 초안을 만들 수 있습니다* until a file is dropped. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, one blue note below the card *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, and two files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부; the `.eml` itself is not uploaded); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows one yellow note that the registered original was not found, with *근거: 본문의 이전 메일 인용 1개* and the tick box *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용** (its border turns green on hover like the drop area, which fills only while a file is dragged over it, and **초안 만들기** stays disabled with *상세 내용을 입력하면 초안을 만들 수 있습니다* until text is entered; **메일** is selected when the page opens and after *새 접수*); a mail file is accepted only in the **메일 파일** area after **메일** is chosen; dropped elsewhere it is ignored (changed 2026-12-18 at the owner's request). **메일** has no text box: mail is taken only as a file, and **초안 만들기** stays disabled with *메일 파일을 올리면 초안을 만들 수 있습니다* until a file is dropped. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
 - **If it fails:**
   - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
   - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
@@ -298,7 +299,7 @@
 ### 5C.14 Upload the mail files to the new issue
 
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<PILOT_DIR>`, then the browser.
-- **Do:** after the issue is created, the page sends every listed file (attachments, inline images and the original mail file; there is no per-file choice, so the mail is kept as it was) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown as *직접 첨부*: attach it in Jira by hand.
+- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown as *직접 첨부*: attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -323,8 +324,9 @@
 
 - **Success:**
   - The `curl` returns `{"status":"forbidden"}` and `HTTP 403`: the path works, and a key that intake did not create is refused.
-  - In the browser, register a synthetic mail (5C.13 step 1). The result screen lists each file with *올림* and *Jira 첨부 3개 중 3개를 올렸습니다*. The issue's **Attachments** shows the files with their names.
+  - In the browser, register a synthetic mail (5C.13 step 1). The result screen lists each file with *올림* and *Jira 첨부 2개 중 2개를 올렸습니다*. The issue's **Attachments** shows the files with their names.
 - **If it fails:**
+  - `HTTP 502` on every file, and the n8n run shows Jira `400` *Required part 'file' is not present*: in `Jira - 첨부 추가` the body row's **Parameter Type** is *Form Data* (text). Set it to **n8n Binary File**, **Name** `file`, **Input Data Field Name** `data` (seen on the pilot, 2026-12-18).
   - `HTTP 413` from nginx: the template was not copied. `413` from n8n for a large file: raise `N8N_PAYLOAD_SIZE_MAX` or attach that file by hand.
   - `HTTP 400` with `file`: n8n did not receive a file; check that the Webhook node has no **Raw Body** option on.
   - *실패 (HTTP 502)* on the result screen: open **Executions** and read the error of `Jira - 첨부 추가` (for example the attachment size limit in Jira, or the credential).
@@ -354,7 +356,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **상태 (2026-12-17):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기)과 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기)은 작성해 로컬에서 확인했고, 파일럿에는 아직 올리지 않았습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 첨부 업로드, 회신 연결, GenAI 보조는 계획 단계입니다.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
-- **미검증:** 실제 Outlook `.msg`를 페이지에서 읽기(공개 예제 파일만 읽어 봄), 한국어 Outlook, 고객사 메일 프로그램, 파일럿 토큰으로 Jira 첨부 업로드.
+- **미검증:** 실제 Outlook `.msg`를 페이지에서 읽기(공개 예제 파일만 읽어 봄), 한국어 Outlook, 고객사 메일 프로그램.
+- **일부 검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. Jira의 한글 파일 이름과 이미지 미리보기는 아직 기록하지 않음.
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
 
@@ -486,7 +489,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   3. **파일 빼기 (이전으로)**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다. 같은 방법으로 인용이 한 줄짜리 머리글 *…님이 작성:*으로 시작하는 [`fixtures/mail/reply-gmail.synthetic.eml`](../../fixtures/mail/reply-gmail.synthetic.eml)도 놓습니다. 노란 안내에 *근거: 제목의 Re·Fw · 본문의 이전 메일 인용 1개*가 보이고, 체크한 뒤 초안 원문에는 *추가로 확인 부탁드립니다. 감사합니다.*만 들어갑니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
-- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 카드 아래 파란 안내 하나 *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 등록된 원래 메일을 찾지 못했다는 노란 안내 하나에 *근거: 본문의 이전 메일 인용 1개*와 확인란 *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며(마우스를 올리면 놓는 칸처럼 테두리만 초록으로 바뀌고(배경은 파일을 끌고 올 때만 채움), 글을 적기 전에는 **초안 만들기**가 꺼진 채 *상세 내용을 입력하면 초안을 만들 수 있습니다*가 보임. 화면을 열 때와 *새 접수* 뒤에는 **메일**이 선택돼 있음), 메일 파일은 **메일**을 고른 뒤 **메일 파일** 칸에 놓을 때만 받고, 다른 곳에 놓으면 무시합니다(2026-12-18 소유자 요청으로 변경). **메일**에는 글 칸이 없고 파일로만 받으며, 파일을 놓기 전에는 **초안 만들기**가 꺼져 있고 *메일 파일을 올리면 초안을 만들 수 있습니다*가 보입니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 카드 아래 파란 안내 하나 *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, 올릴 파일 2개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부. `.eml` 자체는 올리지 않음)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 등록된 원래 메일을 찾지 못했다는 노란 안내 하나에 *근거: 본문의 이전 메일 인용 1개*와 확인란 *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며(마우스를 올리면 놓는 칸처럼 테두리만 초록으로 바뀌고(배경은 파일을 끌고 올 때만 채움), 글을 적기 전에는 **초안 만들기**가 꺼진 채 *상세 내용을 입력하면 초안을 만들 수 있습니다*가 보임. 화면을 열 때와 *새 접수* 뒤에는 **메일**이 선택돼 있음), 메일 파일은 **메일**을 고른 뒤 **메일 파일** 칸에 놓을 때만 받고, 다른 곳에 놓으면 무시합니다(2026-12-18 소유자 요청으로 변경). **메일**에는 글 칸이 없고 파일로만 받으며, 파일을 놓기 전에는 **초안 만들기**가 꺼져 있고 *메일 파일을 올리면 초안을 만들 수 있습니다*가 보입니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
 - **실패 시 확인:**
   - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
   - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
@@ -646,7 +649,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.14 메일 파일을 새 이슈에 첨부로 올리기
 
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<PILOT_DIR>`의 VM 셸, 브라우저.
-- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부, 본문 이미지, 원본 메일 파일. 원본 그대로 남기려고 파일별로 고르지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 *직접 첨부*로 보이며 Jira에서 직접 올립니다.
+- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 *직접 첨부*로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -671,8 +674,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   - `curl`이 `{"status":"forbidden"}`과 `HTTP 403`을 돌려줍니다. 경로가 동작하고, 접수 웹이 만들지 않은 키는 거절한다는 뜻입니다.
-  - 브라우저에서 가상 메일을 등록하면(5C.13 1번) 결과 화면에 파일마다 *올림*과 *Jira 첨부 3개 중 3개를 올렸습니다*가 보이고, 이슈의 **첨부 파일**에 파일 이름 그대로 올라와 있습니다.
+  - 브라우저에서 가상 메일을 등록하면(5C.13 1번) 결과 화면에 파일마다 *올림*과 *Jira 첨부 2개 중 2개를 올렸습니다*가 보이고, 이슈의 **첨부 파일**에 파일 이름 그대로 올라와 있습니다.
 - **실패 시 확인:**
+  - 모든 파일이 `HTTP 502`이고 n8n 실행에 Jira `400` *Required part 'file' is not present*: `Jira - 첨부 추가`의 Body 줄 **Parameter Type**이 *Form Data*(글자)입니다. **n8n Binary File**로 바꾸고 **Name** `file`, **Input Data Field Name** `data`(2026-12-18 파일럿에서 확인).
   - nginx의 `HTTP 413`: 템플릿을 복사하지 않음. 큰 파일에서 n8n의 `413`: `N8N_PAYLOAD_SIZE_MAX`를 올리거나 그 파일은 직접 첨부.
   - `file`과 함께 `HTTP 400`: n8n이 파일을 받지 못함. Webhook 노드에 **Raw Body** 옵션이 켜져 있지 않은지 확인.
   - 결과 화면의 *실패 (HTTP 502)*: **Executions**에서 `Jira - 첨부 추가`의 오류를 확인(예: Jira 첨부 크기 제한, 자격 증명).
