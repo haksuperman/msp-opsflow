@@ -58,11 +58,34 @@
   const QUOTE_SUBJECT = /^\s*(?:>\s*)?(?:제목|Subject)\s*[:：]/i;
   const QUOTE_RULE = /^\s*(?:-{2,}\s*(?:Original Message|Forwarded message|원본 메시지|원본 메일|전달된 메시지)\s*-{2,}|_{8,})\s*$/i;
 
-  function findQuoteBlocks(text) {
+  // 한 줄짜리 인용 머리글(Gmail·Outlook 웹 등): 「2026년 12월 1일 (화) 오후 5:14, 이름 <주소>님이 작성:」,
+  // 「On Tue, Dec 1, 2026 at 5:14 PM, Name <addr> wrote:」. 긴 줄은 2~3줄로 접혀 들어오므로 이어 붙여 본다.
+  // 이 형식에는 제목이 없어, 지금 메일의 정규화 제목(회신이면 같은 제목)을 대신 쓴다.
+  const QUOTE_ATTR_KO = /^\s*(?:>\s*)?(\d{4}\s*년\s*\d{1,2}\s*월\s*\d{1,2}\s*일[^\n]*?\d{1,2}:\d{2})\s*,\s*(.+?)\s*님이\s*작성\s*[:：]\s*$/;
+  const QUOTE_ATTR_EN = /^\s*(?:>\s*)?On\s+(.+?\d{1,2}:\d{2}(?:\s*[AP]M)?)\s*,?\s+(.+?)\s+wrote\s*:\s*$/i;
+  function attributionAt(lines, i) {
+    for (let n = 1; n <= 3 && i + n <= lines.length; n++) {
+      const joined = lines.slice(i, i + n).map(l => l.trim()).join(" ");
+      const m = joined.match(QUOTE_ATTR_KO) || joined.match(QUOTE_ATTR_EN);
+      if (m) return { sent: m[1], from: m[2], span: n };
+    }
+    return null;
+  }
+
+  function findQuoteBlocks(text, fallbackSubject) {
     const lines = text.split("\n");
     const blocks = [];
     for (let i = 0; i < lines.length; i++) {
-      if (!QUOTE_FROM.test(lines[i])) continue;
+      if (!QUOTE_FROM.test(lines[i])) {
+        const at = /\d{1,2}:\d{2}|^\s*(?:>\s*)?On\s/i.test(lines[i]) ? attributionAt(lines, i) : null;
+        if (!at) continue;
+        blocks.push({
+          line: i, from: at.from, sent: at.sent, subject: "",
+          sender: addressOf(at.from), sentMinute: quoteMinute(at.sent), subjectNorm: fallbackSubject || ""
+        });
+        i += at.span - 1;
+        continue;
+      }
       const win = lines.slice(i, i + 9);
       const di = win.findIndex(l => QUOTE_DATE.test(l));
       const si = win.findIndex(l => QUOTE_SUBJECT.test(l));
@@ -94,7 +117,7 @@
       [, mo, d, y, h, mi, ap] = m; mo = MONTHS[mo.toLowerCase()]; ap = ap || "";
     } else if ((m = s.match(/(\d{1,2})\s+([A-Za-z]{3})[a-z]*\.?\s+(\d{4})\s+(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?/i))) {
       [, d, mo, y, h, mi, ap] = m; mo = MONTHS[mo.toLowerCase()]; ap = ap || "";
-    } else if ((m = s.match(/(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일[^\d]*?(오전|오후)?\s*(\d{1,2}):(\d{2})/))) {
+    } else if ((m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일[^\d]*?(오전|오후)?\s*(\d{1,2}):(\d{2})/))) {
       [, y, mo, d, ap, h, mi] = m; ap = ap || "";
     } else return "";
     h = +h; mi = +mi;
@@ -108,13 +131,13 @@
   function addressOf(text) {
     const s = String(text || "");
     const m = s.match(/<\s*([^<>\s@]+@[^<>\s]+)\s*>/) || s.match(/([^\s<>"'(),;:]+@[^\s<>"'(),;:]+\.[A-Za-z]{2,})/);
-    return m ? m[1].toLowerCase() : "";
+    return m ? m[1].toLowerCase().replace(/^mailto:/, "") : "";
   }
 
   // 본문을 새로 쓴 부분과 인용된 이전 메일로 나눈다.
-  function splitBody(text) {
+  function splitBody(text, fallbackSubject) {
     const clean = cleanText(decodeEntities(text));
-    const blocks = findQuoteBlocks(clean);
+    const blocks = findQuoteBlocks(clean, fallbackSubject);
     if (!blocks.length) return { fresh: clean, quoted: "", blocks };
     const lines = clean.split("\n");
     return {
@@ -187,7 +210,7 @@
 
   function finish(base) {
     const norm = normalizeSubject(base.subject);
-    const body = splitBody(base.text || htmlToText(base.html));
+    const body = splitBody(base.text || htmlToText(base.html), norm.subject);
     const sent = formatKst(base.date);
     const mail = {
       format: base.format,
