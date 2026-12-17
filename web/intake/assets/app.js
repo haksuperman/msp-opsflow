@@ -24,7 +24,7 @@
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["요청을 접수하세요", "메일은 .eml 혹은 .msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["요청을 접수하세요", "접수 경로를 고르고 원문을 넣으면, AI 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -267,7 +267,6 @@
   function applyChannel() {
     const ch = currentChannel();
     const file = usesMailFile();
-    $("#channel-hint").hidden = Boolean(ch);
     $("#mail-field").hidden = !file;
     $("#text-field").hidden = !ch || file;
     if (!file && state.mail) clearMail();
@@ -476,10 +475,12 @@
   $("#mail-override").addEventListener("change", () => { setError(formInput, "mail_file", ""); updateDraftGate(); });
   $("#btn-mail-clear").addEventListener("click", clearMail);
 
-  // 입력 화면 어디에 놓아도 받는다. 다른 화면에서는 브라우저가 파일을 열지 않게만 막는다.
+  // 메일 경로를 고른 뒤 「메일 파일」 칸에 놓은 파일만 받는다(소유자 요청, 2026-12-18).
+  // 그 밖의 곳에 놓으면 받지 않고, 브라우저가 파일을 열어 화면을 떠나지 않게만 막는다.
   let dragDepth = 0;
   const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
-  const onInput = () => !$("#view-input").hidden && !formInput.querySelector("textarea").disabled;
+  const onInput = () => !$("#view-input").hidden && usesMailFile() && !dropzone.hidden && !formInput.querySelector("textarea").disabled;
+  const inZone = e => Boolean(e.target && e.target.closest && e.target.closest("#dropzone"));
   window.addEventListener("dragenter", e => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -492,14 +493,14 @@
   window.addEventListener("dragover", e => {
     if (!hasFiles(e)) return;
     e.preventDefault();
-    e.dataTransfer.dropEffect = onInput() ? "copy" : "none";
+    e.dataTransfer.dropEffect = onInput() && inZone(e) ? "copy" : "none";
   });
   window.addEventListener("drop", e => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     dragDepth = 0;
     document.body.classList.remove("is-dragging");
-    if (!onInput()) return;
+    if (!onInput() || !inZone(e)) return;
     const files = [...e.dataTransfer.files];
     if (files[0]) readMailFile(files[0]).then(() => {
       if (files.length > 1 && state.mail) setError(formInput, "mail_file", "메일 파일은 한 번에 하나씩 놓아 주세요. 첫 파일만 읽었습니다.");
