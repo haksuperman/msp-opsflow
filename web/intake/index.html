@@ -54,7 +54,7 @@
       <div class="headline">
         <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
         <h1 id="page-title">원문을 붙여넣으세요</h1>
-        <p id="page-lead">접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 메일은 .eml·.msg 파일을 끌어다 놓아도 됩니다. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다.</p>
+        <p id="page-lead">메일은 .eml 혹은 .msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI 초안을 확인한 뒤 Jira에 등록합니다.</p>
       </div>
     </div>
   </header>
@@ -71,7 +71,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-mail"/></svg>
                 <span class="channel-name">메일</span>
-                <span class="channel-desc">.eml·.msg 파일 올리기</span>
+                <span class="channel-desc">.eml 혹은 .msg 파일 올리기</span>
               </span>
             </label>
             <label class="channel">
@@ -103,7 +103,7 @@
             <svg class="ico"><use href="#i-drop"/></svg>
             <span class="dropzone-text">
               <strong>메일 파일을 여기에 끌어다 놓으세요</strong>
-              <span id="dropzone-desc">그룹웨어 「원문 받기」로 받은 .eml이나 Outlook에서 바탕화면으로 끌어낸 .msg · <u>파일 선택</u></span>
+              <span id="dropzone-desc">그룹웨어 「원문 받기」의 .eml, Outlook에서 끌어낸 .msg · <u>파일 선택</u></span>
             </span>
           </label>
           <div id="mail-reading" class="mail-reading" hidden role="status">
@@ -113,24 +113,28 @@
           <div id="mail-card" class="mailcard" hidden>
             <div class="mailcard-head">
               <span class="mailcard-file"><svg class="ico"><use href="#i-file"/></svg><span id="mail-file-name"></span></span>
-              <button type="button" class="btn quiet small" id="btn-mail-clear"><svg class="ico"><use href="#i-x"/></svg><span>파일 빼기</span></button>
+              <button type="button" class="btn ghost small-btn" id="btn-mail-clear"><svg class="ico"><use href="#i-x"/></svg><span>파일 빼기 (이전으로)</span></button>
             </div>
             <dl class="mailcard-meta" id="mail-meta"></dl>
-            <div id="mail-kind" class="alert" role="status"></div>
-            <div id="mail-check" class="alert" role="status" hidden></div>
-            <label class="check" id="mail-override-wrap" hidden>
-              <input type="checkbox" id="mail-override">
-              <span id="mail-override-text">등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.</span>
-            </label>
             <div class="mailcard-files">
               <p class="mailcard-files-title"><svg class="ico"><use href="#i-clip"/></svg><span id="mail-files-title"></span></p>
               <ul id="mail-files" class="mailfiles"></ul>
-              <p class="hint" id="mail-files-note">Jira 첨부 업로드는 다음 단계에서 연결합니다. 지금은 목록만 확인합니다.</p>
+              <p class="hint" id="mail-files-note">위 파일은 Jira 이슈를 만든 뒤 그 이슈에 첨부로 모두 올립니다. 파일 하나에 15MB까지 올릴 수 있고, 넘는 파일은 Jira에서 직접 첨부하세요.</p>
             </div>
             <label class="check" id="mail-quoted-wrap" hidden>
               <input type="checkbox" id="mail-include-quoted">
               <span>이전 메일 인용도 AI 초안 분석에 넣기</span>
             </label>
+          </div>
+          <!-- 판정 안내는 메일 카드 밖, 바로 아래에 둔다(메일 내용과 등록 판단을 나눠 보이게). 카드와 함께 보이고 숨는다. -->
+          <div id="mail-verdict" class="mail-verdict" hidden>
+            <div id="mail-check" class="alert" role="status" hidden>
+              <p class="mail-check-text" id="mail-check-text"></p>
+              <label class="check" id="mail-override-wrap" hidden>
+                <input type="checkbox" id="mail-override">
+                <span id="mail-override-text"></span>
+              </label>
+            </div>
           </div>
           <p class="error" data-error-for="mail_file"></p>
         </div>
@@ -297,6 +301,10 @@
           </div>
         </div>
         <dl class="result-summary" id="result-summary"></dl>
+        <div class="result-attach" id="result-attach" hidden>
+          <p class="result-attach-title" id="result-attach-title"></p>
+          <ul class="mailfiles" id="result-attach-list"></ul>
+        </div>
       </div>
       <div class="result-after">
         <button type="button" class="btn primary" id="btn-new"><svg class="ico"><use href="#i-plus"/></svg><span>새 요청 접수</span></button>
