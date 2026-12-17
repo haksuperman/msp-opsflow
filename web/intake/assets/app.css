@@ -515,10 +515,8 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 }
 .mailfiles .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mailfiles .size { color: var(--text-3); font-variant-numeric: tabular-nums; }
-.mailfiles .tag { padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--panel); color: var(--text-2); border: 1px solid var(--line); }
+.mailfiles .tag { flex: none; min-width: 74px; box-sizing: border-box; padding: 1px 8px; border-radius: 999px; font-size: 12px; text-align: center; background: var(--panel); color: var(--text-2); border: 1px solid var(--line); }
 .mailfiles .tag.original { color: var(--accent); border-color: var(--accent-soft); }
-.mailfiles .pick { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; cursor: pointer; }
-.mailfiles .pick input { width: 16px; height: 16px; flex: none; accent-color: var(--accent); }
 .mailfiles li.off .name { color: var(--text-3); }
 .mailfiles .state { font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
 .mailfiles .state.ok { color: var(--accent); }

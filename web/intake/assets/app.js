@@ -217,14 +217,14 @@
       kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") + ".";
     }
 
-    // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 기본은 모두 체크(원본 그대로 남기기).
-    // 내용을 꺼내지 못했거나 너무 크면 체크할 수 없고, Jira에서 직접 첨부하도록 안내한다.
+    // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 원본 그대로 남기려고 모두 올린다(고르지 않는다).
+    // 내용을 꺼내지 못했거나 너무 크면 올리지 않고, Jira에서 직접 첨부하도록 안내한다.
     state.mailFiles = [
       ...mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
         tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" })),
       { name: mail.fileName, size: mail.fileSize, blob: mail.file, tag: "원본 메일", original: true }
     ].map(f => Object.assign(f, {
-      note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과" : "",
+      note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과 · 직접 첨부" : "",
       pick: Boolean(f.blob) && f.size <= ATTACH_MAX
     }));
     const list = $("#mail-files");
@@ -232,15 +232,12 @@
     state.mailFiles.forEach((f, i) => {
       const li = document.createElement("li");
       li.classList.toggle("off", !f.pick);
-      const label = document.createElement("label"); label.className = "pick";
-      const box = document.createElement("input"); box.type = "checkbox"; box.checked = f.pick; box.disabled = Boolean(f.note);
-      box.setAttribute("aria-label", f.name + " Jira에 올리기");
-      box.addEventListener("change", () => { f.pick = box.checked; li.classList.toggle("off", !f.pick); });
+      // 종류 딱지를 앞에 두어 목록을 위에서 아래로 훑을 때 종류가 한 줄로 맞춰 보이게 한다.
+      const g = document.createElement("span"); g.className = "tag" + (f.original ? " original" : ""); g.textContent = f.tag;
       const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
-      label.append(box, n);
       const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
-      const g = document.createElement("span"); g.className = "tag" + (f.original ? " original" : ""); g.textContent = f.note || f.tag;
-      li.append(label, s, g);
+      li.append(g, n, s);
+      if (f.note) { const w = document.createElement("span"); w.className = "state fail"; w.textContent = f.note; li.append(w); }
       list.append(li);
       li.dataset.index = String(i);
     });
@@ -299,9 +296,17 @@
   const OVERRIDE_TEXT = {
     newRequest: "등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.",
     // 겹친 기록의 고객사 이름을 넣어, 어느 고객사 건이 아닌지 바로 알 수 있게 한다.
-    otherCustomer: list => "위에서 확인한 " + customerText(list) + " 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다."
+    // 사람이 직접 확인했고, 그래서 새 이슈로 등록한다는 확인. 어느 이슈와 별개인지 키와 고객사를 함께 보여 준다.
+    otherCustomer: refs => refs + "와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다."
   };
   const customerText = list => list.map(c => c || "고객사 기록 없음").join("·");
+  // 겹친 등록 기록을 "키(고객사)" 꼴로. 확인란과 하단 안내가 같은 표현을 쓴다.
+  function hitRefs() {
+    const c = state.mailCheck;
+    if (!c || c.failed) return "";
+    if (c.verdict === "linked") return c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ")").join(", ");
+    return keyText(c.same_mail && c.same_mail.jira_key) + "(" + customerText(mailHitCustomers()) + ")";
+  }
 
   // 이 메일과 겹치는 등록 기록(같은 메일 또는 회신·전달)의 고객사 목록. 빈 값("")은 고객사 없이 기록된 옛 행.
   function mailHitCustomers() {
@@ -335,9 +340,9 @@
     // 고른 고객사가 같으면 검토 화면과 등록 API가 다시 막는다.
     const others = !mailHitCustomers().includes("");
     if (c.verdict === "duplicate") {
-      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(mailHitCustomers()), cls: "danger", key: c.same_mail.jira_key,
-        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ").\n" +
-          "같은 고객사로는 새로 등록하지 않습니다. 기존 이슈에 이어서 기록하세요." };
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.same_mail.jira_key,
+        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ")\n" +
+          "이미 생성된 Jira 이슈에 이어서 기록하세요." };
     }
     if (c.verdict === "pending") {
       return { block: true, override: false, cls: "danger",
@@ -347,8 +352,8 @@
     if (c.verdict === "linked") {
       const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
         i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
-      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(mailHitCustomers()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
-        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n같은 고객사로는 새 이슈로 등록하지 않습니다. 그 이슈에 댓글로 이어서 기록하세요." };
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + "\n이미 생성된 Jira 이슈에 댓글로 이어서 기록하세요." };
     }
     if (!mail.kind.firstMail) {
       return { block: true, override: true, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
@@ -402,7 +407,10 @@
     const reason = usesMailFile() && state.mail ? mailBlockReason() : "";
     btn.disabled = Boolean(reason);
     note.classList.toggle("blocked", Boolean(reason));
-    note.textContent = reason || NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
+    // 중복 확인란을 체크하고 넘어가면, 초안을 꼭 검토하라는 안내를 남긴다.
+    const overridden = !reason && usesMailFile() && state.mail && judgeMail().block && $("#mail-override").checked;
+    note.textContent = reason || (overridden ? "등록된 이슈와 별개의 건으로 진행합니다. 만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
+      NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
   }
 
   // 등록을 막아야 하면 이유를, 아니면 빈 문자열을 돌려준다.
@@ -411,7 +419,7 @@
     if (!j.block) return "";
     if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
     if (j.override && $("#mail-override").checked) return "";
-    if (j.override && j.overrideKind === "otherCustomer") return "다른 고객사에서 진행한 메일이면 체크하고 진행하세요.";
+    if (j.override && j.overrideKind === "otherCustomer") return "등록된 이슈 " + hitRefs() + "와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.";
     return j.override ? "새 요청이 맞으면 「새 이슈로 등록합니다」를 체크하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
   }
 
@@ -460,6 +468,7 @@
     $("#mail-reading").hidden = true;
     dropzone.hidden = false;
     setError(formInput, "mail_file", "");
+    updateDraftGate();
   }
 
   mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));

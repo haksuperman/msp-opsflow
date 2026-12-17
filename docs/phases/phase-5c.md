@@ -135,7 +135,7 @@
   Then in the browser (Ctrl+Shift+R first):
   1. Open `http://localhost:<LOCAL_PORT>/?mock=1`.
   2. Drag [`fixtures/mail/first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml) onto the page, or click **파일 선택**.
-  3. Click **파일 빼기**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
+  3. Click **파일 빼기 (이전으로)**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
 - **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용**; dropping a mail file there switches back to **메일**. **메일** has no text box: mail is taken only as a file. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
@@ -275,7 +275,7 @@
 - **Do:**
   1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
   2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
-  3. Tick *위에서 확인한 (customer of step 1) 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다.*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
+  3. Tick *`<JIRA_PROJECT_KEY>-n`(customer of step 1)와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다.*, check that the note under it changes to *만들어진 초안은 반드시 검토한 뒤 등록하세요*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
   4. Click **새 요청 접수** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**.
   5. Check the table:
 
@@ -285,7 +285,7 @@
 
 - **Success:**
   1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
-  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기** stops with *다른 고객사에서 진행한 메일이면 체크하고 진행하세요.*
+  2. Below the file list, a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
   3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
   4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
   5. Two rows for `<first-0001@example.com>`, one per customer, each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
@@ -298,7 +298,7 @@
 ### 5C.14 Upload the mail files to the new issue
 
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<PILOT_DIR>`, then the browser.
-- **Do:** after the issue is created, the page sends each ticked file (attachments, inline images and the original mail file; all ticked by default) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown as *직접 첨부*: attach it in Jira by hand.
+- **Do:** after the issue is created, the page sends every listed file (attachments, inline images and the original mail file; there is no per-file choice, so the mail is kept as it was) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown as *직접 첨부*: attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -329,7 +329,7 @@
   - `HTTP 400` with `file`: n8n did not receive a file; check that the Webhook node has no **Raw Body** option on.
   - *실패 (HTTP 502)* on the result screen: open **Executions** and read the error of `Jira - 첨부 추가` (for example the attachment size limit in Jira, or the credential).
   - Korean file names show garbled in Jira: report it with the file name pattern; it depends on how n8n passes the name.
-- **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (unticked inline image is skipped, the other two are uploaded). The Jira upload itself and the 16 MB limits are not yet run on the pilot.
+- **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (all three files uploaded; on 2026-12-18 the per-file checkboxes were removed at the owner's request). The Jira upload itself and the 16 MB limits are not yet run on the pilot.
 
 ### Remaining build steps (planned)
 
@@ -483,7 +483,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   이어서 브라우저에서(먼저 Ctrl+Shift+R):
   1. `http://localhost:<LOCAL_PORT>/?mock=1`을 엽니다.
   2. [`fixtures/mail/first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 페이지에 끌어다 놓거나 **파일 선택**을 누릅니다.
-  3. **파일 빼기**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
+  3. **파일 빼기 (이전으로)**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
 - **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며, 그 상태에서 메일 파일을 놓으면 다시 **메일**로 바뀝니다. **메일**에는 글 칸이 없고 파일로만 받습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
@@ -623,7 +623,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **할 일:**
   1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
   2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
-  3. *위에서 확인한 (1번의 고객사) 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다.*를 체크하고 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
+  3. *`<JIRA_PROJECT_KEY>-n`(1번의 고객사)와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다.*를 체크하고, 아래 안내가 *만들어진 초안은 반드시 검토한 뒤 등록하세요*로 바뀌는지 본 뒤 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
   4. **새 요청 접수**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다.
   5. 테이블을 확인합니다.
 
@@ -633,7 +633,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
-  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기**는 *다른 고객사에서 진행한 메일이면 체크하고 진행하세요.*로 멈춥니다.
+  2. 파일 목록 아래 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
   3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
   4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
   5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행: 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
@@ -646,7 +646,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.14 메일 파일을 새 이슈에 첨부로 올리기
 
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<PILOT_DIR>`의 VM 셸, 브라우저.
-- **할 일:** 이슈를 만든 뒤 페이지가 체크한 파일(첨부, 본문 이미지, 원본 메일 파일. 기본은 모두 체크)을 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 *직접 첨부*로 보이며 Jira에서 직접 올립니다.
+- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부, 본문 이미지, 원본 메일 파일. 원본 그대로 남기려고 파일별로 고르지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 *직접 첨부*로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -677,7 +677,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - `file`과 함께 `HTTP 400`: n8n이 파일을 받지 못함. Webhook 노드에 **Raw Body** 옵션이 켜져 있지 않은지 확인.
   - 결과 화면의 *실패 (HTTP 502)*: **Executions**에서 `Jira - 첨부 추가`의 오류를 확인(예: Jira 첨부 크기 제한, 자격 증명).
   - Jira에서 한글 파일 이름이 깨짐: 파일 이름 형태와 함께 알려 주세요. n8n이 이름을 넘기는 방식에 따라 다릅니다.
-- **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(체크를 뺀 본문 이미지는 건너뛰고 나머지 둘은 올림). Jira 업로드 자체와 16MB 한도는 파일럿에서 아직 실행하지 않음.
+- **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(파일 3개 모두 올림. 2026-12-18 소유자 요청으로 파일별 체크박스는 뺌). Jira 업로드 자체와 16MB 한도는 파일럿에서 아직 실행하지 않음.
 
 #### 남은 구축 단계 (계획)
 
