@@ -62,6 +62,21 @@ server {
         proxy_send_timeout 10s;
     }
 
+    # 메일 첨부 업로드(Phase 5C). 등록한 이슈에 파일 하나씩 올린다. 파일은 저장하지 않고 Jira로만 넘긴다.
+    # 파일 하나 15MB(접수 웹 제한)에 여유를 둔 16MB. n8n 기본 요청 한도(N8N_PAYLOAD_SIZE_MAX=16)와 같다.
+    location = /api/intake/v1/attach {
+        limit_except POST { deny all; }
+        client_max_body_size 16m;
+        proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/attach;
+        proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header Cookie "";
+        proxy_set_header Authorization "";
+        proxy_request_buffering on;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 120s;
+        proxy_send_timeout 60s;
+    }
+
     location = /api/intake/v1/submit {
         limit_except POST { deny all; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/submit;

@@ -7,10 +7,13 @@
   const API = {
     draft: "/api/intake/v1/draft",
     submit: "/api/intake/v1/submit",
-    mailCheck: "/api/intake/v1/mail-check"
+    mailCheck: "/api/intake/v1/mail-check",
+    attach: "/api/intake/v1/attach"
   };
+  // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
+  const ATTACH_MAX = 15 * 1024 * 1024;
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
-  const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000 };
+  const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000, attach: 120000 };
   const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선" };
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
@@ -89,6 +92,74 @@
     }
   }
 
+  // 파일 하나를 multipart로 보낸다(JSON이 아님). Content-Type은 브라우저가 경계값과 함께 정한다.
+  async function postForm(url, form, timeoutMs) {
+    if (MOCK) return mockPostForm(url, form);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Accept": "application/json" }, body: form,
+        signal: ctrl.signal, credentials: "same-origin", cache: "no-store" });
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+      return { http: res.status, data };
+    } catch (err) {
+      return { http: 0, data: null, aborted: err && err.name === "AbortError" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 이슈를 만든 뒤 체크한 파일을 하나씩 올린다. 실패해도 이슈는 그대로이고, 실패한 파일은 Jira에서 직접 첨부하도록 안내한다.
+  async function uploadAttachments(intakeId, jiraKey) {
+    const files = (state.mailFiles || []).filter(f => f.pick && f.blob);
+    const skipped = (state.mailFiles || []).filter(f => !f.pick || !f.blob);
+    if (!files.length && !skipped.length) return;
+    const box = $("#result-attach");
+    const list = $("#result-attach-list");
+    const title = $("#result-attach-title");
+    list.replaceChildren();
+    box.hidden = false;
+    const rows = files.map(f => {
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
+      const st = document.createElement("span"); st.className = "state"; st.textContent = "대기";
+      li.append(n, s, st);
+      list.append(li);
+      return st;
+    });
+    for (const f of skipped) {
+      const li = document.createElement("li"); li.className = "off";
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      const st = document.createElement("span"); st.className = "state";
+      st.textContent = f.note ? f.note + " · Jira에서 직접 첨부" : "올리지 않음";
+      li.append(n, st);
+      list.append(li);
+    }
+    let ok = 0;
+    const fails = [];
+    for (let i = 0; i < files.length; i++) {
+      title.textContent = "Jira 첨부 올리는 중… (" + (i + 1) + "/" + files.length + ")";
+      rows[i].className = "state"; rows[i].textContent = "올리는 중";
+      const form = new FormData();
+      form.append("intake_id", intakeId);
+      form.append("jira_key", jiraKey);
+      form.append("file", files[i].blob, files[i].name);
+      const res = await postForm(API.attach, form, TIMEOUT_MS.attach);
+      if (res.http === 200 && res.data && res.data.status === "ok") {
+        ok += 1; rows[i].className = "state ok"; rows[i].textContent = "올림";
+      } else {
+        fails.push(files[i].name);
+        rows[i].className = "state fail";
+        rows[i].textContent = "실패" + (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (시간 초과)" : " (연결 실패)");
+      }
+    }
+    title.textContent = files.length
+      ? "Jira 첨부 " + files.length + "개 중 " + ok + "개를 올렸습니다." + (fails.length ? " 실패한 파일은 Jira 이슈에서 직접 첨부하세요." : "")
+      : "올릴 파일이 없습니다. 필요한 파일은 Jira 이슈에서 직접 첨부하세요.";
+  }
+
   function bindCounter(input, counter, limit) {
     const update = () => {
       counter.textContent = input.value.length.toLocaleString("ko-KR");
@@ -137,6 +208,7 @@
     addMeta(meta, "보낸 날짜", mail.sentAt ? mail.sentAt + " (KST)" : "확인 안 됨");
 
     const kind = $("#mail-kind");
+    kind.hidden = false;
     if (mail.kind.firstMail) {
       kind.className = "alert info";
       kind.textContent = "첫 메일로 보입니다. 회신·전달 헤더와 본문 인용이 없습니다.";
@@ -145,18 +217,33 @@
       kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") + ".";
     }
 
+    // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 기본은 모두 체크(원본 그대로 남기기).
+    // 내용을 꺼내지 못했거나 너무 크면 체크할 수 없고, Jira에서 직접 첨부하도록 안내한다.
+    state.mailFiles = [
+      ...mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
+        tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" })),
+      { name: mail.fileName, size: mail.fileSize, blob: mail.file, tag: "원본 메일", original: true }
+    ].map(f => Object.assign(f, {
+      note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과" : "",
+      pick: Boolean(f.blob) && f.size <= ATTACH_MAX
+    }));
     const list = $("#mail-files");
     list.replaceChildren();
-    const item = (name, size, tag, tagClass) => {
+    state.mailFiles.forEach((f, i) => {
       const li = document.createElement("li");
-      const n = document.createElement("span"); n.className = "name"; n.textContent = name; n.title = name;
-      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(size);
-      const g = document.createElement("span"); g.className = "tag" + (tagClass ? " " + tagClass : ""); g.textContent = tag;
-      li.append(n, s, g);
+      li.classList.toggle("off", !f.pick);
+      const label = document.createElement("label"); label.className = "pick";
+      const box = document.createElement("input"); box.type = "checkbox"; box.checked = f.pick; box.disabled = Boolean(f.note);
+      box.setAttribute("aria-label", f.name + " Jira에 올리기");
+      box.addEventListener("change", () => { f.pick = box.checked; li.classList.toggle("off", !f.pick); });
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      label.append(box, n);
+      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
+      const g = document.createElement("span"); g.className = "tag" + (f.original ? " original" : ""); g.textContent = f.note || f.tag;
+      li.append(label, s, g);
       list.append(li);
-    };
-    for (const a of mail.attachments) item(a.name, a.size, a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부");
-    item(mail.fileName, mail.fileSize, "원본 메일", "original");
+      li.dataset.index = String(i);
+    });
     const files = mail.attachments.length;
     const inline = mail.attachments.filter(a => a.inline).length;
     $("#mail-files-title").textContent = "Jira에 올릴 파일 " + (files + 1) + "개" +
@@ -192,8 +279,8 @@
     $("#channel-hint").hidden = Boolean(ch);
     $("#mail-field").hidden = !file;
     $("#text-field").hidden = !ch || file;
-    $("#compose-note").textContent = NOTES[ch] || "비밀번호, 키, 개인정보는 넣지 마세요.";
     if (!file && state.mail) clearMail();
+    updateDraftGate();
   }
   formInput.querySelectorAll('input[name="source_channel"]').forEach(r => r.addEventListener("change", () => {
     setError(formInput, "source_channel", "");
@@ -276,14 +363,46 @@
     if (!state.mail) { box.hidden = true; wrap.hidden = true; return; }
     const j = judgeMail();
     box.className = "alert " + (j.cls === "ok" ? "info" : j.cls);
-    box.textContent = j.message;
+    fillWithKeyLinks($("#mail-check-text"), j.message);
     box.hidden = false;
+    // 판정이 겹침(빨간 안내)이면 「첫 메일로 보입니다」는 숨겨 안내가 서로 부딪히지 않게 한다.
+    $("#mail-kind").hidden = j.cls === "danger";
     wrap.hidden = !j.override;
     if (j.overrideText && $("#mail-override-text").textContent !== j.overrideText) {
       $("#mail-override-text").textContent = j.overrideText;
       $("#mail-override").checked = false;
     }
     if (!j.override) $("#mail-override").checked = false;
+    updateDraftGate();
+  }
+
+  // 안내 속 Jira 이슈 키를 Jira 이슈 링크로 바꾼다(주소를 설정했을 때만).
+  function fillWithKeyLinks(el, text) {
+    el.replaceChildren();
+    const base = /^https:\/\//.test(config.jiraBrowseBase) ? config.jiraBrowseBase.replace(/\/?$/, "/") : "";
+    if (!base) { el.textContent = text; return; }
+    const re = /\b[A-Z][A-Z0-9_]{0,19}-\d{1,9}\b/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      el.append(text.slice(last, m.index));
+      const a = document.createElement("a");
+      a.href = base + encodeURIComponent(m[0]); a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = m[0]; a.title = "Jira에서 열기";
+      el.append(a);
+      last = m.index + m[0].length;
+    }
+    el.append(text.slice(last));
+  }
+
+  // 메일이 막힌 동안은 「초안 만들기」를 끄고, 버튼 옆 안내에 이유를 미리 보여 준다.
+  function updateDraftGate() {
+    const btn = $("#btn-draft");
+    const note = $("#compose-note");
+    if (!$("#draft-loading").hidden) return;
+    const reason = usesMailFile() && state.mail ? mailBlockReason() : "";
+    btn.disabled = Boolean(reason);
+    note.classList.toggle("blocked", Boolean(reason));
+    note.textContent = reason || NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
   }
 
   // 등록을 막아야 하면 이유를, 아니면 빈 문자열을 돌려준다.
@@ -332,6 +451,7 @@
 
   function clearMail() {
     state.mail = null;
+    state.mailFiles = [];
     state.mailCheck = null;
     $("#mail-override").checked = false;
     renderMailCheck();
@@ -343,7 +463,7 @@
   }
 
   mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
-  $("#mail-override").addEventListener("change", () => setError(formInput, "mail_file", ""));
+  $("#mail-override").addEventListener("change", () => { setError(formInput, "mail_file", ""); updateDraftGate(); });
   $("#btn-mail-clear").addEventListener("click", clearMail);
 
   // 입력 화면 어디에 놓아도 받는다. 다른 화면에서는 브라우저가 파일을 열지 않게만 막는다.
@@ -412,6 +532,7 @@
     $("#draft-elapsed").textContent = "0";
     $("#draft-loading").hidden = true;
     btn.disabled = false;
+    updateDraftGate();
     formInput.querySelectorAll("input, textarea").forEach(el => { el.disabled = false; });
 
     if (res.http === 200 && res.data && res.data.status === "ok") {
@@ -998,6 +1119,7 @@
     state.locked = true;
     if (res.http === 200 && data.status === "created") {
       renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
+      if (payload.mail && data.jira_key) uploadAttachments(payload.intake_id, data.jira_key);
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
@@ -1170,6 +1292,8 @@
   $("#btn-new").addEventListener("click", resetAll);
 
   function resetAll() {
+    $("#result-attach").hidden = true;
+    $("#result-attach-list").replaceChildren();
     state.input = null;
     state.draft = null;
     state.locked = false;
@@ -1217,6 +1341,13 @@
       }
     }
     return { status: "ok", verdict: issues.size ? "linked" : "unknown", same_mail: null, issues: [...issues.values()].slice(0, 5) };
+  }
+
+  async function mockPostForm(url, form) {
+    await new Promise(r => setTimeout(r, 300));
+    const f = form.get("file");
+    if (!/^opsflow-/.test(String(form.get("intake_id"))) || !form.get("jira_key") || !f) return { http: 400, data: { status: "invalid" } };
+    return { http: 200, data: { status: "ok", jira_key: form.get("jira_key"), file_name: f.name } };
   }
 
   async function mockPost(url, body) {

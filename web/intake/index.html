@@ -115,17 +115,19 @@
               <span class="mailcard-file"><svg class="ico"><use href="#i-file"/></svg><span id="mail-file-name"></span></span>
               <button type="button" class="btn quiet small" id="btn-mail-clear"><svg class="ico"><use href="#i-x"/></svg><span>파일 빼기</span></button>
             </div>
-            <dl class="mailcard-meta" id="mail-meta"></dl>
             <div id="mail-kind" class="alert" role="status"></div>
-            <div id="mail-check" class="alert" role="status" hidden></div>
-            <label class="check" id="mail-override-wrap" hidden>
-              <input type="checkbox" id="mail-override">
-              <span id="mail-override-text">등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.</span>
-            </label>
+            <div id="mail-check" class="alert" role="status" hidden>
+              <p class="mail-check-text" id="mail-check-text"></p>
+              <label class="check" id="mail-override-wrap" hidden>
+                <input type="checkbox" id="mail-override">
+                <span id="mail-override-text">등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.</span>
+              </label>
+            </div>
+            <dl class="mailcard-meta" id="mail-meta"></dl>
             <div class="mailcard-files">
               <p class="mailcard-files-title"><svg class="ico"><use href="#i-clip"/></svg><span id="mail-files-title"></span></p>
               <ul id="mail-files" class="mailfiles"></ul>
-              <p class="hint" id="mail-files-note">Jira 첨부 업로드는 다음 단계에서 연결합니다. 지금은 목록만 확인합니다.</p>
+              <p class="hint" id="mail-files-note">체크한 파일은 Jira 이슈를 만든 뒤 그 이슈에 첨부로 올립니다. 파일 하나에 15MB까지 올릴 수 있습니다.</p>
             </div>
             <label class="check" id="mail-quoted-wrap" hidden>
               <input type="checkbox" id="mail-include-quoted">
@@ -297,6 +299,10 @@
           </div>
         </div>
         <dl class="result-summary" id="result-summary"></dl>
+        <div class="result-attach" id="result-attach" hidden>
+          <p class="result-attach-title" id="result-attach-title"></p>
+          <ul class="mailfiles" id="result-attach-list"></ul>
+        </div>
       </div>
       <div class="result-after">
         <button type="button" class="btn primary" id="btn-new"><svg class="ico"><use href="#i-plus"/></svg><span>새 요청 접수</span></button>
