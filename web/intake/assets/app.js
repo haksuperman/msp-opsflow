@@ -24,7 +24,7 @@
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["요청을 접수하세요", "메일은 .eml·.msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["요청을 접수하세요", "메일은 .eml 혹은 .msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -207,15 +207,7 @@
     addMeta(meta, "참조", mail.cc.join(", "));
     addMeta(meta, "보낸 날짜", mail.sentAt ? mail.sentAt + " (KST)" : "확인 안 됨");
 
-    const kind = $("#mail-kind");
-    kind.hidden = false;
-    if (mail.kind.firstMail) {
-      kind.className = "alert info";
-      kind.textContent = "첫 메일로 보입니다. 회신·전달 헤더와 본문 인용이 없습니다.";
-    } else {
-      kind.className = "alert warn";
-      kind.textContent = "회신이나 전달 메일일 수 있습니다: " + mail.kind.reasons.join(", ") + ".";
-    }
+    // 첫 메일인지(규칙 판단)는 따로 띄우지 않고, 아래 등록 여부 판정 안내 하나에 합쳐 보여 준다(judgeMail).
 
     // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 원본 그대로 남기려고 모두 올린다(고르지 않는다).
     // 내용을 꺼내지 못했거나 너무 크면 올리지 않고, Jira에서 직접 첨부하도록 안내한다.
@@ -295,7 +287,7 @@
   function keyText(key) { return key || "(Jira 키 확인 중)"; }
 
   const OVERRIDE_TEXT = {
-    newRequest: "등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.",
+    newRequest: "Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다. 새 Jira 이슈로 등록합니다.",
     // 겹친 기록의 고객사 이름을 넣어, 어느 고객사 건이 아닌지 바로 알 수 있게 한다.
     // 사람이 직접 확인했고, 그래서 새 이슈로 등록한다는 확인. 어느 이슈와 별개인지 키와 고객사를 함께 보여 준다.
     otherCustomer: refs => refs + "와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다."
@@ -331,10 +323,10 @@
     if (c.failed) {
       const first = mail.kind.firstMail;
       return {
-        block: !first, override: !first, cls: "warn",
+        block: !first, override: !first, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
         message: "등록된 메일인지 확인하지 못했습니다(" + c.failed + "). " +
           (first ? "같은 메일은 Jira 등록 단계에서 다시 확인해 막습니다."
-                 : "회신·전달 신호가 있으니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.")
+                 : "회신·전달 메일로 보이니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.\n근거: " + mail.kind.reasons.join(" · "))
       };
     }
     // 같은 메일과 회신·전달은 같은 고객사로는 등록할 수 없다. 다른 고객사에 보낸 경우만 체크하고 진행한다.
@@ -358,9 +350,11 @@
     }
     if (!mail.kind.firstMail) {
       return { block: true, override: true, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
-        message: "회신·전달로 보이지만 등록된 원래 메일을 찾지 못했습니다. 원래 메일이 OpsFlow 밖에서 등록됐을 수 있으니 Jira에서 메일 제목으로 먼저 찾아보세요." };
+        message: "회신·전달 메일로 보이지만, 등록된 원래 메일을 찾지 못했습니다.\n" +
+          "OpsFlow 밖에서 등록됐을 수 있으니 Jira에서 메일 제목으로 먼저 찾아보세요.\n" +
+          "근거: " + mail.kind.reasons.join(" · ") };
     }
-    return { block: false, override: false, cls: "ok", message: "등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다." };
+    return { block: false, override: false, cls: "ok", message: "첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다." };
   }
 
   function renderMailCheck() {
@@ -371,8 +365,6 @@
     box.className = "alert " + (j.cls === "ok" ? "info" : j.cls);
     fillWithKeyLinks($("#mail-check-text"), j.message);
     box.hidden = false;
-    // 판정이 겹침(빨간 안내)이면 「첫 메일로 보입니다」는 숨겨 안내가 서로 부딪히지 않게 한다.
-    $("#mail-kind").hidden = j.cls === "danger";
     wrap.hidden = !j.override;
     if (j.overrideText && $("#mail-override-text").textContent !== j.overrideText) {
       $("#mail-override-text").textContent = j.overrideText;
@@ -405,12 +397,14 @@
     const btn = $("#btn-draft");
     const note = $("#compose-note");
     if (!$("#draft-loading").hidden) return;
-    const reason = usesMailFile() && state.mail ? mailBlockReason() : "";
+    // 메일 경로인데 파일이 없으면 버튼을 막고 무엇을 하면 되는지 알려 준다.
+    const noFile = usesMailFile() && !state.mail;
+    const reason = noFile ? "메일 파일을 올리면 초안을 만들 수 있습니다." : usesMailFile() && state.mail ? mailBlockReason() : "";
     btn.disabled = Boolean(reason);
-    note.classList.toggle("blocked", Boolean(reason));
+    note.classList.toggle("blocked", Boolean(reason) && !noFile);
     // 중복 확인란을 체크하고 넘어가면, 초안을 꼭 검토하라는 안내를 남긴다.
     const overridden = !reason && usesMailFile() && state.mail && judgeMail().block && $("#mail-override").checked;
-    note.textContent = reason || (overridden ? "등록된 이슈와 별개의 건으로 진행합니다. 만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
+    note.textContent = reason || (overridden ? (judgeMail().overrideKind === "otherCustomer" ? "등록된 이슈와 별개의 건으로 진행합니다. " : "새 요청으로 진행합니다. ") + "만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
       NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
   }
 
@@ -421,7 +415,7 @@
     if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
     if (j.override && $("#mail-override").checked) return "";
     if (j.override && j.overrideKind === "otherCustomer") return "등록된 이슈 " + hitRefs() + "와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.";
-    return j.override ? "새 요청이 맞으면 「새 이슈로 등록합니다」를 체크하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
+    return j.override ? "Jira에 원래 메일의 이슈가 없으면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
   }
 
   async function checkMail(mail) {

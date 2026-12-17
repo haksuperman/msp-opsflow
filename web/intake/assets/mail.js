@@ -179,9 +179,9 @@
   // 판별 근거(ML-03 1~2단계의 사전 표시). 기존 이슈와의 대조는 아직 하지 않는다.
   function classify(mail) {
     const reasons = [];
-    if (mail.inReplyTo || mail.references.length) reasons.push("회신·전달 헤더(In-Reply-To·References)가 있음");
-    if (mail.subjectHadPrefix) reasons.push("제목에 회신·전달 접두어가 있음");
-    if (mail.quoteBlocks.length) reasons.push("본문에 이전 메일 인용 " + mail.quoteBlocks.length + "개");
+    if (mail.inReplyTo || mail.references.length) reasons.push("회신 헤더");
+    if (mail.subjectHadPrefix) reasons.push("제목의 Re·Fw");
+    if (mail.quoteBlocks.length) reasons.push("본문의 이전 메일 인용 " + mail.quoteBlocks.length + "개");
     return { firstMail: reasons.length === 0, reasons };
   }
 

@@ -138,7 +138,7 @@
   3. Click **파일 빼기 (이전으로)**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
-- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용**; dropping a mail file there switches back to **메일**. **메일** has no text box: mail is taken only as a file. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, one blue note below the card *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows one yellow note that the registered original was not found, with *근거: 본문의 이전 메일 인용 1개* and the tick box *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용**; dropping a mail file there switches back to **메일**. **메일** has no text box: mail is taken only as a file, and **초안 만들기** stays disabled with *메일 파일을 올리면 초안을 만들 수 있습니다* until a file is dropped. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
 - **If it fails:**
   - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
   - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
@@ -284,7 +284,7 @@
      ```
 
 - **Success:**
-  1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
+  1. Under the mail card the blue note *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다.*; one test issue is created.
   2. Below the mail card (outside it), a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
   3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
   4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
@@ -486,7 +486,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   3. **파일 빼기 (이전으로)**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
-- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며, 그 상태에서 메일 파일을 놓으면 다시 **메일**로 바뀝니다. **메일**에는 글 칸이 없고 파일로만 받습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 카드 아래 파란 안내 하나 *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 등록된 원래 메일을 찾지 못했다는 노란 안내 하나에 *근거: 본문의 이전 메일 인용 1개*와 확인란 *Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며, 그 상태에서 메일 파일을 놓으면 다시 **메일**로 바뀝니다. **메일**에는 글 칸이 없고 파일로만 받으며, 파일을 놓기 전에는 **초안 만들기**가 꺼져 있고 *메일 파일을 올리면 초안을 만들 수 있습니다*가 보입니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
 - **실패 시 확인:**
   - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
   - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
@@ -632,7 +632,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
      ```
 
 - **성공 시:**
-  1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
+  1. 메일 카드 아래 파란 안내 *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
   2. 메일 카드 바로 아래(카드 밖) 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
   3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
   4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
