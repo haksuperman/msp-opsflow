@@ -498,6 +498,8 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .mailcard-meta.compact { padding: 12px 14px; border-radius: 10px; background: var(--sunk); font-size: 13px; gap: 4px 12px; }
 .alert.info { background: var(--info-soft); color: var(--info); }
 .alert.warn { background: var(--warn-soft); color: var(--warn); }
+.mail-verdict { display: grid; gap: 10px; margin-top: 12px; }
+.mail-verdict[hidden] { display: none; }
 #mail-check { white-space: normal; }
 .mail-check-text { margin: 0; white-space: pre-line; }
 .alert a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

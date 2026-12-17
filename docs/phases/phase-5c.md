@@ -285,7 +285,7 @@
 
 - **Success:**
   1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
-  2. Below the file list, a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
+  2. Below the mail card (outside it), a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
   3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
   4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
   5. Two rows for `<first-0001@example.com>`, one per customer, each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
@@ -633,7 +633,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
-  2. 파일 목록 아래 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
+  2. 메일 카드 바로 아래(카드 밖) 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
   3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
   4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
   5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행: 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).

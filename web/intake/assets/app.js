@@ -250,6 +250,7 @@
     $("#mail-include-quoted").checked = false;
     dropzone.hidden = true;
     $("#mail-card").hidden = false;
+    $("#mail-verdict").hidden = false;
   }
 
   // 메일 경로의 원문: 상세 내용 칸 없이 메일 파일에서 만든다(머리글 줄 + 새로 쓴 본문, 인용은 선택 시).
@@ -465,6 +466,7 @@
     renderMailCheck();
     mailInput.value = "";
     $("#mail-card").hidden = true;
+    $("#mail-verdict").hidden = true;
     $("#mail-reading").hidden = true;
     dropzone.hidden = false;
     setError(formInput, "mail_file", "");
