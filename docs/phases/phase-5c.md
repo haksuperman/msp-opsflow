@@ -221,7 +221,7 @@
      ```
 
      In one statement it checks the mail again against the same customer's records (and rows without a customer): the same mail returns `mail_duplicate`, a mail whose reply headers or quoted blocks name a registered mail returns `mail_linked`. Only otherwise does it write the mail row and then claim the intake ID. Two people who drop the same mail for the same customer at the same time get one issue; the second gets `mail_duplicate`.
-  4. `Postgres - Jira 키 저장`: **Query** → part **3C)** of the same file. **Query Parameters** stay as they are.
+  4. `Postgres - Jira 키 저장`: **Query** → part **3C)** of the same file. **Query Parameters** stay as they are. 3C does not touch `updated_at` of `jira_submission_guard`, because the pilot table has no such column.
   5. `Respond - 중복 접수`: **Response Body** (Expression):
 
      ```text
@@ -230,7 +230,7 @@
 
   6. **Publish**: check the previous version in the Publish Timeline and raise the minor number, for example **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate·mail_linked 추가`.
 - **Success:** a pasted request still returns `created` and makes one test issue. `SELECT count(*) FROM mail_message;` is unchanged by it. The mail cases are checked in 5C.13.
-- **If it fails:** `relation "mail_message" does not exist`: 5C.9 was skipped. `400` with `mail`: the page sent a mail object the code rejects; report the error text.
+- **If it fails:** `column "updated_at" of relation "jira_submission_guard" does not exist`: an older copy of 3C; copy it again from the file. `relation "mail_message" does not exist`: 5C.9 was skipped. `400` with `mail`: the page sent a mail object the code rejects; report the error text.
 - **If a mail stays *pending*:** when `Jira - 이슈 생성` fails after the claim, the mail row keeps an empty Jira key and the page refuses that mail with *결과가 확인되지 않았습니다* (IN-08). First search Jira for the intake ID shown on the page. If an issue exists, store its key:
 
   ```bash
@@ -534,7 +534,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
      ```
 
      한 문장에서 같은 고객사(와 고객사 없는 옛 행)의 기록과 다시 대조합니다. 같은 메일이면 `mail_duplicate`, 회신 헤더나 본문 인용이 등록된 메일을 가리키면 `mail_linked`를 돌려줍니다. 둘 다 아닐 때만 메일 행을 쓰고 접수 ID를 선점합니다. 두 사람이 같은 고객사로 같은 메일을 동시에 놓아도 이슈는 하나만 생기고, 나중 사람은 `mail_duplicate`를 받습니다.
-  4. `Postgres - Jira 키 저장`: **Query**를 같은 파일의 **3C)**로 바꿉니다. **Query Parameters**는 그대로 둡니다.
+  4. `Postgres - Jira 키 저장`: **Query**를 같은 파일의 **3C)**로 바꿉니다. **Query Parameters**는 그대로 둡니다. 파일럿 테이블에는 `updated_at` 열이 없으므로 3C는 `jira_submission_guard`의 `updated_at`을 바꾸지 않습니다.
   5. `Respond - 중복 접수`: **Response Body**(Expression):
 
      ```text
@@ -543,7 +543,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
   6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate·mail_linked 추가`.
 - **성공 시:** 붙여넣은 요청은 여전히 `created`와 테스트 이슈 1건을 만듭니다. 이때 `SELECT count(*) FROM mail_message;`는 바뀌지 않습니다. 메일 경우는 5C.13에서 확인합니다.
-- **실패 시 확인:** `relation "mail_message" does not exist`: 5C.9를 건너뜀. `mail` 오류와 함께 `400`: 페이지가 보낸 메일 값을 코드가 거절함. 오류 문구를 알려 주세요.
+- **실패 시 확인:** `column "updated_at" of relation "jira_submission_guard" does not exist`: 예전 3C를 붙여 넣음. 파일에서 다시 복사합니다. `relation "mail_message" does not exist`: 5C.9를 건너뜀. `mail` 오류와 함께 `400`: 페이지가 보낸 메일 값을 코드가 거절함. 오류 문구를 알려 주세요.
 - **메일이 *결과 미확정*으로 남으면:** 선점 뒤 `Jira - 이슈 생성`이 실패하면 메일 행의 Jira 키가 빈 채로 남고, 페이지는 *결과가 확인되지 않았습니다*로 그 메일을 막습니다(IN-08). 먼저 페이지에 보이는 접수 ID로 Jira를 검색합니다. 이슈가 있으면 그 키를 넣습니다.
 
   ```bash

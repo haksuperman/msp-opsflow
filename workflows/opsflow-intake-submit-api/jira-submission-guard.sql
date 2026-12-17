@@ -2,6 +2,7 @@
 -- 재구성(Reconstructed): 파일럿의 실제 테이블은 이 저장소에 기록되지 않았다.
 -- 파일럿에는 이미 테이블이 있으므로 다시 만들지 말고, 아래 명령으로 실제 구조와 비교한다.
 --   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d jira_submission_guard'
+-- 파일럿의 실제 테이블에는 updated_at 열이 없다(2026-12-18 확인). 그래서 3)·3C)는 updated_at을 바꾸지 않는다.
 -- 새로 구축할 때만 1)을 실행한다. 2)와 3)은 n8n Postgres 노드의 Query에 넣는다.
 -- Phase 5C(메일 파일 접수) 이후에는 2)·3) 대신 2C)·3C)를 쓴다. 메일 기록 테이블은 db/migrations/0005_mail_intake.sql과 0006_mail_customer.sql.
 
@@ -69,7 +70,7 @@ SELECT EXISTS (SELECT 1 FROM claimed) AS should_create,
 -- 3) Postgres - Jira 키 저장 (Query Parameters: {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }})
 --    성공하면 status = 'succeeded' 한 행을 돌려준다. Settings → Always Output Data 켜기.
 UPDATE jira_submission_guard
-   SET status = 'succeeded', jira_key = $2, updated_at = now()
+   SET status = 'succeeded', jira_key = $2
  WHERE submission_id = $1 AND status = 'pending'
 RETURNING status;
 
@@ -77,7 +78,7 @@ RETURNING status;
 --     접수 ID 행과, 같은 접수 ID로 기록한 메일 행에 Jira 키를 함께 넣는다. 메일이 없으면 3)과 같다.
 WITH g AS (
   UPDATE jira_submission_guard
-     SET status = 'succeeded', jira_key = $2, updated_at = now()
+     SET status = 'succeeded', jira_key = $2
    WHERE submission_id = $1 AND status = 'pending'
   RETURNING status
 ), m AS (
