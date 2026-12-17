@@ -17,7 +17,7 @@
 
 ## Workflow at a glance
 
-- **Built (local):** `Intake web: drop .eml/.msg → parse in browser` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → verdict under the mail card (blocks a registered mail; a reply or forward needs a tick) → existing draft call → submit API with `mail`: `Postgres - 접수 ID 선점` (2C) claims the intake ID and the mail together, refuses a mail already in `mail_message` with 409 `mail_duplicate` → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` (3C) puts the key on the mail row too.
+- **Built (local):** `Intake web: drop .eml/.msg → parse in browser` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → verdict under the mail card (blocks a registered mail and its replies and forwards; a mail with reply signs but no registered original needs a tick) → existing draft call → submit API with `mail`: `Postgres - 접수 ID 선점` (2C) claims the intake ID and the mail together, refuses a mail already in `mail_message` with 409 `mail_duplicate` → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` (3C) puts the key on the mail row too.
 - **Planned:** mail fields in Jira, attachment upload, linking replies to the issue, `OCI GenAI` for unknown quote formats and candidate issues.
 - **Existing flows:** pasted requests are unchanged; the same-intake-ID guard (IN-07) and the unknown-result rule (IN-08) still apply. The 5D/5E briefings read the issue description, whose mail header lines carry names only (no addresses).
 
@@ -138,7 +138,7 @@
   3. Click **파일 빼기**, then drop [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml).
   4. Drop one of your own synthetic test mails from 5C.2, including the Outlook `.msg`.
   5. With the first synthetic mail, click **초안 만들기**.
-- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** and **파일 올리기** are selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **직접 입력**, **메신저** or **유선** removes the mail card and shows only **상세 내용** (no mail checks); dropping a mail file there switches back to **메일** → **파일 올리기**. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
+- **Success:** all three paths return `200`. For the first mail the card shows the subject, sender, recipient and `2026-12-15 10:05 (KST)`, the blue notes *첫 메일로 보입니다* and *등록된 메일과 겹치지 않습니다*, and three files to upload (`image_1` as 본문 이미지, `가상-오류로그.txt` as 첨부, the `.eml` as 원본 메일); **메일** is selected and there is no **상세 내용** box: the draft is made from the mail's header lines and newly written body. The reply shows the yellow note with *본문에 이전 메일 인용 1개*, a yellow note that the registered original was not found with the tick box *등록된 건과 다른 새 요청이 맞습니다* (in the mock nothing is registered yet), and the quote is left out of the draft until **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. Choosing **메신저** or **유선** removes the mail card and shows only **상세 내용**; dropping a mail file there switches back to **메일**. **메일** has no text box: mail is taken only as a file. On the review screen the left panel shows the mail subject, file and attachments, and **시작일** is `2026-12-15` with the hint *메일을 보낸 날짜입니다*.
 - **If it fails:**
   - `404` for `/assets/vendor/mail-parsers.js`: the `cp` line did not copy the `vendor` folder.
   - *메일 분석 기능을 불러오지 못했습니다*: the browser could not load that file; check the browser console (F12) for a Content-Security-Policy message.
@@ -272,7 +272,7 @@
 - **Do:**
   1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
   2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
-  3. Click **파일 빼기** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**. Do not tick the box and do not register.
+  3. Click **파일 빼기** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**. It cannot be registered.
   4. Check the table:
 
      ```bash
@@ -282,7 +282,7 @@
 - **Success:**
   1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
   2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, no check box, and **초안 만들기** stops with *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*
-  3. A red note *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)* and the box *등록된 건과 다른 새 요청이 맞습니다*; without the tick the draft is refused.
+  3. A red note *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)* and *새 이슈로 등록하지 않습니다*, no tick box, and **초안 만들기** stops with *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*
   4. One row: `<first-0001@example.com>`, the intake ID of step 1, the same Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
 - **If it fails:** the note says *등록된 메일인지 확인하지 못했습니다*: the mail-check path does not answer; run the `curl` of 5C.12. Step 2 is not blocked but the row exists: compare the `message_key` with the file's `Message-ID` line.
 - **To repeat the test:** the fixture's Message-ID is fixed, so remove its row first: `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';` (synthetic rows only).
@@ -325,7 +325,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 워크플로 한눈에 보기
 
-- **구축(로컬):** `접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → 메일 카드 아래 판정(등록된 메일은 막고, 회신·전달은 체크해야 진행) → 기존 초안 호출 → `mail`을 담은 등록 API: `Postgres - 접수 ID 선점`(2C)이 접수 ID와 메일을 함께 선점하고 `mail_message`에 이미 있는 메일은 409 `mail_duplicate`로 거절 → `Jira - 이슈 생성` → `Postgres - Jira 키 저장`(3C)이 메일 행에도 키를 넣음.
+- **구축(로컬):** `접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → 메일 카드 아래 판정(등록된 메일과 그 회신·전달은 막고, 회신 신호만 있고 원래 메일을 못 찾으면 체크해야 진행) → 기존 초안 호출 → `mail`을 담은 등록 API: `Postgres - 접수 ID 선점`(2C)이 접수 ID와 메일을 함께 선점하고 `mail_message`에 이미 있는 메일은 409 `mail_duplicate`로 거절 → `Jira - 이슈 생성` → `Postgres - Jira 키 저장`(3C)이 메일 행에도 키를 넣음.
 - **계획:** Jira 메일 필드, 첨부 업로드, 회신을 이슈에 연결, 처음 보는 인용 형식과 후보 이슈 판단에 `OCI GenAI`.
 - **기존 흐름:** 붙여넣은 요청은 그대로입니다. 같은 접수 ID 방지(IN-07)와 결과 미확정 규칙(IN-08)도 그대로 적용됩니다. 5D/5E 브리핑은 이슈 설명을 읽는데, 메일 머리글 줄에는 이름만 넣고 주소는 넣지 않습니다.
 
@@ -446,7 +446,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   3. **파일 빼기**를 누르고 [`fixtures/mail/reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓습니다.
   4. 5C.2에서 만든 본인 가상 테스트 메일 하나(Outlook `.msg` 포함)를 놓습니다.
   5. 첫 가상 메일을 놓은 상태에서 **초안 만들기**를 누릅니다.
-- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**과 **파일 올리기**가 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **직접 입력**, **메신저**, **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며(메일 확인 없음), 그 상태에서 메일 파일을 놓으면 다시 **메일** → **파일 올리기**로 바뀝니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
+- **성공 시:** 세 경로 모두 `200`. 첫 메일은 카드에 제목, 보낸 사람, 받는 사람, `2026-12-15 10:05 (KST)`, 파란 안내 *첫 메일로 보입니다*와 *등록된 메일과 겹치지 않습니다*, 올릴 파일 3개(`image_1` 본문 이미지, `가상-오류로그.txt` 첨부, `.eml` 원본 메일)가 보이고, **메일**이 선택되고 **상세 내용** 칸은 보이지 않습니다. 초안은 메일의 머리글 줄과 새로 쓴 본문으로 만듭니다. 회신 메일은 노란 안내에 *본문에 이전 메일 인용 1개*, 등록된 원래 메일을 찾지 못했다는 노란 안내와 체크박스 *등록된 건과 다른 새 요청이 맞습니다*가 보이고(미리보기에는 아직 등록된 메일이 없음), **이전 메일 인용도 AI 초안 분석에 넣기**를 체크하기 전에는 인용을 초안에 넣지 않습니다. **메신저**나 **유선**을 고르면 메일 카드가 사라지고 **상세 내용**만 보이며, 그 상태에서 메일 파일을 놓으면 다시 **메일**로 바뀝니다. **메일**에는 글 칸이 없고 파일로만 받습니다. 검토 화면 왼쪽에 메일 제목·파일·첨부가 보이고, **시작일**은 `2026-12-15`, 안내는 *메일을 보낸 날짜입니다*입니다.
 - **실패 시 확인:**
   - `/assets/vendor/mail-parsers.js`가 `404`: `cp` 줄에서 `vendor` 폴더가 복사되지 않음.
   - *메일 분석 기능을 불러오지 못했습니다*: 브라우저가 그 파일을 불러오지 못함. 브라우저 콘솔(F12)에서 Content-Security-Policy 메시지를 확인.
@@ -580,7 +580,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **할 일:**
   1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
   2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
-  3. **파일 빼기**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다. 체크박스는 켜지 말고 등록하지 않습니다.
+  3. **파일 빼기**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다. 등록할 수 없습니다.
   4. 테이블을 확인합니다.
 
      ```bash
@@ -590,7 +590,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
   2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, 체크박스 없음. **초안 만들기**는 *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*로 멈춥니다.
-  3. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)*과 체크박스 *등록된 건과 다른 새 요청이 맞습니다*. 체크하지 않으면 초안을 만들지 않습니다.
+  3. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)*과 *새 이슈로 등록하지 않습니다*, 체크박스 없음. **초안 만들기**는 *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*로 멈춥니다.
   4. 한 행: `<first-0001@example.com>`, 1번의 접수 ID, 같은 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
 - **실패 시 확인:** 안내가 *등록된 메일인지 확인하지 못했습니다*: 메일 확인 경로가 응답하지 않음. 5C.12의 `curl`을 실행합니다. 2번이 막히지 않는데 행은 있음: `message_key`와 파일의 `Message-ID` 줄을 비교합니다.
 - **다시 시험하려면:** 픽스처의 Message-ID가 고정이라 먼저 그 행을 지웁니다. `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';`(가상 행에만).

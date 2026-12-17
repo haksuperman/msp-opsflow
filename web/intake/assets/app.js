@@ -21,7 +21,7 @@
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["요청을 접수하세요", "메일은 .eml·.msg 파일을 올리거나 내용을 직접 입력하고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["요청을 접수하세요", "메일은 .eml·.msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -173,10 +173,9 @@
     return state.mail ? Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source) : "";
   }
 
-  // 접수 경로에 따라 입력 칸을 나눈다: 메일은 파일 올리기 또는 직접 입력, 메신저·유선은 직접 입력.
+  // 접수 경로에 따라 입력 칸을 나눈다: 메일은 파일만(중복 확인을 위해), 메신저·유선은 직접 입력.
   const NOTES = {
     email: "메일 머리글과 새로 쓴 본문으로 초안을 만들고, 시작일은 메일 보낸 날짜로 채웁니다.",
-    emailText: "보낸 날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 서명과 이전 메일 인용은 빼 주세요.",
     messaging: "날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.",
     phone: "통화한 날짜를 적어 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 적지 마세요."
   };
@@ -184,27 +183,19 @@
     const c = formInput.querySelector('input[name="source_channel"]:checked');
     return c ? c.value : "";
   }
-  function mailMode() {
-    return formInput.querySelector('input[name="mail_mode"]:checked').value;
-  }
-  // 메일 파일로 접수하는지(메일 경로 + 파일 올리기)
   function usesMailFile() {
-    return currentChannel() === "email" && mailMode() === "file";
+    return currentChannel() === "email";
   }
   function applyChannel() {
     const ch = currentChannel();
     const file = usesMailFile();
     $("#channel-hint").hidden = Boolean(ch);
-    $("#mail-mode-field").hidden = ch !== "email";
     $("#mail-field").hidden = !file;
     $("#text-field").hidden = !ch || file;
-    $("#compose-note").textContent = (file ? NOTES.email : ch === "email" ? NOTES.emailText : NOTES[ch]) || "비밀번호, 키, 개인정보는 넣지 마세요.";
-    $("#source_text").placeholder = ch === "email"
-      ? "고객 메일 본문을 붙여넣으세요.\n보낸 사람과 보낸 날짜 줄은 남기고, 서명과 이전 메일 인용은 빼 주세요."
-      : "메신저 대화나 통화 메모를 그대로 적거나 붙여넣으세요.\n요청과 관련 없는 대화는 빼 주세요.";
+    $("#compose-note").textContent = NOTES[ch] || "비밀번호, 키, 개인정보는 넣지 마세요.";
     if (!file && state.mail) clearMail();
   }
-  formInput.querySelectorAll('input[name="source_channel"], input[name="mail_mode"]').forEach(r => r.addEventListener("change", () => {
+  formInput.querySelectorAll('input[name="source_channel"]').forEach(r => r.addEventListener("change", () => {
     setError(formInput, "source_channel", "");
     setError(formInput, "mail_file", "");
     applyChannel();
@@ -243,8 +234,8 @@
     }
     if (c.verdict === "linked") {
       const list = c.issues.map(i => keyText(i.jira_key) + "(" + i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
-      return { block: true, override: true, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
-        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n새 이슈로 만들지 말고 그 이슈에 이어서 기록하세요." };
+      return { block: true, override: false, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n새 이슈로 등록하지 않습니다. 그 이슈에 댓글로 이어서 기록하세요." };
     }
     if (!mail.kind.firstMail) {
       return { block: true, override: true, cls: "warn",
@@ -302,7 +293,6 @@
     state.mail = r.mail;
     const email = formInput.querySelector('input[name="source_channel"][value="email"]');
     email.checked = true;
-    formInput.querySelector('input[name="mail_mode"][value="file"]').checked = true;
     setError(formInput, "source_channel", "");
     applyChannel();
     renderMailCard(r.mail);
@@ -368,7 +358,7 @@
     else if (isMail) {
       const mailBlock = state.mail ? mailBlockReason() : "메일 파일을 놓거나 「파일 선택」으로 고르세요.";
       if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
-      else if (!text.trim()) { setError(formInput, "mail_file", "메일에 본문이 없습니다. 「직접 입력」을 골라 내용을 적어 접수하세요."); ok = false; }
+      else if (!text.trim()) { setError(formInput, "mail_file", "메일 내용을 읽지 못했습니다. 메일 파일을 다시 저장해 올려 주세요."); ok = false; }
     } else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;

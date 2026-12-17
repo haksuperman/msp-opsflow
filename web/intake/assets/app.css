@@ -516,12 +516,3 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
   .mailcard-meta { grid-template-columns: 1fr; gap: 0; }
   .mailcard-meta dd { margin-bottom: 6px; }
 }
-
-/* 메일 입력 방식: 파일 올리기 / 직접 입력 */
-.segmented { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--sunk); border: 1px solid var(--line); }
-.segmented label { position: relative; cursor: pointer; }
-.segmented input { position: absolute; opacity: 0; pointer-events: none; }
-.segmented span { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 7px; font-size: 14px; color: var(--text-2); }
-.segmented .ico { width: 16px; height: 16px; }
-.segmented input:checked + span { background: #fff; color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(16,24,40,.12); }
-.segmented input:focus-visible + span { box-shadow: 0 0 0 3px var(--accent-ring); }
