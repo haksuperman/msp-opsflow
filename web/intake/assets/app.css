@@ -190,7 +190,8 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 }
 .channel-name { font-weight: 700; font-size: 15.5px; }
 .channel-desc { font-size: 13px; color: var(--text-3); line-height: 1.4; }
-.channel:hover .channel-body { border-color: var(--line-strong); }
+/* 입력 칸과 같은 규칙: 마우스를 올리면 테두리만 초록 */
+.channel:hover .channel-body { border-color: var(--accent); }
 .channel input:checked + .channel-body { border-color: var(--accent); background: #f7fcfb; box-shadow: 0 0 0 3px var(--accent-ring); }
 .channel input:checked + .channel-body .ico { background: var(--accent); color: #fff; }
 .channel input:focus-visible + .channel-body { box-shadow: 0 0 0 4px var(--accent-ring); }
