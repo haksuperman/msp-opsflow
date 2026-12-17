@@ -130,7 +130,7 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 ## Phase 5C: register the first mail from a mail file
 
-**Status (2026-12-17):** partly built. Requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web, and on 2026-12-17 to check that a dropped mail is not already registered and is a first mail, building on the existing intake guard. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
+**Status (2026-12-18):** partly built. Requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web, and on 2026-12-17 to check that a dropped mail is not already registered and is a first mail, building on the existing intake guard. On 2026-12-18 the duplicate check, reply warning and attachment upload were put on the pilot and tried with real mails (records below); the original mail file is no longer uploaded, at the owner's request. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
 
 The company mail runs on its own groupware server, not Gmail or Microsoft 365, so the design uses mail files the engineer drops on the intake web rather than a mailbox connection. A later IMAP-based list view is possible if the server offers IMAP and OCI is allowed to reach it; neither is checked.
 
@@ -160,6 +160,7 @@ Real header values were not copied into this repository; only formats are record
 | Draft button gate for every channel (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: disabled with no channel, with **메신저**/**유선** and empty or blank text, enabled after text, disabled again when cleared and after *새 접수*; a phone request is drafted and registered; mail flows (first, duplicate, tick, three-file upload) unchanged. Not yet on the pilot. |
 | Mail drop only on the drop area (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: a file dropped with no channel or outside the area is ignored, a file dropped on the area after **메일** is read; the first screen opens with **메일** selected, the short lead and one grey note, also after *새 접수*; channel cards turn green-bordered on hover; mail and phone flows unchanged. Not yet on the pilot. |
 | One-line quote headers (2026-12-18, after a real Outlook reply on the pilot, Node and local Chromium with `?mock=1`) | Verified locally: Korean *…님이 작성:* (also wrapped over three lines and with spaces in the date), English *On … wrote:*, the Outlook From/Sent/Subject block unchanged, a date inside a sentence not taken as a quote; new synthetic `reply-gmail.synthetic.eml` → only the new text in the draft, and after registering the first mail it is shown as a reply of that issue. Not yet on the pilot. |
+| Mail duplicate check on the pilot (2026-12-17 to 18, real and synthetic mails, pilot Jira project) | Partly verified: migrations 0005 and 0006 applied; mail-check API returns `200`; submit API v1.3.1 stores the Jira key (first try failed on a missing `updated_at` column, fixed in the node query and the test row corrected by hand); dropping an already registered mail shows the block and registers nothing; a real reply shows the reply warning; attach API answers `403` without the webhook header. Registering for another customer not yet tried |
 | Jira attachment upload on the pilot (2026-12-18, real mail, pilot token) | Partly verified: first try failed with HTTP 502 because Jira returned 400 *Required part 'file' is not present* (body row was *Form Data*); after switching it to *n8n Binary File* (attach API v1.0.1) the upload succeeded. Korean filenames and image previews not yet recorded |
 | Intake web on the pilot (steps 5C.8 to 5C.13), a real Outlook `.msg` in the page | Not verified. |
 
@@ -394,7 +395,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5C: 메일 파일에서 첫 메일만 등록
 
-**상태 (2026-12-17):** 일부 구축. 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했으며, 2026-12-17에 기존 접수 중복 방지 위에 놓은 메일이 이미 등록됐는지, 첫 메일이 맞는지 확인하기로 했습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
+**상태 (2026-12-18):** 일부 구축. 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했으며, 2026-12-17에 기존 접수 중복 방지 위에 놓은 메일이 이미 등록됐는지, 첫 메일이 맞는지 확인하기로 했습니다. 2026-12-18에 중복 확인, 회신 경고, 첨부 업로드를 파일럿에 올려 실제 메일로 써 봤고(아래 기록), 소유자 요청으로 원본 메일 파일은 더 이상 올리지 않습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
 
 회사 메일은 Gmail이나 Microsoft 365가 아닌 자체 그룹웨어 서버라서, 메일함을 연결하지 않고 엔지니어가 접수 웹에 메일 파일을 끌어다 놓는 방식으로 설계했습니다. 서버가 IMAP을 제공하고 OCI에서 접속이 허용되면 나중에 IMAP 기반 목록 화면도 가능하지만, 둘 다 확인하지 않았습니다.
 
@@ -424,6 +425,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 모든 경로의 초안 버튼 제어(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택, **메신저**·**유선**에서 빈칸이나 공백만 있으면 꺼짐, 글을 적으면 켜짐, 지우거나 *새 접수* 뒤 다시 꺼짐. 유선 요청 초안·등록 정상. 메일 흐름(첫 메일, 중복, 확인란, 파일 3개 업로드)은 그대로. 파일럿 미적용 |
 | 메일 파일은 놓는 칸에만(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택이나 칸 밖에 놓은 파일은 무시, **메일**을 고르고 칸에 놓으면 읽음. 첫 화면은 **메일** 선택 상태, 짧은 위 설명, 회색 안내 하나로 열리고 *새 접수* 뒤에도 같음. 경로 카드 호버는 테두리만 초록. 메일·유선 흐름은 그대로. 파일럿 미적용 |
 | 한 줄짜리 인용 머리글(2026-12-18, 파일럿의 실제 Outlook 회신 뒤, Node와 로컬 Chromium `?mock=1`) | 로컬 확인: 한국어 *…님이 작성:*(세 줄로 접힌 경우, 날짜에 띄어쓰기가 있는 경우 포함), 영어 *On … wrote:*, 기존 Outlook 보낸 사람·보낸 날짜·제목 블록은 그대로, 문장 속 날짜는 인용으로 보지 않음. 새 가상 파일 `reply-gmail.synthetic.eml`은 초안에 새 본문만 들어가고, 첫 메일을 등록한 뒤에는 그 이슈의 회신으로 표시됨. 파일럿 미적용 |
+| 파일럿 메일 중복 확인(2026-12-17~18, 실제·가상 메일, 파일럿 Jira 프로젝트) | 일부 검증: 마이그레이션 0005·0006 적용. 메일 확인 API `200`. 등록 API v1.3.1이 Jira 키를 저장(처음엔 없는 `updated_at` 열 때문에 실패, 노드 쿼리를 고치고 시험 행은 직접 바로잡음). 이미 등록된 메일을 놓으면 막히고 아무것도 등록되지 않음. 실제 회신 메일에 회신 경고가 보임. 첨부 API는 Webhook 헤더 없이 `403`. 다른 고객사로 등록은 아직 안 해 봄 |
 | 파일럿 Jira 첨부 업로드(2026-12-18, 실제 메일, 파일럿 토큰) | 일부 검증: 처음엔 Jira가 400 *Required part 'file' is not present*를 돌려줘 HTTP 502로 실패(Body 줄이 *Form Data*). *n8n Binary File*로 바꾼 뒤(첨부 API v1.0.1) 업로드 성공. 한글 파일 이름과 이미지 미리보기는 아직 기록하지 않음 |
 | 파일럿의 접수 웹(5C.8~5C.13), 실제 Outlook `.msg`를 페이지에서 읽기 | 미검증 |
 
