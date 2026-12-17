@@ -211,7 +211,8 @@
 
   const OVERRIDE_TEXT = {
     newRequest: "등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.",
-    otherCustomer: "위 고객사가 아닌 다른 고객사에 보낸 메일입니다. 그 고객사로 새 이슈를 등록합니다."
+    // 겹친 기록의 고객사 이름을 넣어, 어느 고객사 건이 아닌지 바로 알 수 있게 한다.
+    otherCustomer: list => "위에서 확인한 " + customerText(list) + " 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다."
   };
   const customerText = list => list.map(c => c || "고객사 기록 없음").join("·");
 
@@ -247,7 +248,7 @@
     // 고른 고객사가 같으면 검토 화면과 등록 API가 다시 막는다.
     const others = !mailHitCustomers().includes("");
     if (c.verdict === "duplicate") {
-      return { block: true, override: others, overrideText: OVERRIDE_TEXT.otherCustomer, cls: "danger", key: c.same_mail.jira_key,
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(mailHitCustomers()), cls: "danger", key: c.same_mail.jira_key,
         message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ").\n" +
           "같은 고객사로는 새로 등록하지 않습니다. 기존 이슈에 이어서 기록하세요." };
     }
@@ -259,7 +260,7 @@
     if (c.verdict === "linked") {
       const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
         i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
-      return { block: true, override: others, overrideText: OVERRIDE_TEXT.otherCustomer, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(mailHitCustomers()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
         message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n같은 고객사로는 새 이슈로 등록하지 않습니다. 그 이슈에 댓글로 이어서 기록하세요." };
     }
     if (!mail.kind.firstMail) {
@@ -291,7 +292,7 @@
     if (!j.block) return "";
     if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
     if (j.override && $("#mail-override").checked) return "";
-    if (j.override && j.overrideText === OVERRIDE_TEXT.otherCustomer) return "다른 고객사에 보낸 메일이면 체크하고 진행하세요.";
+    if (j.override && j.overrideKind === "otherCustomer") return "다른 고객사에서 진행한 메일이면 체크하고 진행하세요.";
     return j.override ? "새 요청이 맞으면 「새 이슈로 등록합니다」를 체크하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
   }
 
@@ -883,7 +884,7 @@
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
     else if (p.mail && mailBlocksCustomer(p.customer)) {
       errors.customer = "이 메일(또는 원래 메일)은 이미 " + (p.customer) + josa(p.customer, "으로", "로") +
-        " 등록됐습니다. 기존 이슈에 이어서 기록하세요. 다른 고객사에 보낸 메일이면 그 고객사를 고르세요.";
+        " 등록됐습니다. 기존 이슈에 이어서 기록하세요. 다른 고객사에서 진행한 메일이면 그 고객사를 고르세요.";
     }
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";

@@ -275,7 +275,7 @@
 - **Do:**
   1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
   2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
-  3. Tick *위 고객사가 아닌 다른 고객사에 보낸 메일입니다*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
+  3. Tick *위에서 확인한 (customer of step 1) 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다.*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
   4. Click **새 요청 접수** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**.
   5. Check the table:
 
@@ -285,7 +285,7 @@
 
 - **Success:**
   1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
-  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기** stops with *다른 고객사에 보낸 메일이면 체크하고 진행하세요.*
+  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기** stops with *다른 고객사에서 진행한 메일이면 체크하고 진행하세요.*
   3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
   4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
   5. Two rows for `<first-0001@example.com>`, one per customer, each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
@@ -588,7 +588,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **할 일:**
   1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
   2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
-  3. *위 고객사가 아닌 다른 고객사에 보낸 메일입니다*를 체크하고 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
+  3. *위에서 확인한 (1번의 고객사) 건이 아니라, 다른 고객사에서 진행한 메일입니다. Jira 이슈 중복 등록이 아님을 확인합니다.*를 체크하고 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
   4. **새 요청 접수**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다.
   5. 테이블을 확인합니다.
 
@@ -598,7 +598,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
-  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기**는 *다른 고객사에 보낸 메일이면 체크하고 진행하세요.*로 멈춥니다.
+  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기**는 *다른 고객사에서 진행한 메일이면 체크하고 진행하세요.*로 멈춥니다.
   3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
   4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
   5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행: 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
