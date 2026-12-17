@@ -17,7 +17,7 @@
 
 ## Workflow at a glance
 
-- **Built (local):** `Intake web: drop .eml/.msg → parse in browser` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → verdict under the mail card (blocks a registered mail and its replies and forwards; a mail with reply signs but no registered original needs a tick) → existing draft call → submit API with `mail`: `Postgres - 접수 ID 선점` (2C) claims the intake ID and the mail together, refuses a mail already in `mail_message` with 409 `mail_duplicate` → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` (3C) puts the key on the mail row too.
+- **Built (local):** `Intake web: drop .eml/.msg → parse in browser` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → verdict under the mail card with the customers the matches were registered for (a registered mail and its replies and forwards go on only when ticked as sent to another customer; a mail with reply signs but no registered original needs a tick) → review screen refuses a customer the mail is already registered for → existing draft call → submit API with `mail`: `Postgres - 접수 ID 선점` (2C) checks the mail again for the chosen customer and refuses the same mail with 409 `mail_duplicate` and a reply or forward of a registered mail with 409 `mail_linked`, otherwise claims the mail and the intake ID together → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` (3C) puts the key on the mail row too.
 - **Planned:** mail fields in Jira, attachment upload, linking replies to the issue, `OCI GenAI` for unknown quote formats and candidate issues.
 - **Existing flows:** pasted requests are unchanged; the same-intake-ID guard (IN-07) and the unknown-result rule (IN-08) still apply. The 5D/5E briefings read the issue description, whose mail header lines carry names only (no addresses).
 
@@ -155,18 +155,19 @@
 ### 5C.9 Create the mail table
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** apply migration [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql). It adds `mail_message`: one row per registered mail, keyed by its Message-ID (or, when a mail has none, `nomid:` + sender + sent minute + normalised subject), with the intake ID, the Jira key (empty while the issue is being created), the sender, the sent time and the normalised subject. It changes no existing table.
+- **Do:** apply migration [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql). It adds `mail_message`: one row per registered mail, keyed by its Message-ID (or, when a mail has none, `nomid:` + sender + sent minute + normalised subject), with the intake ID, the Jira key (empty while the issue is being created), the sender, the sent time and the normalised subject. Then apply [`0006_mail_customer.sql`](../../db/migrations/0006_mail_customer.sql): it adds the customer the mail was registered for, so the same mail and its replies are refused only for the same customer, and a mail forwarded on to another customer can be that customer's new issue. Rows without a customer (recorded before 0006) count as every customer. It changes no other table.
 - **Paste:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0006_mail_customer.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
   ```
 
-- **Success:** `BEGIN`, `CREATE TABLE`, `CREATE INDEX` twice, `COMMIT`; `\d` lists `message_key` as the primary key and the indexes `mail_message_subject_idx` and `mail_message_intake_idx`.
+- **Success:** for 0005 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` twice, `COMMIT`; for 0006 `BEGIN`, `ALTER TABLE` three times, `COMMIT`. `\d` lists the column `customer` (`text`, `not null`, default `''`), the primary key `mail_message_pkey` on `(message_key, customer)` and the indexes `mail_message_subject_idx` and `mail_message_intake_idx`.
 - **If it fails:** `relation "mail_message" already exists` is not printed because of `IF NOT EXISTS`; if `\d` shows other columns, a different table with this name exists: stop and report the column list.
-- **Source:** Checked on 2026-12-17 on a local PostgreSQL 16 with the guard table of [5A.1](phase-5a.md#5a1-create-the-intake-guard-table). Not yet run on the pilot.
+- **Source:** Checked on 2026-12-17 on a local PostgreSQL 16 with the guard table of [5A.1](phase-5a.md#5a1-create-the-intake-guard-table); 0006 was run twice to confirm it can be repeated. Not yet run on the pilot.
 
 ### 5C.10 Build the mail-check API
 
@@ -200,33 +201,35 @@
   - `pending`: this mail was claimed but its Jira result is unknown (`same_mail.intake_id`, IN-08).
   - `linked`: a registered mail is named in the reply headers (`reply_header`) or quoted in the body (`quoted_mail`); `issues` lists the Jira keys.
   - `unknown`: nothing registered matches.
+
+  `same_mail.customers` and each `issues[].customers` list the customers those mails were registered for (`""` for a row recorded before 0006). The page does not know the customer yet at this point, so it shows them and lets the reviewer go on only for a different customer; the submit API checks the chosen customer again (5C.11).
 - **If it fails:** `could not determine data type of parameter $2`: the **Query Parameters** field is not in Expression mode. An empty answer: **Always Output Data** is off on the Postgres node.
 - **Source:** The SQL and both Code nodes were run on 2026-12-17 against a local PostgreSQL 16 and an n8n-style test harness (same mail, Outlook reply header, groupware quoted block in KST seconds, wrong minute, quote without address). Not yet built in the pilot n8n.
 
 > **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
-### 5C.11 Make the submit API refuse a mail that is already registered
+### 5C.11 Make the submit API refuse a registered mail and its replies
 
 - **Where:** n8n → `opsflow-intake-submit-api` (built in [Phase 5A](phase-5a.md)).
 - **Do:** five node changes. A pasted request (no mail file) behaves exactly as before.
-  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`) and returns `400` with `errors.mail` if it is malformed.
+  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, and the reply-header Message-IDs `references` and quoted blocks `quotes`) and returns `400` with `errors.mail` if it is malformed.
   2. `Code - Jira 등록 데이터 구성`: replace the code with the current [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and enter again the values you replaced in [5A.5](phase-5a.md#5a5-build-the-jira-payload). Leave `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` as they are until 5C.4 and 5C.5 are done: while they are placeholders the two mail fields are skipped.
   3. `Postgres - 접수 ID 선점`: **Query** → part **2C)** of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Query Parameters** (Expression):
 
      ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm ] }}
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm, $('Code - 등록 요청 검증').first().json.customer, $('Code - 등록 요청 검증').first().json.mail_references_json, $('Code - 등록 요청 검증').first().json.mail_quotes_json ] }}
      ```
 
-     The intake ID and the mail are claimed in one statement, so two people who drop the same mail at the same time get one issue.
+     In one statement it checks the mail again against the same customer's records (and rows without a customer): the same mail returns `mail_duplicate`, a mail whose reply headers or quoted blocks name a registered mail returns `mail_linked`. Only otherwise does it write the mail row and then claim the intake ID. Two people who drop the same mail for the same customer at the same time get one issue; the second gets `mail_duplicate`.
   4. `Postgres - Jira 키 저장`: **Query** → part **3C)** of the same file. **Query Parameters** stay as they are.
   5. `Respond - 중복 접수`: **Response Body** (Expression):
 
      ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, jira_key: $json.mail_jira_key ?? null }) }}
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jira_key: $json.mail_jira_key ?? null }) }}
      ```
 
-  6. **Publish**: check the previous version in the Publish Timeline and raise the minor number, for example **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
-- **Success:** a pasted request still returns `created` and makes one test issue. `SELECT count(*) FROM mail_message;` is unchanged by it.
+  6. **Publish**: check the previous version in the Publish Timeline and raise the minor number, for example **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate·mail_linked 추가`.
+- **Success:** a pasted request still returns `created` and makes one test issue. `SELECT count(*) FROM mail_message;` is unchanged by it. The mail cases are checked in 5C.13.
 - **If it fails:** `relation "mail_message" does not exist`: 5C.9 was skipped. `400` with `mail`: the page sent a mail object the code rejects; report the error text.
 - **If a mail stays *pending*:** when `Jira - 이슈 생성` fails after the claim, the mail row keeps an empty Jira key and the page refuses that mail with *결과가 확인되지 않았습니다* (IN-08). First search Jira for the intake ID shown on the page. If an issue exists, store its key:
 
@@ -245,7 +248,7 @@
 > **Placeholders**
 > - `<INTAKE_ID>`: the intake ID in the page's red note, for example `opsflow-1734400000000`.
 > - `<JIRA_ISSUE_KEY>`: the key of the issue you found in Jira by that intake ID (search the `OpsFlow 접수 ID` field).
-- **Source:** Code and SQL checked on 2026-12-17 locally (first claim, same mail again with a new intake ID → `mail_duplicate` with the stored key, key stored on the mail row, pasted request unchanged). Not yet run on the pilot.
+- **Source:** Code and SQL checked on 2026-12-17 locally: first claim; same mail and same customer under a new intake ID → `mail_duplicate` with the stored key and no intake claimed; same mail for another customer → created; reply header or quoted block of a registered mail → `mail_linked` for that customer, created for a third customer; row without a customer blocks every customer; two sessions claiming the same mail at once → one created, the other `mail_duplicate`, no stray intake row; pasted request unchanged. Not yet run on the pilot.
 
 ### 5C.12 Serve the mail-check path
 
@@ -272,21 +275,23 @@
 - **Do:**
   1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
   2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
-  3. Click **파일 빼기** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**. It cannot be registered.
-  4. Check the table:
+  3. Tick *위 고객사가 아닌 다른 고객사에 보낸 메일입니다*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
+  4. Click **새 요청 접수** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**.
+  5. Check the table:
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **Success:**
   1. Under the mail card the blue note *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.*; one test issue is created.
-  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, no check box, and **초안 만들기** stops with *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*
-  3. A red note *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)* and *새 이슈로 등록하지 않습니다*, no tick box, and **초안 만들기** stops with *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*
-  4. One row: `<first-0001@example.com>`, the intake ID of step 1, the same Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
+  2. A red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기** stops with *다른 고객사에 보낸 메일이면 체크하고 진행하세요.*
+  3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
+  4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
+  5. Two rows for `<first-0001@example.com>`, one per customer, each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
 - **If it fails:** the note says *등록된 메일인지 확인하지 못했습니다*: the mail-check path does not answer; run the `curl` of 5C.12. Step 2 is not blocked but the row exists: compare the `message_key` with the file's `Message-ID` line.
-- **To repeat the test:** the fixture's Message-ID is fixed, so remove its row first: `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';` (synthetic rows only).
-- **Source:** The same sequence was run on 2026-12-17 in local Chromium with `?mock=1`, which imitates the SQL rules; the non-mock path was checked only for the *could not check* note (HTTP 501 from a static server). Not yet run on the pilot.
+- **To repeat the test:** the fixture's Message-ID is fixed, so remove its rows first: `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';` (synthetic rows only).
+- **Source:** The same sequence was run on 2026-12-17 in local Chromium with `?mock=1`, which imitates the SQL rules (including the customer rule); the non-mock path was checked only for the *could not check* note (HTTP 501 from a static server). Not yet run on the pilot.
 
 > **Placeholder** `<JIRA_PROJECT_KEY>`: the key of the request test space ([Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space)).
 
@@ -325,7 +330,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 워크플로 한눈에 보기
 
-- **구축(로컬):** `접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → 메일 카드 아래 판정(등록된 메일과 그 회신·전달은 막고, 회신 신호만 있고 원래 메일을 못 찾으면 체크해야 진행) → 기존 초안 호출 → `mail`을 담은 등록 API: `Postgres - 접수 ID 선점`(2C)이 접수 ID와 메일을 함께 선점하고 `mail_message`에 이미 있는 메일은 409 `mail_duplicate`로 거절 → `Jira - 이슈 생성` → `Postgres - Jira 키 저장`(3C)이 메일 행에도 키를 넣음.
+- **구축(로컬):** `접수 웹: .eml/.msg 놓기 → 브라우저에서 분석` → `opsflow-intake-mail-check-api`: `Webhook - 메일 확인 요청 수신` → `Code - 메일 확인 요청 검증` → `If - 메일 확인 요청 통과` → `Postgres - 등록 메일 대조` → `Code - 메일 판정 응답 구성` → `Respond - 메일 판정` → 메일 카드 아래 판정과 겹친 기록의 고객사(등록된 메일과 그 회신·전달은 다른 고객사에 보냈다고 체크해야 진행, 회신 신호만 있고 원래 메일을 못 찾으면 체크해야 진행) → 검토 화면에서 이미 등록된 고객사는 거절 → 기존 초안 호출 → `mail`을 담은 등록 API: `Postgres - 접수 ID 선점`(2C)이 고른 고객사 기준으로 다시 대조해 같은 메일은 409 `mail_duplicate`, 등록된 메일의 회신·전달은 409 `mail_linked`로 거절하고, 아니면 메일과 접수 ID를 함께 선점 → `Jira - 이슈 생성` → `Postgres - Jira 키 저장`(3C)이 메일 행에도 키를 넣음.
 - **계획:** Jira 메일 필드, 첨부 업로드, 회신을 이슈에 연결, 처음 보는 인용 형식과 후보 이슈 판단에 `OCI GenAI`.
 - **기존 흐름:** 붙여넣은 요청은 그대로입니다. 같은 접수 ID 방지(IN-07)와 결과 미확정 규칙(IN-08)도 그대로 적용됩니다. 5D/5E 브리핑은 이슈 설명을 읽는데, 메일 머리글 줄에는 이름만 넣고 주소는 넣지 않습니다.
 
@@ -463,18 +468,19 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.9 메일 기록 테이블 만들기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 마이그레이션 [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql)을 적용합니다. 등록한 메일 한 통에 한 행인 `mail_message`를 추가합니다. 키는 Message-ID이고, Message-ID가 없는 메일은 `nomid:` + 발신자 + 보낸 시각(분) + 정규화한 제목입니다. 접수 ID, Jira 키(이슈를 만드는 중에는 빈 값), 발신자, 보낸 시각, 정규화한 제목을 함께 둡니다. 기존 테이블은 바꾸지 않습니다.
+- **할 일:** 마이그레이션 [`0005_mail_intake.sql`](../../db/migrations/0005_mail_intake.sql)을 적용합니다. 등록한 메일 한 통에 한 행인 `mail_message`를 추가합니다. 키는 Message-ID이고, Message-ID가 없는 메일은 `nomid:` + 발신자 + 보낸 시각(분) + 정규화한 제목입니다. 접수 ID, Jira 키(이슈를 만드는 중에는 빈 값), 발신자, 보낸 시각, 정규화한 제목을 함께 둡니다. 이어서 [`0006_mail_customer.sql`](../../db/migrations/0006_mail_customer.sql)을 적용합니다. 메일을 등록한 고객사를 더해, 같은 메일과 그 회신은 같은 고객사일 때만 막고 다른 고객사에 다시 전달한 메일은 그 고객사의 새 이슈가 될 수 있게 합니다. 고객사 없이 기록된 행(0006 이전)은 모든 고객사와 겹치는 것으로 봅니다. 다른 테이블은 바꾸지 않습니다.
 - **붙여 넣을 내용:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0006_mail_customer.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
   ```
 
-- **성공 시:** `BEGIN`, `CREATE TABLE`, `CREATE INDEX` 두 번, `COMMIT`. `\d`에 기본 키 `message_key`와 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
+- **성공 시:** 0005는 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` 두 번, `COMMIT`. 0006은 `BEGIN`, `ALTER TABLE` 세 번, `COMMIT`. `\d`에 열 `customer`(`text`, `not null`, 기본값 `''`), `(message_key, customer)`의 기본 키 `mail_message_pkey`, 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
 - **실패 시 확인:** `IF NOT EXISTS`라 이미 있어도 오류가 나지 않습니다. `\d`에 다른 열이 보이면 같은 이름의 다른 테이블이 있는 것이니 멈추고 열 목록을 알려 주세요.
-- **근거:** 2026-12-17 로컬 PostgreSQL 16에서 [5A.1](phase-5a.md#5a1-접수-선점-테이블-만들기)의 선점 테이블과 함께 확인. 파일럿에서는 아직 실행하지 않음.
+- **근거:** 2026-12-17 로컬 PostgreSQL 16에서 [5A.1](phase-5a.md#5a1-접수-선점-테이블-만들기)의 선점 테이블과 함께 확인. 0006은 두 번 실행해도 되는지 확인. 파일럿에서는 아직 실행하지 않음.
 
 #### 5C.10 메일 확인 API 만들기
 
@@ -508,33 +514,35 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - `pending`: 이 메일로 선점했지만 Jira 결과가 확인되지 않음(`same_mail.intake_id`, IN-08).
   - `linked`: 등록된 메일이 회신 헤더(`reply_header`)에 있거나 본문에 인용됨(`quoted_mail`). `issues`에 Jira 키가 있습니다.
   - `unknown`: 맞는 등록 메일이 없음.
+
+  `same_mail.customers`와 `issues[].customers`에는 그 메일을 등록한 고객사가 있습니다(0006 이전 행은 `""`). 이 단계에서는 페이지가 아직 고객사를 모르므로 고객사를 보여 주고, 다른 고객사일 때만 진행하게 합니다. 고른 고객사는 등록 API가 다시 확인합니다(5C.11).
 - **실패 시 확인:** `could not determine data type of parameter $2`: **Query Parameters**가 Expression 모드가 아님. 응답이 비어 있음: Postgres 노드의 **Always Output Data**가 꺼져 있음.
 - **근거:** 2026-12-17 로컬 PostgreSQL 16과 n8n 형식의 시험 코드로 SQL과 두 Code 노드를 실행(같은 메일, Outlook 회신 헤더, 초 단위 KST 그룹웨어 인용 블록, 분이 다른 경우, 주소 없는 인용). 파일럿 n8n에는 아직 만들지 않음.
 
 > **참고** `<OPSFLOW_DB_CREDENTIAL>`: `opsflow` DB용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
-#### 5C.11 이미 등록된 메일은 등록 API가 거절하게 하기
+#### 5C.11 등록된 메일과 그 회신은 등록 API가 거절하게 하기
 
 - **화면:** n8n → `opsflow-intake-submit-api`([Phase 5A](phase-5a.md#한국어)에서 만든 워크플로).
 - **할 일:** 노드 다섯 곳을 바꿉니다. 메일 파일 없이 붙여넣은 요청은 전과 똑같이 동작합니다.
-  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다.
+  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, 회신 헤더의 Message-ID `references`, 본문 인용 블록 `quotes`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다.
   2. `Code - Jira 등록 데이터 구성`: 코드를 현재 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 [5A.5](phase-5a.md#5a5-jira-등록-데이터-만들기)에서 바꿨던 값을 다시 넣습니다. `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`는 5C.4·5C.5를 마칠 때까지 그대로 둡니다. 자리표시자인 동안에는 두 메일 필드를 넣지 않습니다.
   3. `Postgres - 접수 ID 선점`: **Query**를 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 **2C)**로 바꾸고, **Query Parameters**(Expression):
 
      ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm ] }}
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm, $('Code - 등록 요청 검증').first().json.customer, $('Code - 등록 요청 검증').first().json.mail_references_json, $('Code - 등록 요청 검증').first().json.mail_quotes_json ] }}
      ```
 
-     접수 ID와 메일을 한 문장에서 함께 선점하므로, 두 사람이 같은 메일을 동시에 놓아도 이슈는 하나만 생깁니다.
+     한 문장에서 같은 고객사(와 고객사 없는 옛 행)의 기록과 다시 대조합니다. 같은 메일이면 `mail_duplicate`, 회신 헤더나 본문 인용이 등록된 메일을 가리키면 `mail_linked`를 돌려줍니다. 둘 다 아닐 때만 메일 행을 쓰고 접수 ID를 선점합니다. 두 사람이 같은 고객사로 같은 메일을 동시에 놓아도 이슈는 하나만 생기고, 나중 사람은 `mail_duplicate`를 받습니다.
   4. `Postgres - Jira 키 저장`: **Query**를 같은 파일의 **3C)**로 바꿉니다. **Query Parameters**는 그대로 둡니다.
   5. `Respond - 중복 접수`: **Response Body**(Expression):
 
      ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, jira_key: $json.mail_jira_key ?? null }) }}
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jira_key: $json.mail_jira_key ?? null }) }}
      ```
 
-  6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
-- **성공 시:** 붙여넣은 요청은 여전히 `created`와 테스트 이슈 1건을 만듭니다. 이때 `SELECT count(*) FROM mail_message;`는 바뀌지 않습니다.
+  6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate·mail_linked 추가`.
+- **성공 시:** 붙여넣은 요청은 여전히 `created`와 테스트 이슈 1건을 만듭니다. 이때 `SELECT count(*) FROM mail_message;`는 바뀌지 않습니다. 메일 경우는 5C.13에서 확인합니다.
 - **실패 시 확인:** `relation "mail_message" does not exist`: 5C.9를 건너뜀. `mail` 오류와 함께 `400`: 페이지가 보낸 메일 값을 코드가 거절함. 오류 문구를 알려 주세요.
 - **메일이 *결과 미확정*으로 남으면:** 선점 뒤 `Jira - 이슈 생성`이 실패하면 메일 행의 Jira 키가 빈 채로 남고, 페이지는 *결과가 확인되지 않았습니다*로 그 메일을 막습니다(IN-08). 먼저 페이지에 보이는 접수 ID로 Jira를 검색합니다. 이슈가 있으면 그 키를 넣습니다.
 
@@ -553,7 +561,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 > **참고**
 > - `<INTAKE_ID>`: 페이지 빨간 안내에 보이는 접수 ID. 예: `opsflow-1734400000000`.
 > - `<JIRA_ISSUE_KEY>`: 그 접수 ID로 Jira에서 찾은 이슈 키(`OpsFlow 접수 ID` 필드로 검색).
-- **근거:** 2026-12-17 로컬에서 코드와 SQL 확인(첫 선점, 새 접수 ID로 같은 메일 다시 보내면 저장된 키와 함께 `mail_duplicate`, 메일 행에 키 저장, 붙여넣은 요청은 그대로). 파일럿에서는 아직 실행하지 않음.
+- **근거:** 2026-12-17 로컬에서 코드와 SQL 확인. 첫 선점, 같은 고객사·같은 메일을 새 접수 ID로 → 저장된 키와 함께 `mail_duplicate`, 접수 ID 선점 없음. 다른 고객사의 같은 메일 → 등록. 등록된 메일의 회신 헤더·본문 인용 → 그 고객사는 `mail_linked`, 세 번째 고객사는 등록. 고객사 없는 행은 모든 고객사를 막음. 두 세션이 같은 메일을 동시에 선점 → 하나만 등록, 다른 하나는 `mail_duplicate`, 남는 선점 행 없음. 붙여넣은 요청은 그대로. 파일럿에서는 아직 실행하지 않음.
 
 #### 5C.12 메일 확인 경로 열기
 
@@ -580,21 +588,23 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **할 일:**
   1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
   2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
-  3. **파일 빼기**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다. 등록할 수 없습니다.
-  4. 테이블을 확인합니다.
+  3. *위 고객사가 아닌 다른 고객사에 보낸 메일입니다*를 체크하고 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
+  4. **새 요청 접수**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다.
+  5. 테이블을 확인합니다.
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
-  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n`*, 체크박스 없음. **초안 만들기**는 *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*로 멈춥니다.
-  3. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다: `<JIRA_PROJECT_KEY>-n`(본문 인용)*과 *새 이슈로 등록하지 않습니다*, 체크박스 없음. **초안 만들기**는 *이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.*로 멈춥니다.
-  4. 한 행: `<first-0001@example.com>`, 1번의 접수 ID, 같은 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
+  2. 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *같은 고객사로는 새로 등록하지 않습니다*. **초안 만들기**는 *다른 고객사에 보낸 메일이면 체크하고 진행하세요.*로 멈춥니다.
+  3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
+  4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
+  5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행: 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
 - **실패 시 확인:** 안내가 *등록된 메일인지 확인하지 못했습니다*: 메일 확인 경로가 응답하지 않음. 5C.12의 `curl`을 실행합니다. 2번이 막히지 않는데 행은 있음: `message_key`와 파일의 `Message-ID` 줄을 비교합니다.
-- **다시 시험하려면:** 픽스처의 Message-ID가 고정이라 먼저 그 행을 지웁니다. `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';`(가상 행에만).
-- **근거:** 2026-12-17 로컬 Chromium에서 SQL 규칙을 흉내 내는 `?mock=1`로 같은 순서를 실행. 실제 API 경로는 *확인하지 못했습니다* 안내만 확인(정적 서버의 HTTP 501). 파일럿에서는 아직 실행하지 않음.
+- **다시 시험하려면:** 픽스처의 Message-ID가 고정이라 먼저 그 행들을 지웁니다. `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';`(가상 행에만).
+- **근거:** 2026-12-17 로컬 Chromium에서 SQL 규칙(고객사 규칙 포함)을 흉내 내는 `?mock=1`로 같은 순서를 실행. 실제 API 경로는 *확인하지 못했습니다* 안내만 확인(정적 서버의 HTTP 501). 파일럿에서는 아직 실행하지 않음.
 
 > **참고** `<JIRA_PROJECT_KEY>`: 요청 테스트 스페이스의 키([Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)).
 

@@ -209,6 +209,26 @@
 
   function keyText(key) { return key || "(Jira 키 확인 중)"; }
 
+  const OVERRIDE_TEXT = {
+    newRequest: "등록된 건과 다른 새 요청이 맞습니다. 새 이슈로 등록합니다.",
+    otherCustomer: "위 고객사가 아닌 다른 고객사에 보낸 메일입니다. 그 고객사로 새 이슈를 등록합니다."
+  };
+  const customerText = list => list.map(c => c || "고객사 기록 없음").join("·");
+
+  // 이 메일과 겹치는 등록 기록(같은 메일 또는 회신·전달)의 고객사 목록. 빈 값("")은 고객사 없이 기록된 옛 행.
+  function mailHitCustomers() {
+    const c = state.mailCheck;
+    if (!c || c.failed) return [];
+    if (c.verdict === "duplicate" || c.verdict === "pending") return (c.same_mail && c.same_mail.customers) || [""];
+    if (c.verdict === "linked") return [...new Set(c.issues.flatMap(i => i.customers || [""]))];
+    return [];
+  }
+  // 검토 화면에서 고른 고객사가 등록 기록과 같은 고객사인지. 옛 행("")은 모든 고객사와 같다고 본다.
+  function mailBlocksCustomer(customer) {
+    const list = mailHitCustomers();
+    return list.includes("") || list.includes(customer);
+  }
+
   function judgeMail() {
     const mail = state.mail;
     const c = state.mailCheck;
@@ -223,9 +243,13 @@
                  : "회신·전달 신호가 있으니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.")
       };
     }
+    // 같은 메일과 회신·전달은 같은 고객사로는 등록할 수 없다. 다른 고객사에 보낸 경우만 체크하고 진행한다.
+    // 고른 고객사가 같으면 검토 화면과 등록 API가 다시 막는다.
+    const others = !mailHitCustomers().includes("");
     if (c.verdict === "duplicate") {
-      return { block: true, override: false, cls: "danger", key: c.same_mail.jira_key,
-        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + ". 새로 등록하지 않습니다. 기존 이슈에 이어서 기록하세요." };
+      return { block: true, override: others, overrideText: OVERRIDE_TEXT.otherCustomer, cls: "danger", key: c.same_mail.jira_key,
+        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ").\n" +
+          "같은 고객사로는 새로 등록하지 않습니다. 기존 이슈에 이어서 기록하세요." };
     }
     if (c.verdict === "pending") {
       return { block: true, override: false, cls: "danger",
@@ -233,12 +257,13 @@
           "). Jira에서 이 접수 ID로 먼저 검색하고, 없으면 OpsFlow 담당자에게 알리세요." };
     }
     if (c.verdict === "linked") {
-      const list = c.issues.map(i => keyText(i.jira_key) + "(" + i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
-      return { block: true, override: false, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
-        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n새 이슈로 등록하지 않습니다. 그 이슈에 댓글로 이어서 기록하세요." };
+      const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
+        i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
+      return { block: true, override: others, overrideText: OVERRIDE_TEXT.otherCustomer, cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + ".\n같은 고객사로는 새 이슈로 등록하지 않습니다. 그 이슈에 댓글로 이어서 기록하세요." };
     }
     if (!mail.kind.firstMail) {
-      return { block: true, override: true, cls: "warn",
+      return { block: true, override: true, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
         message: "회신·전달로 보이지만 등록된 원래 메일을 찾지 못했습니다. 원래 메일이 OpsFlow 밖에서 등록됐을 수 있으니 Jira에서 메일 제목으로 먼저 찾아보세요." };
     }
     return { block: false, override: false, cls: "ok", message: "등록된 메일과 겹치지 않습니다. 첫 메일로 등록할 수 있습니다." };
@@ -253,6 +278,10 @@
     box.textContent = j.message;
     box.hidden = false;
     wrap.hidden = !j.override;
+    if (j.overrideText && $("#mail-override-text").textContent !== j.overrideText) {
+      $("#mail-override-text").textContent = j.overrideText;
+      $("#mail-override").checked = false;
+    }
     if (!j.override) $("#mail-override").checked = false;
   }
 
@@ -262,6 +291,7 @@
     if (!j.block) return "";
     if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
     if (j.override && $("#mail-override").checked) return "";
+    if (j.override && j.overrideText === OVERRIDE_TEXT.otherCustomer) return "다른 고객사에 보낸 메일이면 체크하고 진행하세요.";
     return j.override ? "새 요청이 맞으면 「새 이슈로 등록합니다」를 체크하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
   }
 
@@ -851,6 +881,10 @@
     if (!p.title) errors.title = "제목을 입력하세요.";
     else if (p.title.length > LIMITS.title) errors.title = "제목은 255자 이하로 입력하세요.";
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
+    else if (p.mail && mailBlocksCustomer(p.customer)) {
+      errors.customer = "이 메일(또는 원래 메일)은 이미 " + (p.customer) + josa(p.customer, "으로", "로") +
+        " 등록됐습니다. 기존 이슈에 이어서 기록하세요. 다른 고객사에 보낸 메일이면 그 고객사를 고르세요.";
+    }
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
     if (!$("#f-assignee").value) errors.assignee = "담당자를 고르세요. 아직 정하지 않았으면 「미배정」을 고르세요.";
@@ -966,6 +1000,9 @@
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
+    } else if (res.http === 409 && data.status === "duplicate" && data.mail_linked) {
+      renderResult("info", "i", "등록된 이슈의 회신·전달 메일입니다",
+        "같은 고객사에 이 메일의 원래 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 그 이슈에 댓글로 이어서 기록하세요.", data);
     } else if (res.http === 409 && data.status === "duplicate" && data.mail_duplicate) {
       renderResult("info", "i", "이미 등록된 메일입니다",
         data.jira_key
@@ -1155,19 +1192,23 @@
   // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.
   const mockMails = [];
   const minuteOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? NaN : Math.floor(t / 60000); };
-  function mockMailCheck(body) {
-    const same = mockMails.filter(m => m.message_key === body.message_key);
+  // customer를 주면 등록 API처럼 같은 고객사(또는 옛 행 "")의 기록만 본다.
+  function mockMailCheck(body, customer) {
+    const pool = customer == null ? mockMails : mockMails.filter(m => m.customer === customer || m.customer === "");
+    const same = pool.filter(m => m.message_key === body.message_key);
     if (same.length) {
-      const key = same[0].jira_key;
-      return { status: "ok", verdict: key ? "duplicate" : "pending", same_mail: { jira_key: key, intake_id: same[0].intake_id }, issues: [] };
+      const hit = same.find(m => m.jira_key) || same[0];
+      return { status: "ok", verdict: hit.jira_key ? "duplicate" : "pending",
+        same_mail: { jira_key: hit.jira_key, intake_id: same[0].intake_id, pending: same.some(m => !m.jira_key), customers: [...new Set(same.map(m => m.customer))] }, issues: [] };
     }
     const issues = new Map();
     const add = (m, match) => {
-      const cur = issues.get(m.jira_key) || { jira_key: m.jira_key, pending: !m.jira_key, matches: [] };
+      const cur = issues.get(m.jira_key) || { jira_key: m.jira_key, pending: !m.jira_key, matches: [], customers: [] };
       if (!cur.matches.includes(match)) cur.matches.push(match);
+      if (!cur.customers.includes(m.customer)) cur.customers.push(m.customer);
       issues.set(m.jira_key, cur);
     };
-    for (const m of mockMails) {
+    for (const m of pool) {
       if ((body.references || []).includes(m.message_key)) add(m, "reply_header");
       for (const q of body.quotes || []) {
         if (q.subject_norm === m.subject_norm && minuteOf(q.sent_minute) === minuteOf(m.sent_at) &&
@@ -1213,12 +1254,18 @@
       return { http: 409, data: { status: "duplicate", intake_id: body.intake_id } };
     }
     if (body.mail) {
-      const prev = mockMails.find(m => m.message_key === body.mail.message_key);
-      if (prev) return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: true, jira_key: prev.jira_key } };
+      const r = mockMailCheck(body.mail, body.customer);
+      if (r.verdict === "duplicate" || r.verdict === "pending") {
+        return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: true, mail_linked: false, jira_key: r.same_mail.jira_key } };
+      }
+      if (r.verdict === "linked") {
+        return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: false, mail_linked: true, jira_key: r.issues[0].jira_key } };
+      }
     }
     mockClaimed.add(body.intake_id);
     const jiraKey = "MOCK-" + mockCount;
-    if (body.mail) mockMails.push(Object.assign({ intake_id: body.intake_id, jira_key: jiraKey }, body.mail));
+    if (body.mail) mockMails.push({ intake_id: body.intake_id, jira_key: jiraKey, customer: body.customer,
+      message_key: body.mail.message_key, sender: body.mail.sender, sent_at: body.mail.sent_at, subject_norm: body.mail.subject_norm });
     return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: jiraKey } };
   }
 

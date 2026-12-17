@@ -330,7 +330,10 @@
       sender: mail.sender,
       sent_at: mail.sentIso,
       subject: mail.subject.slice(0, 255),
-      subject_norm: mail.subjectNormalized.slice(0, 255)
+      subject_norm: mail.subjectNormalized.slice(0, 255),
+      // 등록 API가 같은 고객사 기준으로 회신·전달을 다시 판정할 때 쓴다(ML-03).
+      references: checkRequest(mail).references,
+      quotes: checkRequest(mail).quotes
     };
   }
 
