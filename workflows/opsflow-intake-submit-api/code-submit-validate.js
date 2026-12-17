@@ -70,7 +70,15 @@ if (body.mail != null) {
   } else if (sent_at && Number.isNaN(Date.parse(sent_at))) {
     errors.mail = "메일 보낸 시각이 올바르지 않습니다.";
   } else {
-    mail = { message_key, sender, sent_at, subject, subject_norm };
+    // 서버 재확인용(ML-03): 회신 헤더의 Message-ID와 본문 인용 블록. 메일 확인 API와 같은 규칙으로 거른다.
+    const references = (Array.isArray(m.references) ? m.references : [])
+      .map(v => str(v).slice(0, 998)).filter(v => /^<[^<>\s]+>$/.test(v)).slice(0, 50);
+    const quotes = (Array.isArray(m.quotes) ? m.quotes : []).slice(0, 20).map(q => ({
+      sender: str(q?.sender).slice(0, 320).toLowerCase(),
+      sent_minute: str(q?.sent_minute).slice(0, 40),
+      subject_norm: str(q?.subject_norm).slice(0, 255)
+    })).filter(q => q.subject_norm && !Number.isNaN(Date.parse(q.sent_minute)));
+    mail = { message_key, sender, sent_at, subject, subject_norm, references, quotes };
   }
 }
 
@@ -105,5 +113,7 @@ return [{ json: {
   mail_message_key: mail?.message_key ?? "",
   mail_sender: mail?.sender ?? "",
   mail_sent_at: mail?.sent_at ?? "",
-  mail_subject_norm: mail?.subject_norm ?? ""
+  mail_subject_norm: mail?.subject_norm ?? "",
+  mail_references_json: JSON.stringify(mail?.references ?? []),
+  mail_quotes_json: JSON.stringify(mail?.quotes ?? [])
 } }];

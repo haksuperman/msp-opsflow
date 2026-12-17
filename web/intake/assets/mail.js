@@ -179,9 +179,9 @@
   // 판별 근거(ML-03 1~2단계의 사전 표시). 기존 이슈와의 대조는 아직 하지 않는다.
   function classify(mail) {
     const reasons = [];
-    if (mail.inReplyTo || mail.references.length) reasons.push("회신·전달 헤더(In-Reply-To·References)가 있음");
-    if (mail.subjectHadPrefix) reasons.push("제목에 회신·전달 접두어가 있음");
-    if (mail.quoteBlocks.length) reasons.push("본문에 이전 메일 인용 " + mail.quoteBlocks.length + "개");
+    if (mail.inReplyTo || mail.references.length) reasons.push("회신 헤더");
+    if (mail.subjectHadPrefix) reasons.push("제목의 Re·Fw");
+    if (mail.quoteBlocks.length) reasons.push("본문의 이전 메일 인용 " + mail.quoteBlocks.length + "개");
     return { firstMail: reasons.length === 0, reasons };
   }
 
@@ -193,6 +193,8 @@
       format: base.format,
       fileName: base.fileName,
       fileSize: base.fileSize,
+      // 원본 메일 파일. 등록 뒤 Jira 첨부로 올린다(ML-10, 서버에는 저장하지 않음).
+      file: base.file || null,
       subject: String(base.subject || "").trim(),
       subjectNormalized: norm.subject,
       subjectHadPrefix: norm.hadPrefix,
@@ -225,6 +227,7 @@
     const m = await PostalMime.parse(buffer, { attachmentEncoding: "arraybuffer" });
     return finish({
       format: "eml",
+      file,
       fileName: file.name,
       fileSize: file.size,
       subject: m.subject,
@@ -242,9 +245,21 @@
         size: a.content ? a.content.byteLength : 0,
         mime: a.mimeType || "",
         inline: a.disposition === "inline" || a.related === true,
-        isMessage: a.mimeType === "message/rfc822"
+        isMessage: a.mimeType === "message/rfc822",
+        blob: a.content ? new Blob([a.content], { type: a.mimeType || "application/octet-stream" }) : null
       }))
     });
+  }
+
+  // .msg 첨부의 내용. 메일 안에 넣은 메일(innerMsgContent) 등 꺼내지 못하면 null: 원본 메일 파일에는 들어 있다.
+  function msgBlob(reader, a) {
+    try {
+      const x = reader.getAttachment(a);
+      if (!x || !x.content || !x.content.length) return null;
+      return new Blob([x.content], { type: a.attachMimeTag || "application/octet-stream" });
+    } catch {
+      return null;
+    }
   }
 
   async function parseMsg(buffer, file) {
@@ -260,6 +275,7 @@
     const dateText = headerValue(raw, "Date") || d.clientSubmitTime || d.messageDeliveryTime || d.creationTime || "";
     return finish({
       format: "msg",
+      file,
       fileName: file.name,
       fileSize: file.size,
       subject: d.subject || headerValue(raw, "Subject"),
@@ -277,7 +293,8 @@
         size: a.contentLength || 0,
         mime: a.attachMimeTag || "",
         inline: Boolean(a.attachmentHidden || a.pidContentId),
-        isMessage: Boolean(a.innerMsgContent)
+        isMessage: Boolean(a.innerMsgContent),
+        blob: msgBlob(reader, a)
       }))
     });
   }
@@ -330,7 +347,10 @@
       sender: mail.sender,
       sent_at: mail.sentIso,
       subject: mail.subject.slice(0, 255),
-      subject_norm: mail.subjectNormalized.slice(0, 255)
+      subject_norm: mail.subjectNormalized.slice(0, 255),
+      // 등록 API가 같은 고객사 기준으로 회신·전달을 다시 판정할 때 쓴다(ML-03).
+      references: checkRequest(mail).references,
+      quotes: checkRequest(mail).quotes
     };
   }
 
