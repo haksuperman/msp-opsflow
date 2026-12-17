@@ -24,7 +24,7 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 ## 2A. Mail-file intake (designed, not built)
 
-Requirements ML-01 to ML-10. *Status (2026-12-17): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); exact matching against `mail_message` (same mail, reply headers, quoted blocks) and the submit-time duplicate guard are written ([guide 5C.9 to 5C.13](phases/phase-5c.md#5c9-create-the-mail-table)); GenAI, candidates, linking, mail fields and attachments are not built. Only local checks so far.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
+Requirements ML-01 to ML-10. *Status (2026-12-18): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); exact matching against `mail_message` (same mail, reply headers, quoted blocks) and the submit-time duplicate guard are written ([guide 5C.9 to 5C.13](phases/phase-5c.md#5c9-create-the-mail-table)); uploading attachments and inline images to the new issue is written ([guide 5C.14](phases/phase-5c.md#5c14-upload-the-mail-files-to-the-new-issue)). These are on the pilot and partly verified with real mails. GenAI, candidates, linking and mail fields are not built.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
 
 `Mail file (.eml/.msg) → parse in browser → header match (code) → structure analysis (GenAI) → quoted-block match (code) → candidate ranking (GenAI, only without an exact match) → draft from the new part (existing GenAI call) → review with verdict and evidence → create, upload attachments, store mail details`
 
@@ -34,7 +34,7 @@ Requirements ML-01 to ML-10. *Status (2026-12-17): step 1, reading the file in t
 4. **Candidates.** Without an exact match, a Jira search lists recent open issues of the same customer or sender domain, and a second GenAI call ranks whether each is the same case, with a reason. Ranking is advice only.
 5. **Draft.** For a first mail, the existing draft call runs on the newly written part only. The start date comes from `Date`. For an outbound first mail (our domain), the contact is proposed from the recipients and the origin as one where we contacted the customer first.
 6. **Review screen.** A banner shows the verdict and evidence, for example *reply to `<ISSUE_KEY>`: a quoted block matches the sent time and subject*. Choices: register as new, link to an existing issue, skip. A file list (inline images included) and the original mail file; all of them are uploaded, with no per-file choice.
-7. **Submit.** After the issue is created as today, the submit API sets `메일 제목` and `메일 Message-ID`, uploads the listed files and the original file with `POST /rest/api/3/issue/{key}/attachments` (header `X-Atlassian-Token: no-check`), and writes one `mail_message` row per mail. *Link* writes only the `mail_message` row for the chosen issue.
+7. **Submit.** After the issue is created as today, the submit API sets `메일 제목` and `메일 Message-ID`, and writes one `mail_message` row per mail. The page then sends the listed attachments and inline images one by one to the attach API, which uploads them with `POST /rest/api/3/issue/{key}/attachments` (header `X-Atlassian-Token: no-check`). The original mail file is not uploaded. *Link* writes only the `mail_message` row for the chosen issue.
 
 **Stored per mail (`mail_message`, private database):** Message-ID, customer, sender address, sent time, normalised subject, Jira key, role (`first` or `linked`), created time. No bodies or files. The same mail and its replies are refused only for the customer they were registered for; the submit API checks this again for the chosen customer.
 
@@ -106,7 +106,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 
 ### 2A. 메일 파일 접수 (설계, 미구축)
 
-요구사항 ML-01~10. *상태(2026-12-17): 1단계인 브라우저에서 파일 읽기 작성([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). `mail_message`와의 정확 대조(같은 메일, 회신 헤더, 인용 블록)와 등록 시 중복 방지 작성([가이드 5C.9~5C.13](phases/phase-5c.md#5c9-메일-기록-테이블-만들기)). GenAI, 후보, 연결, 메일 필드, 첨부는 미구축. 아직 로컬 확인만 함.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
+요구사항 ML-01~10. *상태(2026-12-18): 1단계인 브라우저에서 파일 읽기 작성([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). `mail_message`와의 정확 대조(같은 메일, 회신 헤더, 인용 블록)와 등록 시 중복 방지 작성([가이드 5C.9~5C.13](phases/phase-5c.md#5c9-메일-기록-테이블-만들기)). 새 이슈에 첨부와 본문 이미지 올리기 작성([가이드 5C.14](phases/phase-5c.md#5c14-메일-파일을-새-이슈에-첨부로-올리기)). 이들은 파일럿에 올려 실제 메일로 일부 검증함. GenAI, 후보, 연결, 메일 필드는 미구축.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
 
 `메일 파일(.eml/.msg) → 브라우저에서 분석 → 헤더 대조(코드) → 구조 분석(GenAI) → 인용 블록 대조(코드) → 후보 순위(GenAI, 정확히 맞는 건이 없을 때만) → 새로 쓴 부분으로 초안(기존 GenAI 호출) → 판정과 근거를 보여 주는 검토 → 등록, 첨부 업로드, 메일 정보 저장`
 
@@ -116,7 +116,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 4. **후보.** 정확히 맞는 건이 없으면 같은 고객사나 발신 도메인의 최근 미완료 이슈를 Jira에서 찾고, 두 번째 GenAI 호출로 같은 건일 가능성의 순위와 이유를 받습니다. 순위는 참고용입니다.
 5. **초안.** 첫 메일이면 기존 초안 호출에 새로 쓴 부분만 넣습니다. 시작일은 `Date`에서 가져옵니다. 우리가 보낸 첫 메일(우리 도메인)이면 고객담당자는 수신자에서, 발생 경로는 우리가 먼저 연락한 경우로 제안합니다.
 6. **검토 화면.** 위쪽에 판정과 근거를 보여 줍니다. 예: *`<ISSUE_KEY>`의 회신으로 보임: 인용 블록의 보낸 시각과 제목 일치*. 선택지는 새 건으로 등록, 기존 이슈에 연결, 건너뛰기입니다. 파일 목록(인라인 이미지 포함)과 원본 메일 파일을 보여 주고, 파일별로 고르지 않고 모두 올립니다.
-7. **등록.** 지금처럼 이슈를 만든 뒤 등록 API가 `메일 제목`과 `메일 Message-ID`를 채우고, 선택한 파일과 원본 파일을 `POST /rest/api/3/issue/{key}/attachments`(헤더 `X-Atlassian-Token: no-check`)로 올리고, 메일마다 `mail_message` 한 줄을 씁니다. *연결*을 고르면 고른 이슈에 대한 `mail_message` 한 줄만 씁니다.
+7. **등록.** 지금처럼 이슈를 만든 뒤 등록 API가 `메일 제목`과 `메일 Message-ID`를 채우고, 메일마다 `mail_message` 한 줄을 씁니다. 이어서 페이지가 목록의 첨부와 본문 이미지를 하나씩 첨부 API로 보내고, 첨부 API가 `POST /rest/api/3/issue/{key}/attachments`(헤더 `X-Atlassian-Token: no-check`)로 올립니다. 원본 메일 파일은 올리지 않습니다. *연결*을 고르면 고른 이슈에 대한 `mail_message` 한 줄만 씁니다.
 
 **메일마다 저장하는 값(`mail_message`, 비공개 DB):** Message-ID, 고객사, 발신자 주소, 보낸 시각, 정규화한 제목, Jira 키, 역할(`first` 또는 `linked`), 기록 시각. 본문과 파일은 저장하지 않습니다. 같은 메일과 그 회신은 그 메일을 등록한 고객사로만 거절하고, 등록 API가 고른 고객사로 다시 확인합니다.
 

@@ -4,9 +4,10 @@
 
 ## Status and scope
 
-- **Status (2026-12-17):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Step 5C.8 (reading mail files) and steps 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) are written and checked locally; none is on the pilot yet. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, attachment upload, linking replies and GenAI help are planned.
+- **Status (2026-12-18):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Steps 5C.8 (reading mail files), 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) and 5C.14 (uploading the mail's attachments and inline images to the new issue) are on the pilot and were tried there with real mails. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, linking replies and GenAI help are planned.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
-- **Not verified:** a real Outlook `.msg` in the page (only public sample files were read), Korean-language Outlook, customers' mail clients.
+- **Partly verified (pilot, 2026-12-18):** real `.msg` files dragged from Korean-language classic Outlook are read in the page; a reply whose quote starts with a one-line *…님이 작성:* header was not split before the fix in 5C.8 and is split after it (local check, not yet re-tried on the pilot).
+- **Not verified:** customers' mail clients.
 - **Partly verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; Korean filenames and image previews in Jira not yet recorded.
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
@@ -147,7 +148,7 @@
   - Dropping opens the file in a new tab: the page was not reloaded after the update.
 - **Source:** Checked locally on 2026-12-16 with `?mock=1` in Chromium: the two synthetic fixtures, two public sample `.msg` files from the msgreader project, and the six test mails of 5C.1 (classification matched 5C.3 for all six). Not yet run on the pilot.
 
-> **Note:** the mail file is read only in the browser. Besides the source text made from the mail (header lines with names only, and the newly written body), the page sends only the mail key, reply-header Message-IDs and quoted-block lines (5C.10) and the subject, sender and sent time (5C.11); attachments and the original file are not sent anywhere yet.
+> **Note:** the mail file is read only in the browser. Besides the source text made from the mail (header lines with names only, and the newly written body), the page sends only the mail key, reply-header Message-IDs and quoted-block lines (5C.10) and the subject, sender and sent time (5C.11). Attachments and inline images go only to the new Jira issue after it is created (5C.14); the original mail file is not sent anywhere.
 
 > **Placeholders**
 > - `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project).
@@ -354,9 +355,10 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 상태와 범위
 
-- **상태 (2026-12-17):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기)과 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기)은 작성해 로컬에서 확인했고, 파일럿에는 아직 올리지 않았습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 첨부 업로드, 회신 연결, GenAI 보조는 계획 단계입니다.
+- **상태 (2026-12-18):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기), 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기), 5C.14(메일의 첨부와 본문 이미지를 새 이슈에 올리기)는 파일럿에 올려 실제 메일로 써 봤습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 회신 연결, GenAI 보조는 계획 단계입니다.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
-- **미검증:** 실제 Outlook `.msg`를 페이지에서 읽기(공개 예제 파일만 읽어 봄), 한국어 Outlook, 고객사 메일 프로그램.
+- **일부 검증(파일럿, 2026-12-18):** 한국어 클래식 Outlook에서 끌어낸 실제 `.msg`를 페이지에서 읽음. 인용이 한 줄짜리 *…님이 작성:* 머리글로 시작하는 회신은 5C.8 수정 전에는 나뉘지 않았고, 수정 뒤 나뉨(로컬 확인, 파일럿 재확인 전).
+- **미검증:** 고객사 메일 프로그램.
 - **일부 검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. Jira의 한글 파일 이름과 이미지 미리보기는 아직 기록하지 않음.
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
@@ -497,7 +499,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - 놓으면 파일이 새 탭으로 열림: 갱신 뒤 페이지를 새로고침하지 않음.
 - **근거:** 2026-12-16 로컬 Chromium에서 `?mock=1`로 확인: 가상 픽스처 2개, msgreader 프로젝트의 공개 예제 `.msg` 2개, 5C.1의 테스트 메일 6통(여섯 통 모두 5C.3과 같은 판별). 파일럿에서는 아직 실행하지 않음.
 
-> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 메일로 만든 원문(이름만 넣은 머리글 줄과 새로 쓴 본문) 말고 보내는 것은 메일 키, 회신 헤더의 Message-ID, 인용 블록 줄(5C.10)과 제목, 발신자, 보낸 시각(5C.11)뿐이고, 첨부와 원본 파일은 아직 어디에도 보내지 않습니다.
+> **참고:** 메일 파일은 브라우저에서만 읽습니다. 페이지가 메일로 만든 원문(이름만 넣은 머리글 줄과 새로 쓴 본문) 말고 보내는 것은 메일 키, 회신 헤더의 Message-ID, 인용 블록 줄(5C.10)과 제목, 발신자, 보낸 시각(5C.11)뿐입니다. 첨부와 본문 이미지는 이슈를 만든 뒤 그 Jira 이슈에만 올리고(5C.14), 원본 메일 파일은 어디에도 보내지 않습니다.
 
 > **자리표시자**
 > - `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 확인합니다.
