@@ -1,26 +1,30 @@
 // OpsFlow 고객 요청 접수 웹 (정적 페이지)
-// 호출 경로: /api/intake/v1/draft, /api/intake/v1/submit (nginx가 n8n Webhook으로 전달)
+// 호출 경로: /api/intake/v1/draft, /api/intake/v1/submit, /api/intake/v1/mail-check (nginx가 n8n Webhook으로 전달)
 // 화면에 넣는 값은 모두 textContent로만 표시하고 innerHTML을 쓰지 않는다.
 (() => {
   "use strict";
 
   const API = {
     draft: "/api/intake/v1/draft",
-    submit: "/api/intake/v1/submit"
+    submit: "/api/intake/v1/submit",
+    mailCheck: "/api/intake/v1/mail-check",
+    attach: "/api/intake/v1/attach"
   };
+  // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
+  const ATTACH_MAX = 15 * 1024 * 1024;
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
-  const TIMEOUT_MS = { draft: 130000, submit: 90000 };
+  const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000, attach: 120000 };
   const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선" };
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { input: null, draft: null, submitting: false, locked: false };
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null };
 
   // ---------- 공통 ----------
   const HEADLINES = {
-    input: ["원문을 붙여넣으세요", "접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다."],
+    input: ["요청을 접수하세요", "메일은 .eml 혹은 .msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI 초안을 확인한 뒤 Jira에 등록합니다."],
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
@@ -88,6 +92,74 @@
     }
   }
 
+  // 파일 하나를 multipart로 보낸다(JSON이 아님). Content-Type은 브라우저가 경계값과 함께 정한다.
+  async function postForm(url, form, timeoutMs) {
+    if (MOCK) return mockPostForm(url, form);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { method: "POST", headers: { "Accept": "application/json" }, body: form,
+        signal: ctrl.signal, credentials: "same-origin", cache: "no-store" });
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+      return { http: res.status, data };
+    } catch (err) {
+      return { http: 0, data: null, aborted: err && err.name === "AbortError" };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 이슈를 만든 뒤 체크한 파일을 하나씩 올린다. 실패해도 이슈는 그대로이고, 실패한 파일은 Jira에서 직접 첨부하도록 안내한다.
+  async function uploadAttachments(intakeId, jiraKey) {
+    const files = (state.mailFiles || []).filter(f => f.pick && f.blob);
+    const skipped = (state.mailFiles || []).filter(f => !f.pick || !f.blob);
+    if (!files.length && !skipped.length) return;
+    const box = $("#result-attach");
+    const list = $("#result-attach-list");
+    const title = $("#result-attach-title");
+    list.replaceChildren();
+    box.hidden = false;
+    const rows = files.map(f => {
+      const li = document.createElement("li");
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
+      const st = document.createElement("span"); st.className = "state"; st.textContent = "대기";
+      li.append(n, s, st);
+      list.append(li);
+      return st;
+    });
+    for (const f of skipped) {
+      const li = document.createElement("li"); li.className = "off";
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      const st = document.createElement("span"); st.className = "state";
+      st.textContent = f.note ? f.note + " · Jira에서 직접 첨부" : "올리지 않음";
+      li.append(n, st);
+      list.append(li);
+    }
+    let ok = 0;
+    const fails = [];
+    for (let i = 0; i < files.length; i++) {
+      title.textContent = "Jira 첨부 올리는 중… (" + (i + 1) + "/" + files.length + ")";
+      rows[i].className = "state"; rows[i].textContent = "올리는 중";
+      const form = new FormData();
+      form.append("intake_id", intakeId);
+      form.append("jira_key", jiraKey);
+      form.append("file", files[i].blob, files[i].name);
+      const res = await postForm(API.attach, form, TIMEOUT_MS.attach);
+      if (res.http === 200 && res.data && res.data.status === "ok") {
+        ok += 1; rows[i].className = "state ok"; rows[i].textContent = "올림";
+      } else {
+        fails.push(files[i].name);
+        rows[i].className = "state fail";
+        rows[i].textContent = "실패" + (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (시간 초과)" : " (연결 실패)");
+      }
+    }
+    title.textContent = files.length
+      ? "Jira 첨부 " + files.length + "개 중 " + ok + "개를 올렸습니다." + (fails.length ? " 실패한 파일은 Jira 이슈에서 직접 첨부하세요." : "")
+      : "올릴 파일이 없습니다. 필요한 파일은 Jira 이슈에서 직접 첨부하세요.";
+  }
+
   function bindCounter(input, counter, limit) {
     const update = () => {
       counter.textContent = input.value.length.toLocaleString("ko-KR");
@@ -102,16 +174,348 @@
   const sourceText = $("#source_text");
   bindCounter(sourceText, $("#source_count"), LIMITS.source);
 
+  // ---------- 1-1. 메일 파일 (.eml, .msg) ----------
+  // 파일은 브라우저에서만 읽고, 「상세 내용」에는 메일 머리글과 새로 쓴 본문만 넣는다(ML-01).
+  const Mail = window.OpsFlowMail;
+  const dropzone = $("#dropzone");
+  const mailInput = $("#mail-file");
+  const MAIL_ERRORS = {
+    type: ".eml이나 .msg 파일만 놓을 수 있습니다.",
+    size: "50MB가 넘는 메일 파일은 읽지 않습니다. 첨부를 빼고 다시 저장하세요.",
+    read: "파일을 읽지 못했습니다. 다시 저장한 뒤 놓아 주세요.",
+    vendor: "메일 분석 기능을 불러오지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
+    parse: "메일 형식을 알아보지 못했습니다. 원문을 직접 붙여넣어 주세요."
+  };
+
+  function addMeta(dl, label, value, cls) {
+    if (!value) return;
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    if (cls) dd.className = cls;
+    dl.append(dt, dd);
+  }
+
+  function renderMailCard(mail) {
+    $("#mail-file-name").textContent = mail.fileName;
+    const meta = $("#mail-meta");
+    meta.replaceChildren();
+    addMeta(meta, "제목", mail.subject || "(제목 없음)", "subject");
+    addMeta(meta, "보낸 사람", mail.from);
+    addMeta(meta, "받는 사람", mail.to.join(", "));
+    addMeta(meta, "참조", mail.cc.join(", "));
+    addMeta(meta, "보낸 날짜", mail.sentAt ? mail.sentAt + " (KST)" : "확인 안 됨");
+
+    // 첫 메일인지(규칙 판단)는 따로 띄우지 않고, 아래 등록 여부 판정 안내 하나에 합쳐 보여 준다(judgeMail).
+
+    // Jira에 올릴 파일: 첨부·본문 이미지·원본 메일. 원본 그대로 남기려고 모두 올린다(고르지 않는다).
+    // 내용을 꺼내지 못했거나 너무 크면 올리지 않고, Jira에서 직접 첨부하도록 안내한다.
+    state.mailFiles = [
+      ...mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
+        tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" })),
+      { name: mail.fileName, size: mail.fileSize, blob: mail.file, tag: "원본 메일", original: true }
+    ].map(f => Object.assign(f, {
+      note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과 · 직접 첨부" : "",
+      pick: Boolean(f.blob) && f.size <= ATTACH_MAX
+    }));
+    const list = $("#mail-files");
+    list.replaceChildren();
+    state.mailFiles.forEach((f, i) => {
+      const li = document.createElement("li");
+      li.classList.toggle("off", !f.pick);
+      // 종류 딱지를 앞에 두어 목록을 위에서 아래로 훑을 때 종류가 한 줄로 맞춰 보이게 한다.
+      const g = document.createElement("span"); g.className = "tag" + (f.original ? " original" : ""); g.textContent = f.tag;
+      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
+      li.append(g, n, s);
+      if (f.note) { const w = document.createElement("span"); w.className = "state fail"; w.textContent = f.note; li.append(w); }
+      list.append(li);
+      li.dataset.index = String(i);
+    });
+    const files = mail.attachments.length;
+    const inline = mail.attachments.filter(a => a.inline).length;
+    $("#mail-files-title").textContent = "Jira에 올릴 파일 " + (files + 1) + "개" +
+      (files ? " (첨부 " + (files - inline) + " · 본문 이미지 " + inline + " · 원본 메일 1)" : " (원본 메일)");
+
+    $("#mail-quoted-wrap").hidden = !mail.quoted;
+    $("#mail-include-quoted").checked = false;
+    dropzone.hidden = true;
+    $("#mail-card").hidden = false;
+    $("#mail-verdict").hidden = false;
+  }
+
+  // 메일 경로의 원문: 상세 내용 칸 없이 메일 파일에서 만든다(머리글 줄 + 새로 쓴 본문, 인용은 선택 시).
+  function mailSource() {
+    return state.mail ? Mail.composeSource(state.mail, $("#mail-include-quoted").checked).slice(0, LIMITS.source) : "";
+  }
+
+  // 접수 경로에 따라 입력 칸을 나눈다: 메일은 파일만(중복 확인을 위해), 메신저·유선은 직접 입력.
+  const NOTES = {
+    email: "메일 머리글과 새로 쓴 본문으로 초안을 만들고, 시작일은 메일 보낸 날짜로 채웁니다.",
+    messaging: "날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.",
+    phone: "통화한 날짜를 적어 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 적지 마세요."
+  };
+  function currentChannel() {
+    const c = formInput.querySelector('input[name="source_channel"]:checked');
+    return c ? c.value : "";
+  }
+  function usesMailFile() {
+    return currentChannel() === "email";
+  }
+  function applyChannel() {
+    const ch = currentChannel();
+    const file = usesMailFile();
+    $("#channel-hint").hidden = Boolean(ch);
+    $("#mail-field").hidden = !file;
+    $("#text-field").hidden = !ch || file;
+    if (!file && state.mail) clearMail();
+    updateDraftGate();
+  }
+  formInput.querySelectorAll('input[name="source_channel"]').forEach(r => r.addEventListener("change", () => {
+    setError(formInput, "source_channel", "");
+    setError(formInput, "mail_file", "");
+    applyChannel();
+  }));
+
+  // ---------- 1-2. 등록된 메일과 대조 (ML-02, ML-07) ----------
+  // 서버가 같은 메일(Message-ID)·회신 헤더·본문 인용으로 등록 기록을 찾는다.
+  // 막는 경우: 같은 메일이 이미 등록됐거나 결과 미확정이면 항상, 회신·전달이거나
+  // 첫 메일이 아닌 신호가 있으면 「새 요청이 맞습니다」를 체크할 때까지.
+  const MATCH_LABEL = { reply_header: "회신 헤더", quoted_mail: "본문 인용" };
+
+  function keyText(key) { return key || "(Jira 키 확인 중)"; }
+
+  const OVERRIDE_TEXT = {
+    newRequest: "Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다. 새 Jira 이슈로 등록합니다.",
+    // 겹친 기록의 고객사 이름을 넣어, 어느 고객사 건이 아닌지 바로 알 수 있게 한다.
+    // 사람이 직접 확인했고, 그래서 새 이슈로 등록한다는 확인. 어느 이슈와 별개인지 키와 고객사를 함께 보여 준다.
+    otherCustomer: refs => refs + "와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다."
+  };
+  const customerText = list => list.map(c => c || "고객사 기록 없음").join("·");
+  // 겹친 등록 기록을 "키(고객사)" 꼴로. 확인란과 하단 안내가 같은 표현을 쓴다.
+  function hitRefs() {
+    const c = state.mailCheck;
+    if (!c || c.failed) return "";
+    if (c.verdict === "linked") return c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ")").join(", ");
+    return keyText(c.same_mail && c.same_mail.jira_key) + "(" + customerText(mailHitCustomers()) + ")";
+  }
+
+  // 이 메일과 겹치는 등록 기록(같은 메일 또는 회신·전달)의 고객사 목록. 빈 값("")은 고객사 없이 기록된 옛 행.
+  function mailHitCustomers() {
+    const c = state.mailCheck;
+    if (!c || c.failed) return [];
+    if (c.verdict === "duplicate" || c.verdict === "pending") return (c.same_mail && c.same_mail.customers) || [""];
+    if (c.verdict === "linked") return [...new Set(c.issues.flatMap(i => i.customers || [""]))];
+    return [];
+  }
+  // 검토 화면에서 고른 고객사가 등록 기록과 같은 고객사인지. 옛 행("")은 모든 고객사와 같다고 본다.
+  function mailBlocksCustomer(customer) {
+    const list = mailHitCustomers();
+    return list.includes("") || list.includes(customer);
+  }
+
+  function judgeMail() {
+    const mail = state.mail;
+    const c = state.mailCheck;
+    if (!mail) return { block: false, override: false };
+    if (!c) return { block: true, override: false, pending: true, message: "등록 여부를 확인하고 있습니다…", cls: "info" };
+    if (c.failed) {
+      const first = mail.kind.firstMail;
+      return {
+        block: !first, override: !first, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
+        message: "등록된 메일인지 확인하지 못했습니다(" + c.failed + "). " +
+          (first ? "같은 메일은 Jira 등록 단계에서 다시 확인해 막습니다."
+                 : "회신·전달 메일로 보이니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.\n근거: " + mail.kind.reasons.join(" · "))
+      };
+    }
+    // 같은 메일과 회신·전달은 같은 고객사로는 등록할 수 없다. 다른 고객사에 보낸 경우만 체크하고 진행한다.
+    // 고른 고객사가 같으면 검토 화면과 등록 API가 다시 막는다.
+    const others = !mailHitCustomers().includes("");
+    if (c.verdict === "duplicate") {
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.same_mail.jira_key,
+        message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ")\n" +
+          "이미 생성된 Jira 이슈에 이어서 기록하세요." };
+    }
+    if (c.verdict === "pending") {
+      return { block: true, override: false, cls: "danger",
+        message: "이 메일로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다(접수 ID " + (c.same_mail.intake_id || "-") +
+          "). Jira에서 이 접수 ID로 먼저 검색하고, 없으면 OpsFlow 담당자에게 알리세요." };
+    }
+    if (c.verdict === "linked") {
+      const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
+        i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
+      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + "\n이미 생성된 Jira 이슈에 댓글로 이어서 기록하세요." };
+    }
+    if (!mail.kind.firstMail) {
+      return { block: true, override: true, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
+        message: "회신·전달 메일로 보이지만, 등록된 원래 메일을 찾지 못했습니다.\n" +
+          "OpsFlow 밖에서 등록됐을 수 있으니 Jira에서 메일 제목으로 먼저 찾아보세요.\n" +
+          "근거: " + mail.kind.reasons.join(" · ") };
+    }
+    return { block: false, override: false, cls: "ok", message: "첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다." };
+  }
+
+  function renderMailCheck() {
+    const box = $("#mail-check");
+    const wrap = $("#mail-override-wrap");
+    if (!state.mail) { box.hidden = true; wrap.hidden = true; return; }
+    const j = judgeMail();
+    box.className = "alert " + (j.cls === "ok" ? "info" : j.cls);
+    fillWithKeyLinks($("#mail-check-text"), j.message);
+    box.hidden = false;
+    wrap.hidden = !j.override;
+    if (j.overrideText && $("#mail-override-text").textContent !== j.overrideText) {
+      $("#mail-override-text").textContent = j.overrideText;
+      $("#mail-override").checked = false;
+    }
+    if (!j.override) $("#mail-override").checked = false;
+    updateDraftGate();
+  }
+
+  // 안내 속 Jira 이슈 키를 Jira 이슈 링크로 바꾼다(주소를 설정했을 때만).
+  function fillWithKeyLinks(el, text) {
+    el.replaceChildren();
+    const base = /^https:\/\//.test(config.jiraBrowseBase) ? config.jiraBrowseBase.replace(/\/?$/, "/") : "";
+    if (!base) { el.textContent = text; return; }
+    const re = /\b[A-Z][A-Z0-9_]{0,19}-\d{1,9}\b/g;
+    let last = 0, m;
+    while ((m = re.exec(text))) {
+      el.append(text.slice(last, m.index));
+      const a = document.createElement("a");
+      a.href = base + encodeURIComponent(m[0]); a.target = "_blank"; a.rel = "noopener noreferrer";
+      a.textContent = m[0]; a.title = "Jira에서 열기";
+      el.append(a);
+      last = m.index + m[0].length;
+    }
+    el.append(text.slice(last));
+  }
+
+  // 메일이 막힌 동안은 「초안 만들기」를 끄고, 버튼 옆 안내에 이유를 미리 보여 준다.
+  function updateDraftGate() {
+    const btn = $("#btn-draft");
+    const note = $("#compose-note");
+    if (!$("#draft-loading").hidden) return;
+    // 메일 경로인데 파일이 없으면 버튼을 막고 무엇을 하면 되는지 알려 준다.
+    const noFile = usesMailFile() && !state.mail;
+    const reason = noFile ? "메일 파일을 올리면 초안을 만들 수 있습니다." : usesMailFile() && state.mail ? mailBlockReason() : "";
+    btn.disabled = Boolean(reason);
+    note.classList.toggle("blocked", Boolean(reason) && !noFile);
+    // 중복 확인란을 체크하고 넘어가면, 초안을 꼭 검토하라는 안내를 남긴다.
+    const overridden = !reason && usesMailFile() && state.mail && judgeMail().block && $("#mail-override").checked;
+    note.textContent = reason || (overridden ? (judgeMail().overrideKind === "otherCustomer" ? "등록된 이슈와 별개의 건으로 진행합니다. " : "새 요청으로 진행합니다. ") + "만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
+      NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
+  }
+
+  // 등록을 막아야 하면 이유를, 아니면 빈 문자열을 돌려준다.
+  function mailBlockReason() {
+    const j = judgeMail();
+    if (!j.block) return "";
+    if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
+    if (j.override && $("#mail-override").checked) return "";
+    if (j.override && j.overrideKind === "otherCustomer") return "등록된 이슈 " + hitRefs() + "와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.";
+    return j.override ? "Jira에 원래 메일의 이슈가 없으면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
+  }
+
+  async function checkMail(mail) {
+    state.mailCheck = null;
+    renderMailCheck();
+    const res = await post(API.mailCheck, Mail.checkRequest(mail), TIMEOUT_MS.mailCheck);
+    if (state.mail !== mail) return; // 그사이 파일을 바꿨다
+    const d = res.data || {};
+    state.mailCheck = res.http === 200 && d.status === "ok" && ["duplicate", "pending", "linked", "unknown"].includes(d.verdict)
+      ? { verdict: d.verdict, same_mail: d.same_mail || {}, issues: Array.isArray(d.issues) ? d.issues : [] }
+      : { failed: res.http ? "HTTP " + res.http : res.aborted ? "응답 시간 초과" : "연결 실패" };
+    renderMailCheck();
+  }
+
+  async function readMailFile(file) {
+    if (!file || !Mail) return;
+    setError(formInput, "mail_file", "");
+    $("#draft-alert").hidden = true;
+    $("#mail-reading").hidden = false;
+    dropzone.hidden = true;
+    const r = await Mail.parseFile(file);
+    $("#mail-reading").hidden = true;
+    if (r.error) {
+      dropzone.hidden = !$("#mail-card").hidden;
+      setError(formInput, "mail_file", MAIL_ERRORS[r.error] || MAIL_ERRORS.parse);
+      return;
+    }
+    state.mail = r.mail;
+    const email = formInput.querySelector('input[name="source_channel"][value="email"]');
+    email.checked = true;
+    setError(formInput, "source_channel", "");
+    applyChannel();
+    renderMailCard(r.mail);
+    checkMail(r.mail);
+  }
+
+  function clearMail() {
+    state.mail = null;
+    state.mailFiles = [];
+    state.mailCheck = null;
+    $("#mail-override").checked = false;
+    renderMailCheck();
+    mailInput.value = "";
+    $("#mail-card").hidden = true;
+    $("#mail-verdict").hidden = true;
+    $("#mail-reading").hidden = true;
+    dropzone.hidden = false;
+    setError(formInput, "mail_file", "");
+    updateDraftGate();
+  }
+
+  mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
+  $("#mail-override").addEventListener("change", () => { setError(formInput, "mail_file", ""); updateDraftGate(); });
+  $("#btn-mail-clear").addEventListener("click", clearMail);
+
+  // 입력 화면 어디에 놓아도 받는다. 다른 화면에서는 브라우저가 파일을 열지 않게만 막는다.
+  let dragDepth = 0;
+  const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
+  const onInput = () => !$("#view-input").hidden && !formInput.querySelector("textarea").disabled;
+  window.addEventListener("dragenter", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    if (onInput() && ++dragDepth === 1) document.body.classList.add("is-dragging");
+  });
+  window.addEventListener("dragleave", e => {
+    if (!hasFiles(e)) return;
+    if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove("is-dragging"); }
+  });
+  window.addEventListener("dragover", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = onInput() ? "copy" : "none";
+  });
+  window.addEventListener("drop", e => {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    dragDepth = 0;
+    document.body.classList.remove("is-dragging");
+    if (!onInput()) return;
+    const files = [...e.dataTransfer.files];
+    if (files[0]) readMailFile(files[0]).then(() => {
+      if (files.length > 1 && state.mail) setError(formInput, "mail_file", "메일 파일은 한 번에 하나씩 놓아 주세요. 첫 파일만 읽었습니다.");
+    });
+  });
+
   formInput.addEventListener("submit", async e => {
     e.preventDefault();
     clearErrors(formInput);
     $("#draft-alert").hidden = true;
 
     const channel = formInput.querySelector('input[name="source_channel"]:checked');
-    const text = sourceText.value;
+    const isMail = Boolean(channel) && usesMailFile();
+    const text = isMail ? mailSource() : sourceText.value;
     let ok = true;
     if (!channel) { setError(formInput, "source_channel", "접수 경로를 선택하세요."); ok = false; }
-    if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
+    else if (isMail) {
+      const mailBlock = state.mail ? mailBlockReason() : "메일 파일을 놓거나 「파일 선택」으로 고르세요.";
+      if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
+      else if (!text.trim()) { setError(formInput, "mail_file", "메일 내용을 읽지 못했습니다. 메일 파일을 다시 저장해 올려 주세요."); ok = false; }
+    } else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
     }
@@ -133,6 +537,7 @@
     $("#draft-elapsed").textContent = "0";
     $("#draft-loading").hidden = true;
     btn.disabled = false;
+    updateDraftGate();
     formInput.querySelectorAll("input, textarea").forEach(el => { el.disabled = false; });
 
     if (res.http === 200 && res.data && res.data.status === "ok") {
@@ -210,16 +615,28 @@
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
     $("#review-source").textContent = state.input.source_text;
+    const reviewMail = $("#review-mail");
+    reviewMail.replaceChildren();
+    reviewMail.hidden = !state.mail;
+    if (state.mail) {
+      addMeta(reviewMail, "메일 제목", state.mail.subject || "(제목 없음)", "subject");
+      addMeta(reviewMail, "메일 파일", state.mail.fileName);
+      addMeta(reviewMail, "첨부", state.mail.attachments.length ? state.mail.attachments.map(a => a.name).join(", ") : "없음");
+    }
 
     const draft = d.draft || {};
     const title = $("#f-title");
     title.value = draft.title || "";
     title.dispatchEvent(new Event("input"));
     $("#f-contact").value = draft.contact || "";
-    const startDate = /^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "";
+    const mailDate = state.mail && state.mail.sentDate && state.mail.sentDate <= todayKst() ? state.mail.sentDate : "";
+    const startDate = mailDate || (/^\d{4}-\d{2}-\d{2}$/.test(draft.start_date || "") ? draft.start_date : "");
     setStartDate(startDate, false);
     const startHint = $("#start-date-hint");
-    if (startDate) {
+    if (mailDate) {
+      startHint.className = "hint";
+      startHint.textContent = "메일을 보낸 날짜입니다. 고객이 연락했거나 우리가 먼저 연락한 날이 맞는지 확인하세요.";
+    } else if (startDate) {
       startHint.className = "hint";
       startHint.textContent = "원문에서 찾은 날짜입니다. 고객이 연락했거나 우리가 먼저 연락한 날이 맞는지 확인하세요.";
     } else {
@@ -577,6 +994,7 @@
       assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
       assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
+      ...(state.mail && state.input.source_channel === "email" ? { mail: Mail.submitMail(state.mail) } : {}),
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
@@ -590,6 +1008,10 @@
     if (!p.title) errors.title = "제목을 입력하세요.";
     else if (p.title.length > LIMITS.title) errors.title = "제목은 255자 이하로 입력하세요.";
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
+    else if (p.mail && mailBlocksCustomer(p.customer)) {
+      errors.customer = "이 메일(또는 원래 메일)은 이미 " + (p.customer) + josa(p.customer, "으로", "로") +
+        " 등록됐습니다. 기존 이슈에 이어서 기록하세요. 다른 고객사에서 진행한 메일이면 그 고객사를 고르세요.";
+    }
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
     if (!$("#f-assignee").value) errors.assignee = "담당자를 고르세요. 아직 정하지 않았으면 「미배정」을 고르세요.";
@@ -702,9 +1124,18 @@
     state.locked = true;
     if (res.http === 200 && data.status === "created") {
       renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
+      if (payload.mail && data.jira_key) uploadAttachments(payload.intake_id, data.jira_key);
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
+    } else if (res.http === 409 && data.status === "duplicate" && data.mail_linked) {
+      renderResult("info", "i", "등록된 이슈의 회신·전달 메일입니다",
+        "같은 고객사에 이 메일의 원래 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 그 이슈에 댓글로 이어서 기록하세요.", data);
+    } else if (res.http === 409 && data.status === "duplicate" && data.mail_duplicate) {
+      renderResult("info", "i", "이미 등록된 메일입니다",
+        data.jira_key
+          ? "같은 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 기존 이슈에 이어서 기록하세요."
+          : "같은 메일로 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 메일 제목으로 기존 이슈를 먼저 찾아보세요.", data);
     } else if (res.http === 409 && data.status === "duplicate") {
       renderResult("info", "i", "이미 접수된 요청입니다",
         "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 접수 ID(" + (data.intake_id || payload.intake_id) + ")로 검색해 기존 이슈를 확인하세요.", data);
@@ -866,11 +1297,15 @@
   $("#btn-new").addEventListener("click", resetAll);
 
   function resetAll() {
+    $("#result-attach").hidden = true;
+    $("#result-attach-list").replaceChildren();
     state.input = null;
     state.draft = null;
     state.locked = false;
     state.lastPayload = null;
     formInput.reset();
+    clearMail();
+    applyChannel();
     sourceText.dispatchEvent(new Event("input"));
     clearErrors(formInput);
     $("#draft-alert").hidden = true;
@@ -884,7 +1319,47 @@
   // ---------- 미리보기 모드 (?mock=1, 가상 응답만 사용) ----------
   let mockCount = 0;
   const mockClaimed = new Set();
+  // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.
+  const mockMails = [];
+  const minuteOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? NaN : Math.floor(t / 60000); };
+  // customer를 주면 등록 API처럼 같은 고객사(또는 옛 행 "")의 기록만 본다.
+  function mockMailCheck(body, customer) {
+    const pool = customer == null ? mockMails : mockMails.filter(m => m.customer === customer || m.customer === "");
+    const same = pool.filter(m => m.message_key === body.message_key);
+    if (same.length) {
+      const hit = same.find(m => m.jira_key) || same[0];
+      return { status: "ok", verdict: hit.jira_key ? "duplicate" : "pending",
+        same_mail: { jira_key: hit.jira_key, intake_id: same[0].intake_id, pending: same.some(m => !m.jira_key), customers: [...new Set(same.map(m => m.customer))] }, issues: [] };
+    }
+    const issues = new Map();
+    const add = (m, match) => {
+      const cur = issues.get(m.jira_key) || { jira_key: m.jira_key, pending: !m.jira_key, matches: [], customers: [] };
+      if (!cur.matches.includes(match)) cur.matches.push(match);
+      if (!cur.customers.includes(m.customer)) cur.customers.push(m.customer);
+      issues.set(m.jira_key, cur);
+    };
+    for (const m of pool) {
+      if ((body.references || []).includes(m.message_key)) add(m, "reply_header");
+      for (const q of body.quotes || []) {
+        if (q.subject_norm === m.subject_norm && minuteOf(q.sent_minute) === minuteOf(m.sent_at) &&
+            (!q.sender || !m.sender || q.sender === m.sender)) add(m, "quoted_mail");
+      }
+    }
+    return { status: "ok", verdict: issues.size ? "linked" : "unknown", same_mail: null, issues: [...issues.values()].slice(0, 5) };
+  }
+
+  async function mockPostForm(url, form) {
+    await new Promise(r => setTimeout(r, 300));
+    const f = form.get("file");
+    if (!/^opsflow-/.test(String(form.get("intake_id"))) || !form.get("jira_key") || !f) return { http: 400, data: { status: "invalid" } };
+    return { http: 200, data: { status: "ok", jira_key: form.get("jira_key"), file_name: f.name } };
+  }
+
   async function mockPost(url, body) {
+    if (url === API.mailCheck) {
+      await new Promise(r => setTimeout(r, 400));
+      return { http: 200, data: mockMailCheck(body) };
+    }
     await new Promise(r => setTimeout(r, url === API.draft ? 1200 : 700));
     if (url === API.draft) {
       mockCount += 1;
@@ -915,10 +1390,23 @@
     if (mockClaimed.has(body.intake_id)) {
       return { http: 409, data: { status: "duplicate", intake_id: body.intake_id } };
     }
+    if (body.mail) {
+      const r = mockMailCheck(body.mail, body.customer);
+      if (r.verdict === "duplicate" || r.verdict === "pending") {
+        return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: true, mail_linked: false, jira_key: r.same_mail.jira_key } };
+      }
+      if (r.verdict === "linked") {
+        return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: false, mail_linked: true, jira_key: r.issues[0].jira_key } };
+      }
+    }
     mockClaimed.add(body.intake_id);
-    return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: "MOCK-" + mockCount } };
+    const jiraKey = "MOCK-" + mockCount;
+    if (body.mail) mockMails.push({ intake_id: body.intake_id, jira_key: jiraKey, customer: body.customer,
+      message_key: body.mail.message_key, sender: body.mail.sender, sent_at: body.mail.sent_at, subject_norm: body.mail.subject_norm });
+    return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: jiraKey } };
   }
 
   if (MOCK) $("#mock-badge").hidden = false;
+  applyChannel();
   show("input");
 })();

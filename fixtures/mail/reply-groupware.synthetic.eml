@@ -1,0 +1,53 @@
+Message-ID: <reply-0002@example.com>
+Date: Tue, 15 Dec 2026 11:20:00 +0900
+Subject: =?utf-8?b?W+qwgOyDgV0g7KCR7IaNIOyngOyXsCDqsbQg7LaU6rCAIOygleuztA==?=
+From: =?utf-8?b?6rmA6rCA7IOB?= <kim.gasang@example.com>
+To: OpsFlow =?utf-8?b?7YWM7Iqk7Yq4?= <opsflow-test@example.org>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+ boundary="===============7959173839353197549=="
+
+--===============7959173839353197549==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+​추가로 오후에도 같은 현상이 있습니다.
+
+감사합니다.
+
+보내는사람 : 김가상 &lt;kim.gasang@example.com&gt;
+
+받는사람 : 'OpsFlow 테스트'&lt;opsflow-test@example.org&gt;
+
+보낸 날짜 : 2026-12-15 10:05:00
+
+제목 : [가상] B고객사 테스트 VM 접속 지연 문의
+
+안녕하세요. B고객사 김가상입니다.
+
+오늘 오전 10시부터 테스트 VM 접속이 느립니다.
+
+--===============7959173839353197549==
+MIME-Version: 1.0
+Content-Type: multipart/related;
+ boundary="===============5581468260239658623=="
+
+--===============5581468260239658623==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+<p>추가로 오후에도 같은 현상이 있습니다.</p>
+
+--===============5581468260239658623==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="image_1"
+Content-ID: <sig@example.invalid>
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+
+--===============5581468260239658623==--
+
+--===============7959173839353197549==--

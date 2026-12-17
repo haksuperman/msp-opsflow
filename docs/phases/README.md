@@ -15,6 +15,7 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 | 4 | [No-write intake preview (draft API)](phase-4.md) | Partly verified | [Rollout plan, Phase 4](../oci-rollout-plan.md#phase-4-build-a-no-write-intake-preview) |
 | 5A | [Create test issues after review (submit API and intake web)](phase-5a.md) | Partly verified; recovery after an uncertain create on hold | [Rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review) |
 | 5B | [Request-side follow-up alerts](phase-5b.md) | Request side running on a weekday schedule; more than 100 results not verified; holidays not listed (weekends only) | [Rollout plan, Phase 5B](../oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks) |
+| 5C | [Register the first mail from a mail file](phase-5c.md) | Reading mail files (5C.8) and refusing registered mails and their replies (5C.9 to 5C.13) written and checked locally, not on the pilot; mail fields and attachment upload not built | [Rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file) |
 | 5D | [AI morning briefing](phase-5d.md) | Built and published (`v1.1.0`, `v1.2.0`, display fix counted as v1.2.1); people names as role labels (5D.12, `v1.2.2`) written, not yet in n8n; first scheduled run to check; current priority | [Rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing) |
 | 5E | [Daytime checks](phase-5e.md) | Built on the pilot with synthetic data and published (`v1.0.0`, `v1.0.1`, 2026-12-17); 5E.10 (`v1.0.2`) not yet in n8n; second run and the first scheduled 14:00 run to check; current priority | [Rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks) |
 | 6 | Not written | Not started | [Rollout plan, Phase 6](../oci-rollout-plan.md#phase-6-sync-one-approved-oracle-tenancy) |
@@ -70,6 +71,7 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 4 | [쓰기 없는 접수 미리보기(초안 API)](phase-4.md#한국어) | 일부 검증 | [구축 계획 Phase 4](../oci-rollout-plan.md#phase-4-붙여넣기--분석--수정-가능한-미리보기) |
 | 5A | [검토 후 테스트 이슈 등록(등록 API와 접수 웹)](phase-5a.md#한국어) | 일부 검증. 생성 결과 미확정 시 복구는 보류 | [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록) |
 | 5B | [요청 쪽 후속 알림](phase-5b.md#한국어) | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증. 공휴일은 등록하지 않음(주말만 제외) | [구축 계획 Phase 5B](../oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증) |
+| 5C | [메일 파일에서 첫 메일만 등록](phase-5c.md#한국어) | 메일 파일 읽기(5C.8)와 등록된 메일·그 회신 거절(5C.9~5C.13) 작성, 로컬 확인. 파일럿 반영 전. 메일 필드·첨부 업로드 미구축 | [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록) |
 | 5D | [AI 아침 브리핑](phase-5d.md#한국어) | 구현, Publish(`v1.1.0`, `v1.2.0`, v1.2.1로 보는 표시 수정). 사람 이름 역할 표시(5D.12, `v1.2.2`) 작성, n8n 반영 전. 첫 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) |
 | 5E | [업무 중 확인 알림](phase-5e.md#한국어) | 가상 데이터로 파일럿 구축, Publish(`v1.0.0`, `v1.0.1`, 2026-12-17). 5E.10(`v1.0.2`) n8n 반영 전. 두 번째 실행과 첫 14:00 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림) |
 | 6 | 미작성 | 미착수 | [구축 계획 Phase 6](../oci-rollout-plan.md#phase-6-승인된-테넌시-하나의-oracle-sr-동기화) |

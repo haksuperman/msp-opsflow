@@ -1,0 +1,17 @@
+{
+  "name": "opsflow-intake-mail-parsers",
+  "private": true,
+  "description": "Builds web/intake/assets/vendor/mail-parsers.js (postal-mime and msgreader for the browser).",
+  "scripts": {
+    "build": "esbuild entry.js --bundle --minify --format=iife --platform=browser --target=es2020 --inject:./buffer-shim.js --alias:stream=./empty.js --legal-comments=none --outfile=../assets/vendor/mail-parsers.js && node mark-allow.js ../assets/vendor/mail-parsers.js"
+  },
+  "dependencies": {
+    "@kenjiuno/msgreader": "1.29.0",
+    "buffer": "6.0.3",
+    "postal-mime": "4.2.1",
+    "string_decoder": "1.4.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

@@ -128,6 +128,40 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 **Exit:** all four cases, an unlinked case, a future commitment and repeat checks pass without touching production.
 
+## Phase 5C: register the first mail from a mail file
+
+**Status (2026-12-17):** partly built. Requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web, and on 2026-12-17 to check that a dropped mail is not already registered and is a first mail, building on the existing intake guard. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
+
+The company mail runs on its own groupware server, not Gmail or Microsoft 365, so the design uses mail files the engineer drops on the intake web rather than a mailbox connection. A later IMAP-based list view is possible if the server offers IMAP and OCI is allowed to reach it; neither is checked.
+
+**Verification record (2026-12-15, synthetic test mails between the operator's own accounts)**
+
+Real header values were not copied into this repository; only formats are recorded.
+
+| Check | Result |
+| --- | --- |
+| Getting a mail file | Verified by the operator: groupware webmail **원문 받기** downloads `.eml`; dragging a mail out of classic Outlook creates `.msg`. |
+| First mail has a `Message-ID` | Verified (groupware `.eml`). |
+| Outlook forward, subject edited and prefix removed | Verified from the file: `In-Reply-To` and `References` both equal the first mail's Message-ID. The body quotes the first mail as `From:` / `Sent:` / `To:` / `Subject:` with the time to the minute. |
+| Outlook reply | Operator check only: `In-Reply-To` and `References` present. The file was not inspected. |
+| Groupware reply, subject edited and prefix removed | Verified from the file: no `In-Reply-To` or `References`. The body quotes the first mail as `보내는사람 :` / `받는사람 :` / `보낸 날짜 :` / `제목 :`; the quoted time equals the first mail's `Date` to the second and the quoted subject is the original. |
+| Groupware reply to the reply, and groupware forward | Verified from the files: no reply headers; the quotes are nested two and three deep in the same format, and the innermost block is the first mail. The forward subject starts `FW:Re:` with no spaces. |
+| Inline images | Verified: each test mail from both clients carries one inline image part (a signature image). |
+| `.msg` headers (`Message-ID`, reply headers) | Not verified. |
+| Korean-language Outlook, customers' mail clients | Not verified. |
+| Intake web reads a dropped mail file (2026-12-16, local Chromium with `?mock=1`) | Verified locally: two synthetic fixtures (`fixtures/mail/`) showed subject, sender, KST time, inline image, attachment and original file; the reply's quoted block was kept out of the source text; the start date came from the mail. Two public sample `.msg` files from the msgreader project were read, including an attached mail. The six test mails above were classified as in this table: two first mails, four replies or forwards. |
+| Duplicate and first-mail check (2026-12-17, local PostgreSQL 16, n8n-style harness, local Chromium with `?mock=1`) | Verified locally: migration 0005 with the guard table; claim 2C refuses the same mail under a new intake ID and returns the stored key, 3C stores the key on the mail row, a pasted request behaves as before; mail-check SQL finds the same mail, an Outlook reply header, a groupware quoted block (KST seconds) and a quote without an address, and nothing for a wrong minute. In the browser: first mail → no overlap, registered; same file again → refused; groupware reply → linked to that issue, draft only after the tick; mail-check unreachable → warning, a first mail still proceeds. |
+| Re-check of the whole change (2026-12-17) | Verified locally: the SQL files were run as written, with values inlined as n8n's Postgres node does (18 cases, including a subject with a comma, a quote character and a mail without a date); the Code nodes and the browser flows passed again. Fixed: a Message-ID without angle brackets, and reply headers with extra text, are now normalised in the page so that the submit API does not reject them. Added the recovery for a mail left *pending* to guide 5C.11. Known limit: when two people register the same mail at the same moment, the second gets the plain *이미 접수된 요청입니다* result instead of the mail result; no second issue is created. |
+| Stricter reply rule and file-only mail (2026-12-17, owner's request, local Chromium with `?mock=1`) | Verified locally: **메일** shows only the mail-file area; a groupware reply of a registered mail is refused with no tick box; a reply whose original is not registered still needs the tick; first mail, duplicate, messenger and phone flows unchanged. |
+| Customer-scoped mail records and re-check at submit (2026-12-17, local PostgreSQL 16, n8n-style harness, local Chromium with `?mock=1`) | Verified locally: migration 0006 (safe to repeat) makes the primary key mail plus customer. Claim 2C: same mail for the same customer → `mail_duplicate`; reply header or quoted block → `mail_linked`; another customer → created; an old row without a customer refuses every customer; two claims at once → one created and no stray intake row (21 SQL checks). Browser: same mail → after the other-customer tick the same customer is refused on the review screen and another customer is created; a reply shows both customers and refuses both. Not run on the pilot. |
+| Mail attachment upload and intake screen tidy-up (2026-12-18, local n8n-style harness, PostgreSQL 16, Chromium with `?mock=1`) | Verified locally: attach API Code nodes (valid, bad key, no file or two files, file taken back) and the target SQL (before and after the key is stored, another key, a quote). Page: file checkboxes ticked by default, unticked files skipped, per-file uploaded or failed on the result screen. Verdict moved above the mail details, *첫 메일로 보입니다* hidden on an overlap, the tick box inside the warning, *초안 만들기* disabled with the reason while blocked, Jira keys in notes linked. The Jira upload itself is not run on the pilot. |
+| Intake screen wording and layout (2026-12-18, owner's request after the pilot screen, local Chromium with `?mock=1`) | Verified locally: file rows without checkboxes, type label first, all three files uploaded; the red warning outside and right below the mail card with the new wording and the tick box naming the issue and customer; *초안 만들기* note asks to tick when the mail is separate, then to review the draft; **파일 빼기 (이전으로)** resets the note. Messenger and phone flows unchanged. Not yet on the pilot. |
+| Intake screen merged verdict and spacing (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: **초안 만들기** disabled before a file with the reason, enabled after; first mail → one blue note; groupware reply → one yellow note with *근거* and the new tick, enabled after the tick with the review reminder; duplicate flow and three-file upload unchanged; phone flow unchanged. Not yet on the pilot. |
+| Intake web on the pilot (steps 5C.8 to 5C.13), a real Outlook `.msg` in the page | Not verified. |
+
+The test files were shared as pasted text cut at about 100 KB; headers and the text part were complete, the HTML and image parts were not checked.
+
+**Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images, and the original mail file; replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
 ## Phase 5D: AI morning briefing
 
 Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16 as `v1.1.0 - AI 아침 브리핑 추가`.
@@ -354,6 +388,40 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 **완료 기준:** 위 네 조합, 미연결 건, 기한 전 대기와 재실행 시 중복 방지를 테스트합니다. Oracle API 연결은 선행 조건이 아닙니다.
 
+### Phase 5C: 메일 파일에서 첫 메일만 등록
+
+**상태 (2026-12-17):** 일부 구축. 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했으며, 2026-12-17에 기존 접수 중복 방지 위에 놓은 메일이 이미 등록됐는지, 첫 메일이 맞는지 확인하기로 했습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
+
+회사 메일은 Gmail이나 Microsoft 365가 아닌 자체 그룹웨어 서버라서, 메일함을 연결하지 않고 엔지니어가 접수 웹에 메일 파일을 끌어다 놓는 방식으로 설계했습니다. 서버가 IMAP을 제공하고 OCI에서 접속이 허용되면 나중에 IMAP 기반 목록 화면도 가능하지만, 둘 다 확인하지 않았습니다.
+
+**검증 기록 (2026-12-15, 운영자 본인 계정끼리 주고받은 가상 테스트 메일)**
+
+실제 헤더 값은 저장소에 옮기지 않고 형식만 기록합니다.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 메일 파일 받기 | 운영자 확인: 그룹웨어 웹메일 **원문 받기**는 `.eml`, 클래식 Outlook에서 메일을 끌어내면 `.msg`가 생김 |
+| 첫 메일의 `Message-ID` | 확인(그룹웨어 `.eml`) |
+| Outlook 전달(제목 수정, 접두어 삭제) | 파일로 확인: `In-Reply-To`와 `References`가 둘 다 첫 메일의 Message-ID와 같음. 본문 인용은 `From:` / `Sent:` / `To:` / `Subject:`이고 시각은 분 단위 |
+| Outlook 회신 | 운영자 확인만: `In-Reply-To`·`References` 있음. 파일은 보지 않음 |
+| 그룹웨어 회신(제목 수정, 접두어 삭제) | 파일로 확인: `In-Reply-To`·`References` 없음. 본문 인용은 `보내는사람 :` / `받는사람 :` / `보낸 날짜 :` / `제목 :`이고, 인용된 시각이 첫 메일 `Date`와 초까지 같으며 인용된 제목은 원래 제목 |
+| 그룹웨어 회신의 회신, 그룹웨어 전달 | 파일로 확인: 회신 헤더 없음. 같은 형식의 인용이 두 겹·세 겹으로 들어 있고 가장 안쪽 블록이 첫 메일. 전달 제목은 공백 없이 `FW:Re:`로 시작 |
+| 인라인 이미지 | 확인: 두 메일 프로그램의 테스트 메일마다 인라인 이미지 파트(서명 이미지) 1개 |
+| `.msg`의 헤더(`Message-ID`, 회신 헤더) | 미검증 |
+| 한국어 Outlook, 고객사 메일 프로그램 | 미검증 |
+| 접수 웹에서 놓은 메일 파일 읽기(2026-12-16, 로컬 Chromium, `?mock=1`) | 로컬 확인: 가상 픽스처 2개(`fixtures/mail/`)에서 제목, 보낸 사람, KST 시각, 인라인 이미지, 첨부, 원본 파일이 보이고, 회신의 인용 블록은 상세 내용에서 빠지며, 시작일은 메일 날짜로 채워짐. msgreader 프로젝트의 공개 예제 `.msg` 2개(첨부 메일 포함)를 읽음. 위 테스트 메일 6통은 이 표와 같이 판별됨(첫 메일 2, 회신·전달 4) |
+| 중복·첫 메일 확인(2026-12-17, 로컬 PostgreSQL 16, n8n 형식 시험 코드, 로컬 Chromium `?mock=1`) | 로컬 확인: 선점 테이블과 함께 마이그레이션 0005 적용. 2C 선점은 새 접수 ID라도 같은 메일이면 거절하고 저장된 키를 돌려줌, 3C는 메일 행에도 키 저장, 붙여넣은 요청은 그대로. 메일 확인 SQL은 같은 메일, Outlook 회신 헤더, 그룹웨어 인용 블록(KST 초 단위), 주소 없는 인용을 찾고 분이 다르면 찾지 않음. 브라우저: 첫 메일 → 겹침 없음, 등록. 같은 파일 다시 → 거절. 그룹웨어 회신 → 그 이슈에 연결된 회신, 체크해야 초안. 메일 확인 경로 응답 없음 → 경고, 첫 메일은 진행 |
+| 변경 전체 재점검(2026-12-17) | 로컬 확인: SQL 파일을 그대로, n8n Postgres 노드처럼 값을 문장에 넣어 실행(쉼표·따옴표가 있는 제목, 날짜 없는 메일 포함 18건). Code 노드와 브라우저 흐름도 다시 통과. 고친 것: 꺾쇠 없는 Message-ID와 다른 글이 붙은 회신 헤더를 페이지에서 정리해 등록 API가 거절하지 않게 함. 가이드 5C.11에 *결과 미확정*으로 남은 메일 복구 방법 추가. 알려진 한계: 두 사람이 같은 메일을 같은 순간에 등록하면 두 번째 사람은 메일 안내 대신 일반 *이미 접수된 요청입니다* 결과를 받음. 이슈는 하나만 생김 |
+| 회신 규칙 강화와 메일 파일 전용(2026-12-17, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: **메일**은 메일 파일 영역만 보임. 등록된 메일의 그룹웨어 회신은 체크박스 없이 거절. 원래 메일이 등록되지 않은 회신은 여전히 체크해야 진행. 첫 메일·중복·메신저·유선 흐름은 그대로 |
+| 고객사별 메일 기록과 등록 시 재확인(2026-12-17, 로컬 PostgreSQL 16, n8n 형식 시험 코드, 로컬 Chromium `?mock=1`) | 로컬 확인: 마이그레이션 0006(두 번 실행 가능)으로 기본 키가 메일·고객사. 2C는 같은 고객사의 같은 메일 → `mail_duplicate`, 회신 헤더·본문 인용 → `mail_linked`, 다른 고객사 → 등록, 고객사 없는 옛 행 → 모든 고객사 거절, 동시 선점 → 하나만 등록·남는 선점 행 없음(SQL 시험 21개). 브라우저: 같은 메일 → 다른 고객사 체크 뒤 같은 고객사는 검토 화면에서 거절, 다른 고객사는 등록. 회신 → 두 고객사를 보여 주고 둘 다 거절. 파일럿 미실행 |
+| 메일 첨부 업로드와 접수 화면 정리(2026-12-18, 로컬 n8n 형식 시험 코드·PostgreSQL 16·Chromium `?mock=1`) | 로컬 확인: 첨부 API Code 노드(정상, 잘못된 키, 파일 없음·두 개, 파일 다시 꺼내기)와 대상 확인 SQL(키 저장 전후, 다른 키, 따옴표). 페이지: 파일 체크박스 기본 전체, 체크 뺀 파일은 건너뜀, 결과 화면에 파일별 올림·실패. 판정 안내를 메일 정보 위로 올리고, 겹치면 *첫 메일로 보입니다*를 숨기고, 체크박스를 경고 안으로, 막힌 동안 *초안 만들기* 비활성화와 이유 표시, 안내 속 Jira 키 링크. Jira 업로드 자체는 파일럿 미실행 |
+| 접수 화면 문구와 배치(2026-12-18, 파일럿 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 줄에 체크박스 없이 종류 딱지를 앞에 두고 3개 모두 올림. 빨간 경고를 메일 카드 밖 바로 아래로, 새 문구와 이슈 키·고객사를 넣은 확인란. *초안 만들기* 안내는 별개의 건이면 체크하라고, 체크 뒤에는 초안 검토를 안내. **파일 빼기 (이전으로)**를 누르면 안내가 처음으로 돌아감. 메신저·유선 흐름은 그대로. 파일럿 미적용 |
+| 접수 화면 판정 안내 통합과 간격(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 전 **초안 만들기** 꺼짐과 이유, 파일 뒤 켜짐. 첫 메일은 파란 안내 하나, 그룹웨어 회신은 *근거*와 새 확인란이 든 노란 안내 하나, 체크 뒤 진행과 초안 검토 안내. 중복 흐름과 파일 3개 업로드, 유선 흐름은 그대로. 파일럿 미적용 |
+| 파일럿의 접수 웹(5C.8~5C.13), 실제 Outlook `.msg`를 페이지에서 읽기 | 미검증 |
+
+테스트 파일은 약 100KB에서 잘린 붙여넣기 텍스트로 받았습니다. 헤더와 텍스트 파트는 온전했고, HTML과 이미지 파트는 확인하지 않았습니다.
+
+**완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일과 원본 메일 파일이 들어갑니다. 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
 ### Phase 5D: AI 아침 브리핑
 
 2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 `v1.1.0 - AI 아침 브리핑 추가`로 Publish.

@@ -8,8 +8,12 @@ const FIELD = {
   contact: "<CF_CONTACT>",      // 고객담당자
   customer: "<CF_CUSTOMER>",    // 고객사
   channel: "<CF_CHANNEL>",      // 소통 채널
-  origin: "<CF_ORIGIN>"         // 발생 경로
+  origin: "<CF_ORIGIN>",        // 발생 경로
+  // Phase 5C 메일 필드(docs/phases/phase-5c.md 5C.4~5C.5). 아직 만들지 않았으면 자리표시자 그대로 두면 넣지 않는다.
+  mailSubject: "<CF_MAIL_SUBJECT>",      // 메일 제목
+  mailMessageId: "<CF_MAIL_MESSAGE_ID>"  // 메일 Message-ID
 };
+const ready = id => /^customfield_\d+$/.test(id);
 
 const raw = $("Jira - 생성 메타데이터 조회").first().json;
 const meta = raw.body ?? raw;
@@ -64,7 +68,9 @@ const payload = {
   ...select(FIELD.customer, [req.customer]),
   ...select(FIELD.origin, [req.origin]),
   ...select(FIELD.channel, [req.source_label, ...(channelAliases[req.source_label] ?? [])]),
-  ...(req.assignee_account_id ? { assignee: { accountId: req.assignee_account_id } } : {})
+  ...(req.assignee_account_id ? { assignee: { accountId: req.assignee_account_id } } : {}),
+  ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
+  ...(req.mail && ready(FIELD.mailMessageId) ? { [FIELD.mailMessageId]: req.mail.message_key.slice(0, 255) } : {})
 };
 
 return [{ json: { fields: payload } }];

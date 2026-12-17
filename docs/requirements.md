@@ -15,6 +15,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | Area | Phases | Current priority |
 | --- | --- | --- |
 | 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
+| 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); uploading the mail's files to the new issue written and checked locally (2026-12-18); candidates, GenAI, linking and mail fields not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
@@ -24,15 +25,34 @@ Priority and status here are a summary. The rollout plan is the record of what w
 
 ### 1. Customer request intake
 
-- **IN-01** An engineer pastes selected email or messenger text, or writes call notes, into an internal form. OpsFlow does not monitor mailboxes, forward messages or send replies.
+- **IN-01** An engineer drops a mail file they chose (see [1A](#1a-mail-file-intake)), or pastes selected messenger text or writes call notes, into an internal form. Mail is taken only as a file, so that every mail goes through the duplicate and first-mail checks (ML-02, ML-07); messenger and phone are typed in. OpsFlow does not connect to or monitor mailboxes, forward messages or send replies.
 - **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank.
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
 - **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
-- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables, original formatting and attachments are later requirements.
+- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables and original formatting are later requirements. For mail files, attachments and the original file are kept as Jira attachments (ML-06).
 - **IN-07** Each submission has an intake ID. The ID is reserved in PostgreSQL before the Jira create call, stored in a dedicated Jira field, and linked to the returned Jira key. A repeated ID never creates another issue.
 - **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue whose intake ID matches exactly and link it before any retry. A single empty search does not prove that no issue was created.
 - **IN-09** The existing customer-facing JSM and portal stay unchanged.
+
+### 1A. Mail-file intake
+
+Added 2026-12-15. The goal: register only the **first mail** of a conversation, received or sent, as a Jira issue, and recognise replies and forwards of a case that is already in Jira instead of creating another issue.
+
+- **ML-01** The engineer drops one or more mail files on the intake web: `.eml` (the groupware webmail's original download) or `.msg` (dragging a mail out of classic Outlook). The page reads the file in the browser. Pasting text stays available. No mailbox connection, IMAP polling or forwarding address.
+- **ML-02** Only the first mail of a conversation creates a new issue. A reply or forward of a registered case does not, even when its subject was edited or the `RE:`/`FW:` prefix removed.
+- **ML-03** The first-mail check runs in this order, and each result is shown to the reviewer with its evidence:
+  1. **Headers:** an `In-Reply-To` or `References` value that matches a stored Message-ID means the mail belongs to that issue. A value that matches nothing still means the mail is not a first mail.
+  2. **Quoted blocks in the body:** every quoted header block (sender, sent time, subject) is compared with stored mails. Sender address and subject must match exactly after prefix removal, and the time to the minute. When the quoted block shows a name without an address, subject and minute alone count as a match.
+  3. **Candidates:** the subject without reply or forward prefixes (with or without a following space, repeated, in English or Korean), the sender and the customer are used to list recent open issues that may be the same case.
+  4. **Human decision:** a repeated Message-ID (ML-07) and a reply or forward matched to a registered mail by step 1 or 2 are blocked automatically and cannot be registered as new for the customer that mail was registered for. They may become a new issue only for a different customer (for example a notice forwarded on to another customer); the submit API checks this again for the chosen customer. Only when a mail shows reply signs but no registered original is found does the reviewer decide whether it is a new request.
+- **ML-04** GenAI is used where formats vary: it splits the body into the newly written part and quoted earlier mails, reads each quoted header block, classifies the mail (first, reply, forward, reply that raises a new request, unclear) with a one-line reason, and ranks candidate issues when nothing matches exactly. Code checks that every value the model extracted appears verbatim in the mail before using it, and IDs and times are compared by code, not by the model. The existing draft call receives only the newly written part.
+- **ML-05** The mail subject is stored in a dedicated Jira text field `메일 제목`, and the Message-ID in `메일 Message-ID`. The description starts with the sender, recipients, sent time and subject. The issue summary remains the reviewed title.
+- **ML-06** Every file part of the mail, including inline images such as signature logos, is uploaded as a Jira attachment by default, together with the original `.eml` or `.msg` file. Files are not chosen one by one (changed 2026-12-18 at the owner's request), so the mail is kept as it was. A file over Jira's size limit is reported on the result screen, never dropped silently.
+- **ML-07** For each registered or linked mail, PostgreSQL stores the Message-ID, sender, sent time, normalised subject and Jira key. It also stores the customer: a repeated Message-ID never creates another issue for the same customer. If a mail has no Message-ID, sender, sent time and subject together act as the key.
+- **ML-08** A first mail we sent (the sender is in our own domain) is registered the same way: the customer contact is proposed from the recipients, the origin as one where we contacted the customer first, and the start date from the mail's `Date` header in the business timezone. The reviewer confirms all three.
+- **ML-09** Linking a reply to an existing issue stores that mail's details (ML-07) so that later replies match by header or quoted block. Writing the reply into Jira as a comment or attachment is a later, separate decision (it would also change FU-11).
+- **ML-10** Only the mail's text goes to GenAI; attachments do not. The OpsFlow database keeps mail details for matching, not bodies or files. Real mail is used only after PR-04 approval; development uses synthetic mails between the engineer's own accounts.
 
 ### 2. Follow-up reminders
 
@@ -132,6 +152,13 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-16 | AI-01 wording: the *our turn* group is renamed *MSP's turn* (MSP 차례) at the owner's request; the briefing uses Slack blocks without colour icons: a bold `[<group>] - n건` title and bullets per group, each issue as a plain line with flags as inline-code badges, then one-level bullets `상황:` and `조치:`, and a blank line between groups; 다음 조치 starts with who acts. Slack accepts only one table per message, so per-group tables were dropped. |
 | 2026-12-15 | Daytime checks designed (Phase 5E): unassigned, no first record, record gap by AI turn, promise overdue (AI-07) and can close (AI-09) at 13:30 and 16:30 as thread replies under the morning briefing with assignee mentions (AI-13 to AI-19). AI-10 withdrawn because the space is an internal log written by assignees; AI-08, AI-11 and AI-12 stay planned. |
 | 2026-12-15 | Added 2A AI briefing and signals (AI-01 to AI-12): AI morning briefing for every open request of routed customers, grouped by whose turn it is, re-analysed only when Jira `updated` changes, behind its own switch; signals AI-07 to AI-12 planned. 2A becomes the current priority. PX-02 note added. |
+| 2026-12-15 | Added 1A mail-file intake (ML-01 to ML-10): `.eml`/`.msg` files dropped by the engineer, first mail only, mail subject field, attachments and original file in Jira, header plus quoted-block matching with GenAI help. IN-01 and IN-06 revised. Mailbox connection stays out of scope. |
+| 2026-12-17 | 1A, at the owner's request: before a draft is made, the intake web checks a dropped mail against registered mails. The same mail is refused (also by the submit API, claimed together with the intake ID, IN-07), a mail whose earlier attempt has an unknown result is refused (IN-08), and a reply or forward of a registered mail, or a mail with reply signs but no registered original, needs the reviewer to tick *new request*. ML-03 step 2 also matches a quoted name without an address. Mail header lines in the source text carry names only, because the 5D/5E AI reads the description. |
+| 2026-12-17 | IN-01, at the owner's request: the intake web splits input by channel. **메일** offers *파일 올리기* (mail file, no text box; the source text is built from the file) or *직접 입력* (text box, no mail checks); **메신저** and **유선** take only typed or pasted text. A mailbox-connected list with checkboxes is a later step. |
+| 2026-12-17 | IN-01 and ML-03 step 4, at the owner's request: mail *직접 입력* removed, so mail is taken only as a file and always checked. A reply or forward matched to a registered issue is now refused like a duplicate, with no *new request* tick, because a reviewer could tick it without knowing the issue exists. |
+| 2026-12-17 | ML-03 step 4 and ML-07, first step of the duplicate-prevention plan agreed with the owner: mail records carry the customer. The same mail and its replies are refused only for the customer they were registered for, so a mail forwarded on to another customer (for example a vendor notice) can be that customer's first issue. The submit API repeats the check for the chosen customer, so the browser check cannot be skipped. |
+| 2026-12-18 | ML-06 and the intake screen, at the owner's request: every file of the mail is uploaded with no per-file checkbox; the type label (본문 이미지, 첨부, 원본 메일) comes first in each row. The registered-mail warning moves out of the mail card, right below it, and says *이미 생성된 Jira 이슈에 이어서 기록하세요*; the tick box now states that the reviewer checked the mail is separate from the named issue and registers it as a new issue, and the note under it asks to review the draft before registering. **파일 빼기** reads **파일 빼기 (이전으로)**. |
+| 2026-12-18 | Intake screen, at the owner's request after trying a real mail on the pilot: the first-mail note and the registration verdict are merged into one note below the mail card, with the reply signs as *근거* in short words; the tick for a reply whose original is not registered says the reviewer looked in Jira and found no issue; **초안 만들기** is disabled until a mail file is dropped; the drop area is taller and centred; **파일 빼기 (이전으로)** is an outlined button; more space between the parts of the mail card; *.eml 혹은 .msg* in the page text. |
 | 2026-12-14 | Request-side alert becomes a weekday 09:00 morning briefing that repeats every matching issue (FU-05 exception). |
 | 2026-12-14 | Request-side follow-up decisions: rules are no assignee and three business days with no Jira update (FU-02 revised, FU-09); FU-06 withdrawn; Slack via a dedicated bot to per-customer channels with no shared channel (FU-07 revised, FU-10); `updated` as last update and the personal-token constraint (FU-11). |
 | 2026-12-14 | Moved follow-up reminders (Phase 5B) ahead of the SR archive at the owner's request, starting with the request side. Added FU-06 to FU-08: unassigned and passed-check detection, Slack test channel, request side first. |
@@ -154,6 +181,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 영역 | Phase | 현재 우선순위 |
 | --- | --- | --- |
 | 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
+| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 메일 파일을 새 이슈에 첨부로 올리기 작성, 로컬 확인(2026-12-18). 후보·GenAI·연결·메일 필드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
@@ -163,15 +191,34 @@ The request space is an internal issue log: the assignee records progress as com
 
 #### 1. 고객 요청 접수
 
-- **IN-01** 엔지니어가 선택한 메일·메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 메일함 자동 수집, 전달, 자동 답장은 하지 않습니다.
+- **IN-01** 엔지니어가 직접 고른 메일 파일을 끌어다 놓거나([1A](#1a-메일-파일-접수) 참고), 선택한 메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 모든 메일이 중복·첫 메일 확인(ML-02, ML-07)을 거치도록 메일은 파일로만 받고, 메신저·유선은 직접 입력합니다. 메일함 연결·자동 수집, 전달, 자동 답장은 하지 않습니다.
 - **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다.
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
 - **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
-- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식·첨부는 이후 요구사항입니다.
+- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 원본 파일을 Jira 첨부로 보존합니다(ML-06).
 - **IN-07** 제출마다 접수 ID를 둡니다. Jira 생성 호출 전에 PostgreSQL에서 선점하고, Jira의 별도 필드에도 저장하며, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다.
 - **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 접수 ID가 정확히 일치하는 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
 - **IN-09** 기존 고객용 JSM과 포털은 그대로 유지합니다.
+
+#### 1A. 메일 파일 접수
+
+2026-12-15 추가. 목표는 대화의 **첫 메일**(받은 메일이든 보낸 메일이든)만 Jira 이슈로 등록하고, 이미 Jira에 있는 건의 회신·전달은 새 이슈로 만들지 않고 알아보는 것입니다.
+
+- **ML-01** 엔지니어가 접수 웹에 메일 파일을 하나 이상 끌어다 놓습니다. `.eml`(그룹웨어 웹메일의 원문 받기) 또는 `.msg`(클래식 Outlook에서 메일을 끌어낸 파일)입니다. 파일은 브라우저에서 읽습니다. 붙여넣기 입력은 그대로 둡니다. 메일함 연결, IMAP 조회, 전달용 주소는 쓰지 않습니다.
+- **ML-02** 대화의 첫 메일만 새 이슈를 만듭니다. 등록된 건의 회신·전달은 제목을 고치거나 `RE:`/`FW:` 접두어를 지웠더라도 새 이슈를 만들지 않습니다.
+- **ML-03** 첫 메일 판별은 아래 순서로 하고, 결과마다 근거를 검토자에게 보여 줍니다.
+  1. **헤더:** `In-Reply-To`나 `References` 값이 저장된 Message-ID와 같으면 그 이슈의 메일입니다. 아무것과도 맞지 않는 값이 있어도 첫 메일은 아닙니다.
+  2. **본문 인용 블록:** 인용된 머리글 블록(보낸 사람, 보낸 시각, 제목)을 모두 찾아 저장된 메일과 비교합니다. 발신자 주소와 접두어를 뗀 제목은 정확히 같아야 하고, 시각은 분 단위까지 같아야 합니다. 인용 블록에 주소 없이 이름만 있으면 제목과 분 단위 시각만으로 맞춥니다.
+  3. **후보:** 회신·전달 접두어(뒤에 공백이 있든 없든, 반복되든, 영문이든 한글이든)를 뗀 제목, 발신자, 고객사로 같은 건일 수 있는 최근 미완료 이슈를 보여 줍니다.
+  4. **사람이 결정:** 같은 Message-ID(ML-07)와, 1·2단계로 등록된 메일에 맞춰진 회신·전달은 자동으로 막고 그 메일을 등록한 고객사로는 새 건으로 등록할 수 없습니다. 다른 고객사일 때만(예: 공고를 다른 고객사에 다시 전달) 새 이슈가 될 수 있고, 등록 API가 고른 고객사로 다시 확인합니다. 회신 신호는 있는데 등록된 원래 메일을 찾지 못한 경우에만 검토자가 새 요청인지 정합니다.
+- **ML-04** 형식이 제각각인 부분은 GenAI를 씁니다. 본문을 새로 쓴 부분과 인용된 이전 메일로 나누고, 인용 머리글 블록을 읽고, 메일 성격(첫 메일, 회신, 전달, 회신이지만 새 요청, 불확실)을 근거 한 줄과 함께 분류하고, 정확히 맞는 건이 없을 때 후보 이슈의 순위를 매깁니다. 모델이 뽑은 값은 메일에 글자 그대로 있는지 코드로 확인한 뒤에만 쓰고, ID와 시각 비교는 모델이 아니라 코드가 합니다. 기존 초안 호출에는 새로 쓴 부분만 넣습니다.
+- **ML-05** 메일 제목은 Jira 텍스트 필드 `메일 제목`에, Message-ID는 `메일 Message-ID`에 저장합니다. 설명 맨 위에 발신자, 수신자, 보낸 시각, 제목을 적습니다. 이슈 요약(제목)은 지금처럼 검토한 제목을 씁니다.
+- **ML-06** 서명 로고 같은 인라인 이미지를 포함해 메일의 모든 파일을 기본으로 Jira 첨부로 올리고, 원본 `.eml`·`.msg` 파일도 함께 올립니다. 원본 그대로 남기도록 파일별로 고르지 않습니다(2026-12-18 소유자 요청으로 변경). Jira 크기 제한을 넘는 파일은 결과 화면에 알리고, 조용히 빼지 않습니다.
+- **ML-07** 등록하거나 연결한 메일마다 Message-ID, 발신자, 보낸 시각, 정규화한 제목, Jira 키를 PostgreSQL에 저장합니다. 고객사도 함께 저장하며, 같은 고객사로는 같은 Message-ID로 이슈를 다시 만들지 않습니다. Message-ID가 없는 메일은 발신자·보낸 시각·제목 조합을 키로 씁니다.
+- **ML-08** 우리가 먼저 보낸 첫 메일(발신자가 우리 도메인)도 같은 방식으로 등록합니다. 고객담당자는 수신자에서, 발생 경로는 우리가 먼저 연락한 경우로, 시작일은 메일 `Date` 헤더의 업무 시간대 날짜로 제안하고 검토자가 확인합니다.
+- **ML-09** 회신을 기존 이슈에 연결하면 그 메일 정보도 저장해서(ML-07) 다음 회신이 헤더나 인용 블록으로 맞춰지게 합니다. 회신 내용을 Jira 댓글이나 첨부로 남기는 것은 나중에 따로 정합니다(FU-11도 바뀌기 때문).
+- **ML-10** GenAI에는 메일 텍스트만 보내고 첨부는 보내지 않습니다. OpsFlow DB에는 대조용 메일 정보만 두고 본문과 파일은 두지 않습니다. 실제 메일은 PR-04 승인 뒤에만 쓰고, 개발은 엔지니어 본인 계정끼리 주고받은 가상 메일로 합니다.
 
 #### 2. 지연 알림
 
@@ -271,6 +318,13 @@ The request space is an internal issue log: the assignee records progress as com
 | 2026-12-16 | AI-01 문구: 소유자 요청으로 *우리 차례* 묶음을 *MSP 차례*로 바꾸고, 브리핑을 색 아이콘 없이 묶음마다 굵은 `[묶음] - n건` 제목과 불릿을 둔 Slack 블록으로 표시. 이슈 줄은 불릿 없이 비고를 인라인 코드 배지로, 그 아래 한 단계 불릿 `상황:`, `조치:`와 묶음 사이 빈 줄을 두고, 다음 조치는 할 주체로 시작. Slack은 메시지 하나에 표를 하나만 받아 묶음별 표는 접음. |
 | 2026-12-15 | 업무 중 확인 알림 설계(Phase 5E): 미배정, 첫 기록 없음, AI 차례별 기록 공백, 약속일 경과(AI-07), 완료 처리 가능(AI-09)을 13:30·16:30에 아침 브리핑 스레드 답글과 담당자 멘션으로 보냄(AI-13~19). 스페이스가 진행자가 쓰는 내부 기록이라 AI-10 폐기. AI-08·11·12는 예정 유지. |
 | 2026-12-15 | 2A AI 브리핑과 신호 알림(AI-01~12) 추가: 경로가 있는 고객사의 열린 요청 전체를 누구 차례인지로 묶는 AI 아침 브리핑, Jira `updated`가 바뀐 이슈만 재분석, 별도 스위치. 신호 알림 AI-07~12는 예정. 2A를 현재 우선순위로 지정. PX-02에 메모 추가. |
+| 2026-12-15 | 1A 메일 파일 접수 추가(ML-01~10): 엔지니어가 고른 `.eml`·`.msg` 파일, 첫 메일만 등록, 메일 제목 필드, 첨부와 원본 파일 Jira 첨부, 헤더와 인용 블록 대조에 GenAI 활용. IN-01·IN-06 수정. 메일함 연결은 계속 범위 밖. |
+| 2026-12-17 | 1A, 소유자 요청: 초안을 만들기 전에 접수 웹이 놓은 메일을 등록된 메일과 대조. 같은 메일은 거절(등록 API도 접수 ID와 함께 선점해 거절, IN-07), 이전 시도 결과가 미확정인 메일도 거절(IN-08), 등록된 메일의 회신·전달이나 회신 신호가 있는데 원래 메일을 못 찾은 메일은 검토자가 *새 요청* 체크를 해야 진행. ML-03의 2단계는 주소 없이 이름만 인용된 경우도 맞춤. 5D/5E AI가 설명을 읽으므로 원문의 메일 머리글 줄에는 이름만 넣음. |
+| 2026-12-17 | IN-01, 소유자 요청: 접수 웹 입력을 경로별로 나눔. **메일**은 *파일 올리기*(메일 파일, 글 칸 없음, 원문은 파일에서 만듦)와 *직접 입력*(글 칸, 메일 확인 없음) 중에서 고르고, **메신저**·**유선**은 적거나 붙여넣은 글만 받음. 메일함 연동 목록에서 체크해 등록하는 방식은 다음 단계. |
+| 2026-12-17 | IN-01과 ML-03 4단계, 소유자 요청: 메일 *직접 입력*을 없애 메일은 파일로만 받고 항상 확인함. 등록된 이슈에 맞춰진 회신·전달은 기존 이슈를 모르고 체크할 수 있어서 *새 요청* 체크 없이 중복처럼 거절함. |
+| 2026-12-17 | ML-03 4단계와 ML-07, 소유자와 정한 중복 방지 계획의 첫 단계: 메일 기록에 고객사를 넣음. 같은 메일과 그 회신은 그 메일을 등록한 고객사로만 거절해, 다른 고객사에 다시 전달한 메일(예: 벤더 공고)은 그 고객사의 첫 이슈가 될 수 있음. 등록 API가 고른 고객사로 다시 확인하므로 브라우저 확인을 건너뛸 수 없음. |
+| 2026-12-18 | ML-06과 접수 화면, 소유자 요청: 메일의 파일을 파일별 체크박스 없이 모두 올림. 각 줄은 종류 딱지(본문 이미지, 첨부, 원본 메일)를 앞에 둠. 등록된 메일 경고를 메일 카드 밖 바로 아래로 옮기고 *이미 생성된 Jira 이슈에 이어서 기록하세요*로 바꿈. 확인란은 검토자가 해당 이슈와 별개의 건임을 직접 확인했고 새 이슈로 등록한다는 문구로, 아래 안내는 초안을 검토한 뒤 등록하라는 문구로 바꿈. **파일 빼기**는 **파일 빼기 (이전으로)**. |
+| 2026-12-18 | 접수 화면, 파일럿에서 실제 메일을 넣어 본 소유자 요청: 첫 메일 안내와 등록 판정 안내를 메일 카드 아래 안내 하나로 합치고 회신 신호는 짧은 *근거*로 표시. 원래 메일이 등록되지 않은 회신의 확인란은 Jira에서 찾아보고 이슈가 없음을 직접 확인했다는 문구로. 메일 파일을 놓기 전에는 **초안 만들기** 끔. 놓는 칸을 높이고 가운데 정렬, **파일 빼기 (이전으로)**는 테두리 버튼, 메일 카드 항목 사이 간격 넓힘, 안내 문구는 *.eml 혹은 .msg*. |
 | 2026-12-14 | 요청 쪽 알림을 평일 9시 아침 브리핑으로 바꾸고 조건에 걸린 이슈를 매번 다시 보냄(FU-05 예외). |
 | 2026-12-14 | 요청 쪽 후속 알림 결정 반영: 규칙은 담당자 없음과 3영업일 Jira 업데이트 없음(FU-02 수정, FU-09), FU-06 폐기, 공통 채널 없이 전용 봇으로 고객사별 채널에 전송(FU-07 수정, FU-10), `updated` 기준과 개인 토큰 제약(FU-11). |
 | 2026-12-14 | 소유자 요청으로 지연 알림(Phase 5B)을 SR 아카이브보다 먼저 진행하고 요청 쪽부터 시작하도록 변경. FU-06~08(미배정·확인일 경과 감지, Slack 테스트 채널, 요청 쪽 우선) 추가. |

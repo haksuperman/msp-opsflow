@@ -55,6 +55,33 @@ if (typeof body.assignee_account_id !== "string") {
   }
 }
 
+// 메일 파일로 접수한 경우(Phase 5C)만 mail이 온다. 없으면 기존과 같다.
+// message_key는 Message-ID(꺾쇠 포함) 또는 'nomid:'로 시작하는 대체 키(ML-07).
+let mail = null;
+if (body.mail != null) {
+  const m = typeof body.mail === "object" ? body.mail : {};
+  const message_key = str(m.message_key);
+  const sender = str(m.sender).toLowerCase();
+  const sent_at = str(m.sent_at);
+  const subject = str(m.subject).slice(0, 255);
+  const subject_norm = str(m.subject_norm).slice(0, 255);
+  if (!/^(<[^<>\s]+>|nomid:.+)$/.test(message_key) || message_key.length > 998) {
+    errors.mail = "메일 정보가 올바르지 않습니다. 메일 파일을 다시 놓아 주세요.";
+  } else if (sent_at && Number.isNaN(Date.parse(sent_at))) {
+    errors.mail = "메일 보낸 시각이 올바르지 않습니다.";
+  } else {
+    // 서버 재확인용(ML-03): 회신 헤더의 Message-ID와 본문 인용 블록. 메일 확인 API와 같은 규칙으로 거른다.
+    const references = (Array.isArray(m.references) ? m.references : [])
+      .map(v => str(v).slice(0, 998)).filter(v => /^<[^<>\s]+>$/.test(v)).slice(0, 50);
+    const quotes = (Array.isArray(m.quotes) ? m.quotes : []).slice(0, 20).map(q => ({
+      sender: str(q?.sender).slice(0, 320).toLowerCase(),
+      sent_minute: str(q?.sent_minute).slice(0, 40),
+      subject_norm: str(q?.subject_norm).slice(0, 255)
+    })).filter(q => q.subject_norm && !Number.isNaN(Date.parse(q.sent_minute)));
+    mail = { message_key, sender, sent_at, subject, subject_norm, references, quotes };
+  }
+}
+
 const labelRule = /^[가-힣A-Za-z0-9][가-힣A-Za-z0-9 ·/()\-]{0,23}$/;
 const reserved = new Set(["제목", "고객사", "고객담당자", "시작일", "발생경로", "본문"]);
 const seen = new Set();
@@ -80,5 +107,13 @@ if (input.length < 1 || input.length > 4) {
 return [{ json: {
   ok: Object.keys(errors).length === 0, errors,
   intake_id, source_label, source_text, title, contact, customer, origin, start_date, bullets,
-  assignee_account_id, assignee_name
+  assignee_account_id, assignee_name,
+  mail,
+  // Postgres - 접수 ID 선점의 Query Parameters에 그대로 쓴다. 메일이 없으면 빈 값.
+  mail_message_key: mail?.message_key ?? "",
+  mail_sender: mail?.sender ?? "",
+  mail_sent_at: mail?.sent_at ?? "",
+  mail_subject_norm: mail?.subject_norm ?? "",
+  mail_references_json: JSON.stringify(mail?.references ?? []),
+  mail_quotes_json: JSON.stringify(mail?.quotes ?? [])
 } }];

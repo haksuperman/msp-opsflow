@@ -8,6 +8,7 @@
   <link rel="preload" href="assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="assets/app.css">
   <script src="assets/config.js" defer></script>
+  <script src="assets/mail.js" defer></script>
   <script src="assets/app.js" defer></script>
 </head>
 <body>
@@ -28,6 +29,9 @@
     <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.2"/><path d="M15.5 8.5V6.7a2.2 2.2 0 0 0-2.2-2.2H6.7a2.2 2.2 0 0 0-2.2 2.2v6.6a2.2 2.2 0 0 0 2.2 2.2h1.8"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24"><path d="m19 11.5-7.1 7.1a4.6 4.6 0 0 1-6.5-6.5l7.4-7.4a3 3 0 0 1 4.3 4.3l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.8-6.8"/></symbol>
+    <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 15.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
   </svg>
 
   <header class="band">
@@ -50,7 +54,7 @@
       <div class="headline">
         <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
         <h1 id="page-title">원문을 붙여넣으세요</h1>
-        <p id="page-lead">접수 경로를 고르고 고객과 주고받은 원문을 붙여넣으세요. 다음 화면에서 AI가 만든 초안을 확인한 뒤 Jira에 등록합니다.</p>
+        <p id="page-lead">메일은 .eml 혹은 .msg 파일을 올리고, 메신저·유선은 내용을 직접 입력하세요. 다음 화면에서 AI 초안을 확인한 뒤 Jira에 등록합니다.</p>
       </div>
     </div>
   </header>
@@ -67,7 +71,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-mail"/></svg>
                 <span class="channel-name">메일</span>
-                <span class="channel-desc">본문만 복사해서 붙여넣기</span>
+                <span class="channel-desc">.eml 혹은 .msg 파일 올리기</span>
               </span>
             </label>
             <label class="channel">
@@ -75,7 +79,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-chat"/></svg>
                 <span class="channel-name">메신저</span>
-                <span class="channel-desc">관련 대화만 골라 붙여넣기</span>
+                <span class="channel-desc">관련 대화만 골라 상세 내용에 적기</span>
               </span>
             </label>
             <label class="channel">
@@ -90,18 +94,63 @@
           <p class="error" data-error-for="source_channel"></p>
         </fieldset>
 
-        <div class="field">
+        <p class="hint" id="channel-hint">접수 경로를 고르세요. 메일 파일은 화면 어디에 놓아도 됩니다.</p>
+
+        <div class="field" id="mail-field" hidden>
+          <span class="label" id="mail-label">메일 파일</span>
+          <label class="dropzone" id="dropzone" for="mail-file">
+            <input type="file" id="mail-file" class="visually-hidden" accept=".eml,.msg" aria-labelledby="mail-label" aria-describedby="dropzone-desc">
+            <svg class="ico"><use href="#i-drop"/></svg>
+            <span class="dropzone-text">
+              <strong>메일 파일을 여기에 끌어다 놓으세요</strong>
+              <span id="dropzone-desc">그룹웨어 「원문 받기」의 .eml, Outlook에서 끌어낸 .msg · <u>파일 선택</u></span>
+            </span>
+          </label>
+          <div id="mail-reading" class="mail-reading" hidden role="status">
+            <div class="pulse" aria-hidden="true"><span></span><span></span><span></span></div>
+            <span>메일 파일을 읽고 있습니다</span>
+          </div>
+          <div id="mail-card" class="mailcard" hidden>
+            <div class="mailcard-head">
+              <span class="mailcard-file"><svg class="ico"><use href="#i-file"/></svg><span id="mail-file-name"></span></span>
+              <button type="button" class="btn ghost small-btn" id="btn-mail-clear"><svg class="ico"><use href="#i-x"/></svg><span>파일 빼기 (이전으로)</span></button>
+            </div>
+            <dl class="mailcard-meta" id="mail-meta"></dl>
+            <div class="mailcard-files">
+              <p class="mailcard-files-title"><svg class="ico"><use href="#i-clip"/></svg><span id="mail-files-title"></span></p>
+              <ul id="mail-files" class="mailfiles"></ul>
+              <p class="hint" id="mail-files-note">위 파일은 Jira 이슈를 만든 뒤 그 이슈에 첨부로 모두 올립니다. 파일 하나에 15MB까지 올릴 수 있고, 넘는 파일은 Jira에서 직접 첨부하세요.</p>
+            </div>
+            <label class="check" id="mail-quoted-wrap" hidden>
+              <input type="checkbox" id="mail-include-quoted">
+              <span>이전 메일 인용도 AI 초안 분석에 넣기</span>
+            </label>
+          </div>
+          <!-- 판정 안내는 메일 카드 밖, 바로 아래에 둔다(메일 내용과 등록 판단을 나눠 보이게). 카드와 함께 보이고 숨는다. -->
+          <div id="mail-verdict" class="mail-verdict" hidden>
+            <div id="mail-check" class="alert" role="status" hidden>
+              <p class="mail-check-text" id="mail-check-text"></p>
+              <label class="check" id="mail-override-wrap" hidden>
+                <input type="checkbox" id="mail-override">
+                <span id="mail-override-text"></span>
+              </label>
+            </div>
+          </div>
+          <p class="error" data-error-for="mail_file"></p>
+        </div>
+
+        <div class="field" id="text-field" hidden>
           <label class="label" for="source_text">상세 내용</label>
           <div class="textarea-wrap">
             <textarea id="source_text" name="source_text" rows="13" maxlength="30000"
-              placeholder="메일·메신저 본문이나 통화 메모를 그대로 붙여넣으세요.&#10;서명과 이전에 주고받은 대화는 빼 주세요."></textarea>
+              placeholder="메신저 대화나 통화 메모를 그대로 적거나 붙여넣으세요.&#10;요청과 관련 없는 대화는 빼 주세요."></textarea>
             <span class="counter in-box"><span id="source_count">0</span> / 30,000자</span>
           </div>
           <p class="error" data-error-for="source_text"></p>
         </div>
 
         <div class="compose-foot">
-          <p class="note">보낸 날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.</p>
+          <p class="note" id="compose-note">비밀번호, 키, 개인정보는 넣지 마세요.</p>
           <button type="submit" class="btn primary" id="btn-draft">
             <span>초안 만들기</span>
           </button>
@@ -125,6 +174,7 @@
           <div class="source-head">
             <span class="source-channel"><svg class="ico" id="review-channel-icon"><use href="#i-mail"/></svg><span id="review-channel"></span></span>
           </div>
+          <dl class="mailcard-meta compact" id="review-mail" hidden></dl>
           <div class="source-body" id="review-source"></div>
           <div class="source-foot">
             <span>접수 ID</span><code id="review-intake-id"></code>
@@ -251,6 +301,10 @@
           </div>
         </div>
         <dl class="result-summary" id="result-summary"></dl>
+        <div class="result-attach" id="result-attach" hidden>
+          <p class="result-attach-title" id="result-attach-title"></p>
+          <ul class="mailfiles" id="result-attach-list"></ul>
+        </div>
       </div>
       <div class="result-after">
         <button type="button" class="btn primary" id="btn-new"><svg class="ico"><use href="#i-plus"/></svg><span>새 요청 접수</span></button>
