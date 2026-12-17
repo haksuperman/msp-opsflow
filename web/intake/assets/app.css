@@ -483,6 +483,8 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .dropzone-text u { color: var(--accent); text-underline-offset: 3px; }
 .dropzone:hover { border-color: var(--accent); background: var(--accent-soft); }
 .dropzone:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+/* 상세 내용 칸도 메일 놓는 칸처럼 마우스를 올리면 테두리와 배경이 바뀐다. */
+#source_text:hover:not(:focus) { border-color: var(--accent); background: var(--accent-soft); }
 .dropzone.is-over, body.is-dragging .dropzone { border-color: var(--accent); background: var(--accent-soft); }
 .mail-reading { display: flex; align-items: center; gap: 12px; padding: 14px 4px; font-size: 14px; color: var(--text-2); }
 
