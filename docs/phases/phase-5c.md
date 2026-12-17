@@ -228,6 +228,23 @@
   6. **Publish**: check the previous version in the Publish Timeline and raise the minor number, for example **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
 - **Success:** a pasted request still returns `created` and makes one test issue. `SELECT count(*) FROM mail_message;` is unchanged by it.
 - **If it fails:** `relation "mail_message" does not exist`: 5C.9 was skipped. `400` with `mail`: the page sent a mail object the code rejects; report the error text.
+- **If a mail stays *pending*:** when `Jira - 이슈 생성` fails after the claim, the mail row keeps an empty Jira key and the page refuses that mail with *결과가 확인되지 않았습니다* (IN-08). First search Jira for the intake ID shown on the page. If an issue exists, store its key:
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  ```
+
+  If no issue exists, release the mail so it can be registered again (the guard row of the intake ID stays, so that ID is never reused):
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  ```
+
+  Each command prints `UPDATE 1` or `DELETE 1`; `0` means the intake ID was typed wrong or the row already has a key.
+
+> **Placeholders**
+> - `<INTAKE_ID>`: the intake ID in the page's red note, for example `opsflow-1734400000000`.
+> - `<JIRA_ISSUE_KEY>`: the key of the issue you found in Jira by that intake ID (search the `OpsFlow 접수 ID` field).
 - **Source:** Code and SQL checked on 2026-12-17 locally (first claim, same mail again with a new intake ID → `mail_duplicate` with the stored key, key stored on the mail row, pasted request unchanged). Not yet run on the pilot.
 
 ### 5C.12 Serve the mail-check path
@@ -519,6 +536,23 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.3.0 - 메일 중복 등록 차단 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2C·Jira 키 저장 3C, 중복 접수 응답에 mail_duplicate 추가`.
 - **성공 시:** 붙여넣은 요청은 여전히 `created`와 테스트 이슈 1건을 만듭니다. 이때 `SELECT count(*) FROM mail_message;`는 바뀌지 않습니다.
 - **실패 시 확인:** `relation "mail_message" does not exist`: 5C.9를 건너뜀. `mail` 오류와 함께 `400`: 페이지가 보낸 메일 값을 코드가 거절함. 오류 문구를 알려 주세요.
+- **메일이 *결과 미확정*으로 남으면:** 선점 뒤 `Jira - 이슈 생성`이 실패하면 메일 행의 Jira 키가 빈 채로 남고, 페이지는 *결과가 확인되지 않았습니다*로 그 메일을 막습니다(IN-08). 먼저 페이지에 보이는 접수 ID로 Jira를 검색합니다. 이슈가 있으면 그 키를 넣습니다.
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  ```
+
+  이슈가 없으면 다시 등록할 수 있게 메일을 풀어 줍니다(그 접수 ID의 선점 행은 남으므로 같은 ID는 다시 쓰이지 않습니다).
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  ```
+
+  각각 `UPDATE 1`이나 `DELETE 1`이 나옵니다. `0`이면 접수 ID를 잘못 적었거나 이미 키가 들어간 행입니다.
+
+> **참고**
+> - `<INTAKE_ID>`: 페이지 빨간 안내에 보이는 접수 ID. 예: `opsflow-1734400000000`.
+> - `<JIRA_ISSUE_KEY>`: 그 접수 ID로 Jira에서 찾은 이슈 키(`OpsFlow 접수 ID` 필드로 검색).
 - **근거:** 2026-12-17 로컬에서 코드와 SQL 확인(첫 선점, 새 접수 ID로 같은 메일 다시 보내면 저장된 키와 함께 `mail_duplicate`, 메일 행에 키 저장, 붙여넣은 요청은 그대로). 파일럿에서는 아직 실행하지 않음.
 
 #### 5C.12 메일 확인 경로 열기

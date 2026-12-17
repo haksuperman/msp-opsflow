@@ -168,6 +168,14 @@
     return (String(value || "").match(/<[^<>\s]+>/g) || []);
   }
 
+  // Message-ID를 꺾쇠를 포함한 한 가지 형태로 맞춘다. 꺾쇠가 없는 서버도 있어 감싸 준다.
+  function normalizeId(value) {
+    const found = ids(value)[0];
+    if (found) return found;
+    const s = String(value || "").trim();
+    return s && !/[\s<>]/.test(s) ? "<" + s + ">" : "";
+  }
+
   // 판별 근거(ML-03 1~2단계의 사전 표시). 기존 이슈와의 대조는 아직 하지 않는다.
   function classify(mail) {
     const reasons = [];
@@ -195,7 +203,7 @@
       cc: base.cc || [],
       sentAt: sent.text,
       sentDate: sent.iso,
-      messageId: base.messageId || "",
+      messageId: normalizeId(base.messageId),
       inReplyTo: base.inReplyTo || "",
       references: base.references || [],
       fresh: body.fresh,
@@ -310,7 +318,8 @@
   function checkRequest(mail) {
     return {
       message_key: mail.key,
-      references: [...new Set([mail.inReplyTo, ...mail.references].filter(Boolean))].slice(0, 50),
+      references: [...new Set([mail.inReplyTo, ...mail.references]
+        .flatMap(v => ids(v).length ? ids(v) : [normalizeId(v)]).filter(Boolean))].slice(0, 50),
       quotes: mail.quoteBlocks.filter(b => b.subjectNorm && b.sentMinute)
         .map(b => ({ sender: b.sender, sent_minute: b.sentMinute, subject_norm: b.subjectNorm })).slice(0, 20)
     };
