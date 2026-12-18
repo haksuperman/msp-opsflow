@@ -20,6 +20,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
+| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; nothing built yet |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
 
@@ -92,7 +93,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-07** *Promise overdue:* the AI reads open promises with a date from comments (for example "we will reply by Friday"), and the date has passed with no comment after it. A promise without a time is due at 18:00 on that day. The AI returns only promises that later comments do not show as kept. This implements the explicit-commitment part of FU-02.
 - **AI-09** *Can close:* the AI judges the last comment as finished work (turn *can close*) while the issue is still open.
 - **AI-17** *Delivery:* one thread reply per customer and day, under that day's morning briefing message, starting with one line that mentions the customer's main and backup owner, then up to ten issues, each as the issue key link with its summary and a plain sentence that says why it was picked, followed by the next action from the AI analysis. If no briefing was posted that day, the check posts one channel message instead. Nothing is sent when nothing matched.
-- **AI-18** *Mentions:* each customer has a fixed main owner and backup owner, stored as Slack member IDs in `alert_route` by an operator. The check reply mentions both once at the top; issue lines carry no mentions. No Slack scope is added. With no owner set, the reply is also sent to the channel so someone sees it.
+- **AI-18** *Mentions:* each customer has a fixed main owner and backup owner, stored as Slack member IDs in `alert_route`. Operators set them in the admin page (AD-01); until Phase 5F is built, with `psql`. The check reply mentions both once at the top; issue lines carry no mentions. No Slack scope is added for mentions (see AD-08 for the admin page). With no owner set, the reply is also sent to the channel so someone sees it.
 - **AI-19** *Once per crossing:* each condition is reported once, at the first check after it becomes true; an overdue promise is also marked in the morning briefing and then not repeated by the check. The key is the issue, the rule and its basis (creation, assignment, last comment or promise), stored in `alert_sent`. A new comment or a new assignment starts a new basis.
 - **AI-01 marker:** the morning briefing also marks overdue promises (AI-07) so that promises that fall due overnight are not missed.
 
@@ -125,6 +126,20 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
 - **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID.
 
+### 5. Admin page
+
+Planned 2026-12-18 at the owner's request. The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones; AD-03, AD-04 and AD-08 note what is still open.
+
+- **AD-01** Settings that operators now change with `psql` are added, changed and removed with forms and buttons in an internal admin page: connecting a customer to a Slack channel, changing the channel, the main and backup owner, the per-customer switch, disconnecting a customer, the alert, AI and check switches, the Jira site address, re-analysing every AI judgement, and admin accounts. `psql` remains only for migrations, the first admin account and recovery when the admin page is down.
+- **AD-02** The customer list comes from Jira's current Customer options (IN-04). The admin page attaches a channel and owners to an option and never creates customer names. Customers that exist in Jira without a route are shown as not connected, so a new customer is not silently left out of alerts (FU-10).
+- **AD-03** *Access:* the admin page is its own nginx server bound to localhost, separate from the intake web, and reached the same way (OCI Bastion and SSH forwarding in the pilot); it is never public (PR-05). Each person signs in with their own account. The pilot uses nginx Basic authentication; team access moves to single sign-on behind an internal load balancer, with Slack or OCI IAM chosen then by company account policy. nginx always overwrites the user header sent to n8n, and the admin API has its own webhook key.
+- **AD-04** *Roles:* admin (everything), operator (customer channels, owners and per-customer switches, test messages) and viewer (read only). The admin API checks the role in `admin_user` on every request; an unknown or disabled account gets `403` even after a successful sign-in. The last admin cannot remove their own admin role. Limiting an operator to some customers is left for later.
+- **AD-05** *Change record:* every write is stored together with an `admin_audit` row (who, when, what, previous and new value, reason) in one transaction. A reason is required for the global switches and for channel changes. Audit rows are only added, never changed or deleted.
+- **AD-06** *Checks before saving:* channel and member ID formats follow the database constraints and are shown as field errors. A test message button posts one message to the channel with the existing `chat:write` token and shows Slack's error (for example `not_in_channel`) as it is.
+- **AD-07** The existing workflows (5B, 5D, 5E) keep reading `alert_route` and `alert_setting` unchanged; a change applies from their next run.
+- **AD-08** No Slack scope is added in the first step; IDs are typed or pasted. Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and is decided in step 5F.7.
+- **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API uses its own database role that can write only the settings and audit tables.
+
 ## Principles
 
 - **PR-01** The customer request Jira and the SR Jira are separate spaces connected only by links. Neither closes the other or resets the other's due dates. An SR reply does not mean the customer was answered.
@@ -143,6 +158,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | Date | Change |
 | --- | --- |
+| 2026-12-18 | Added 5 Admin page (AD-01 to AD-09) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
 | 2026-12-17 | People mentioned in Jira are sent to GenAI as role labels (`@MSP담당N`), and so are their names typed as text (AI-05), at the owner's request. |
 | 2026-12-17 | Public holidays are not listed; only weekends are skipped (FU-02, AI-13), owner decision. |
 | 2026-12-17 | Display at the owner's request: morning briefing group titles get an icon (🛠️ MSP 차례, ✅, ⏳, 🎫, ❓, ⚪, 🙋, 🕒) and a divider (AI-01); in check replies each issue is `key: summary`, then an indented 💬 line with the reason and an indented 👉🏻 line with the AI's next action (AI-17). |
@@ -190,6 +206,7 @@ The request space is an internal issue log: the assignee records progress as com
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
+| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 아직 구축 전 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
 
@@ -262,7 +279,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-07** *약속일 경과:* AI가 댓글에서 날짜가 있는 약속(예: "금요일까지 회신")을 읽었는데, 그 날짜가 지나도록 이후 댓글이 없음. 시각이 없는 약속은 그날 18:00까지로 봅니다. AI는 이후 댓글로 지켜진 것이 확인되지 않은 약속만 돌려줍니다. FU-02의 "약속한 기한 우선"을 구현합니다.
 - **AI-09** *완료 처리 가능:* AI가 마지막 댓글을 조치 완료로 판단했는데(차례 *완료 처리 가능*) 이슈가 열려 있음.
 - **AI-17** *전달:* 하루 한 번 고객사별로 그날 아침 브리핑 메시지에 스레드 답글 하나를 답니다. 맨 위 한 줄에 고객사 정 담당과 부 담당을 멘션하고, 그 아래 최대 10건을 이슈 키 링크와 요약, 고른 이유를 말하는 문장, AI 분석의 다음 조치로 씁니다. 그날 브리핑이 없었으면 채널 메시지 하나로 보냅니다. 걸린 게 없으면 보내지 않습니다.
-- **AI-18** *멘션:* 고객사마다 정 담당과 부 담당이 정해져 있고, 운영자가 Slack 멤버 ID로 `alert_route`에 넣습니다. 확인 답글 맨 위에서 두 사람을 한 번 멘션하고, 이슈 줄에는 멘션을 달지 않습니다. Slack 권한은 추가하지 않습니다. 담당을 정하지 않았으면 답글을 채널에도 함께 보내 누군가 보게 합니다.
+- **AI-18** *멘션:* 고객사마다 정 담당과 부 담당이 정해져 있고, Slack 멤버 ID로 `alert_route`에 저장합니다. 운영자는 관리자 페이지에서 넣고(AD-01), Phase 5F 구축 전까지는 `psql`로 넣습니다. 확인 답글 맨 위에서 두 사람을 한 번 멘션하고, 이슈 줄에는 멘션을 달지 않습니다. 멘션을 위해 Slack 권한을 추가하지는 않습니다(관리자 페이지는 AD-08). 담당을 정하지 않았으면 답글을 채널에도 함께 보내 누군가 보게 합니다.
 - **AI-19** *한 번만:* 조건마다 처음 참이 된 뒤 첫 확인에서 한 번만 알립니다. 기한 지난 약속은 아침 브리핑에도 표시하고, 그 뒤 확인에서는 다시 보내지 않습니다. 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속)을 `alert_sent`에 기록하고, 새 댓글이나 새 지정이 생기면 기준이 바뀝니다.
 - **AI-01 표시:** 밤사이 기한이 지난 약속을 놓치지 않도록 아침 브리핑에도 약속일 경과(AI-07)를 표시합니다.
 
@@ -295,6 +312,20 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
 - **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다.
 
+#### 5. 관리자 페이지
+
+2026-12-18 소유자 요청으로 계획했습니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행하며, 아직 열린 부분은 AD-03, AD-04, AD-08에 적었습니다.
+
+- **AD-01** 지금 운영자가 `psql`로 바꾸는 설정을 내부 관리자 페이지의 입력 폼과 버튼으로 추가·수정·삭제합니다: 고객사와 Slack 채널 연결, 채널 변경, 정·부 담당, 고객사별 켜기·끄기, 연결 해제, 알림·AI·업무 중 확인 스위치, Jira 사이트 주소, AI 판단 전체 다시 하기, 관리자 계정. `psql`은 마이그레이션, 첫 관리자 계정, 관리자 페이지 장애 시 복구에만 씁니다.
+- **AD-02** 고객사 목록은 Jira의 현재 고객사 옵션에서 읽습니다(IN-04). 관리자 페이지는 옵션에 채널과 담당자를 붙이기만 하고 고객사 이름을 새로 만들지 않습니다. Jira에는 있는데 경로가 없는 고객사는 미연결로 보여 줘서, 새 고객사가 알림에서 조용히 빠지지 않게 합니다(FU-10).
+- **AD-03** *접근:* 관리자 페이지는 접수 웹과 다른 nginx 서버로 localhost에만 열고, 같은 방법(파일럿은 OCI Bastion과 SSH 포워딩)으로 접속합니다. 외부에 공개하지 않습니다(PR-05). 사람마다 자기 계정으로 로그인합니다. 파일럿은 nginx Basic 인증을 쓰고, 팀 접근은 내부 로드밸런서 뒤 SSO로 옮기며 Slack과 OCI IAM 중 무엇을 쓸지는 그때 회사 계정 정책에 따라 정합니다. nginx는 n8n으로 보내는 사용자 헤더를 항상 덮어쓰고, 관리자 API는 접수 웹과 다른 Webhook 키를 씁니다.
+- **AD-04** *역할:* 관리자(전부), 운영자(고객사 채널·담당자·고객사별 켜기와 끄기, 테스트 메시지), 조회(읽기만). 관리자 API가 요청마다 `admin_user`에서 역할을 확인하고, 등록되지 않았거나 꺼진 계정은 로그인에 성공해도 `403`입니다. 마지막 관리자는 자기 관리자 역할을 뺄 수 없습니다. 운영자를 일부 고객사로 제한하는 것은 나중에 정합니다.
+- **AD-05** *변경 기록:* 모든 쓰기는 `admin_audit` 기록(누가, 언제, 무엇을, 이전 값과 새 값, 사유)과 한 트랜잭션으로 저장합니다. 전체 스위치와 채널 변경은 사유가 필수입니다. 기록은 추가만 하고 고치거나 지우지 않습니다.
+- **AD-06** *저장 전 확인:* 채널 ID와 멤버 ID 형식은 DB 제약과 같은 규칙으로 검사해 입력 칸 오류로 보여 줍니다. 테스트 메시지 버튼은 기존 `chat:write` 토큰으로 그 채널에 메시지 한 건을 보내고 Slack 오류(예: `not_in_channel`)를 그대로 보여 줍니다.
+- **AD-07** 기존 워크플로(5B, 5D, 5E)는 지금처럼 `alert_route`와 `alert_setting`을 읽고 고치지 않습니다. 바뀐 값은 다음 실행부터 적용됩니다.
+- **AD-08** 첫 단계에서는 Slack 권한을 추가하지 않고 ID를 입력하거나 붙여 넣습니다. Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 5F.7 단계에서 정합니다.
+- **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API는 설정·기록 테이블에만 쓸 수 있는 별도 DB 계정을 씁니다.
+
 ### 원칙
 
 - **PR-01** 고객 요청 Jira와 SR Jira는 별도 스페이스이며 링크로만 연결합니다. 서로 자동으로 종료하거나 기한을 초기화하지 않습니다. SR에 답변이 왔다고 고객 응대가 끝난 것은 아닙니다.
@@ -313,6 +344,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~09)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |
 | 2026-12-17 | 소유자 요청으로 Jira에서 멘션한 사람과 그 사람의 이름이 글자로 적힌 곳을 역할 표시(`@MSP담당N`)로 바꿔 GenAI에 보냄(AI-05). |
 | 2026-12-17 | 소유자 결정으로 공휴일은 따로 등록하지 않고 주말만 뺌(FU-02, AI-13). |
 | 2026-12-17 | 소유자 요청으로 표시 변경: 아침 브리핑 묶음 제목 앞 아이콘(🛠️ MSP 차례, ✅, ⏳, 🎫, ❓, ⚪, 🙋, 🕒)과 구분선(AI-01), 확인 답글은 이슈마다 `키: 요약` 아래 들여 쓴 💬 사유 줄과 👉🏻 AI 다음 조치 줄(AI-17). |
