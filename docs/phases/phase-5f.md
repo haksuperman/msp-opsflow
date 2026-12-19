@@ -4,12 +4,12 @@
 
 ## Status and scope
 
-- **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one Basic authentication; the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
+- **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
 - **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.3, read-only overview: the API `GET /api/admin/v1/overview` ([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js)) and the switches, customer connection state, recent runs and change record on the admin page (steps 5F.3.1 to 5F.3.4).
 - **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.4, customer routes from the settings page: the API `POST /api/admin/v1/route` ([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js)) and the **연결하기**/**수정** panel: connect, change channel, switch and owners, test message, disconnect (steps 5F.4.1 to 5F.4.4). Day-to-day use is in the [operations runbook](../operations-runbook.md).
 - **Not built:** 5F.5 and 5F.7 (global switches and Jira address, picking owners from a Slack list). The member screen and single sign-on moved to [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members) (5G.4, 5G.5). Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-09 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
-- **After this stage the intake web also asks for a sign-in.** Everyone who uses it needs a line in the sign-in file (5F.2.6). The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
+- **After this stage the intake web also asks for a sign-in.** Everyone who uses it needs an account in the sign-in file (5F.2.6); one shared team account is enough. The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
 - **Step numbers:** the rollout plan splits 5F into stages 5F.1 to 5F.7. Steps in this guide carry the stage first, so 5F.2.3 is step 3 of stage 5F.2.
 - **Source:** every step below is *Reconstructed*: written from the files in this repository and the vendor documentation, and checked locally, but not yet run on the pilot. Confirm each screen on the pilot and change the label to *Recorded* when it passes.
 
@@ -23,7 +23,7 @@
 
 ## Workflow at a glance
 
-Browser → `intake-web` nginx (`127.0.0.1:8080`, one Basic authentication for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin webhook key on `/api/admin/`) → n8n `opsflow-admin-api`:
+Browser → `intake-web` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin webhook key on `/api/admin/`) → n8n `opsflow-admin-api`:
 
 `Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용`
 
@@ -150,82 +150,93 @@ Browser → `intake-web` nginx (`127.0.0.1:8080`, one Basic authentication for `
 
 > **Placeholder** `<ADMIN_LOGIN>`: see [step 5F.2.2](#5f22-apply-migration-0007-and-register-the-first-admin).
 
-### 5F.2.6 Create the sign-in file
+### 5F.2.6 Create the sign-in account and session key
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** create `intake-web/htpasswd` with one line per person who uses OpsFlow, intake web or admin page. The password is typed without echo and stored as a SHA-512 crypt hash. Create the file **before** the container restarts in 5F.2.7: if it is missing, Docker creates a directory with that name instead.
-- **Paste:**
-
-  ```bash
-  sudo mkdir -p intake-web/admin
-  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
-  printf '%s:%s\n' "$u" "$(printf '%s' "$p" | openssl passwd -6 -stdin)" | sudo tee -a intake-web/htpasswd >/dev/null
-  unset p u
-  sudo chmod 644 intake-web/htpasswd
-  sudo cut -d: -f1 intake-web/htpasswd
-  ```
-
-- **Success:** the last line lists the login names, including `<ADMIN_LOGIN>`.
-- **If it fails:** `openssl: … unknown option '-6'`: the OpenSSL is older than 1.1.1; use `-5` (SHA-256 crypt) instead.
-- **Notes:** repeat the `read` and `printf` lines for each person, including engineers who only use the intake web; add each of them to `opsflow_member` too (with `psql` until the member screen of step 5G.4 exists, for example role `engineer`). A login in this file that is not in `opsflow_member` can sign in to nginx but gets *접근 권한 없음* (403) on the admin page. To remove someone, delete their line here and turn them off in `opsflow_member`. `<PILOT_DIR>` is readable only by its owner, so the `644` mode does not expose the file to other VM users; the container's nginx user needs to read it.
-- **Source:** Reconstructed; a SHA-512 hash made with `openssl passwd -6` was accepted by nginx locally.
-
-### 5F.2.7 Serve the admin page from the intake web entry
-
-- **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** copy the admin page and the new template, replace the Compose override with the repository version (one `intake-web` service that now also mounts the admin page and the sign-in file), and recreate `intake-web`. From now on the intake web asks for a sign-in too.
+- **Do:** add the session key `OPSFLOW_SESSION_SECRET` to `.env` (it signs the sign-in cookie), create the folder `intake-web/auth/` and add the first account to its file `users` with the repository script. The script asks for the login and the password twice without echo and stores only a PBKDF2-SHA256 hash. One shared team account is fine (see *Notes*); add more accounts the same way.
 - **Paste:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
+  sudo grep -q '^OPSFLOW_SESSION_SECRET=' .env || printf 'OPSFLOW_SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_SESSION_SECRET=' .env
+  sudo mkdir -p intake-web/auth intake-web/admin intake-web/login intake-web/njs
+  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
+  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
+  ls -l intake-web/auth/users
+  ```
+
+- **Success:** `grep -c` prints `1`; the script prints `added: <ADMIN_LOGIN>`; `list` shows the login; `ls -l` starts with `-rw-r--r--` (a file, not a directory).
+- **If it fails:** `비밀번호는 10자 이상이어야 합니다`: use a longer password. `… 가 폴더입니다`: an earlier start created a directory named `users`; `sudo rmdir intake-web/auth/users` and run the `set` line again. `python3: command not found`: install it with `sudo dnf install -y python3`.
+- **Notes:** the login must be exactly the `opsflow_member.login` of step 5F.2.2 (case counts). Change a password with the same `set` line; remove an account with `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`. Both take effect on the next request without a restart, and the old sign-in of that account stops working at once. `<PILOT_DIR>` is readable only by its owner, so mode `644` does not expose the hashes to other VM users; the container's nginx user needs to read the file.
+- **Source:** Reconstructed; the script's hash was accepted by the login check in the same `nginx:stable-alpine` image locally (2026-12-19).
+
+### 5F.2.7 Serve the sign-in page, the admin page and the intake web from one entry
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** copy the sign-in page, the admin page, the sign-in code (`njs`), the main nginx settings `nginx.conf` and the template, replace the Compose override with the repository version, and recreate `intake-web`. From now on the intake web also opens only after sign-in.
+- **Paste:**
+
+  ```bash
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
   sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
+  sudo cp ~/msp-opsflow/deploy/nginx/nginx.conf intake-web/nginx.conf
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  ls -ld intake-web/nginx.conf intake-web/auth/users
   sudo docker compose config --services
-  sudo docker compose up -d --no-deps intake-web
+  sudo docker compose up -d --no-deps --force-recreate intake-web
   sudo docker compose ps intake-web
   sudo ss -ltnp | grep ':8080'
   ```
 
-- **Success:** `config --services` lists `postgres`, `n8n` and `intake-web` (no `admin-web`); `intake-web` is *running*; the only listener is `127.0.0.1:8080`.
+- **Success:** both `ls -ld` lines start with `-` (files); `config --services` lists `postgres`, `n8n` and `intake-web`; `intake-web` is *running*; the only listener is `127.0.0.1:8080`.
 - **If it fails:**
-  - `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: step 5F.2.1 did not add the key. Every `docker compose` command reads the whole override, so fix this first.
-  - `intake-web` restarts in a loop with `open() "/etc/nginx/opsflow/htpasswd" failed (21: Is a directory)`: the file did not exist at start. `sudo docker compose rm -sf intake-web`, `sudo rmdir intake-web/htpasswd`, then do step 5F.2.6 and start again.
+  - `OPSFLOW_SESSION_SECRET is required` or `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: step 5F.2.6 or 5F.2.1 did not add the value. Every `docker compose` command reads the whole override, so fix this first.
+  - `intake-web` restarts in a loop and `sudo docker compose logs --tail 20 intake-web` shows `nginx.conf … Is a directory` or `pread() … failed (21: Is a directory)`: the container started before the file was copied, and Docker created an empty directory with that name. `sudo docker compose stop intake-web`, `sudo rmdir` that path, copy the file again and run the `up -d` line again.
+  - `dlopen() … ngx_http_js_module.so failed`: the image is not the official `nginx:stable-alpine`; keep the image of the override.
   - To go back: copy the two `.bak-…` files over the template and override and run the `up -d` line again.
-- **Updates later:** `git -C ~/msp-opsflow pull --ff-only`, repeat the admin page and template `cp` lines, `sudo docker compose restart intake-web`. Updating the intake web itself stays as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
-- **Source:** Reconstructed from [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
+- **Coming from the Basic sign-in version (pilot, 2026-12-19):** do steps 5F.2.6 and 5F.2.7 as written, then remove the old file with `sudo rm -rf intake-web/htpasswd`.
+- **Updates later:** `git -C ~/msp-opsflow pull --ff-only`, repeat the first six `cp` lines, `sudo docker compose restart intake-web`. Updating the intake web itself stays as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
+- **Source:** Reconstructed from [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web); the configuration was started locally in the same `nginx:stable-alpine` image (nginx 1.30, njs 1.0).
 
 ### 5F.2.8 Check sign-in and headers through nginx
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Paste:**
+- **Do:** sign in with curl like the browser does (a cookie file in `/tmp`, deleted at the end) and check every door.
+- **Paste:** the script asks for the login and password.
 
   ```bash
-  u=http://127.0.0.1:8080
-  for x in / /admin/ /api/admin/v1/me; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' "$u$x"; done
-  read -r -s -p 'password: ' p; echo
-  for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u$x"; done
-  curl -s -o /dev/null -w '/admin -> %{http_code} %{redirect_url}\n' -u "<ADMIN_LOGIN>:$p" "$u/admin"
-  curl -s -w ' HTTP %{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u/api/admin/v1/me"
-  curl -s -w ' HTTP %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -H 'X-OpsFlow-User: not-registered' "$u/api/admin/v1/me"
-  curl -s -o /dev/null -w 'POST: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -X POST "$u/api/admin/v1/me"
-  for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u$x"; done
+  h=http://127.0.0.1:8080; j=$(mktemp)
+  for x in / /admin/ /assets/app.js /api/admin/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
+  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
+  printf 'wrong password '; curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d "{\"login\":\"$u\",\"password\":\"not-the-password\"}" "$h/auth/login"
+  printf 'sign in '; printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
+  for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/admin/v1/me"
+  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/admin/v1/me"
+  for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
+  printf 'sign out '; curl -s -o /dev/null -b "$j" -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' "$h/auth/logout"
+  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/admin/v1/me"
+  rm -f "$j"; unset u j
   ```
 
-- **Success:** the three `no login` lines are `401`; `/`, `/admin/` and `/admin/assets/app.js` are `200`; `/admin -> 301 /admin/`; both `/me` calls return your own `"status":"ok"` body with `HTTP 200` (the header sent by curl is replaced by nginx); `POST: 403`; the three other paths `404`.
-- **If it fails:** the second `/me` call shows `not-registered`: the template in `intake-web/templates/` is not the repository version; copy it again and restart. `/admin/` is `404`: the admin page was not copied to `intake-web/admin/`. `502`: nginx cannot reach `n8n` on the Compose network. `/me` returns `403` with `not_registered` for your login: the user name in `htpasswd` and `opsflow_member.login` differ (case counts).
-- **Source:** Reconstructed; the same checks passed locally against the template with a stand-in for n8n (2026-12-19).
+- **Success:** without sign-in `/` is `302 …/login/`, `/admin/` is `302 …/login/?next=/admin/`, `/assets/app.js` and `/api/admin/v1/me` are `401`, `/login/` is `200`; `wrong password 401`; `sign in 200`; the three pages `200`; both `/me` calls return your own `"status":"ok"` body with `HTTP 200` (the header sent by curl is replaced by nginx); `POST: 403`; the three other paths `404`; `sign out 200`; `after sign out 401`. The redirect lines show no password.
+- **If it fails:** `sign in 500`: `sudo docker compose logs --tail 20 intake-web` names the cause (`OPSFLOW_SESSION_SECRET is missing…` or `cannot read /etc/nginx/opsflow/users`). `sign in 401` with the right password: the login differs from the line in `users` (case counts). `429`: more than ten attempts in a minute; wait a minute. `sign in 400`: the password contains `"` or `\`, which this curl line does not escape; check in the browser instead (step 5F.2.9). The second `/me` call shows `not-registered`: the template in `intake-web/templates/` is not the repository version. `502`: nginx cannot reach `n8n` on the Compose network. `/me` returns `403` with `not_registered`: the login in `users` and `opsflow_member.login` differ.
+- **Source:** Reconstructed; the same checks passed locally in the `nginx:stable-alpine` image with a stand-in for n8n (2026-12-19), including a changed cookie (401), a cookie moved to another login (401), a password change that ends the old sign-in, and the attempt limit (429).
 
-### 5F.2.9 Open the pages in the browser
+### 5F.2.9 Sign in from the browser
 
 - **Where:** the Windows browser, through the existing intake web forward ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)). No new forward is needed.
-- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/?mock=engineer` to see the screen with a synthetic answer and no API call, then `http://localhost:<INTAKE_LOCAL_PORT>/admin/` without `?mock=`. The browser asks once for the login and password of step 5F.2.6. Click **접수 웹** at the top right: the intake web opens without asking again.
-- **Success:** the page has the intake web's look (dark top band, white panels). The top right shows `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)` with a 관리자 tag and a **접수 웹** button; the heading says *설정* and *… 님은 관리자 역할이고, 지금은 보기만 할 수 있습니다.*; a blue box at the bottom lists the features that open in the next stages. A login in `htpasswd` but not in `opsflow_member` sees the heading *접근 권한 없음*.
-- **If it fails:** *확인하지 못함 (HTTP 404)*: the workflow is not published. The browser keeps asking for the password: wrong password or the login is not in `htpasswd`. Basic authentication has no sign-out; close the browser to sign in as someone else.
-- **Source:** Reconstructed; the screens were checked locally through nginx with `?mock=engineer` and `?mock=viewer`, and the **접수 웹** link opened the intake web without a second sign-in.
+- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/`. The OpsFlow sign-in page opens; enter the login and password of step 5F.2.6. Then click **접수 웹** at the top right, and finally **로그아웃**.
+- **Success:** the sign-in page has the intake web's look (dark top band, a white card with *로그인*, the two fields and a green **로그인** button); a wrong password shows a red *로그인 ID 또는 비밀번호가 맞지 않습니다.* After sign-in the settings page opens with `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, the 관리자 tag, **접수 웹** and **로그아웃** at the top right. **접수 웹** opens without asking again and also has **로그아웃**. **로그아웃** returns to the sign-in page with *로그아웃했습니다.* A login in `users` but not in `opsflow_member` sees *접근 권한 없음* on the settings page.
+- **If it fails:** the browser's own grey sign-in box appears: the old template is still in use; repeat step 5F.2.7. *로그인 시도가 너무 많습니다*: wait a minute. *확인하지 못함 (HTTP 404)* on the settings page: the workflow is not published. A sign-in lasts 12 hours; after that the next action returns to the sign-in page with *로그인이 만료되었습니다*.
+- **Source:** Reconstructed; the flow was checked locally in Chromium through the `nginx:stable-alpine` image (2026-12-19).
 
 > **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the Tabby forward to `127.0.0.1:8080` that you already use for the intake web. Check it in Tabby → *Private VM* profile → **Ports**.
 
@@ -403,11 +414,13 @@ Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack cha
 
 ## Exit check
 
-Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and the admin API answer `401` without sign-in; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; n8n answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
+Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and the admin page go to the sign-in page and the admin API answers `401`; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; n8n answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
 
 ## Notes
 
 - **Same look as the intake web (2026-12-19, owner request):** the admin page (shown as *설정*, owner request 2026-12-19: it is the place for what was done with `psql`, not a separate admin console) uses the intake web's colours, Pretendard font (loaded from the intake web's `/assets/fonts/`, so it is not copied), dark top band and white panels, so both read as one system. The values are copied into `web/admin/assets/app.css`; change both files together.
+- **OpsFlow sign-in page instead of the browser box (2026-12-19, owner request):** the browser's Basic authentication box cannot be styled and has no sign-out. The entry now shows its own page in the intake web's look; nginx checks the password itself with njs (built into the official image), so n8n is not called for sign-in or for every file. Passwords are stored only as PBKDF2-SHA256 hashes; the cookie is HttpOnly and SameSite=Strict, lasts 12 hours, and is signed with the account's hash, so a password change or a removed account ends the sign-in at once. Ten attempts per minute per address.
+- **One shared team account (2026-12-19, owner plan):** the owner plans one shared account, with the network limited to the company. This works: create one account in `users` and one `opsflow_member` row (role `admin` or `operator`). The change record (`admin_audit.actor`) then shows the shared login, not the person, so ask for a clear *사유* on changes; separate accounts can be added later without other changes. If the entry is opened beyond SSH forwarding to the company network, put HTTPS in front of it first: over plain HTTP the password and cookie cross the network unencrypted (the cookie gets `Secure` automatically when served over HTTPS).
 - **Why one entry (2026-12-19, owner decision):** with two nginx servers on two ports the browser keeps a separate Basic sign-in for each, so people signed in twice. Both pages now sit behind one server and one sign-in; what each person may do comes only from their role in `opsflow_member`. Both stay on the VM's loopback address and are reached through SSH forwarding, so a second port added no protection.
 - **Roles:** `admin` (everything, including members), `operator` (customer channels, owners, per-customer switches, intake), `engineer` (intake; admin page read only), `viewer` (admin page read only; no intake). The admin API returns `can_intake` and `can_write` for the screens; the intake APIs start checking them in step 5G.2.
 - **Why a separate database role:** `opsflow_admin` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. It cannot read mail records or AI judgements. `opsflow_app` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
@@ -419,12 +432,12 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 ### 상태와 범위
 
-- **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 Basic 인증 하나 뒤에 여는 입구 하나가 된 [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
+- **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
 - **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.3 단계인 읽기 전용 현황. API `GET /api/admin/v1/overview`([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js))와 관리자 화면의 스위치, 고객사 연결 상태, 최근 실행, 변경 기록(5F.3.1~5F.3.4).
 - **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.4 단계인 설정 화면에서 고객사 연결. API `POST /api/admin/v1/route`([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js))와 **연결하기**·**수정** 패널: 연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제(5F.4.1~5F.4.4). 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
 - **미구축:** 5F.5, 5F.7(전체 스위치와 Jira 주소, Slack 목록에서 담당자 고르기). 회원 관리 화면과 SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)(5G.4, 5G.5)로 옮김. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~09와 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
-- **이 단계부터 접수 웹도 로그인을 묻습니다.** 접수 웹을 쓰는 사람은 모두 로그인 파일(5F.2.6)에 한 줄씩 있어야 합니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
+- **이 단계부터 접수 웹도 로그인을 묻습니다.** 접수 웹을 쓰는 사람은 로그인 파일(5F.2.6)의 계정으로 들어갑니다. 팀 공용 계정 하나로도 됩니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
 - **단계 번호:** 구축 계획은 5F를 5F.1~5F.7 단계로 나눕니다. 이 가이드의 단계 번호는 그 단계를 앞에 붙여, 5F.2.3은 5F.2 단계의 3번째 작업입니다.
 - **근거:** 아래 모든 단계는 *재구성*입니다. 이 저장소의 파일과 공식 문서로 쓰고 로컬에서 확인했지만 파일럿에서는 아직 실행하지 않았습니다. 파일럿에서 화면을 확인하고 통과하면 *기록됨*으로 바꿉니다.
 
@@ -438,7 +451,7 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 ### 워크플로 한눈에 보기
 
-브라우저 → `intake-web` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 Basic 인증 하나, `/api/admin/`에 `X-OpsFlow-User`와 관리자 Webhook 키를 붙임) → n8n `opsflow-admin-api`:
+브라우저 → `intake-web` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/admin/`에 `X-OpsFlow-User`와 관리자 Webhook 키를 붙임) → n8n `opsflow-admin-api`:
 
 `Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용`
 
@@ -565,82 +578,93 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 > **자리표시자** `<ADMIN_LOGIN>`: [5F.2.2](#5f22-마이그레이션-0007-적용과-첫-관리자-등록) 참고.
 
-#### 5F.2.6 로그인 파일 만들기
+#### 5F.2.6 로그인 계정과 세션 키 만들기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** OpsFlow(접수 웹이나 관리자 페이지)를 쓰는 사람마다 한 줄씩 `intake-web/htpasswd`를 만듭니다. 비밀번호는 화면에 보이지 않게 입력하고 SHA-512 crypt 해시로 저장합니다. 5F.2.7에서 컨테이너를 다시 띄우기 **전에** 만듭니다. 파일이 없으면 Docker가 같은 이름의 폴더를 만들어 버립니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  sudo mkdir -p intake-web/admin
-  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
-  printf '%s:%s\n' "$u" "$(printf '%s' "$p" | openssl passwd -6 -stdin)" | sudo tee -a intake-web/htpasswd >/dev/null
-  unset p u
-  sudo chmod 644 intake-web/htpasswd
-  sudo cut -d: -f1 intake-web/htpasswd
-  ```
-
-- **성공 시:** 마지막 줄에 `<ADMIN_LOGIN>`을 포함한 로그인 이름들이 보입니다.
-- **실패 시 확인:** `openssl: … unknown option '-6'`: OpenSSL이 1.1.1보다 오래되었습니다. `-5`(SHA-256 crypt)를 씁니다.
-- **참고:** 접수 웹만 쓰는 엔지니어를 포함해 사람마다 `read`와 `printf` 줄을 반복하고, `opsflow_member`에도 넣습니다(5G.4 회원 관리 화면 전까지는 `psql`로, 예: 역할 `engineer`). 이 파일에는 있지만 `opsflow_member`에 없는 로그인은 nginx 로그인은 되지만 관리자 페이지에서 *접근 권한 없음*(403)을 봅니다. 사람을 뺄 때는 여기서 그 줄을 지우고 `opsflow_member`에서도 끕니다. `<PILOT_DIR>`은 소유자만 읽을 수 있어서 `644`로 두어도 다른 VM 사용자에게 보이지 않습니다. 컨테이너의 nginx 사용자가 읽어야 해서 이 권한이 필요합니다.
-- **근거:** 재구성. `openssl passwd -6`로 만든 SHA-512 해시를 로컬 nginx가 받아들이는 것을 확인.
-
-#### 5F.2.7 접수 웹 입구에서 관리자 페이지 띄우기
-
-- **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 관리자 화면 파일과 새 템플릿을 복사하고, Compose override를 저장소 버전(관리자 화면과 로그인 파일도 함께 붙이는 `intake-web` 서비스 하나)으로 바꾼 뒤 `intake-web`을 다시 만듭니다. 이제부터 접수 웹도 로그인을 묻습니다.
+- **할 일:** 로그인 쿠키에 서명하는 세션 키 `OPSFLOW_SESSION_SECRET`을 `.env`에 넣고, `intake-web/auth/` 폴더를 만든 뒤 저장소 스크립트로 그 안의 `users` 파일에 첫 계정을 넣습니다. 스크립트는 로그인 ID와 비밀번호(두 번)를 화면에 보이지 않게 묻고 PBKDF2-SHA256 해시만 저장합니다. 팀 공용 계정 하나만 두어도 됩니다(*참고* 참고). 계정을 더 둘 때도 같은 방법으로 넣습니다.
 - **붙여 넣을 내용:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
+  sudo grep -q '^OPSFLOW_SESSION_SECRET=' .env || printf 'OPSFLOW_SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_SESSION_SECRET=' .env
+  sudo mkdir -p intake-web/auth intake-web/admin intake-web/login intake-web/njs
+  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
+  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
+  ls -l intake-web/auth/users
+  ```
+
+- **성공 시:** `grep -c`가 `1`, 스크립트가 `added: <ADMIN_LOGIN>`, `list`에 그 로그인, `ls -l`이 `-rw-r--r--`로 시작(폴더가 아니라 파일).
+- **실패 시 확인:** `비밀번호는 10자 이상이어야 합니다`: 더 긴 비밀번호를 씁니다. `… 가 폴더입니다`: 예전에 컨테이너가 먼저 떠서 `users` 폴더가 생겼습니다. `sudo rmdir intake-web/auth/users` 후 `set` 줄을 다시 실행합니다. `python3: command not found`: `sudo dnf install -y python3`로 설치합니다.
+- **참고:** 로그인 ID는 5F.2.2의 `opsflow_member.login`과 정확히 같아야 합니다(대소문자 구분). 비밀번호는 같은 `set` 줄로 바꾸고, 계정은 `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`으로 지웁니다. 둘 다 재시작 없이 다음 요청부터 적용되고, 그 계정의 기존 로그인은 바로 풀립니다. `<PILOT_DIR>`은 소유자만 읽을 수 있어 `644`로 두어도 다른 VM 사용자에게 해시가 보이지 않습니다. 컨테이너의 nginx 사용자가 읽어야 해서 이 권한이 필요합니다.
+- **근거:** 재구성. 스크립트로 만든 해시를 같은 `nginx:stable-alpine` 이미지의 로그인 처리가 받아들이는 것을 로컬에서 확인(2026-12-19).
+
+#### 5F.2.7 로그인 페이지·관리자 페이지·접수 웹을 입구 하나로 띄우기
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 로그인 페이지, 관리자 화면, 로그인 처리 코드(`njs`), nginx 기본 설정 `nginx.conf`, 템플릿을 복사하고 Compose override를 저장소 버전으로 바꾼 뒤 `intake-web`을 다시 만듭니다. 이제부터 접수 웹도 로그인한 뒤에만 열립니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
   sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
+  sudo cp ~/msp-opsflow/deploy/nginx/nginx.conf intake-web/nginx.conf
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  ls -ld intake-web/nginx.conf intake-web/auth/users
   sudo docker compose config --services
-  sudo docker compose up -d --no-deps intake-web
+  sudo docker compose up -d --no-deps --force-recreate intake-web
   sudo docker compose ps intake-web
   sudo ss -ltnp | grep ':8080'
   ```
 
-- **성공 시:** `config --services`에 `postgres`, `n8n`, `intake-web`이 나오고(`admin-web` 없음), `intake-web`이 *running*이며, 수신 주소는 `127.0.0.1:8080` 하나뿐입니다.
+- **성공 시:** `ls -ld` 두 줄이 `-`로 시작(파일), `config --services`에 `postgres`, `n8n`, `intake-web`, `intake-web`이 *running*, 수신 주소는 `127.0.0.1:8080` 하나뿐.
 - **실패 시 확인:**
-  - `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: 5F.2.1에서 키를 넣지 않았습니다. 모든 `docker compose` 명령이 override 전체를 읽으므로 이것부터 고칩니다.
-  - `intake-web`이 `open() "/etc/nginx/opsflow/htpasswd" failed (21: Is a directory)`로 계속 재시작: 시작할 때 파일이 없었습니다. `sudo docker compose rm -sf intake-web`, `sudo rmdir intake-web/htpasswd`, 5F.2.6을 한 뒤 다시 띄웁니다.
+  - `OPSFLOW_SESSION_SECRET is required`나 `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: 5F.2.6이나 5F.2.1에서 값을 넣지 않았습니다. 모든 `docker compose` 명령이 override 전체를 읽으므로 이것부터 고칩니다.
+  - `intake-web`이 계속 재시작하고 `sudo docker compose logs --tail 20 intake-web`에 `nginx.conf … Is a directory`나 `pread() … failed (21: Is a directory)`: 파일을 복사하기 전에 컨테이너가 떠서 Docker가 같은 이름의 빈 폴더를 만들었습니다. `sudo docker compose stop intake-web`, 그 경로를 `sudo rmdir`, 파일을 다시 복사하고 `up -d` 줄을 다시 실행합니다.
+  - `dlopen() … ngx_http_js_module.so failed`: 공식 `nginx:stable-alpine` 이미지가 아닙니다. override의 이미지를 그대로 씁니다.
   - 되돌리기: `.bak-…` 파일 두 개를 템플릿과 override 자리에 복사하고 `up -d` 줄을 다시 실행합니다.
-- **나중에 갱신할 때:** `git -C ~/msp-opsflow pull --ff-only`, 관리자 화면과 템플릿 `cp` 줄 반복, `sudo docker compose restart intake-web`. 접수 웹 자체 갱신은 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)와 같습니다.
-- **근거:** 재구성. [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)를 바탕으로 씀.
+- **Basic 인증 버전에서 바꿀 때(파일럿, 2026-12-19):** 5F.2.6과 5F.2.7을 그대로 한 뒤 `sudo rm -rf intake-web/htpasswd`로 예전 파일을 지웁니다.
+- **나중에 갱신할 때:** `git -C ~/msp-opsflow pull --ff-only`, 앞의 `cp` 여섯 줄 반복, `sudo docker compose restart intake-web`. 접수 웹 자체 갱신은 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)와 같습니다.
+- **근거:** 재구성. [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)를 바탕으로 쓰고, 같은 `nginx:stable-alpine` 이미지(nginx 1.30, njs 1.0)에서 이 설정으로 시작하는 것을 로컬에서 확인.
 
 #### 5F.2.8 nginx로 로그인과 헤더 확인
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **붙여 넣을 내용:**
+- **할 일:** 브라우저처럼 curl로 로그인해서(쿠키 파일은 `/tmp`에 두고 끝에 지움) 모든 문을 확인합니다.
+- **붙여 넣을 내용:** 로그인 ID와 비밀번호를 묻습니다.
 
   ```bash
-  u=http://127.0.0.1:8080
-  for x in / /admin/ /api/admin/v1/me; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' "$u$x"; done
-  read -r -s -p 'password: ' p; echo
-  for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u$x"; done
-  curl -s -o /dev/null -w '/admin -> %{http_code} %{redirect_url}\n' -u "<ADMIN_LOGIN>:$p" "$u/admin"
-  curl -s -w ' HTTP %{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u/api/admin/v1/me"
-  curl -s -w ' HTTP %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -H 'X-OpsFlow-User: not-registered' "$u/api/admin/v1/me"
-  curl -s -o /dev/null -w 'POST: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -X POST "$u/api/admin/v1/me"
-  for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -w '%{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u$x"; done
+  h=http://127.0.0.1:8080; j=$(mktemp)
+  for x in / /admin/ /assets/app.js /api/admin/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
+  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
+  printf 'wrong password '; curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d "{\"login\":\"$u\",\"password\":\"not-the-password\"}" "$h/auth/login"
+  printf 'sign in '; printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
+  for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/admin/v1/me"
+  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/admin/v1/me"
+  for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
+  printf 'sign out '; curl -s -o /dev/null -b "$j" -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' "$h/auth/logout"
+  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/admin/v1/me"
+  rm -f "$j"; unset u j
   ```
 
-- **성공 시:** `no login` 세 줄은 `401`, `/`, `/admin/`, `/admin/assets/app.js`는 `200`, `/admin -> 301 /admin/`, 두 `/me` 호출 모두 내 `"status":"ok"` 응답과 `HTTP 200`(curl이 보낸 헤더는 nginx가 바꿈), `POST: 403`, 나머지 세 경로는 `404`.
-- **실패 시 확인:** 두 번째 `/me`가 `not-registered`를 보이면 `intake-web/templates/`의 템플릿이 저장소 버전이 아닙니다. 다시 복사하고 재시작합니다. `/admin/`이 `404`: 관리자 화면을 `intake-web/admin/`에 복사하지 않았습니다. `502`: nginx가 Compose 네트워크에서 `n8n`에 닿지 못합니다. 내 로그인이 `403`과 `not_registered`: `htpasswd`의 사용자 이름과 `opsflow_member.login`이 다릅니다(대소문자 구분).
-- **근거:** 재구성. 같은 확인을 로컬에서 템플릿과 n8n 대용 서버로 통과(2026-12-19).
+- **성공 시:** 로그인 없이 `/`는 `302 …/login/`, `/admin/`은 `302 …/login/?next=/admin/`, `/assets/app.js`와 `/api/admin/v1/me`는 `401`, `/login/`은 `200`. `wrong password 401`, `sign in 200`, 세 화면 `200`, 두 `/me` 호출 모두 내 `"status":"ok"` 응답과 `HTTP 200`(curl이 보낸 헤더는 nginx가 바꿈), `POST: 403`, 나머지 세 경로 `404`, `sign out 200`, `after sign out 401`. 이동 주소 줄에 비밀번호가 보이지 않습니다.
+- **실패 시 확인:** `sign in 500`: `sudo docker compose logs --tail 20 intake-web`에 원인이 나옵니다(`OPSFLOW_SESSION_SECRET is missing…`이나 `cannot read /etc/nginx/opsflow/users`). 맞는 비밀번호인데 `sign in 401`: 로그인 ID가 `users`의 줄과 다릅니다(대소문자 구분). `429`: 1분에 10번 넘게 시도했습니다. 1분 기다립니다. `sign in 400`: 비밀번호에 `"`나 `\`가 있으면 이 curl 줄이 처리하지 못합니다. 브라우저(5F.2.9)로 확인합니다. 두 번째 `/me`가 `not-registered`: `intake-web/templates/`의 템플릿이 저장소 버전이 아닙니다. `502`: nginx가 Compose 네트워크에서 `n8n`에 닿지 못합니다. `/me`가 `403`과 `not_registered`: `users`의 로그인과 `opsflow_member.login`이 다릅니다.
+- **근거:** 재구성. 같은 확인을 로컬에서 `nginx:stable-alpine` 이미지와 n8n 대용 서버로 통과(2026-12-19). 쿠키를 고친 경우(401), 다른 로그인으로 바꾼 경우(401), 비밀번호를 바꾸면 기존 로그인이 풀리는 것, 시도 횟수 제한(429)도 확인.
 
-#### 5F.2.9 브라우저에서 열기
+#### 5F.2.9 브라우저에서 로그인
 
 - **화면:** 접수 웹에 쓰던 기존 포워딩([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기))으로 연 Windows 브라우저. 새 포워딩은 필요 없습니다.
-- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/?mock=engineer`로 API 호출 없이 가상 응답 화면을 보고, 그다음 `?mock=` 없이 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. 브라우저가 5F.2.6의 로그인과 비밀번호를 한 번 묻습니다. 오른쪽 위 **접수 웹**을 누르면 다시 묻지 않고 접수 웹이 열립니다.
-- **성공 시:** 접수 웹과 같은 모양(어두운 상단 띠, 흰 패널)입니다. 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`과 관리자 표시, **접수 웹** 버튼이 있고, 제목은 *설정*, 설명에 *… 님은 관리자 역할이고, 지금은 보기만 할 수 있습니다.*가 있습니다. 맨 아래 파란 상자에 다음 단계에서 열리는 기능 목록이 보입니다. `htpasswd`에는 있지만 `opsflow_member`에 없는 로그인은 제목 *접근 권한 없음*을 봅니다.
-- **실패 시 확인:** *확인하지 못함 (HTTP 404)*: 워크플로를 Publish하지 않았습니다. 비밀번호를 계속 물으면 비밀번호가 틀렸거나 `htpasswd`에 그 로그인이 없습니다. Basic 인증에는 로그아웃이 없어서 다른 사람으로 들어가려면 브라우저를 닫습니다.
-- **근거:** 재구성. 로컬 nginx를 거쳐 `?mock=engineer`, `?mock=viewer` 화면을 확인했고, **접수 웹** 링크가 다시 로그인하지 않고 접수 웹을 여는 것을 확인.
+- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. OpsFlow 로그인 페이지가 열리면 5F.2.6의 로그인 ID와 비밀번호를 넣습니다. 그다음 오른쪽 위 **접수 웹**, 마지막으로 **로그아웃**을 누릅니다.
+- **성공 시:** 로그인 페이지가 접수 웹과 같은 모양(어두운 상단 띠, *로그인* 제목과 입력 칸 두 개, 초록 **로그인** 버튼이 있는 흰 카드)입니다. 비밀번호가 틀리면 빨간 *로그인 ID 또는 비밀번호가 맞지 않습니다.*가 보입니다. 로그인하면 설정 화면이 열리고 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, 관리자 표시, **접수 웹**, **로그아웃**이 있습니다. **접수 웹**은 다시 묻지 않고 열리며 여기에도 **로그아웃**이 있습니다. **로그아웃**하면 로그인 페이지로 돌아가 *로그아웃했습니다.*가 보입니다. `users`에는 있지만 `opsflow_member`에 없는 로그인은 설정 화면에서 *접근 권한 없음*을 봅니다.
+- **실패 시 확인:** 브라우저 기본 회색 로그인 창이 뜨면 예전 템플릿이 쓰이고 있습니다. 5F.2.7을 다시 합니다. *로그인 시도가 너무 많습니다*: 1분 기다립니다. 설정 화면의 *확인하지 못함 (HTTP 404)*: 워크플로를 Publish하지 않았습니다. 로그인은 12시간 유지되고, 지나면 다음 동작에서 *로그인이 만료되었습니다*와 함께 로그인 페이지로 돌아갑니다.
+- **근거:** 재구성. 로컬에서 `nginx:stable-alpine` 이미지를 거쳐 Chromium으로 확인(2026-12-19).
 
 > **자리표시자** `<INTAKE_LOCAL_PORT>`: 접수 웹에 이미 쓰는 Tabby 포워딩(→ `127.0.0.1:8080`)의 내 PC 쪽 포트. Tabby → *Private VM* 프로필 → **Ports**에서 확인합니다.
 
@@ -818,11 +842,13 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 ### 완료 확인
 
-파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지·관리자 API가 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 n8n은 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
+파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지는 로그인 페이지로 가고 관리자 API는 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 n8n은 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
 
 ### 참고
 
 - **접수 웹과 같은 모양(2026-12-19, 소유자 요청):** 관리자 화면(화면 이름은 *설정*. 2026-12-19 소유자 요청: 따로 된 관리 콘솔이 아니라 `psql`로 하던 일을 하는 곳)은 접수 웹의 색, Pretendard 글꼴(접수 웹의 `/assets/fonts/`에서 읽어 따로 복사하지 않음), 어두운 상단 띠, 흰 패널을 그대로 써서 한 시스템으로 보입니다. 값은 `web/admin/assets/app.css`에 옮겨 두었으니 바꿀 때는 두 파일을 함께 고칩니다.
+- **브라우저 창 대신 OpsFlow 로그인 페이지(2026-12-19, 소유자 요청):** 브라우저의 Basic 인증 창은 모양을 바꿀 수 없고 로그아웃도 없습니다. 이제 입구가 접수 웹 모양의 자체 페이지를 보여 주고, 비밀번호는 nginx가 njs(공식 이미지에 포함)로 직접 확인해서 로그인이나 파일마다 n8n을 부르지 않습니다. 비밀번호는 PBKDF2-SHA256 해시로만 저장합니다. 쿠키는 HttpOnly, SameSite=Strict, 12시간이며 그 계정의 해시로 서명해서, 비밀번호를 바꾸거나 계정을 지우면 로그인이 바로 풀립니다. 주소마다 1분에 10번까지 시도할 수 있습니다.
+- **팀 공용 계정 하나(2026-12-19, 소유자 계획):** 소유자는 공용 계정 하나를 두고 네트워크로 사내 접근만 허용할 계획입니다. 이대로 됩니다. `users`에 계정 하나, `opsflow_member`에 행 하나(역할 `admin`이나 `operator`)를 만듭니다. 이때 변경 기록(`admin_audit.actor`)에는 사람이 아니라 공용 로그인이 남으므로 변경할 때 *사유*를 분명히 적게 합니다. 나중에 계정을 사람별로 더해도 다른 것은 바꿀 필요가 없습니다. SSH 포워딩이 아니라 사내망에 입구를 열 때는 먼저 HTTPS를 앞에 둡니다. 일반 HTTP로는 비밀번호와 쿠키가 암호화되지 않고 네트워크를 지나갑니다(HTTPS로 열면 쿠키에 `Secure`가 자동으로 붙음).
 - **입구를 하나로 둔 이유(2026-12-19, 소유자 결정):** nginx 서버 두 개를 다른 포트에 두면 브라우저가 Basic 로그인을 포트마다 따로 기억해서 두 번 로그인해야 했습니다. 이제 두 화면이 서버 하나, 로그인 하나 뒤에 있고, 사람마다 할 수 있는 일은 `opsflow_member`의 역할로만 정합니다. 둘 다 VM 루프백 주소에만 열리고 SSH 포워딩으로 접속하므로 포트를 따로 두어 얻는 보호는 없었습니다.
 - **역할:** `admin`(회원 관리 포함 전부), `operator`(고객사 채널·담당자·고객사별 켜기와 끄기, 접수), `engineer`(접수, 관리자 페이지는 읽기만), `viewer`(관리자 페이지 읽기만, 접수 안 됨). 관리자 API는 화면용으로 `can_intake`, `can_write`를 돌려주고, 접수 API는 5G.2부터 이를 확인합니다.
 - **DB 계정을 따로 둔 이유:** `opsflow_admin`은 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 메일 기록과 AI 판단은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_app`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.
@@ -832,10 +858,13 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 **References / 참고 문서**
 
-- [nginx: ngx_http_auth_basic_module](https://nginx.org/en/docs/http/ngx_http_auth_basic_module.html)
+- [nginx: njs scripting language (`js_import`, `js_set`, `js_content`)](https://nginx.org/en/docs/njs/)
+- [njs: WebCrypto (`crypto.subtle.deriveBits`, PBKDF2)](https://nginx.org/en/docs/njs/reference.html#builtin_crypto)
+- [nginx: ngx_http_limit_req_module](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html)
+- [OWASP: Password Storage Cheat Sheet (PBKDF2)](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+- [MDN: Set-Cookie (`HttpOnly`, `SameSite`, `Secure`)](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie)
 - [nginx: ngx_http_proxy_module (`proxy_set_header`)](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_set_header)
 - [nginx Docker image: using environment variables in templates](https://hub.docker.com/_/nginx)
-- [OpenSSL: `openssl passwd`](https://docs.openssl.org/master/man1/openssl-passwd/)
 - [PostgreSQL: GRANT](https://www.postgresql.org/docs/current/sql-grant.html), [CREATE ROLE](https://www.postgresql.org/docs/current/sql-createrole.html)
 - [n8n: Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/), [Respond to Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/), [Postgres node: query parameters](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
 - [Slack API: chat.postMessage (errors such as `not_in_channel`)](https://api.slack.com/methods/chat.postMessage), [Formatting: mentioning users](https://api.slack.com/reference/surfaces/formatting#mentioning-users)

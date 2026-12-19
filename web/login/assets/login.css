@@ -1,0 +1,126 @@
+/* OpsFlow 로그인 페이지(/login/). 색, 글꼴, 상단 띠는 접수 웹(web/intake/assets/app.css)과 같은 값을 쓴다. */
+@font-face {
+  font-family: "Pretendard Variable";
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+  src: url("/assets/fonts/PretendardVariable.woff2") format("woff2-variations");
+}
+
+:root {
+  --ink: #141b2d;
+  --ink-line: rgba(255, 255, 255, .12);
+  --ink-text: #c9d1e0;
+  --canvas: #eef1f5;
+  --panel: #ffffff;
+  --sunk: #f5f7fa;
+  --line: #dde2e9;
+  --line-strong: #c6cdd8;
+  --text: #1a2233;
+  --text-2: #536074;
+  --text-3: #8892a4;
+  --accent: #0b7f77;
+  --accent-hover: #096b64;
+  --accent-soft: #e2f3f1;
+  --accent-ring: rgba(11, 127, 119, .22);
+  --danger: #c2382f;
+  --danger-soft: #fcebea;
+  --info: #2f55c4;
+  --info-soft: #e8edfb;
+  --font: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
+  font: 400 15px/1.65 var(--font);
+  letter-spacing: -.005em;
+  -webkit-font-smoothing: antialiased;
+  word-break: keep-all;
+}
+[hidden] { display: none !important; }
+.sprite { position: absolute; }
+.ico {
+  width: 18px; height: 18px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* 상단 띠(접수 웹과 같음) */
+.band { background: var(--ink); color: #fff; padding: 0 32px 190px; }
+.band-inner { max-width: 1240px; margin: 0 auto; }
+.bar { display: flex; align-items: center; gap: 16px; height: 68px; border-bottom: 1px solid var(--ink-line); }
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-mark {
+  display: grid; place-items: center; width: 30px; height: 30px; border-radius: 8px;
+  background: var(--accent); color: #fff;
+  font-size: 12.5px; font-weight: 800; letter-spacing: .01em; line-height: 1;
+}
+.brand-name { font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+.brand-sep { width: 1px; height: 14px; background: var(--ink-line); }
+.brand-sub { color: var(--ink-text); font-size: 14px; }
+
+/* 로그인 카드: 띠에 걸쳐 올라온 흰 패널 */
+main { padding: 0 20px 64px; }
+.panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(20, 27, 45, .05), 0 12px 32px -12px rgba(20, 27, 45, .18);
+}
+.card {
+  position: relative; max-width: 420px; margin: -140px auto 0; padding: 34px 34px 28px;
+  display: flex; flex-direction: column; gap: 18px;
+}
+.card-head { text-align: center; }
+.card-icon {
+  display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent); margin-bottom: 12px;
+}
+.card-icon .ico { width: 22px; height: 22px; }
+.card-head h1 { margin: 0; font-size: 22px; line-height: 1.3; font-weight: 700; letter-spacing: -.02em; }
+.card-head p { margin: 6px 0 0; color: var(--text-2); font-size: 14.5px; }
+
+.field { display: flex; flex-direction: column; gap: 7px; }
+.label { font-size: 14px; font-weight: 600; color: var(--text); }
+input[type="text"], input[type="password"] {
+  width: 100%; height: 46px; padding: 0 14px; border-radius: 10px;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--text);
+  font: 400 15px/1 var(--font); transition: border-color .15s, box-shadow .15s;
+}
+input:hover { border-color: #aab3c2; }
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+input[aria-invalid="true"] { border-color: var(--danger); }
+.pw { position: relative; display: block; }
+.pw input { padding-right: 48px; }
+.pw-toggle {
+  position: absolute; top: 5px; right: 5px; width: 36px; height: 36px; border: 0; border-radius: 8px;
+  display: grid; place-items: center; background: transparent; color: var(--text-3); cursor: pointer;
+}
+.pw-toggle:hover { background: var(--sunk); color: var(--text-2); }
+.pw-toggle[aria-pressed="true"] { color: var(--accent); }
+.pw-toggle:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  height: 48px; padding: 0 18px; border: 1px solid transparent; border-radius: 10px;
+  font: 600 15.5px/1 var(--font); cursor: pointer; transition: background-color .15s, box-shadow .15s;
+}
+.btn.primary { background: var(--accent); color: #fff; margin-top: 4px; }
+.btn.primary:hover { background: var(--accent-hover); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
+.btn:disabled { opacity: .55; cursor: progress; }
+
+.error, .notice {
+  display: flex; align-items: flex-start; gap: 9px; padding: 11px 14px; border-radius: 10px; font-size: 14px;
+}
+.error { background: var(--danger-soft); color: var(--danger); }
+.error .ico { margin-top: 2px; width: 16px; height: 16px; }
+.notice { background: var(--info-soft); color: var(--info); }
+.hint { margin: 0; text-align: center; color: var(--text-3); font-size: 13px; }
+
+@media (max-width: 560px) {
+  .band { padding: 0 18px 170px; }
+  .card { padding: 28px 22px 24px; margin-top: -130px; }
+}

@@ -1,6 +1,8 @@
 # OpsFlow 웹 입구(intake-web): 접수 웹(/)과 관리자 페이지(/admin/)를 한 nginx 서비스로 연다(Phase 5F·5G).
 # 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다. 기존 compose.yaml은 고치지 않는다.
-# 값은 같은 폴더의 비공개 .env에서 읽는다. 로그인 파일 intake-web/htpasswd는 컨테이너를 띄우기 전에 만든다.
+# 값은 같은 폴더의 비공개 .env에서 읽는다. intake-web/nginx.conf는 컨테이너를 띄우기 전에 복사한다
+# (없으면 Docker가 같은 이름의 빈 폴더를 만들어 nginx가 시작하지 못한다).
+# 로그인 계정 파일은 intake-web/auth/users다. 폴더째 연결하므로 계정을 바꿔도 컨테이너를 다시 만들 필요가 없다.
 services:
   intake-web:
     image: nginx:stable-alpine
@@ -12,10 +14,14 @@ services:
     environment:
       OPSFLOW_INTAKE_WEBHOOK_KEY: ${OPSFLOW_INTAKE_WEBHOOK_KEY:?OPSFLOW_INTAKE_WEBHOOK_KEY is required}
       OPSFLOW_ADMIN_WEBHOOK_KEY: ${OPSFLOW_ADMIN_WEBHOOK_KEY:?OPSFLOW_ADMIN_WEBHOOK_KEY is required}
+      OPSFLOW_SESSION_SECRET: ${OPSFLOW_SESSION_SECRET:?OPSFLOW_SESSION_SECRET is required}
       OPSFLOW_JIRA_BROWSE_BASE: ${OPSFLOW_JIRA_BROWSE_BASE:-}
       NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
     volumes:
       - ./intake-web/html:/usr/share/nginx/html:ro
       - ./intake-web/admin:/usr/share/nginx/admin:ro
+      - ./intake-web/login:/usr/share/nginx/login:ro
       - ./intake-web/templates:/etc/nginx/templates:ro
-      - ./intake-web/htpasswd:/etc/nginx/opsflow/htpasswd:ro
+      - ./intake-web/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./intake-web/njs:/etc/nginx/njs:ro
+      - ./intake-web/auth:/etc/nginx/opsflow:ro

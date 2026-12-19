@@ -24,7 +24,7 @@ The tasks people do by hand while OpsFlow runs: customers, owners, people, crede
 - **Where:** workstation terminal, then the browser.
 - **Do:** open a bastion session and connect with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)). Then open `http://localhost:<INTAKE_LOCAL_PORT>/` (intake web) or `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (settings) and sign in.
 - **Success:** the page shows your name and role at the top right.
-- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The sign-in box keeps returning: wrong password, or you have no line in the sign-in file (R6). *접근 권한 없음*: you are not in `opsflow_member` or are turned off (R6).
+- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (R6). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (R6).
 
 > **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
 
@@ -132,7 +132,7 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 
 - **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
-  1. Sign-in file: add a line with the [5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-file) `read` and `printf` commands. The person types the password themselves on your screen, or you set a temporary one and tell them in person.
+  1. Sign-in account: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
   2. Member: in `psql`, `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `opsflow-oci-msp-team` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
   4. Give them R0 and the bastion access they need (OCI policy, their SSH key).
@@ -143,8 +143,8 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 
 ### R7 Remove a person or reset a password
 
-- **Remove:** delete their line from `intake-web/htpasswd` (`sudo sed -i '/^<LOGIN>:/d' intake-web/htpasswd`), then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `opsflow-oci-msp-team` and from the customer owners (R3).
-- **Reset a password:** delete the line, then add it again as in R6 step 1.
+- **Remove:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `opsflow-oci-msp-team` and from the customer owners (R3).
+- **Reset a password:** run `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` with the same login. Everyone signed in with that account is signed out at once, which is also how to end a shared account's sessions when someone leaves the team.
 - nginx reads the sign-in file on each request; no restart is needed.
 
 ## Credentials
@@ -158,7 +158,8 @@ Keep the expiry dates in the team calendar, owned by a role, not a person.
 | OCI Generative AI key `opsflow-genai-api-key` | draft, AI briefing | **Not recorded** | R10 |
 | Webhook keys `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | No expiry | R11, when leaked |
 | Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | No expiry | R12, when leaked |
-| Sign-in passwords | `intake-web/htpasswd` | No expiry | R7 |
+| Sign-in passwords | `intake-web/auth/users` | No expiry; change a shared one when someone leaves | R7 |
+| Session key `OPSFLOW_SESSION_SECRET` | sign-in cookie | No expiry | R11 (same steps, no n8n credential); everyone signs in again |
 
 ### R8 Rotate the Jira tokens
 
@@ -270,7 +271,7 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 - **화면:** 작업 PC 터미널, 그다음 브라우저.
 - **할 일:** Bastion 세션을 열고 포트 포워딩과 함께 접속합니다([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)). 그다음 `http://localhost:<INTAKE_LOCAL_PORT>/`(접수 웹)나 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(설정)을 열고 로그인합니다.
 - **성공 시:** 오른쪽 위에 내 이름과 역할이 보입니다.
-- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. 로그인 창이 계속 뜸: 비밀번호가 틀렸거나 로그인 파일에 내 줄이 없습니다(R6). *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(R6).
+- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(R6). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(R6).
 
 > **참고** `<INTAKE_LOCAL_PORT>`: `-L …:127.0.0.1:8080` 포워딩의 로컬 포트. 보통 `8080`.
 
@@ -378,7 +379,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 - **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
-  1. 로그인 파일: [5F.2.6](phases/phase-5f.md#5f26-로그인-파일-만들기)의 `read`, `printf` 명령으로 한 줄 추가. 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다.
+  1. 로그인 계정: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
   2. 회원: `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `opsflow-oci-msp-team`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
   4. R0과 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
@@ -389,8 +390,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R7 사람 제거, 비밀번호 재설정
 
-- **제거:** `intake-web/htpasswd`에서 그 줄을 지우고(`sudo sed -i '/^<LOGIN>:/d' intake-web/htpasswd`), `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `opsflow-oci-msp-team`과 고객사 담당자(R3)에서도 뺍니다.
-- **비밀번호 재설정:** 줄을 지우고 R6의 1처럼 다시 추가합니다.
+- **제거:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `opsflow-oci-msp-team`과 고객사 담당자(R3)에서도 뺍니다.
+- **비밀번호 재설정:** 같은 로그인으로 `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`를 실행합니다. 그 계정으로 로그인한 모든 사람이 바로 로그아웃됩니다. 공용 계정을 쓰다 팀원이 나갈 때도 이렇게 바꿉니다.
 - nginx는 요청마다 로그인 파일을 읽으므로 다시 시작할 필요가 없습니다.
 
 ### 인증 정보
@@ -404,7 +405,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 | OCI Generative AI 키 `opsflow-genai-api-key` | 초안, AI 브리핑 | **기록 없음** | R10 |
 | Webhook 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | 없음 | R11. 유출 시 |
 | DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | 없음 | R12. 유출 시 |
-| 로그인 비밀번호 | `intake-web/htpasswd` | 없음 | R7 |
+| 로그인 비밀번호 | `intake-web/auth/users` | 없음. 공용 계정은 팀원이 나갈 때 바꿈 | R7 |
+| 세션 키 `OPSFLOW_SESSION_SECRET` | 로그인 쿠키 | 없음 | R11(같은 순서, n8n 자격 증명 없음). 모두 다시 로그인 |
 
 #### R8 Jira 토큰 교체
 
