@@ -7,6 +7,7 @@
   <title>OpsFlow 설정</title>
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin/assets/app.css">
+  <link rel="stylesheet" href="/login/assets/topbar.css">
   <script src="/login/assets/session.js" defer></script>
   <script src="/admin/assets/app.js" defer></script>
 </head>
@@ -31,10 +32,6 @@
           <span class="brand-sub">설정</span>
         </div>
         <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
-        <div class="bar-right">
-          <span id="who" class="who" hidden></span>
-          <a class="bar-link" href="/">접수 웹</a>
-        </div>
       </div>
 
       <div class="headline" aria-live="polite">
@@ -81,16 +78,6 @@
       </section>
     </div>
 
-    <section id="next" class="alert info next" hidden>
-      <svg class="ico"><use href="#i-info"/></svg>
-      <div>
-        <strong>다음 단계에서 열리는 기능</strong>
-        <ul>
-          <li>알림·AI·업무 중 확인 스위치, Jira 주소 바꾸기</li>
-          <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
-        </ul>
-      </div>
-    </section>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </main>
 

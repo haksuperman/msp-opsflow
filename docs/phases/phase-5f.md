@@ -235,8 +235,8 @@ Browser → `intake-web` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and
 ### 5F.2.9 Sign in from the browser
 
 - **Where:** the Windows browser, through the existing intake web forward ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)). No new forward is needed.
-- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/`. The OpsFlow sign-in page opens; enter the login and password of step 5F.2.6. Then click **접수 웹** at the top right, and finally **로그아웃**.
-- **Success:** the sign-in page has the intake web's look (dark top band, a white card with *로그인*, the two fields and a green **로그인** button); a wrong password shows a red *로그인 ID 또는 비밀번호가 맞지 않습니다.* After sign-in the settings page opens with `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, the 관리자 tag, **접수 웹** and **로그아웃** at the top right. **접수 웹** opens without asking again; its top bar has a gear icon (설정) next to **로그아웃** that returns to the settings page. **로그아웃** returns to the sign-in page with *로그아웃했습니다.* A login in `users` but not in `opsflow_member` sees *접근 권한 없음* on the settings page.
+- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/`. The OpsFlow sign-in page opens; enter the login and password of step 5F.2.6. Then click the **접수** tab at the top right, then **설정**, and finally the account name → **로그아웃**.
+- **Success:** the sign-in page has the intake web's look (dark top band, a white card with *로그인*, the two fields and a green **로그인** button); a wrong password shows a red *로그인 ID 또는 비밀번호가 맞지 않습니다.* After sign-in the settings page opens. Both pages show the same group at the top right: the **접수** and **설정** tabs (the current one highlighted) and the account button (a round initial, `<ADMIN_DISPLAY_NAME>` and ▾). Clicking the account button shows the display name, the login, the role tag (관리자) and **로그아웃**. The intake page opens from the **접수** tab without asking again, and its step indicator (1·2·3) sits above the title. **로그아웃** returns to the sign-in page with *로그아웃했습니다.* A login in `users` but not in `opsflow_member` sees *접근 권한 없음* on the settings page.
 - **If it fails:** the browser's own grey sign-in box appears: the old template is still in use; repeat step 5F.2.7. *로그인 시도가 너무 많습니다*: wait a minute. *확인하지 못함 (HTTP 404)* on the settings page: the workflow is not published. A sign-in lasts 12 hours; after that the next action returns to the sign-in page with *로그인이 만료되었습니다*.
 - **Source:** Recorded on the pilot (2026-12-19); before that, the flow was checked locally in Chromium through the `nginx:stable-alpine` image (2026-12-19).
 
@@ -321,7 +321,7 @@ Stage 5F.3 adds one read-only API, `GET /api/admin/v1/overview`, and four read-o
   - **최근 실행:** the last ten runs in KST, 아침 브리핑 or 업무 중 확인, with counts and the customers without a channel or with a failed send.
   - **변경 기록:** the last thirty `admin_audit` rows, starting with the first admin of 5F.2.2.
   - A `viewer` sees the same and no edit buttons (there are none yet).
-- **If it fails:** *현황을 불러오지 못했습니다(HTTP 404)*: the workflow version from 5F.3.2 is not published. A yellow note *Jira 고객사 선택지를 읽지 못해…*: the Jira call failed; the table then lists only customers in `alert_route`.
+- **If it fails:** A box *현황을 불러오지 못했습니다* with **다시 시도** and the small line *HTTP 404 · …*: the workflow version from 5F.3.2 is not published. Publish it, then click **다시 시도**. A yellow note *Jira 고객사 선택지를 읽지 못해…*: the Jira call failed; the table then lists only customers in `alert_route`.
 - **Source:** Reconstructed; checked locally through nginx with the response built by the two Code files and with `?mock=admin`.
 
 ### 5F.4.1 Add the customer route branch to `opsflow-admin-api`
@@ -665,8 +665,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.2.9 브라우저에서 로그인
 
 - **화면:** 접수 웹에 쓰던 기존 포워딩([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기))으로 연 Windows 브라우저. 새 포워딩은 필요 없습니다.
-- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. OpsFlow 로그인 페이지가 열리면 5F.2.6의 로그인 ID와 비밀번호를 넣습니다. 그다음 오른쪽 위 **접수 웹**, 마지막으로 **로그아웃**을 누릅니다.
-- **성공 시:** 로그인 페이지가 접수 웹과 같은 모양(어두운 상단 띠, *로그인* 제목과 입력 칸 두 개, 초록 **로그인** 버튼이 있는 흰 카드)입니다. 비밀번호가 틀리면 빨간 *로그인 ID 또는 비밀번호가 맞지 않습니다.*가 보입니다. 로그인하면 설정 화면이 열리고 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, 관리자 표시, **접수 웹**, **로그아웃**이 있습니다. **접수 웹**은 다시 묻지 않고 열리며, 상단의 **로그아웃** 옆 톱니바퀴 아이콘(설정)으로 설정 화면에 돌아옵니다. **로그아웃**하면 로그인 페이지로 돌아가 *로그아웃했습니다.*가 보입니다. `users`에는 있지만 `opsflow_member`에 없는 로그인은 설정 화면에서 *접근 권한 없음*을 봅니다.
+- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. OpsFlow 로그인 페이지가 열리면 5F.2.6의 로그인 ID와 비밀번호를 넣습니다. 그다음 오른쪽 위 **접수** 탭, **설정** 탭을 차례로 누르고, 마지막으로 계정 이름 → **로그아웃**을 누릅니다.
+- **성공 시:** 로그인 페이지가 접수 웹과 같은 모양(어두운 상단 띠, *로그인* 제목과 입력 칸 두 개, 초록 **로그인** 버튼이 있는 흰 카드)입니다. 비밀번호가 틀리면 빨간 *로그인 ID 또는 비밀번호가 맞지 않습니다.*가 보입니다. 로그인하면 설정 화면이 열립니다. 두 화면 모두 오른쪽 위에 같은 묶음이 있습니다. **접수**·**설정** 탭(지금 화면이 강조됨)과 계정 버튼(이름 첫 글자 동그라미, `<ADMIN_DISPLAY_NAME>`, ▾)입니다. 계정 버튼을 누르면 표시 이름, 로그인 ID, 역할 표시(관리자), **로그아웃**이 나옵니다. **접수** 탭은 다시 묻지 않고 접수 웹을 열고, 접수 웹의 단계 표시(1·2·3)는 제목 위에 있습니다. **로그아웃**하면 로그인 페이지로 돌아가 *로그아웃했습니다.*가 보입니다. `users`에는 있지만 `opsflow_member`에 없는 로그인은 설정 화면에서 *접근 권한 없음*을 봅니다.
 - **실패 시 확인:** 브라우저 기본 회색 로그인 창이 뜨면 예전 템플릿이 쓰이고 있습니다. 5F.2.7을 다시 합니다. *로그인 시도가 너무 많습니다*: 1분 기다립니다. 설정 화면의 *확인하지 못함 (HTTP 404)*: 워크플로를 Publish하지 않았습니다. 로그인은 12시간 유지되고, 지나면 다음 동작에서 *로그인이 만료되었습니다*와 함께 로그인 페이지로 돌아갑니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 로컬에서 `nginx:stable-alpine` 이미지를 거쳐 Chromium으로 확인(2026-12-19).
 
@@ -751,7 +751,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   - **최근 실행:** 최근 10회를 KST로, 아침 브리핑인지 업무 중 확인인지, 건수와 채널 없는 고객사·전송 실패 고객사를 보여 줍니다.
   - **변경 기록:** `admin_audit` 최근 30건. 5F.2.2의 첫 관리자 등록부터 보입니다.
   - `viewer`도 같은 화면을 보고 수정 버튼은 없습니다(아직 수정 기능이 없음).
-- **실패 시 확인:** *현황을 불러오지 못했습니다(HTTP 404)*: 5F.3.2의 워크플로 버전을 Publish하지 않았습니다. 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: Jira 호출이 실패해 `alert_route`에 있는 고객사만 보입니다.
+- **실패 시 확인:** **다시 시도** 버튼이 있는 *현황을 불러오지 못했습니다* 상자와 작은 글씨 *HTTP 404 · …*: 5F.3.2의 워크플로 버전을 Publish하지 않았습니다. Publish한 뒤 **다시 시도**를 누릅니다. 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: Jira 호출이 실패해 `alert_route`에 있는 고객사만 보입니다.
 - **근거:** 재구성. 두 Code 파일이 만든 응답과 `?mock=admin`으로 로컬 nginx를 거쳐 확인.
 
 #### 5F.4.1 `opsflow-admin-api`에 고객사 연결 수정 분기 추가
