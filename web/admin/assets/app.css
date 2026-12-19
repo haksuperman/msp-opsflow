@@ -266,3 +266,13 @@ td.act { text-align: right; white-space: nowrap; }
   .panel-body { padding: 14px 20px 20px; }
   .panel.pad { padding: 22px 20px; }
 }
+
+/* 로그아웃 버튼(/login/assets/session.js가 단다) */
+.bar-logout {
+  display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 8px;
+  border: 1px solid var(--ink-line); background: transparent; color: var(--ink-text);
+  font: 500 14px/1 var(--font); cursor: pointer; transition: background-color .15s, color .15s;
+}
+.bar-logout:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.bar-logout:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
+.bar-logout:disabled { opacity: .5; cursor: progress; }

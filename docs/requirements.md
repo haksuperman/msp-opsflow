@@ -146,10 +146,10 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin page, has sign-in and member management.
 
 - **MB-01** *One sign-in:* every OpsFlow page and API (intake web, admin page) is behind one sign-in at one entry. A person signs in once and moves between the pages without signing in again.
-- **MB-02** *Sign-in method:* the pilot uses nginx Basic authentication, with passwords stored as hashes on the VM. Team access moves to company single sign-on (for example OCI IAM through an OIDC proxy) chosen by company account policy; OpsFlow then stores no passwords. Until it is chosen, the pilot proceeds with Basic authentication.
+- **MB-02** *Sign-in method:* an OpsFlow sign-in page in the intake web's look, checked by the entry nginx, with a 12-hour session cookie (HttpOnly, SameSite=Strict) and a sign-out button; passwords are stored only as PBKDF2 hashes on the VM; at most ten attempts per minute per address. One shared team account is allowed (owner plan, 2026-12-19); the change record then names the shared login. Company single sign-on can replace it later; OpsFlow then stores no passwords.
 - **MB-03** *Members and roles:* members are kept in one table, `opsflow_member` (sign-in ID, display name, role, on or off). Roles: admin (everything, including members), operator (customer settings in the admin page and intake), engineer (intake; admin page read only) and viewer (admin page read only; no intake). A member is turned off rather than deleted.
 - **MB-04** *Checked on every request:* each API reads the signed-in member's role and on/off state on every request; signing in is not enough. An unknown or turned-off member gets `403`.
-- **MB-05** *Member screen:* admins add members, change roles and turn members off in the admin page, with a reason; each change is stored in `admin_audit`. The last admin cannot remove their own admin role or turn themselves off. With Basic authentication the password line is still added on the VM.
+- **MB-05** *Member screen:* admins add members, change roles and turn members off in the admin page, with a reason; each change is stored in `admin_audit`. The last admin cannot remove their own admin role or turn themselves off. The password of a sign-in account is still set on the VM (MB-02).
 - **MB-06** *Who registered:* the intake records the signed-in member who registered each issue in the OpsFlow database and in one line of the Jira description, because Jira's reporter is the service account.
 
 ## Principles
@@ -170,6 +170,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Sign-in method (MB-02, MB-05) at the owner's request: an OpsFlow sign-in page in the intake web's look, checked by nginx, replaces the browser's Basic authentication box; accounts stay on the VM as PBKDF2 hashes. The owner plans one shared team account with access limited to the company network. |
 | 2026-12-19 | Owner decisions for the admin page: it is shown as **설정** (settings), the place for what was done with `psql`, not a separate admin console; owners stay Slack member IDs checked by the test message, with no new Slack scope (AD-08). Stage 5F.4 (customer and owner forms) written, and an [operations runbook](operations-runbook.md) added for customers, owners, people, credentials and routine checks. |
 | 2026-12-19 | Added 6 Sign-in and members (MB-01 to MB-06) and Phase 5G at the owner's request: the intake web and the admin page share one sign-in at one entry (the admin page moves to `/admin/` of the intake web) and one member list `opsflow_member` with four roles (engineer added). AD-03, AD-04 and AD-09 revised. Sign-in method stays Basic authentication in the pilot until the owner chooses (MB-02). |
 | 2026-12-18 | Added 5 Admin page (AD-01 to AD-09) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
@@ -346,10 +347,10 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 2026-12-19 소유자 요청으로 추가: 관리자 페이지만이 아니라 OpsFlow 전체에 로그인과 회원 관리를 둡니다.
 
 - **MB-01** *로그인 하나:* OpsFlow의 모든 화면과 API(접수 웹, 관리자 페이지)는 입구 하나의 로그인 하나 뒤에 있습니다. 한 번 로그인하면 다시 로그인하지 않고 화면 사이를 오갑니다.
-- **MB-02** *로그인 방식:* 파일럿은 nginx Basic 인증을 쓰고 비밀번호는 VM에 해시로 둡니다. 팀 접근은 회사 계정 정책에 따라 고른 회사 SSO(예: OIDC 프록시와 OCI IAM)로 옮기며, 그때 OpsFlow는 비밀번호를 저장하지 않습니다. 고르기 전까지 파일럿은 Basic 인증으로 진행합니다.
+- **MB-02** *로그인 방식:* 입구 nginx가 확인하는 접수 웹 모양의 OpsFlow 로그인 페이지. 12시간 세션 쿠키(HttpOnly, SameSite=Strict)와 로그아웃 버튼이 있고, 비밀번호는 VM에 PBKDF2 해시로만 저장하며, 주소마다 1분에 10번까지 시도할 수 있습니다. 팀 공용 계정 하나도 허용합니다(소유자 계획, 2026-12-19). 이때 변경 기록에는 공용 로그인이 남습니다. 나중에 회사 SSO로 바꿀 수 있으며, 그때 OpsFlow는 비밀번호를 저장하지 않습니다.
 - **MB-03** *회원과 역할:* 회원은 테이블 하나 `opsflow_member`(로그인 ID, 표시 이름, 역할, 켜짐)에 둡니다. 역할: 관리자(회원 포함 전부), 운영자(관리자 페이지의 고객사 설정과 접수), 엔지니어(접수, 관리자 페이지는 읽기만), 조회(관리자 페이지 읽기만, 접수 안 됨). 회원은 지우지 않고 끕니다.
 - **MB-04** *요청마다 확인:* 각 API가 요청마다 로그인한 회원의 역할과 켜짐을 읽습니다. 로그인만으로는 부족하고, 등록되지 않았거나 꺼진 회원은 `403`입니다.
-- **MB-05** *회원 관리 화면:* 관리자가 관리자 페이지에서 사유와 함께 회원을 추가하고 역할을 바꾸고 끕니다. 변경마다 `admin_audit`에 남습니다. 마지막 관리자는 자기 관리자 역할을 빼거나 자기를 끌 수 없습니다. Basic 인증에서는 비밀번호 줄은 여전히 VM에서 넣습니다.
+- **MB-05** *회원 관리 화면:* 관리자가 관리자 페이지에서 사유와 함께 회원을 추가하고 역할을 바꾸고 끕니다. 변경마다 `admin_audit`에 남습니다. 마지막 관리자는 자기 관리자 역할을 빼거나 자기를 끌 수 없습니다. 로그인 계정의 비밀번호는 여전히 VM에서 정합니다(MB-02).
 - **MB-06** *등록한 사람:* Jira 보고자는 서비스 계정이므로, 접수는 이슈를 등록한 로그인 회원을 OpsFlow DB와 Jira 본문 한 줄에 남깁니다.
 
 ### 원칙
@@ -370,6 +371,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-19 | 소유자 요청으로 로그인 방식(MB-02, MB-05) 변경: 브라우저 Basic 인증 창 대신 nginx가 확인하는 접수 웹 모양의 OpsFlow 로그인 페이지. 계정은 VM에 PBKDF2 해시로 둠. 소유자는 팀 공용 계정 하나와 사내망 접근 제한을 계획 |
 | 2026-12-19 | 관리자 페이지 소유자 결정: 화면 이름은 **설정**(따로 된 관리 콘솔이 아니라 `psql`로 하던 일을 하는 곳). 담당자는 Slack 멤버 ID로 두고 테스트 메시지로 확인하며 Slack 권한은 추가하지 않음(AD-08). 5F.4 단계(고객사·담당자 입력) 작성, 고객사·담당자·사람·인증 정보·정기 확인을 담은 [운영 매뉴얼](operations-runbook.md#한국어) 추가 |
 | 2026-12-19 | 소유자 요청으로 6. 로그인과 회원(MB-01~06)과 Phase 5G 추가: 접수 웹과 관리자 페이지가 입구 하나의 로그인 하나(관리자 페이지는 접수 웹의 `/admin/`으로 이동)와 역할 네 가지(엔지니어 추가)의 회원 목록 `opsflow_member` 하나를 씀. AD-03, AD-04, AD-09 수정. 로그인 방식은 소유자가 고를 때까지 파일럿 Basic 인증 유지(MB-02). |
 | 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~09)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |

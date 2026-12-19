@@ -5,9 +5,18 @@
 #   OPSFLOW_INTAKE_WEBHOOK_KEY  접수 API Webhook Header Auth 값
 #   OPSFLOW_ADMIN_WEBHOOK_KEY   관리자 API Webhook Header Auth 값(접수 키와 다름)
 #   OPSFLOW_JIRA_BROWSE_BASE    결과 화면 링크용 Jira 주소(https://<사이트>/browse/). 비워도 됨
-# 로그인: /etc/nginx/opsflow/htpasswd (사람마다 한 줄, Git에 올리지 않음). 화면과 API 모두 로그인 뒤에만 열린다.
+#   OPSFLOW_SESSION_SECRET      로그인 쿠키 서명 키(32자 이상). nginx.conf의 env 지시어로 njs에 넘긴다
+# 로그인: 로그인 페이지(/login/)에서 ID·비밀번호를 받아 njs(/etc/nginx/njs/opsflow-auth.js)가 확인하고 세션 쿠키를 준다.
+#   계정 파일은 /etc/nginx/opsflow/users (Git에 올리지 않음). 브라우저 기본 로그인 창(Basic 인증)은 쓰지 않는다.
+#   로그인하지 않으면 화면은 /login/으로 보내고, 화면 파일과 API는 401을 돌려준다.
 # n8n에는 로그인한 사용자 ID를 X-OpsFlow-User로 넘긴다. 브라우저가 보낸 같은 이름의 헤더는 proxy_set_header가 덮어쓴다.
 # n8n 편집기, /rest, /webhook-test 등은 이 서버로 노출하지 않는다.
+
+js_import opsflow from /etc/nginx/njs/opsflow-auth.js;
+js_set $opsflow_user opsflow.user;
+
+# 로그인 시도는 IP마다 1분에 10번(잠깐 몰리는 5번 포함)까지만 받는다.
+limit_req_zone $binary_remote_addr zone=opsflow_login:1m rate=10r/m;
 
 server {
     listen 8080;
@@ -20,8 +29,8 @@ server {
     charset utf-8;
     client_max_body_size 256k;
 
-    auth_basic "OpsFlow";
-    auth_basic_user_file /etc/nginx/opsflow/htpasswd;
+    # 로그인하지 않은 API 요청에 돌려주는 본문의 형식
+    default_type application/json;
 
     add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -30,19 +39,59 @@ server {
     # HTML·JS·CSS는 매번 확인, 글꼴은 오래 보관
     expires -1;
 
+    # 로그인 페이지(누구나 열 수 있음). 화면 파일은 /usr/share/nginx/login에 둔다.
+    location = /login {
+        return 301 /login/;
+    }
+
+    location = /login/ {
+        root /usr/share/nginx;
+        try_files /login/index.html =404;
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    location ^~ /login/assets/ {
+        root /usr/share/nginx;
+        try_files $uri =404;
+    }
+
+    # 로그인·로그아웃. 다른 사이트가 보내는 요청을 막으려고 X-OpsFlow-Request: 1 헤더를 요구한다.
+    location = /auth/login {
+        limit_except POST { deny all; }
+        limit_req zone=opsflow_login burst=5 nodelay;
+        limit_req_status 429;
+        client_max_body_size 2k;
+        client_body_buffer_size 2k;
+        if ($http_x_opsflow_request != "1") { return 403; }
+        js_content opsflow.login;
+    }
+
+    location = /auth/logout {
+        limit_except POST { deny all; }
+        if ($http_x_opsflow_request != "1") { return 403; }
+        js_content opsflow.logout;
+    }
+
     location = / {
+        if ($opsflow_user = "") { return 302 /login/; }
         try_files /index.html =404;
     }
 
     location = /assets/config.js {
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         default_type application/javascript;
         return 200 'window.OPSFLOW_CONFIG = { jiraBrowseBase: "${OPSFLOW_JIRA_BROWSE_BASE}" };\n';
     }
 
     location /assets/ {
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         try_files $uri =404;
     }
 
+    # 글꼴은 로그인 페이지도 쓰므로 로그인 없이 연다.
     location /assets/fonts/ {
         expires 30d;
         try_files $uri =404;
@@ -50,9 +99,10 @@ server {
 
     location = /api/intake/v1/draft {
         limit_except POST { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/draft;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
@@ -63,9 +113,10 @@ server {
     # 메일 파일의 중복·회신 여부 확인(Phase 5C). 조회만 하고 Jira에는 쓰지 않는다.
     location = /api/intake/v1/mail-check {
         limit_except POST { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/mail-check;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
@@ -78,9 +129,10 @@ server {
     location = /api/intake/v1/attach {
         limit_except POST { deny all; }
         client_max_body_size 16m;
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/attach;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_request_buffering on;
@@ -91,9 +143,10 @@ server {
 
     location = /api/intake/v1/submit {
         limit_except POST { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/submit;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
@@ -107,6 +160,7 @@ server {
     }
 
     location = /admin/ {
+        if ($opsflow_user = "") { return 302 /login/?next=/admin/; }
         root /usr/share/nginx;
         try_files /admin/index.html =404;
         add_header Cache-Control "no-store" always;
@@ -116,6 +170,7 @@ server {
     }
 
     location ^~ /admin/assets/ {
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         root /usr/share/nginx;
         try_files $uri =404;
     }
@@ -123,9 +178,10 @@ server {
     # 로그인한 사용자와 역할(5F.2). 조회만 한다.
     location = /api/admin/v1/me {
         limit_except GET { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/admin/v1/me;
         proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Authorization "";
         proxy_set_header Cookie "";
         proxy_connect_timeout 5s;
@@ -136,9 +192,10 @@ server {
     # 관리자 페이지 현황(5F.3): 고객사 연결 상태, 설정, 최근 실행, 변경 기록. 조회만 한다.
     location = /api/admin/v1/overview {
         limit_except GET { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/admin/v1/overview;
         proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header Authorization "";
         proxy_set_header Cookie "";
         proxy_connect_timeout 5s;
@@ -147,16 +204,17 @@ server {
     }
 
     # 고객사 연결 저장·테스트 메시지·연결 해제(5F.4). 역할 확인과 입력 검사는 관리자 API가 한다.
-    # 다른 사이트가 Basic 로그인을 이용해 보내는 요청을 막으려고 JSON과 X-OpsFlow-Request: 1 헤더를 요구한다.
+    # 로그인 쿠키는 SameSite=Strict라 다른 사이트 요청에 붙지 않는다. 한 겹 더 막으려고 JSON과 X-OpsFlow-Request: 1 헤더를 요구한다.
     # 이 헤더가 붙은 다른 출처 요청은 브라우저가 사전 확인(preflight)을 보내는데, 여기는 그 요청을 허용하지 않는다.
     location = /api/admin/v1/route {
         limit_except POST { deny all; }
         if ($http_x_opsflow_request != "1") { return 403; }
         if ($content_type !~* "^application/json") { return 415; }
         client_max_body_size 8k;
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass http://n8n:5678/webhook/opsflow/admin/v1/route;
         proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
-        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header X-OpsFlow-User $opsflow_user;
         proxy_set_header X-OpsFlow-Request "";
         proxy_set_header Authorization "";
         proxy_set_header Cookie "";

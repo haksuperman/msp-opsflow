@@ -276,7 +276,7 @@ Planned 2026-12-18 at the owner's request. Stages 5F.2 (access skeleton), 5F.3 (
 | Step | Scope | Exit check |
 | --- | --- | --- |
 | 5F.1 | Requirements AD-01 to AD-09, this section, AI-18 revised | Decisions recorded in the change log |
-| 5F.2 | Migration 0007, the admin page at `/admin/` of `intake-web` behind one Basic authentication, admin API `/me`; first Publish `v1.0.0 - 관리자 API 로그인 확인` | `401` without sign-in, one sign-in opens both pages, `403` for an unregistered account, the role shown for a registered one; a user header sent by the browser is ignored; n8n without the webhook key answers `403`; port 8080 not reachable from outside the VM |
+| 5F.2 | Migration 0007, the admin page at `/admin/` of `intake-web` behind one sign-in page, admin API `/me`; first Publish `v1.0.0 - 관리자 API 로그인 확인` | without sign-in the pages go to the sign-in page and the APIs answer `401`, one sign-in opens both pages, sign-out works, `403` for an unregistered account, the role shown for a registered one; a user header sent by the browser is ignored; n8n without the webhook key answers `403`; port 8080 not reachable from outside the VM |
 | 5F.3 | Read-only screens: customers, settings, recent runs, change record | A고객사 shown as connected, B고객사 as without a channel; a viewer sees no edit buttons and gets `403` from write APIs |
 | 5F.4 | Customer channel, per-customer switch, main and backup owner, test message, disconnect | A test channel attached to B고객사 receives the test message and the next morning briefing; a channel without the bot shows `not_in_channel`; a wrong ID is a field error; every change is in `admin_audit` with previous and new values |
 | 5F.5 | Global switches, Jira site address, AI re-analysis (members moved to 5G.4) | A switch turned off stops the next scheduled run at its first If |
@@ -314,9 +314,9 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 **Design**
 
 - **One member list:** `opsflow_member` (migration 0007) replaces the planned `admin_user`. Roles: `admin` (everything, members included), `operator` (customer settings and intake), `engineer` (intake; admin page read only), `viewer` (admin page read only; no intake).
-- **One entry and one sign-in:** the `intake-web` nginx serves the intake web at `/` and the admin page at `/admin/` behind one Basic authentication, and passes the signed-in user to every API in `X-OpsFlow-User`, always overwriting a header sent by the browser. The two APIs keep separate webhook keys.
+- **One entry and one sign-in:** the `intake-web` nginx serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (the OpsFlow sign-in page `/login/` with a session cookie, checked by nginx), and passes the signed-in user to every API in `X-OpsFlow-User`, always overwriting a header sent by the browser. The two APIs keep separate webhook keys.
 - **Checked on every request:** each API reads the member's role and `enabled` in `opsflow_member`; an unknown or disabled member gets `403` even after a successful sign-in.
-- **Sign-in method (open):** the pilot keeps Basic authentication, so passwords are added on the VM (`htpasswd`) and the member screen manages roles only. Company single sign-on (for example an OIDC proxy with OCI IAM) replaces it when the team uses OpsFlow; the owner has not chosen yet, so work proceeds with the recommended option.
+- **Sign-in method (2026-12-19, owner request):** an OpsFlow sign-in page in the intake web's look replaces the browser's Basic authentication box. Accounts are kept on the VM (`intake-web/auth/users`, PBKDF2 hashes, managed with `deploy/nginx/opsflow-passwd.py`); the member screen manages roles only. The owner plans one shared team account and access limited to the company network; the change record then shows the shared login. Company single sign-on stays possible later (5G.5).
 
 **Steps**
 
@@ -622,7 +622,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 단계 | 범위 | 완료 확인 |
 | --- | --- | --- |
 | 5F.1 | 요구사항 AD-01~09, 이 절, AI-18 수정 | 결정이 변경 이력에 남음 |
-| 5F.2 | 마이그레이션 0007, Basic 인증 하나 뒤의 `intake-web` `/admin/` 관리자 페이지, 관리자 API `/me`. 첫 Publish `v1.0.0 - 관리자 API 로그인 확인` | 로그인 없이 `401`, 한 번 로그인으로 두 화면이 열림, 등록 안 된 계정 `403`, 등록 계정은 역할 표시. 브라우저가 보낸 사용자 헤더는 무시됨. Webhook 키 없이 n8n을 부르면 `403`. 8080은 VM 밖에서 안 열림 |
+| 5F.2 | 마이그레이션 0007, 로그인 페이지 하나 뒤의 `intake-web` `/admin/` 관리자 페이지, 관리자 API `/me`. 첫 Publish `v1.0.0 - 관리자 API 로그인 확인` | 로그인 없이 화면은 로그인 페이지로 가고 API는 `401`, 한 번 로그인으로 두 화면이 열림, 로그아웃 됨, 등록 안 된 계정 `403`, 등록 계정은 역할 표시. 브라우저가 보낸 사용자 헤더는 무시됨. Webhook 키 없이 n8n을 부르면 `403`. 8080은 VM 밖에서 안 열림 |
 | 5F.3 | 읽기 전용 화면: 고객사, 설정, 최근 실행, 변경 기록 | A고객사는 연결됨, B고객사는 채널 없음으로 보임. 조회 역할은 수정 버튼이 없고 쓰기 API에서 `403` |
 | 5F.4 | 고객사 채널, 고객사별 켜기·끄기, 정·부 담당, 테스트 메시지, 연결 해제 | B고객사에 붙인 테스트 채널로 테스트 메시지와 다음 아침 브리핑이 감. 봇 없는 채널은 `not_in_channel` 표시. 잘못된 ID는 입력 칸 오류. 모든 변경이 이전·새 값과 함께 `admin_audit`에 남음 |
 | 5F.5 | 전체 스위치, Jira 사이트 주소, AI 판단 다시 하기(회원은 5G.4로 옮김) | 스위치를 끄면 다음 예약 실행이 첫 If에서 멈춤 |
@@ -660,9 +660,9 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 **설계**
 
 - **회원 목록 하나:** 계획했던 `admin_user` 대신 `opsflow_member`(마이그레이션 0007). 역할: `admin`(회원 포함 전부), `operator`(고객사 설정과 접수), `engineer`(접수, 관리자 페이지는 읽기만), `viewer`(관리자 페이지 읽기만, 접수 안 됨).
-- **입구 하나, 로그인 하나:** `intake-web` nginx가 `/`에 접수 웹, `/admin/`에 관리자 페이지를 Basic 인증 하나 뒤에 열고, 모든 API에 로그인 사용자를 `X-OpsFlow-User`로 넘기며 브라우저가 보낸 같은 헤더는 항상 덮어씁니다. 두 API의 Webhook 키는 따로 둡니다.
+- **입구 하나, 로그인 하나:** `intake-web` nginx가 `/`에 접수 웹, `/admin/`에 관리자 페이지를 로그인 하나(nginx가 확인하는 OpsFlow 로그인 페이지 `/login/`과 세션 쿠키) 뒤에 열고, 모든 API에 로그인 사용자를 `X-OpsFlow-User`로 넘기며 브라우저가 보낸 같은 헤더는 항상 덮어씁니다. 두 API의 Webhook 키는 따로 둡니다.
 - **요청마다 확인:** 각 API가 `opsflow_member`에서 역할과 `enabled`를 읽습니다. 등록되지 않았거나 꺼진 회원은 로그인에 성공해도 `403`입니다.
-- **로그인 방식(열림):** 파일럿은 Basic 인증을 유지해 비밀번호는 VM에서(`htpasswd`) 넣고 회원 관리 화면은 역할만 관리합니다. 팀이 쓰게 되면 회사 SSO(예: OCI IAM과 OIDC 프록시)로 바꿉니다. 소유자가 아직 고르지 않아 권장안으로 진행합니다.
+- **로그인 방식(2026-12-19, 소유자 요청):** 브라우저 Basic 인증 창 대신 접수 웹 모양의 OpsFlow 로그인 페이지를 씁니다. 계정은 VM에 둡니다(`intake-web/auth/users`, PBKDF2 해시, `deploy/nginx/opsflow-passwd.py`로 관리). 회원 관리 화면은 역할만 관리합니다. 소유자는 팀 공용 계정 하나와 사내망 접근 제한을 계획하며, 이때 변경 기록에는 공용 로그인이 남습니다. 회사 SSO는 나중에도 가능합니다(5G.5).
 
 **단계**
 

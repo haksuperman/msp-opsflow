@@ -199,7 +199,7 @@
   - A listener on `0.0.0.0:8080`: the page is exposed beyond the VM; fix `ports` before continuing.
   - 404 on the API paths with an empty request: the workflows are not published. 502: nginx cannot reach `n8n` on the Compose network.
 - **Updates later:** `git -C ~/msp-opsflow pull --ff-only`, repeat the two `cp` lines, `sudo docker compose restart intake-web`, then reload the browser with Ctrl+Shift+R. The pilot also has `deploy-intake-web.sh` for this; its content was not recorded.
-- **Changed later (2026-12-19, Phase 5F and 5G):** the repository template and override now put the intake web and the admin page behind one sign-in, and need `OPSFLOW_ADMIN_WEBHOOK_KEY` in `.env` and the sign-in file `intake-web/htpasswd`. Before copying them (on a new build or an update), do [Phase 5F guide](phase-5f.md) steps 5F.2.1, 5F.2.2 and 5F.2.6; step 5F.2.7 then replaces this step's copy and restart. Every check above then needs `-u <login>:<password>`, and `/` without it returns `401`.
+- **Changed later (2026-12-19, Phase 5F and 5G):** the repository template and override now put the intake web and the admin page behind one sign-in, and need `OPSFLOW_ADMIN_WEBHOOK_KEY` and `OPSFLOW_SESSION_SECRET` in `.env` and the sign-in file `intake-web/auth/users`. Before copying them (on a new build or an update), do [Phase 5F guide](phase-5f.md) steps 5F.2.1, 5F.2.2 and 5F.2.6; step 5F.2.7 then replaces this step's copy and restart. Without sign-in `/` then goes to the sign-in page `/login/`; check with the signed-in curl of step 5F.2.8.
 - **Source:** Recorded (commands, override and results).
 
 > **Placeholder** `<JIRA_SITE>`: the Jira host from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), for example `<name>.atlassian.net`.
@@ -424,7 +424,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
   - `0.0.0.0:8080`에서 수신: VM 밖으로 페이지가 열립니다. 계속하기 전에 `ports`를 고칩니다.
   - 빈 요청에 API 경로 404: 워크플로를 Publish하지 않았습니다. 502: nginx가 Compose 네트워크의 `n8n`에 닿지 못합니다.
 - **나중에 갱신:** `git -C ~/msp-opsflow pull --ff-only`, 위의 `cp` 두 줄 반복, `sudo docker compose restart intake-web`, 브라우저에서 Ctrl+Shift+R. 파일럿에는 이를 묶은 `deploy-intake-web.sh`도 있지만 내용은 기록하지 않았습니다.
-- **이후 바뀐 점(2026-12-19, Phase 5F·5G):** 저장소의 템플릿과 override는 이제 접수 웹과 관리자 페이지를 로그인 하나 뒤에 두고, `.env`의 `OPSFLOW_ADMIN_WEBHOOK_KEY`와 로그인 파일 `intake-web/htpasswd`가 필요합니다. 새로 구축하거나 갱신할 때 복사하기 전에 [Phase 5F 가이드](phase-5f.md#한국어)의 5F.2.1, 5F.2.2, 5F.2.6을 먼저 하고, 이 단계의 복사와 재시작은 5F.2.7로 대신합니다. 이후 위의 확인에는 모두 `-u <로그인>:<비밀번호>`가 필요하고, 없으면 `/`가 `401`입니다.
+- **이후 바뀐 점(2026-12-19, Phase 5F·5G):** 저장소의 템플릿과 override는 이제 접수 웹과 관리자 페이지를 로그인 하나 뒤에 두고, `.env`의 `OPSFLOW_ADMIN_WEBHOOK_KEY`, `OPSFLOW_SESSION_SECRET`과 로그인 파일 `intake-web/auth/users`가 필요합니다. 새로 구축하거나 갱신할 때 복사하기 전에 [Phase 5F 가이드](phase-5f.md#한국어)의 5F.2.1, 5F.2.2, 5F.2.6을 먼저 하고, 이 단계의 복사와 재시작은 5F.2.7로 대신합니다. 이후 로그인 없이 `/`를 열면 로그인 페이지 `/login/`으로 가므로, 5F.2.8의 로그인한 curl로 확인합니다.
 - **근거:** 기록됨(명령, override, 결과).
 
 > **자리표시자** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<name>.atlassian.net`.
