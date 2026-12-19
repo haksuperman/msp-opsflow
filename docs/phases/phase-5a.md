@@ -93,7 +93,7 @@
 ### 5A.6 Claim the intake ID
 
 - **Do:**
-  1. Add **Postgres**, named `Postgres - 접수 ID 선점`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`; **Operation** *Execute Query*; **Query**: part 2) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Options** → **Query Parameters** (Expression):
+  1. Add **Postgres**, named `Postgres - 접수 ID 선점`: **Credential** `opsflow-postgres`; **Operation** *Execute Query*; **Query**: part 2) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Options** → **Query Parameters** (Expression):
 
      ```text
      {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
@@ -109,12 +109,12 @@
 - **Success:** the first run of an intake ID outputs `should_create: true`; a second run with the same ID outputs `false` and returns 409.
 - **Source:** Recorded (node names, parameters, response); the query text is reconstructed.
 
-> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)). Check its name in n8n → **Overview** → **Credentials**.
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 5A.7 Create the issue and store the key
 
 - **Do:**
-  1. On the **true** output add **HTTP Request**, named `Jira - 이슈 생성`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/issue`; **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+  1. On the **true** output add **HTTP Request**, named `Jira - 이슈 생성`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/issue`; **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
 
      ```text
      {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
@@ -138,7 +138,7 @@
 - **If it fails:** 400 from Jira lists the field that is wrong (usually a `<CF_*>` ID or the type ID). `created_unrecorded` means the issue exists but the key was not stored; do not resend, see 5A.11.
 - **Source:** Recorded (key save, response); the `Jira - 이슈 생성` settings are reconstructed from the Jira API.
 
-> **Placeholders** `<JIRA_API_BASE>` (`https://api.atlassian.com/ex/jira/<CLOUD_ID>`) and `<JIRA_CREDENTIAL>`: see [Phase 3, steps 3.5 and 3.8](phase-3.md#35-find-the-cloud-id).
+> **Placeholder** `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>` ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)). The credential `opsflow-jira-bot-work` is in [step 3.8](phase-3.md#38-create-the-n8n-credentials).
 
 ### 5A.8 Publish and check 403, 400, 200 and 409 from the VM
 
@@ -207,7 +207,7 @@
 
 - **Where:** Tabby *Private VM* profile, then the Windows browser.
 - **Do:** add a *Local* forward `<LOCAL_PORT>` → `127.0.0.1:8080` (see [Phase 1, step 1.8](phase-1.md#18-save-the-connection-in-tabby)) and reconnect. Open `http://localhost:<LOCAL_PORT>/?mock=1` to check the screens with synthetic responses and no API call. Then open it without `?mock=1`, paste a synthetic request, review the draft, choose an assignee (or 「미배정」), and register.
-- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the `본문` block and the assignee, and the reporter is the token account.
+- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the `본문` block and the assignee, and the reporter is the service account `opsflow-bot` (verified 2026-12-19).
 - **If it fails:** an *unknown result* message means the API returned something other than 200, 400 or 409. Do not resend; check n8n **Executions** and Jira for the intake ID first.
 - **Source:** Recorded (one browser submission).
 
@@ -317,7 +317,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 #### 5A.6 접수 ID 선점
 
 - **할 일:**
-  1. **Postgres**를 추가하고 이름을 `Postgres - 접수 ID 선점`으로 합니다. **Credential** `<OPSFLOW_DB_CREDENTIAL>`, **Operation** *Execute Query*, **Query**에는 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 2)를 넣고, **Options** → **Query Parameters**(Expression):
+  1. **Postgres**를 추가하고 이름을 `Postgres - 접수 ID 선점`으로 합니다. **Credential** `opsflow-postgres`, **Operation** *Execute Query*, **Query**에는 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 2)를 넣고, **Options** → **Query Parameters**(Expression):
 
      ```text
      {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
@@ -333,12 +333,12 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **성공 시:** 접수 ID의 첫 실행은 `should_create: true`, 같은 ID로 다시 실행하면 `false`와 409가 나옵니다.
 - **근거:** 기록됨(노드 이름, 파라미터, 응답). 쿼리 본문은 재구성.
 
-> **자리표시자** `<OPSFLOW_DB_CREDENTIAL>`: DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)). 이름은 n8n → **Overview** → **Credentials**에서 확인합니다.
+> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 5A.7 이슈 만들고 키 저장
 
 - **할 일:**
-  1. **true** 출력에 **HTTP Request**를 추가하고 이름을 `Jira - 이슈 생성`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/issue`, **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`, **Send Body** 켜기, *JSON*, *Using JSON*, **Expression**으로 바꿔:
+  1. **true** 출력에 **HTTP Request**를 추가하고 이름을 `Jira - 이슈 생성`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/issue`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`, **Send Body** 켜기, *JSON*, *Using JSON*, **Expression**으로 바꿔:
 
      ```text
      {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
@@ -362,7 +362,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **실패 시 확인:** Jira의 400에는 틀린 필드가 나옵니다(대개 `<CF_*>` ID나 유형 ID). `created_unrecorded`는 이슈는 생겼지만 키를 저장하지 못한 것입니다. 다시 보내지 말고 5A.11을 봅니다.
 - **근거:** 기록됨(키 저장, 응답). `Jira - 이슈 생성` 설정은 Jira API를 바탕으로 재구성.
 
-> **자리표시자** `<JIRA_API_BASE>`(`https://api.atlassian.com/ex/jira/<CLOUD_ID>`), `<JIRA_CREDENTIAL>`: [Phase 3의 3.5와 3.8](phase-3.md#35-cloud-id-찾기)을 참고합니다.
+> **자리표시자** `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`([Phase 3의 3.5](phase-3.md#35-cloud-id-찾기)). 자격 증명 `opsflow-jira-bot-work`는 [3.8](phase-3.md#38-n8n-자격-증명-만들기)에 있습니다.
 
 #### 5A.8 Publish하고 VM에서 403·400·200·409 확인
 
@@ -431,7 +431,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **화면:** Tabby *Private VM* 프로필, 이어서 Windows 브라우저.
 - **할 일:** *Local* 포워딩 `<LOCAL_PORT>` → `127.0.0.1:8080`을 추가하고([Phase 1의 1.8](phase-1.md#18-tabby에-접속-저장하기)) 다시 연결합니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 API 호출 없이 가상 응답으로 화면을 확인합니다. 그다음 `?mock=1` 없이 열어 가상 요청을 붙여 넣고, 초안을 검토하고, 담당자(또는 「미배정」)를 고른 뒤 등록합니다.
-- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, `본문` 블록, 담당자가 들어 있으며, 보고자는 토큰 계정입니다.
+- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, `본문` 블록, 담당자가 들어 있으며, 보고자는 서비스 계정 `opsflow-bot`입니다(2026-12-19 검증).
 - **실패 시 확인:** *결과 확인 필요* 메시지는 API가 200·400·409 외의 결과를 돌려준 것입니다. 다시 보내지 말고 n8n **Executions**와 Jira에서 그 접수 ID부터 확인합니다.
 - **근거:** 기록됨(브라우저 등록 1건).
 

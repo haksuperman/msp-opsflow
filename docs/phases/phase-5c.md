@@ -91,8 +91,8 @@
 ### 5C.6 Check the attachment settings
 
 - **Where:** Jira → **⚙ Settings** → **System** → **Attachments**; then the test space → **Space settings** → **Permissions**.
-- **Do:** check that attachments are enabled and note the maximum size. In the space permissions, check that the token owner has **Create attachments**.
-- **Success:** attachments are on, the size limit is noted, and the token owner's role or group has **Create attachments**.
+- **Do:** check that attachments are enabled and note the maximum size. In the space permissions, check that the service account `opsflow-bot` has **Create attachments** through its role.
+- **Success:** attachments are on, the size limit is noted, and the role of `opsflow-bot` has **Create attachments**.
 - **If it fails:** without Jira admin rights the System menu is missing; ask an admin for the two values.
 - **Source:** Reconstructed from the Atlassian documentation; menu names may differ on your site.
 
@@ -103,7 +103,7 @@
 - **Paste:**
 
   ```bash
-  read -r -p 'Atlassian email: ' JE; read -rs -p 'API token: ' JT; echo
+  read -r -p 'Service account email: ' JE; read -rs -p 'opsflow-jira-bot-work token: ' JT; echo
   printf 'OpsFlow attachment test\n' > /tmp/opsflow-attach-test.txt
   curl -s -o /dev/null -w '%{http_code}\n' -u "$JE:$JT" -X POST \
     -H 'X-Atlassian-Token: no-check' \
@@ -183,7 +183,7 @@
      {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
      ```
 
-  4. On **true** add **Postgres**, named `Postgres - 등록 메일 대조`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`; *Execute Query*; **Query**: the whole of [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql); **Options** → **Query Parameters** (Expression):
+  4. On **true** add **Postgres**, named `Postgres - 등록 메일 대조`: **Credential** `opsflow-postgres`; *Execute Query*; **Query**: the whole of [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql); **Options** → **Query Parameters** (Expression):
 
      ```text
      {{ [ $json.message_key, $json.references_json, $json.quotes_json ] }}
@@ -208,7 +208,7 @@
 - **If it fails:** `could not determine data type of parameter $2`: the **Query Parameters** field is not in Expression mode. An empty answer: **Always Output Data** is off on the Postgres node.
 - **Source:** The SQL and both Code nodes were run on 2026-12-17 against a local PostgreSQL 16 and an n8n-style test harness (same mail, Outlook reply header, groupware quoted block in KST seconds, wrong minute, quote without address). Not yet built in the pilot n8n.
 
-> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 5C.11 Make the submit API refuse a registered mail and its replies
 
@@ -308,10 +308,10 @@
      - **Postgres** `Postgres - 첨부 대상 확인` (same credential as `Postgres - 접수 ID 선점`): **Query** from `SELECT EXISTS` in [`attach-target.sql`](../../workflows/opsflow-intake-attach-api/attach-target.sql), **Query Parameters** `{{ [ $json.intake_id, $json.jira_key ] }}`.
      - **If** `If - 첨부 대상 맞음`: `{{ $json.allowed }}` *is true*; **false** → **Respond to Webhook** `Respond - 첨부 대상 아님`, `403`, body `{{ JSON.stringify({ status: "forbidden" }) }}`.
      - **Code** `Code - 첨부 파일 꺼내기`: [`code-attach-file.js`](../../workflows/opsflow-intake-attach-api/code-attach-file.js).
-     - **HTTP Request** `Jira - 첨부 추가`: the easiest way is to copy `Jira - 이슈 생성` from the submit workflow (Ctrl+C, Ctrl+V), rename it, and change it so the same Basic Auth credential `<JIRA_CREDENTIAL>` is reused. **Method** `POST`; **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.jira_key }}/attachments`; **Send Headers** on, `X-Atlassian-Token` = `no-check`; **Body Content Type** *Form-Data* with one parameter: **Parameter Type** *n8n Binary File*, **Name** `file`, **Input Data Field Name** `data`; **Settings** → **On Error** *Continue (using error output)*. The built-in **Jira Software** node is not used because it takes a different credential type (site URL and API token) from the Basic Auth credential that `Jira - 이슈 생성` uses through `<JIRA_API_BASE>`.
+     - **HTTP Request** `Jira - 첨부 추가`: the easiest way is to copy `Jira - 이슈 생성` from the submit workflow (Ctrl+C, Ctrl+V), rename it, and change it so the same Basic Auth credential `opsflow-jira-bot-work` is reused. **Method** `POST`; **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.jira_key }}/attachments`; **Send Headers** on, `X-Atlassian-Token` = `no-check`; **Body Content Type** *Form-Data* with one parameter: **Parameter Type** *n8n Binary File*, **Name** `file`, **Input Data Field Name** `data`; **Settings** → **On Error** *Continue (using error output)*. The built-in **Jira Software** node is not used because it takes a different credential type (site URL and API token) from the Basic Auth credential that `Jira - 이슈 생성` uses through `<JIRA_API_BASE>`.
      - Success output → **Respond to Webhook** `Respond - 첨부 완료`, `200`, body `{{ JSON.stringify({ status: "ok", jira_key: $('Code - 첨부 파일 꺼내기').first().json.jira_key, file_name: $('Code - 첨부 파일 꺼내기').first().json.file_name }) }}`; error output → `Respond - 첨부 실패`, `502`, body `{{ JSON.stringify({ status: "jira_error" }) }}`.
      - **Publish**: **Version name** `v1.0.0 - 메일 첨부 업로드 API 추가`, **Describe changes** `Webhook·검증·첨부 대상 확인·파일 꺼내기·Jira 첨부 추가(HTTP Request)·응답 노드 구성`.
-     > **Note** `<JIRA_API_BASE>` is `https://api.atlassian.com/ex/jira/<CLOUD_ID>` and `<JIRA_CREDENTIAL>` is the Basic Auth credential of `Jira - 이슈 생성`; see [Phase 3, steps 3.5 and 3.8](phase-3.md#35-find-the-cloud-id). Copying the node keeps both, so nothing has to be typed again.
+     > **Note** `<JIRA_API_BASE>` is `https://api.atlassian.com/ex/jira/<CLOUD_ID>` and `opsflow-jira-bot-work` is the Basic Auth credential of `Jira - 이슈 생성`; see [Phase 3, steps 3.5 and 3.8](phase-3.md#35-find-the-cloud-id). Copying the node keeps both, so nothing has to be typed again.
   2. Copy the nginx template and the page files again (it adds `location = /api/intake/v1/attach`, POST only, 16 MB) and restart, as in 5C.12.
 - **Paste** (VM shell, step 2 and a check that the path reaches n8n):
 
@@ -442,8 +442,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.6 첨부 설정 확인
 
 - **화면:** Jira → **⚙ Settings** → **System** → **Attachments**, 이어서 테스트 스페이스 → **Space settings** → **Permissions**.
-- **할 일:** 첨부가 켜져 있는지와 최대 크기를 확인합니다. 스페이스 권한에서 토큰 주인에게 **Create attachments**가 있는지 확인합니다.
-- **성공 시:** 첨부가 켜져 있고 크기 상한을 적었으며, 토큰 주인의 역할이나 그룹에 **Create attachments**가 있습니다.
+- **할 일:** 첨부가 켜져 있는지와 최대 크기를 확인합니다. 스페이스 권한에서 서비스 계정 `opsflow-bot`의 역할에 **Create attachments**가 있는지 확인합니다.
+- **성공 시:** 첨부가 켜져 있고 크기 상한을 적었으며, `opsflow-bot`의 역할에 **Create attachments**가 있습니다.
 - **실패 시 확인:** Jira 관리자 권한이 없으면 System 메뉴가 보이지 않습니다. 관리자에게 두 값을 요청합니다.
 - **근거:** Atlassian 문서로 재구성. 사이트에 따라 메뉴 이름이 다를 수 있습니다.
 
@@ -454,7 +454,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용:**
 
   ```bash
-  read -r -p 'Atlassian email: ' JE; read -rs -p 'API token: ' JT; echo
+  read -r -p 'Service account email: ' JE; read -rs -p 'opsflow-jira-bot-work token: ' JT; echo
   printf 'OpsFlow attachment test\n' > /tmp/opsflow-attach-test.txt
   curl -s -o /dev/null -w '%{http_code}\n' -u "$JE:$JT" -X POST \
     -H 'X-Atlassian-Token: no-check' \
@@ -534,7 +534,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
      {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
      ```
 
-  4. **true** 출력에 **Postgres**, 이름 `Postgres - 등록 메일 대조`: **Credential** `<OPSFLOW_DB_CREDENTIAL>`, *Execute Query*, **Query**는 [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql) 전체, **Options** → **Query Parameters**(Expression):
+  4. **true** 출력에 **Postgres**, 이름 `Postgres - 등록 메일 대조`: **Credential** `opsflow-postgres`, *Execute Query*, **Query**는 [`mail-check.sql`](../../workflows/opsflow-intake-mail-check-api/mail-check.sql) 전체, **Options** → **Query Parameters**(Expression):
 
      ```text
      {{ [ $json.message_key, $json.references_json, $json.quotes_json ] }}
@@ -559,7 +559,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **실패 시 확인:** `could not determine data type of parameter $2`: **Query Parameters**가 Expression 모드가 아님. 응답이 비어 있음: Postgres 노드의 **Always Output Data**가 꺼져 있음.
 - **근거:** 2026-12-17 로컬 PostgreSQL 16과 n8n 형식의 시험 코드로 SQL과 두 Code 노드를 실행(같은 메일, Outlook 회신 헤더, 초 단위 KST 그룹웨어 인용 블록, 분이 다른 경우, 주소 없는 인용). 파일럿 n8n에는 아직 만들지 않음.
 
-> **참고** `<OPSFLOW_DB_CREDENTIAL>`: `opsflow` DB용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **참고** `opsflow-postgres`는 `opsflow` DB용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 5C.11 등록된 메일과 그 회신은 등록 API가 거절하게 하기
 
@@ -659,10 +659,10 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
      - **Postgres** `Postgres - 첨부 대상 확인`(`Postgres - 접수 ID 선점`과 같은 자격 증명): **Query**는 [`attach-target.sql`](../../workflows/opsflow-intake-attach-api/attach-target.sql)의 `SELECT EXISTS`부터, **Query Parameters** `{{ [ $json.intake_id, $json.jira_key ] }}`.
      - **If** `If - 첨부 대상 맞음`: `{{ $json.allowed }}` *is true*. **false** → **Respond to Webhook** `Respond - 첨부 대상 아님`, `403`, 본문 `{{ JSON.stringify({ status: "forbidden" }) }}`.
      - **Code** `Code - 첨부 파일 꺼내기`: [`code-attach-file.js`](../../workflows/opsflow-intake-attach-api/code-attach-file.js).
-     - **HTTP Request** `Jira - 첨부 추가`: 등록 워크플로의 `Jira - 이슈 생성`을 복사해(Ctrl+C, Ctrl+V) 이름을 바꾸고 아래만 고치면 같은 Basic Auth 자격 증명 `<JIRA_CREDENTIAL>`을 그대로 씁니다. **Method** `POST`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.jira_key }}/attachments`, **Send Headers** 켜기 `X-Atlassian-Token` = `no-check`, **Body Content Type** *Form-Data*에 파라미터 하나: **Parameter Type** *n8n Binary File*, **Name** `file`, **Input Data Field Name** `data`. **Settings** → **On Error** *Continue (using error output)*. 기본 **Jira Software** 노드는 쓰지 않습니다. 그 노드는 사이트 주소와 API 토큰을 받는 다른 종류의 자격 증명을 써서, `<JIRA_API_BASE>`로 부르는 `Jira - 이슈 생성`의 Basic Auth 자격 증명을 고를 수 없습니다.
+     - **HTTP Request** `Jira - 첨부 추가`: 등록 워크플로의 `Jira - 이슈 생성`을 복사해(Ctrl+C, Ctrl+V) 이름을 바꾸고 아래만 고치면 같은 Basic Auth 자격 증명 `opsflow-jira-bot-work`을 그대로 씁니다. **Method** `POST`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.jira_key }}/attachments`, **Send Headers** 켜기 `X-Atlassian-Token` = `no-check`, **Body Content Type** *Form-Data*에 파라미터 하나: **Parameter Type** *n8n Binary File*, **Name** `file`, **Input Data Field Name** `data`. **Settings** → **On Error** *Continue (using error output)*. 기본 **Jira Software** 노드는 쓰지 않습니다. 그 노드는 사이트 주소와 API 토큰을 받는 다른 종류의 자격 증명을 써서, `<JIRA_API_BASE>`로 부르는 `Jira - 이슈 생성`의 Basic Auth 자격 증명을 고를 수 없습니다.
      - 성공 출력 → **Respond to Webhook** `Respond - 첨부 완료`, `200`, 본문 `{{ JSON.stringify({ status: "ok", jira_key: $('Code - 첨부 파일 꺼내기').first().json.jira_key, file_name: $('Code - 첨부 파일 꺼내기').first().json.file_name }) }}`. 오류 출력 → `Respond - 첨부 실패`, `502`, 본문 `{{ JSON.stringify({ status: "jira_error" }) }}`.
      - **Publish**: **Version name** `v1.0.0 - 메일 첨부 업로드 API 추가`, **Describe changes** `Webhook·검증·첨부 대상 확인·파일 꺼내기·Jira 첨부 추가(HTTP Request)·응답 노드 구성`.
-     > **참고** `<JIRA_API_BASE>`는 `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, `<JIRA_CREDENTIAL>`은 `Jira - 이슈 생성`의 Basic Auth 자격 증명입니다. [Phase 3의 3.5·3.8](phase-3.md#35-find-the-cloud-id)에서 확인합니다. 노드를 복사하면 둘 다 그대로 남아 다시 입력할 필요가 없습니다.
+     > **참고** `<JIRA_API_BASE>`는 `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, `opsflow-jira-bot-work`은 `Jira - 이슈 생성`의 Basic Auth 자격 증명입니다. [Phase 3의 3.5·3.8](phase-3.md#35-find-the-cloud-id)에서 확인합니다. 노드를 복사하면 둘 다 그대로 남아 다시 입력할 필요가 없습니다.
   2. 5C.12처럼 nginx 템플릿(`location = /api/intake/v1/attach` 추가, POST만, 16MB)과 페이지 파일을 다시 복사하고 다시 시작합니다.
 - **붙여 넣을 내용**(VM 셸. 2번과, 경로가 n8n까지 가는지 확인):
 

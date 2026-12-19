@@ -83,7 +83,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 - **Do:**
   1. Remove the connection from `Jira - 후보 검색` to `Code - 알림 대상 계산`.
-  2. After `Jira - 후보 검색` add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 캐시 읽기`, credential `<OPSFLOW_DB_CREDENTIAL>`, **Query** (fixed text):
+  2. After `Jira - 후보 검색` add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 캐시 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
 
      ```sql
      SELECT issue_key, issue_updated, turn, status_line, next_action FROM ai_issue_insight;
@@ -94,7 +94,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 - **If it fails:** `relation "ai_issue_insight" does not exist`: run step 5D.1.
 - **Source:** Reconstructed.
 
-> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the same Postgres credential as `Postgres - 알림 설정 읽기` ([Phase 5B, step 5B.6](phase-5b.md#5b6-check-delivery-to-the-routed-channel)).
+> **Note** `opsflow-postgres` is the same Postgres credential as `Postgres - 알림 설정 읽기` ([Phase 5B, step 5B.6](phase-5b.md#5b6-check-delivery-to-the-routed-channel)).
 
 ### 5D.5 Choose issues to analyse
 
@@ -114,18 +114,18 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=10
   ```
 
-  **Authentication**: the same credential as `Jira - 후보 검색` (`<JIRA_SEARCH_CREDENTIAL>`). **Settings** → **On Error** → *Continue (using error output)* is **not** used; choose *Continue* so a failed call stays in the same output and order.
+  **Authentication**: the same credential as `Jira - 후보 검색` (`opsflow-jira-bot-work`). **Settings** → **On Error** → *Continue (using error output)* is **not** used; choose *Continue* so a failed call stays in the same output and order.
 - **Success:** one item per issue with `comments` (newest first) and `total`.
 - **If it fails:** 401 "scope does not match": the token needs the classic `read:jira-work` scope, or the granular comment scopes listed in the Jira reference below. A 404 for one issue: the issue was deleted after the search; it is analysed without comments and not stored.
 - **Source:** Reconstructed from the Jira REST reference; `orderBy=-created` is the documented way to get the newest comments first.
 
-> **Placeholders** `<JIRA_API_BASE>` and `<JIRA_SEARCH_CREDENTIAL>`: see [Phase 5B, step 5B.7](phase-5b.md#5b7-find-candidates-and-build-messages). In the URL field type the real base in place of `<JIRA_API_BASE>` and keep `{{ $json.issue_key }}` as it is.
+> **Placeholder** `<JIRA_API_BASE>` and credential `opsflow-jira-bot-work`: see [Phase 5B, step 5B.7](phase-5b.md#5b7-find-candidates-and-build-messages). In the URL field type the real base in place of `<JIRA_API_BASE>` and keep `{{ $json.issue_key }}` as it is.
 
 ### 5D.7 Ask OCI Generative AI
 
 - **Do:**
   1. Add **Code**, named `Code - AI 요청 구성`, *Run Once for All Items*, JavaScript. Paste [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
-  2. Add **HTTP Request**, named `OCI GenAI - 이슈 분석`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `<OCI_GENAI_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+  2. Add **HTTP Request**, named `OCI GenAI - 이슈 분석`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `opsflow-genai-api-key`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
 
      ```text
      {{ JSON.stringify($json.genai_body) }}
@@ -137,13 +137,13 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 - **If it fails:** a 401 or 404 points to the URL or credential; copy both from `OCI GenAI - 초안 생성`. 429: lower **Items per Batch** or raise the interval.
 - **Source:** Reconstructed (same model and request shape as Phase 4).
 
-> **Placeholders** `<OCI_GENAI_CHAT_URL>` and `<OCI_GENAI_CREDENTIAL>`: the **URL** and **Authentication**/**Credential** fields of `OCI GenAI - 초안 생성` in `opsflow-intake-draft-api` ([Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft)).
+> **Placeholder** `<OCI_GENAI_CHAT_URL>` and credential `opsflow-genai-api-key`: the **URL** and **Authentication**/**Credential** fields of `OCI GenAI - 초안 생성` in `opsflow-intake-draft-api` ([Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft)).
 
 ### 5D.8 Check and store the answers
 
 - **Do:**
   1. Add **Code**, named `Code - AI 결과 정리`, *Run Once for All Items*, JavaScript. Paste [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
-  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 저장`, credential `<OPSFLOW_DB_CREDENTIAL>`, **Query** (Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** on, **On Error** *Continue*.
+  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 저장`, credential `opsflow-postgres`, **Query** (Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** on, **On Error** *Continue*.
   3. Connect it to `Code - 알림 대상 계산`.
 - **Success:** the Code node returns one item with `fresh` (judgements), `failed` and `sql`; the Postgres node returns `saved` equal to the number of `fresh` items whose comments were read.
 - **If it fails:** an item in `failed` with "AI 응답을 JSON으로 읽지 못했습니다": open `OCI GenAI - 이슈 분석` and read that item's `content`. A save error does not stop the briefing; check **Executions**.
@@ -312,7 +312,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 - **할 일:**
   1. `Jira - 후보 검색`에서 `Code - 알림 대상 계산`으로 가는 연결을 지웁니다.
-  2. `Jira - 후보 검색` 뒤에 **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 캐시 읽기`라는 이름으로 추가합니다. 자격 증명 `<OPSFLOW_DB_CREDENTIAL>`, **Query**(고정 값):
+  2. `Jira - 후보 검색` 뒤에 **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 캐시 읽기`라는 이름으로 추가합니다. 자격 증명 `opsflow-postgres`, **Query**(고정 값):
 
      ```sql
      SELECT issue_key, issue_updated, turn, status_line, next_action FROM ai_issue_insight;
@@ -323,7 +323,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **실패 시 확인:** `relation "ai_issue_insight" does not exist`: 5D.1을 실행합니다.
 - **근거:** 재구성.
 
-> **자리표시자** `<OPSFLOW_DB_CREDENTIAL>`: `Postgres - 알림 설정 읽기`와 같은 Postgres 자격 증명([Phase 5B의 5B.6](phase-5b.md#5b6-등록한-채널로-전송-확인)).
+> **참고** `opsflow-postgres`는 `Postgres - 알림 설정 읽기`와 같은 Postgres 자격 증명입니다([Phase 5B의 5B.6](phase-5b.md#5b6-등록한-채널로-전송-확인)).
 
 #### 5D.5 분석할 이슈 고르기
 
@@ -343,18 +343,18 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=10
   ```
 
-  **Authentication**: `Jira - 후보 검색`과 같은 자격 증명(`<JIRA_SEARCH_CREDENTIAL>`). **Settings** → **On Error**는 *Continue (using error output)*가 아니라 *Continue*를 골라, 실패한 호출도 같은 출력과 순서에 남게 합니다.
+  **Authentication**: `Jira - 후보 검색`과 같은 자격 증명(`opsflow-jira-bot-work`). **Settings** → **On Error**는 *Continue (using error output)*가 아니라 *Continue*를 골라, 실패한 호출도 같은 출력과 순서에 남게 합니다.
 - **성공 시:** 이슈마다 `comments`(최신순)와 `total`이 있는 item 하나.
 - **실패 시 확인:** 401 "scope does not match": 토큰에 Classic `read:jira-work` 범위나 아래 Jira 문서의 Granular 댓글 범위가 필요합니다. 한 이슈만 404: 검색 뒤에 지워진 이슈입니다. 댓글 없이 분석하고 저장하지 않습니다.
 - **근거:** Jira REST 문서로 재구성. `orderBy=-created`가 최신 댓글부터 받는 방법입니다.
 
-> **자리표시자** `<JIRA_API_BASE>`, `<JIRA_SEARCH_CREDENTIAL>`: [Phase 5B의 5B.7](phase-5b.md#5b7-후보-찾기와-메시지-만들기) 참고. URL 칸에는 `<JIRA_API_BASE>` 자리에 실제 주소를 넣고 `{{ $json.issue_key }}`는 그대로 둡니다.
+> **자리표시자** `<JIRA_API_BASE>`와 자격 증명 `opsflow-jira-bot-work`: [Phase 5B의 5B.7](phase-5b.md#5b7-후보-찾기와-메시지-만들기) 참고. URL 칸에는 `<JIRA_API_BASE>` 자리에 실제 주소를 넣고 `{{ $json.issue_key }}`는 그대로 둡니다.
 
 #### 5D.7 OCI Generative AI에 묻기
 
 - **할 일:**
   1. **Code**를 `Code - AI 요청 구성`이라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
-  2. **HTTP Request**를 `OCI GenAI - 이슈 분석`이라는 이름으로 추가합니다. **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `<OCI_GENAI_CREDENTIAL>`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드:
+  2. **HTTP Request**를 `OCI GenAI - 이슈 분석`이라는 이름으로 추가합니다. **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `opsflow-genai-api-key`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드:
 
      ```text
      {{ JSON.stringify($json.genai_body) }}
@@ -366,13 +366,13 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **실패 시 확인:** 401·404는 URL이나 자격 증명 문제입니다. `OCI GenAI - 초안 생성`에서 그대로 복사합니다. 429: **Items per Batch**를 줄이거나 간격을 늘립니다.
 - **근거:** 재구성(Phase 4와 같은 모델·요청 형식).
 
-> **자리표시자** `<OCI_GENAI_CHAT_URL>`, `<OCI_GENAI_CREDENTIAL>`: `opsflow-intake-draft-api`의 `OCI GenAI - 초안 생성` 노드의 **URL**, **Authentication**/**Credential** 칸([Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기)).
+> **자리표시자** `<OCI_GENAI_CHAT_URL>`와 자격 증명 `opsflow-genai-api-key`: `opsflow-intake-draft-api`의 `OCI GenAI - 초안 생성` 노드의 **URL**, **Authentication**/**Credential** 칸([Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기)).
 
 #### 5D.8 답 확인과 저장
 
 - **할 일:**
   1. **Code**를 `Code - AI 결과 정리`라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
-  2. **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 저장`이라는 이름으로 추가합니다. 자격 증명 `<OPSFLOW_DB_CREDENTIAL>`, **Query**(Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** 켬, **On Error** *Continue*.
+  2. **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 저장`이라는 이름으로 추가합니다. 자격 증명 `opsflow-postgres`, **Query**(Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** 켬, **On Error** *Continue*.
   3. `Code - 알림 대상 계산`에 연결합니다.
 - **성공 시:** Code 노드가 `fresh`(판단), `failed`, `sql`이 있는 item 하나를 돌려주고, Postgres 노드의 `saved`가 댓글까지 읽은 `fresh` 건수와 같습니다.
 - **실패 시 확인:** `failed`에 "AI 응답을 JSON으로 읽지 못했습니다"가 있으면 `OCI GenAI - 이슈 분석`에서 그 item의 `content`를 봅니다. 저장 오류가 나도 브리핑은 나갑니다. **Executions**를 확인합니다.

@@ -4,8 +4,9 @@
 
 ## Status and scope
 
-- **In use:** the original Compose project is separate from the restore drill; an internal Jira request test space with the intake fields is used by Phases 4 and 5A; the `opsflow-oci-msp-team` Jira group and its read-only scoped credential exist.
-- **Decisions this phase follows (2026-12-14):** one work type, `작업`. There is no dedicated integration account: Jira calls use one person's scoped API tokens, so that person stays the reporter on every created issue. All Jira calls go through `https://api.atlassian.com/ex/jira/<CLOUD_ID>`. The group lookup uses its own credential with granular scopes.
+- **In use:** the original Compose project is separate from the restore drill; an internal Jira request test space with the intake fields is used by Phases 4 and 5A; the `opsflow-oci-msp-team` Jira group exists; every Jira call uses the Atlassian service account `opsflow-bot` (verified 2026-12-19).
+- **Decisions this phase follows:** one work type, `작업` (2026-12-14). Jira calls use the service account `opsflow-bot`, not a person's account (2026-12-19, replacing the 2026-12-14 decision to use one person's tokens). A service account belongs to the organization, has no password login, does not use a Jira license and is managed by organization admins, so it survives a transfer or departure. It is the reporter of every created issue and the uploader of every attachment. All Jira calls go through `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, the only address its scoped tokens accept. The group lookup uses its own token with granular scopes.
+- **Token expiry:** both service account tokens expire on 2027-06-30 and must be replaced before then ([3.11](#311-rotate-the-service-account-tokens)).
 - **Not verified:** a second engineer's access; approved egress for the model endpoint; what reaches execution history, logs, database and backups.
 - **Not started:** the SR test space (Phase 6).
 - **Pending approval:** processing region, retention, access and deletion for real data. Until then, synthetic data only.
@@ -14,7 +15,7 @@
 ## Before you start
 
 - Phase 2 is complete.
-- Jira Cloud admin access (organization admin for groups, Jira admin for fields).
+- Jira Cloud admin access (organization admin for groups and the service account, Jira admin for fields and permissions).
 
 ## Steps
 
@@ -57,7 +58,7 @@
   | `고객담당자` | Short text | | Reviewer, prefilled with the sender |
   | `OpsFlow 접수 ID` | Short text | | Workflow |
 
-  The built-in **Assignee** field is used for the assignee; the reporter is the token owner.
+  The built-in **Assignee** field is used for the assignee; the reporter is the service account `opsflow-bot` (3.7).
 - **Success:** a manual `작업` item shows all six fields on the create screen.
 - **If it fails:** a field missing from the create screen is also missing from create metadata in 3.4, and the workflows stop with "Jira 필드를 찾지 못했습니다".
 - **Source:** Partly recorded: names come from the requirements and the workflows; the types follow from the create payload (select fields are sent as `{ "id": ... }`, the others as text or a date). Option values beyond the examples are not recorded.
@@ -106,19 +107,28 @@
 - **If it fails:** without organization admin rights the menu is missing; ask an admin to do this step. A member who appears in the dropdown but cannot be assigned lacks *Assignable user* permission in the space.
 - **Source:** Recorded.
 
-### 3.7 Create the API tokens
+### 3.7 Create the service account and its API tokens
 
-- **Where:** Atlassian account (`id.atlassian.com`) → **Security** → **API tokens** → **Create API token with scopes**.
-- **Do:** create two tokens, each with an expiry date, and paste each straight into its n8n credential in 3.8.
-  1. **Intake token:** app Jira, scopes needed to read create metadata and create issues.
-  2. **Group token:** app Jira, granular scopes `read:group:jira`, `read:user:jira`, `read:avatar:jira`.
-- **Success:** both tokens are listed with their scopes and expiry.
-- **If it fails:** the classic scope `read:jira-user` gave 401 "scope does not match" for the group lookup; use the granular scopes.
-- **Source:** Recorded for the group token. The intake token's exact scopes were not recorded; each endpoint's required scopes are listed in the Jira REST reference (see References).
+- **Where:** Atlassian Administration (`admin.atlassian.com`) → **Directory** → **Service accounts**, then Jira.
+- **Do:**
+  1. **Create service account**: name `opsflow-bot` (this name appears as reporter and attachment uploader); description `OpsFlow n8n 연동용. 담당: <OWNER_TEAM>`. App access: **Jira** with the role **User** only, never App Admin.
+  2. Jira → the test space → **Space settings** → **Access** → **Add people**: add `opsflow-bot` with the space's member role, not the admin role. In **Space settings** → **Permissions**, check that this role has *Browse projects*, *Create issues* and *Create attachments*.
+  3. Jira → **⚙ Settings** → **System** → **Global permissions**: check that a group `opsflow-bot` belongs to has *Browse users and groups*; the group lookup needs it. In Atlassian Administration, `opsflow-bot` → **Groups** shows its groups.
+  4. `opsflow-bot` → **Create credentials**: create two API tokens with the same expiry, and paste each straight into its n8n credential in 3.8.
+
+     | Token name | App | Scopes | Used for |
+     | --- | --- | --- | --- |
+     | `opsflow-jira-bot-work` | Jira | classic `read:jira-work`, `write:jira-work` | create metadata, create issue, attachments, search, comments |
+     | `opsflow-jira-bot-group-read` | Jira | granular `read:group:jira`, `read:user:jira`, `read:avatar:jira` | team group lookup |
+
+- **Success:** the service account page lists Jira app access and both tokens with their scopes and expiry; the space **Access** list shows `opsflow-bot` with the member role.
+- **If it fails:** no **Service accounts** menu: you are not an organization admin, or the site is on Government Cloud. `opsflow-bot` is not found in **Add people**: its Jira app access is missing. A wrong scope cannot be edited: delete the token and create it again. The classic scope `read:jira-user` gave 401 "scope does not match" for the group lookup, so use the granular scopes.
+- **Source:** Recorded (2026-12-19): service account, Jira **User** role, space member role, *Browse users and groups* through the Jira default users group, both tokens and their scopes, expiry 2027-06-30.
 
 > **Placeholders**
-> - `<ATLASSIAN_EMAIL>`: the email of the Atlassian account that owns the tokens. This account becomes the reporter.
-> - `<JIRA_API_TOKEN>`, `<JIRA_GROUP_TOKEN>`: shown once when created. Never store them outside n8n credentials.
+> - `<OWNER_TEAM>`: the team or role that manages the account, for example the MSP operations team. Write a team or role, not a person.
+> - `<SERVICE_ACCOUNT_EMAIL>`: the address Atlassian generates for the account, in the form `opsflow-bot-<random>@serviceaccount.atlassian.com`. It is on the service account page and cannot be changed. It is an identifier, not a mailbox.
+> - `<JIRA_WORK_TOKEN>`, `<JIRA_GROUP_TOKEN>`: shown once when created. Never store them outside n8n credentials.
 
 ### 3.8 Create the n8n credentials
 
@@ -127,22 +137,20 @@
 
   | Credential | Type | Fields | Used by |
   | --- | --- | --- | --- |
-  | `<JIRA_CREDENTIAL>` | Basic Auth | User `<ATLASSIAN_EMAIL>`, Password `<JIRA_API_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성` |
-  | `Atlassian-read:group` | Basic Auth | User `<ATLASSIAN_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회` (both APIs) |
+  | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가` (5C), `Jira - 후보 검색` (5B, 5E), `Jira - 최근 댓글 조회` (5D, 5E) |
+  | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회` (both APIs) |
   | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | both intake Webhooks ([Phase 4](phase-4.md)) |
-  | `<OPSFLOW_DB_CREDENTIAL>` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | `Postgres - 접수 ID 선점`, `Postgres - Jira 키 저장` |
-  | `<OCI_GENAI_CREDENTIAL>` | as used by `OCI GenAI - 초안 생성` | see the placeholder note | `OCI GenAI - 초안 생성` |
+  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | every `Postgres - …` node |
+  | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석` (5D) |
 
-- **Success:** each credential saves; Jira and Postgres credentials pass **Test** where n8n offers it.
-- **If it fails:** Postgres *connection refused* means the host is not `postgres` (the Compose service name) or the password differs from `.env`.
-- **Source:** Partly recorded (`Atlassian-read:group`, the webhook credential, the Postgres role and database); the credential types for Jira and the database are reconstructed.
+- **Success:** each credential saves; Postgres passes **Test**. Basic Auth has no **Test** button: the Jira credentials are proven by the first run of a Jira node.
+- **If it fails:** a Jira node returns plain `401 Unauthorized` (without "scope does not match"): **User** holds only the account name; enter the whole `<SERVICE_ACCOUNT_EMAIL>` without spaces or line breaks. Postgres *connection refused* means the host is not `postgres` (the Compose service name) or the password differs from `.env`.
+- **Source:** Recorded (2026-12-19): names, types and the nodes using each credential, read from the pilot's **Credentials** list. Credentials created before the naming rule were renamed then, and the old personal-token Jira credentials were deleted.
 
 > **Placeholders**
-> - `<JIRA_CREDENTIAL>`: the name of the Jira credential the existing Jira nodes use. n8n → **Overview** → **Credentials** tab lists names and types without showing secrets.
-> - `<OPSFLOW_DB_CREDENTIAL>`: the name of the Postgres credential the existing Postgres nodes use, in the same list.
 > - `<OPSFLOW_DB_PASSWORD>`: the `OPSFLOW_DB_PASSWORD` line in `<PILOT_DIR>/.env`. Show it only on your screen: `sudo grep '^OPSFLOW_DB_PASSWORD=' .env | cut -d= -f2-`.
 > - `<WEBHOOK_KEY>`: the `OPSFLOW_INTAKE_WEBHOOK_KEY` line in `<PILOT_DIR>/.env`, created in [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential).
-> - `<OCI_GENAI_CREDENTIAL>`: open `OCI GenAI - 초안 생성` and read its **Authentication** and **Credential** fields. Its type was not recorded.
+> - `<OCI_GENAI_API_KEY>`: the key for the OCI Generative AI endpoint of [Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft). Where it was issued is not recorded.
 
 ### 3.9 Check a second engineer's access (not verified)
 
@@ -156,9 +164,23 @@
 - **Success:** you can state where synthetic text is stored and for how long. Use this list when asking the data owner for approval.
 - **Source:** Not done.
 
+### 3.11 Rotate the service account tokens
+
+- **When:** before the tokens expire. The current tokens expire on **2027-06-30**; start two weeks earlier, and repeat for every new expiry date. Put the date in the team calendar, owned by a role rather than a person. A token is replaced the same way when it may have leaked.
+- **Where:** Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot`; then n8n → **Overview** → **Credentials**.
+- **Do:**
+  1. **Create credentials** for a new `opsflow-jira-bot-work` token with the same scopes as in 3.7 and a new expiry date.
+  2. In n8n open the credential `opsflow-jira-bot-work`, replace only **Password** with the new token and **Save**. The nodes keep pointing at the same credential, so no workflow needs to be published again.
+  3. Request a synthetic draft and register it in the intake web, then check **Executions**: no Jira node returns 401.
+  4. Back on `opsflow-bot` → **Credentials** (type *API tokens*), delete the old token.
+  5. Repeat 1 to 4 for `opsflow-jira-bot-group-read` with its granular scopes. Then update the expiry date in this guide (status and this step).
+- **Success:** the token list shows only the new tokens with the new expiry; the assignee dropdown, issue creation and attachments still work.
+- **If it fails:** 401 after the swap: the new token's scopes differ from 3.7, or **Password** has a stray space. Put the old token back if it has not been deleted yet, or create the token again.
+- **Source:** Planned (2026-12-19); not yet run. Expiry date recorded.
+
 ## Exit check
 
-The original pilot is identified, the `작업` type and six fields are readable in create metadata, the group and credentials exist, and no production write or live alert is enabled.
+The original pilot is identified, the `작업` type and six fields are readable in create metadata, the group, the service account and the credentials exist, the token expiry is in the team calendar, and no production write or live alert is enabled.
 
 ---
 
@@ -166,8 +188,9 @@ The original pilot is identified, the `작업` type and six fields are readable 
 
 ### 상태와 범위
 
-- **사용 중:** 원본 Compose 프로젝트와 복원 시험 환경이 분리되어 있습니다. 접수 필드를 갖춘 내부 Jira 요청 테스트 스페이스를 Phase 4·5A에서 씁니다. `opsflow-oci-msp-team` Jira 그룹과 이를 읽는 범위 지정 자격 증명이 있습니다.
-- **이 단계가 따르는 결정(2026-12-14):** 업무 유형은 `작업` 하나입니다. 전용 연동 계정은 없습니다. Jira 호출은 한 사람의 범위 지정 API 토큰을 쓰므로, 만들어지는 이슈의 보고자는 모두 그 사람입니다. 모든 Jira 호출은 `https://api.atlassian.com/ex/jira/<CLOUD_ID>`를 거칩니다. 그룹 조회는 Granular 범위를 가진 별도 자격 증명을 씁니다.
+- **사용 중:** 원본 Compose 프로젝트와 복원 시험 환경이 분리되어 있습니다. 접수 필드를 갖춘 내부 Jira 요청 테스트 스페이스를 Phase 4·5A에서 씁니다. `opsflow-oci-msp-team` Jira 그룹이 있습니다. 모든 Jira 호출은 Atlassian 서비스 계정 `opsflow-bot`으로 합니다(2026-12-19 검증).
+- **이 단계가 따르는 결정:** 업무 유형은 `작업` 하나입니다(2026-12-14). Jira 호출은 사람 계정이 아니라 서비스 계정 `opsflow-bot`으로 합니다(2026-12-19. 한 사람의 토큰을 쓰던 2026-12-14 결정을 대체). 서비스 계정은 조직에 속하고, 비밀번호 로그인이 없으며, Jira 라이선스를 쓰지 않고, 조직 관리자가 관리합니다. 그래서 담당자가 인사이동하거나 퇴사해도 연동이 유지됩니다. 만들어지는 이슈의 보고자와 첨부를 올린 사람은 모두 `opsflow-bot`입니다. 모든 Jira 호출은 `https://api.atlassian.com/ex/jira/<CLOUD_ID>`를 거칩니다. 서비스 계정의 범위 지정 토큰은 이 주소만 받습니다. 그룹 조회는 Granular 범위를 가진 별도 토큰을 씁니다.
+- **토큰 만료:** 서비스 계정 토큰 두 개는 2027-06-30에 만료되므로 그 전에 교체해야 합니다([3.11](#311-서비스-계정-토큰-교체)).
 - **미검증:** 두 번째 엔지니어 접근, 모델 엔드포인트로 나가는 경로 승인, 실행 기록·로그·DB·백업에 남는 데이터.
 - **미착수:** SR 테스트 스페이스(Phase 6).
 - **승인 대기:** 실제 데이터의 처리 리전, 보존, 접근, 삭제. 그 전까지는 가상 데이터만 씁니다.
@@ -176,7 +199,7 @@ The original pilot is identified, the `작업` type and six fields are readable 
 ### 시작 전에
 
 - Phase 2를 마쳤습니다.
-- Jira Cloud 관리자 권한(그룹은 조직 관리자, 필드는 Jira 관리자)이 있습니다.
+- Jira Cloud 관리자 권한(그룹과 서비스 계정은 조직 관리자, 필드와 권한은 Jira 관리자)이 있습니다.
 
 ### 단계
 
@@ -219,7 +242,7 @@ The original pilot is identified, the `작업` type and six fields are readable 
   | `고객담당자` | 짧은 텍스트 | | 검토자. 발신자로 미리 채움 |
   | `OpsFlow 접수 ID` | 짧은 텍스트 | | 워크플로 |
 
-  담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 토큰 주인입니다.
+  담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 서비스 계정 `opsflow-bot`입니다(3.7).
 - **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 여섯 필드가 모두 보입니다.
 - **실패 시 확인:** 생성 화면에 없는 필드는 3.4의 생성 메타데이터에도 없고, 워크플로가 "Jira 필드를 찾지 못했습니다"로 멈춥니다.
 - **근거:** 일부 기록됨. 이름은 요구사항과 워크플로에서, 유형은 생성 요청 본문(선택 필드는 `{ "id": ... }`, 나머지는 텍스트·날짜)에서 가져왔습니다. 예시 외 선택지 값은 기록하지 않았습니다.
@@ -268,19 +291,28 @@ The original pilot is identified, the `작업` type and six fields are readable 
 - **실패 시 확인:** 조직 관리자 권한이 없으면 메뉴가 보이지 않습니다. 관리자에게 이 단계를 부탁합니다. 드롭다운에는 보이는데 배정이 안 되는 멤버는 스페이스의 *할당 가능한 사용자* 권한이 없는 것입니다.
 - **근거:** 기록됨.
 
-#### 3.7 API 토큰 만들기
+#### 3.7 서비스 계정과 API 토큰 만들기
 
-- **화면:** Atlassian 계정(`id.atlassian.com`) → **Security** → **API tokens** → **Create API token with scopes**.
-- **할 일:** 만료일을 정해 토큰 두 개를 만들고, 각각 3.8의 n8n 자격 증명에 바로 붙여 넣습니다.
-  1. **접수용 토큰:** 앱 Jira, 생성 메타데이터 조회와 이슈 생성에 필요한 범위.
-  2. **그룹 조회용 토큰:** 앱 Jira, Granular 범위 `read:group:jira`, `read:user:jira`, `read:avatar:jira`.
-- **성공 시:** 두 토큰이 범위와 만료일과 함께 보입니다.
-- **실패 시 확인:** 그룹 조회에 Classic 범위 `read:jira-user`를 쓰면 401 "scope does not match"가 났습니다. Granular 범위를 씁니다.
-- **근거:** 그룹 조회용은 기록됨. 접수용 토큰의 정확한 범위는 기록하지 않았습니다. 엔드포인트별 필요 범위는 Jira REST 문서에 있습니다(참고 문서).
+- **화면:** Atlassian Administration(`admin.atlassian.com`) → **Directory** → **Service accounts**, 이어서 Jira.
+- **할 일:**
+  1. **Create service account**: 이름 `opsflow-bot`(이 이름이 보고자와 첨부 올린 사람으로 보입니다). 설명 `OpsFlow n8n 연동용. 담당: <OWNER_TEAM>`. 앱 접근은 **Jira**에 역할 **User**만 줍니다. App Admin은 주지 않습니다.
+  2. Jira → 테스트 스페이스 → **Space settings** → **Access** → **Add people**: `opsflow-bot`을 스페이스의 구성원 역할로 추가합니다. 관리자 역할은 주지 않습니다. **Space settings** → **Permissions**에서 이 역할에 *Browse projects*, *Create issues*, *Create attachments*가 있는지 확인합니다.
+  3. Jira → **⚙ Settings** → **System** → **Global permissions**: `opsflow-bot`이 속한 그룹에 *사용자와 그룹 찾아보기*(Browse users and groups)가 있는지 확인합니다. 그룹 조회에 필요합니다. 소속 그룹은 Atlassian Administration의 `opsflow-bot` → **Groups**에서 봅니다.
+  4. `opsflow-bot` → **자격 증명 만들기**(Create credentials): 만료일이 같은 API 토큰 두 개를 만들고, 각각 3.8의 n8n 자격 증명에 바로 붙여 넣습니다.
+
+     | 토큰 이름 | 앱 | 범위 | 용도 |
+     | --- | --- | --- | --- |
+     | `opsflow-jira-bot-work` | Jira | Classic `read:jira-work`, `write:jira-work` | 생성 메타데이터, 이슈 생성, 첨부, 검색, 댓글 |
+     | `opsflow-jira-bot-group-read` | Jira | Granular `read:group:jira`, `read:user:jira`, `read:avatar:jira` | 팀 그룹 조회 |
+
+- **성공 시:** 서비스 계정 화면에 Jira 앱 접근과 두 토큰(범위, 만료일)이 보이고, 스페이스 **Access** 목록에 `opsflow-bot`이 구성원 역할로 보입니다.
+- **실패 시 확인:** **Service accounts** 메뉴가 없으면 조직 관리자가 아니거나 Government Cloud 사이트입니다. **Add people**에서 `opsflow-bot`이 검색되지 않으면 Jira 앱 접근이 빠진 것입니다. 범위는 수정할 수 없으니 잘못 골랐으면 토큰을 지우고 다시 만듭니다. 그룹 조회에 Classic 범위 `read:jira-user`를 쓰면 401 "scope does not match"가 났습니다. Granular 범위를 씁니다.
+- **근거:** 기록됨(2026-12-19): 서비스 계정, Jira **User** 역할, 스페이스 구성원 역할, Jira 기본 사용자 그룹을 통한 *사용자와 그룹 찾아보기*, 두 토큰과 범위, 만료일 2027-06-30.
 
 > **자리표시자**
-> - `<ATLASSIAN_EMAIL>`: 토큰을 가진 Atlassian 계정의 이메일. 이 계정이 보고자가 됩니다.
-> - `<JIRA_API_TOKEN>`, `<JIRA_GROUP_TOKEN>`: 만들 때 한 번만 보입니다. n8n 자격 증명 밖에 저장하지 않습니다.
+> - `<OWNER_TEAM>`: 계정을 관리하는 팀이나 역할. 예: MSP 운영팀. 사람 이름이 아니라 팀이나 역할을 적습니다.
+> - `<SERVICE_ACCOUNT_EMAIL>`: Atlassian이 만들어 주는 계정 주소. 형식은 `opsflow-bot-<임의 문자>@serviceaccount.atlassian.com`입니다. 서비스 계정 화면에 있고 바꿀 수 없습니다. 메일함이 아니라 식별자입니다.
+> - `<JIRA_WORK_TOKEN>`, `<JIRA_GROUP_TOKEN>`: 만들 때 한 번만 보입니다. n8n 자격 증명 밖에 저장하지 않습니다.
 
 #### 3.8 n8n 자격 증명 만들기
 
@@ -289,22 +321,20 @@ The original pilot is identified, the `작업` type and six fields are readable 
 
   | 자격 증명 | 유형 | 입력 | 쓰는 노드 |
   | --- | --- | --- | --- |
-  | `<JIRA_CREDENTIAL>` | Basic Auth | User `<ATLASSIAN_EMAIL>`, Password `<JIRA_API_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성` |
-  | `Atlassian-read:group` | Basic Auth | User `<ATLASSIAN_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회`(두 API) |
+  | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가`(5C), `Jira - 후보 검색`(5B·5E), `Jira - 최근 댓글 조회`(5D·5E) |
+  | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회`(두 API) |
   | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | 두 접수 Webhook([Phase 4](phase-4.md#한국어)) |
-  | `<OPSFLOW_DB_CREDENTIAL>` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | `Postgres - 접수 ID 선점`, `Postgres - Jira 키 저장` |
-  | `<OCI_GENAI_CREDENTIAL>` | `OCI GenAI - 초안 생성`이 쓰는 유형 | 아래 자리표시자 설명 참고 | `OCI GenAI - 초안 생성` |
+  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | 모든 `Postgres - …` 노드 |
+  | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석`(5D) |
 
-- **성공 시:** 모두 저장되고, n8n이 **Test**를 제공하는 Jira·Postgres 자격 증명은 테스트를 통과합니다.
-- **실패 시 확인:** Postgres *connection refused*는 Host가 `postgres`(Compose 서비스 이름)가 아니거나 비밀번호가 `.env`와 다른 것입니다.
-- **근거:** 일부 기록됨(`Atlassian-read:group`, Webhook 자격 증명, Postgres 계정과 DB). Jira·DB 자격 증명 유형은 재구성.
+- **성공 시:** 모두 저장되고 Postgres는 **Test**를 통과합니다. Basic Auth에는 **Test** 버튼이 없어서, Jira 자격 증명은 Jira 노드의 첫 실행으로 확인합니다.
+- **실패 시 확인:** Jira 노드가 "scope does not match" 없이 `401 Unauthorized`만 내면 **User**에 계정 이름만 넣은 것입니다. `<SERVICE_ACCOUNT_EMAIL>` 전체를 공백이나 줄바꿈 없이 넣습니다. Postgres *connection refused*는 Host가 `postgres`(Compose 서비스 이름)가 아니거나 비밀번호가 `.env`와 다른 것입니다.
+- **근거:** 기록됨(2026-12-19): 파일럿 **Credentials** 목록에서 확인한 이름, 유형, 쓰는 노드. 이름 규칙 전에 만든 자격 증명은 이때 이름을 바꿨고, 개인 토큰을 쓰던 기존 Jira 자격 증명은 지웠습니다.
 
 > **자리표시자**
-> - `<JIRA_CREDENTIAL>`: 기존 Jira 노드가 쓰는 Jira 자격 증명 이름. n8n → **Overview** → **Credentials** 탭에서 비밀값 없이 이름과 유형을 볼 수 있습니다.
-> - `<OPSFLOW_DB_CREDENTIAL>`: 기존 Postgres 노드가 쓰는 자격 증명 이름. 같은 목록에 있습니다.
 > - `<OPSFLOW_DB_PASSWORD>`: `<PILOT_DIR>/.env`의 `OPSFLOW_DB_PASSWORD` 줄. 내 화면에서만 확인합니다: `sudo grep '^OPSFLOW_DB_PASSWORD=' .env | cut -d= -f2-`.
 > - `<WEBHOOK_KEY>`: `<PILOT_DIR>/.env`의 `OPSFLOW_INTAKE_WEBHOOK_KEY` 줄. [Phase 4의 4.1](phase-4.md#41-webhook-키와-자격-증명-만들기)에서 만듭니다.
-> - `<OCI_GENAI_CREDENTIAL>`: `OCI GenAI - 초안 생성` 노드를 열어 **Authentication**과 **Credential** 칸을 봅니다. 유형은 기록하지 않았습니다.
+> - `<OCI_GENAI_API_KEY>`: [Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기) OCI Generative AI 엔드포인트용 키. 어디서 발급했는지는 기록하지 않았습니다.
 
 #### 3.9 두 번째 엔지니어 접근 확인 (미검증)
 
@@ -318,9 +348,23 @@ The original pilot is identified, the `작업` type and six fields are readable 
 - **성공 시:** 가상 텍스트가 어디에 얼마나 남는지 말할 수 있습니다. 데이터 소유자 승인을 받을 때 이 목록을 씁니다.
 - **근거:** 미실시.
 
+#### 3.11 서비스 계정 토큰 교체
+
+- **언제:** 토큰이 만료되기 전. 지금 토큰은 **2027-06-30**에 만료되므로 2주 전에 시작하고, 새 만료일마다 반복합니다. 날짜는 사람이 아니라 역할이 맡는 팀 캘린더에 넣습니다. 토큰이 새었을 수 있을 때도 같은 방법으로 바꿉니다.
+- **화면:** Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot`, 이어서 n8n → **Overview** → **Credentials**.
+- **할 일:**
+  1. **자격 증명 만들기**로 3.7과 같은 범위, 새 만료일의 `opsflow-jira-bot-work` 토큰을 만듭니다.
+  2. n8n에서 자격 증명 `opsflow-jira-bot-work`를 열어 **Password**만 새 토큰으로 바꾸고 **Save**합니다. 노드는 같은 자격 증명을 계속 가리키므로 워크플로를 다시 Publish하지 않아도 됩니다.
+  3. 접수 웹에서 가상 데이터로 초안을 요청하고 등록한 뒤, **Executions**에서 Jira 노드에 401이 없는지 봅니다.
+  4. `opsflow-bot` → **Credentials**(유형 *API tokens*)로 돌아가 예전 토큰을 지웁니다.
+  5. `opsflow-jira-bot-group-read`도 Granular 범위로 1~4를 반복합니다. 끝나면 이 문서의 만료일(상태와 이 단계)을 고칩니다.
+- **성공 시:** 토큰 목록에 새 만료일의 새 토큰만 있고, 담당자 드롭다운·이슈 생성·첨부가 계속 됩니다.
+- **실패 시 확인:** 바꾼 뒤 401이면 새 토큰 범위가 3.7과 다르거나 **Password**에 공백이 들어간 것입니다. 예전 토큰을 아직 지우지 않았다면 되돌리고, 아니면 토큰을 다시 만듭니다.
+- **근거:** 계획(2026-12-19). 아직 실행하지 않았습니다. 만료일은 기록됨.
+
 ### 완료 확인
 
-원본 파일럿이 식별되고, `작업` 유형과 여섯 필드가 생성 메타데이터에서 읽히며, 그룹과 자격 증명이 있고, 운영 쓰기나 실제 알림은 켜져 있지 않습니다.
+원본 파일럿이 식별되고, `작업` 유형과 여섯 필드가 생성 메타데이터에서 읽히며, 그룹·서비스 계정·자격 증명이 있고, 토큰 만료일이 팀 캘린더에 있으며, 운영 쓰기나 실제 알림은 켜져 있지 않습니다.
 
 ---
 
@@ -329,6 +373,8 @@ The original pilot is identified, the `작업` type and six fields are readable 
 - [Jira REST API v3: Issues (create, create metadata)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/)
 - [Jira REST API v3: Groups](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-groups/)
 - [Jira Cloud platform: Scopes](https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/)
-- [Atlassian: Manage API tokens](https://support.atlassian.com/atlassian-account/docs/manage-api-tokens-for-your-atlassian-account/)
+- [Atlassian: Understand service accounts](https://support.atlassian.com/user-management/docs/understand-service-accounts/)
+- [Atlassian: Manage API tokens for service accounts](https://support.atlassian.com/user-management/docs/manage-api-tokens-for-service-accounts/)
+- [Atlassian: 401 Unauthorized when a service account calls the Jira API](https://support.atlassian.com/atlassian-cloud/kb/401-unauthorized-error-when-service-account-accesses-jira-or-confluence-api/)
 - [Atlassian: Create groups](https://support.atlassian.com/user-management/docs/create-groups/)
 - [n8n: Credentials](https://docs.n8n.io/credentials/)

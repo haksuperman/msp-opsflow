@@ -120,7 +120,7 @@
 - **Where:** n8n → **Overview** → **Create Workflow**.
 - **Do:**
   1. Name `opsflow-followup-alert`. Add **Trigger manually**.
-  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - 알림 설정 읽기`, credential `<OPSFLOW_DB_CREDENTIAL>`, **Query** (fixed text):
+  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - 알림 설정 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
 
      ```sql
      SELECT s.enabled, s.jira_site_url,
@@ -135,13 +135,13 @@
 - **If it fails:** `not_in_channel`: the bot was not invited. `channel_not_found`: wrong channel ID.
 - **Source:** Recorded (the check used an earlier query that read `channel_id` directly).
 
-> **Placeholder** `<OPSFLOW_DB_CREDENTIAL>`: the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 5B.7 Find candidates and build messages
 
 - **Do:**
   1. Disconnect the Slack node for now.
-  2. After `Postgres - 알림 설정 읽기` add **HTTP Request**, named `Jira - 후보 검색`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`; **Authentication** `<JIRA_SEARCH_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON* (fixed JSON):
+  2. After `Postgres - 알림 설정 읽기` add **HTTP Request**, named `Jira - 후보 검색`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`; **Authentication** `opsflow-jira-bot-work`; **Send Body** on, *JSON*, *Using JSON* (fixed JSON):
 
      ```json
      {
@@ -159,9 +159,9 @@
 - **If it fails:** 401 "scope does not match": search needs the classic `read:jira-work` scope or the granular set `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`.
 - **Source:** Recorded (one A고객사 item with 20 issues: 12 unassigned, 8 with no update for three business days; 9 unrouted B고객사 issues). An issue that matches both rules is listed in both sections (owner decision, 2026-12-14).
 
-> **Placeholders**
+> **Placeholder and credential**
 > - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, the same base as the other Jira nodes ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)).
-> - `<JIRA_SEARCH_CREDENTIAL>`: the Jira credential that passed the search. Which one it was is not recorded; open the node on the pilot and read its **Authentication** and **Credential** fields, then record the name and scopes here.
+> - `opsflow-jira-bot-work`: the service account credential with the classic `read:jira-work` scope ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)). Recorded 2026-12-19; before that this node used a personal read token.
 
 ### 5B.8 Send and record
 
@@ -320,7 +320,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **화면:** n8n → **Overview** → **Create Workflow**.
 - **할 일:**
   1. 이름 `opsflow-followup-alert`. **Trigger manually**를 추가합니다.
-  2. **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 알림 설정 읽기`로 합니다. Credential `<OPSFLOW_DB_CREDENTIAL>`, **Query**(고정 텍스트):
+  2. **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 알림 설정 읽기`로 합니다. Credential `opsflow-postgres`, **Query**(고정 텍스트):
 
      ```sql
      SELECT s.enabled, s.jira_site_url,
@@ -335,13 +335,13 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **실패 시 확인:** `not_in_channel`: 봇을 초대하지 않았습니다. `channel_not_found`: 채널 ID가 틀렸습니다.
 - **근거:** 기록됨(확인 당시에는 `channel_id`를 직접 읽는 이전 쿼리를 썼습니다).
 
-> **자리표시자** `<OPSFLOW_DB_CREDENTIAL>`: DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 5B.7 후보 찾기와 메시지 만들기
 
 - **할 일:**
   1. Slack 노드 연결을 잠시 끊습니다.
-  2. `Postgres - 알림 설정 읽기` 뒤에 **HTTP Request**를 추가하고 이름을 `Jira - 후보 검색`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** `<JIRA_SEARCH_CREDENTIAL>`, **Send Body** 켜기, *JSON*, *Using JSON*(고정 JSON):
+  2. `Postgres - 알림 설정 읽기` 뒤에 **HTTP Request**를 추가하고 이름을 `Jira - 후보 검색`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** `opsflow-jira-bot-work`, **Send Body** 켜기, *JSON*, *Using JSON*(고정 JSON):
 
      ```json
      {
@@ -359,9 +359,9 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **실패 시 확인:** 401 "scope does not match": 검색에는 Classic `read:jira-work` 또는 Granular `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`가 필요합니다.
 - **근거:** 기록됨(A고객사 항목 하나에 20건: 담당자 없음 12, 3영업일 업데이트 없음 8. 경로 없는 B고객사 9건). 두 규칙에 모두 걸린 이슈는 두 구역에 각각 적습니다(소유자 결정, 2026-12-14).
 
-> **자리표시자**
+> **자리표시자와 자격 증명**
 > - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`. 다른 Jira 노드와 같은 주소입니다([Phase 3의 3.5](phase-3.md#35-cloud-id-찾기)).
-> - `<JIRA_SEARCH_CREDENTIAL>`: 검색을 통과한 Jira 자격 증명. 어느 것인지 기록하지 않았습니다. 파일럿에서 이 노드를 열어 **Authentication**과 **Credential** 필드를 확인한 뒤 이름과 범위를 여기에 적습니다.
+> - `opsflow-jira-bot-work`: Classic `read:jira-work` 범위를 가진 서비스 계정 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)). 2026-12-19 기록. 그 전에는 개인 읽기 토큰을 썼습니다.
 
 #### 5B.8 전송과 기록
 
