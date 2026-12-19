@@ -222,7 +222,7 @@ Browser → `intake-web` nginx (`127.0.0.1:8080`, one Basic authentication for `
 
 - **Where:** the Windows browser, through the existing intake web forward ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)). No new forward is needed.
 - **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/?mock=engineer` to see the screen with a synthetic answer and no API call, then `http://localhost:<INTAKE_LOCAL_PORT>/admin/` without `?mock=`. The browser asks once for the login and password of step 5F.2.6. Click **접수 웹** at the top right: the intake web opens without asking again.
-- **Success:** the top right shows `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>) · 관리자`, the card says *… 님은 관리자 역할입니다.*, and a second card lists the screens still to come. A login in `htpasswd` but not in `opsflow_member` sees *접근 권한 없음*.
+- **Success:** the page has the intake web's look (dark top band, white panels). The top right shows `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)` with a 관리자 tag and a **접수 웹** button; the heading says *운영 현황* and *… 님은 관리자 역할입니다.*; a blue box at the bottom lists the screens still to come. A login in `htpasswd` but not in `opsflow_member` sees the heading *접근 권한 없음*.
 - **If it fails:** *확인하지 못함 (HTTP 404)*: the workflow is not published. The browser keeps asking for the password: wrong password or the login is not in `htpasswd`. Basic authentication has no sign-out; close the browser to sign in as someone else.
 - **Source:** Reconstructed; the screens were checked locally through nginx with `?mock=engineer` and `?mock=viewer`, and the **접수 웹** link opened the intake web without a second sign-in.
 
@@ -300,8 +300,9 @@ Stage 5F.3 adds one read-only API, `GET /api/admin/v1/overview`, and four read-o
 ### 5F.3.4 Read the page
 
 - **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (reload with Ctrl+Shift+R).
-- **Do:** check the four sections. `?mock=admin` shows the same sections with synthetic values and no API call.
+- **Do:** check the summary numbers and the four panels. `?mock=admin` shows the same sections with synthetic values and no API call.
 - **Success:**
+  - **Summary row:** 고객사, 연결됨, 확인 필요(채널 없음·Jira에 없음) and 오늘 브리핑 보냄, counted from the customer table below; 확인 필요 turns orange when it is above zero.
   - **알림 설정:** 아침 브리핑·알림, AI 분석 and 업무 중 확인(14:00) as 켜짐 or 꺼짐, matching `alert_setting`, and the Jira link address.
   - **고객사 연결 상태:** every Jira Customer option, with *채널 없음* first (no row in `alert_route`, so its issues get no alert), then *Jira에 없음* (a route whose option no longer exists), *꺼짐* and *연결됨*; the Slack channel, main and backup owner IDs, and whether today's briefing was sent. With the pilot's synthetic data, A고객사 is *연결됨* and B고객사 *채널 없음*.
   - **최근 실행:** the last ten runs in KST, 아침 브리핑 or 업무 중 확인, with counts and the customers without a channel or with a failed send.
@@ -316,6 +317,7 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 ## Notes
 
+- **Same look as the intake web (2026-12-19, owner request):** the admin page uses the intake web's colours, Pretendard font (loaded from the intake web's `/assets/fonts/`, so it is not copied), dark top band and white panels, so both read as one system. The values are copied into `web/admin/assets/app.css`; change both files together.
 - **Why one entry (2026-12-19, owner decision):** with two nginx servers on two ports the browser keeps a separate Basic sign-in for each, so people signed in twice. Both pages now sit behind one server and one sign-in; what each person may do comes only from their role in `opsflow_member`. Both stay on the VM's loopback address and are reached through SSH forwarding, so a second port added no protection.
 - **Roles:** `admin` (everything, including members), `operator` (customer channels, owners, per-customer switches, intake), `engineer` (intake; admin page read only), `viewer` (admin page read only; no intake). The admin API returns `can_intake` and `can_write` for the screens; the intake APIs start checking them in step 5G.2.
 - **Why a separate database role:** `opsflow_admin` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. It cannot read mail records or AI judgements. `opsflow_app` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
@@ -545,7 +547,7 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 - **화면:** 접수 웹에 쓰던 기존 포워딩([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기))으로 연 Windows 브라우저. 새 포워딩은 필요 없습니다.
 - **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/?mock=engineer`로 API 호출 없이 가상 응답 화면을 보고, 그다음 `?mock=` 없이 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. 브라우저가 5F.2.6의 로그인과 비밀번호를 한 번 묻습니다. 오른쪽 위 **접수 웹**을 누르면 다시 묻지 않고 접수 웹이 열립니다.
-- **성공 시:** 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>) · 관리자`, 카드에 *… 님은 관리자 역할입니다.*, 두 번째 카드에 준비 중인 화면 목록이 보입니다. `htpasswd`에는 있지만 `opsflow_member`에 없는 로그인은 *접근 권한 없음*을 봅니다.
+- **성공 시:** 접수 웹과 같은 모양(어두운 상단 띠, 흰 패널)입니다. 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`과 관리자 표시, **접수 웹** 버튼이 있고, 제목은 *운영 현황*, 설명은 *… 님은 관리자 역할입니다.*입니다. 맨 아래 파란 상자에 준비 중인 화면 목록이 보입니다. `htpasswd`에는 있지만 `opsflow_member`에 없는 로그인은 제목 *접근 권한 없음*을 봅니다.
 - **실패 시 확인:** *확인하지 못함 (HTTP 404)*: 워크플로를 Publish하지 않았습니다. 비밀번호를 계속 물으면 비밀번호가 틀렸거나 `htpasswd`에 그 로그인이 없습니다. Basic 인증에는 로그아웃이 없어서 다른 사람으로 들어가려면 브라우저를 닫습니다.
 - **근거:** 재구성. 로컬 nginx를 거쳐 `?mock=engineer`, `?mock=viewer` 화면을 확인했고, **접수 웹** 링크가 다시 로그인하지 않고 접수 웹을 여는 것을 확인.
 
@@ -623,8 +625,9 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 #### 5F.3.4 화면 읽기
 
 - **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(Ctrl+Shift+R로 새로 고침).
-- **할 일:** 네 영역을 확인합니다. `?mock=admin`은 API 호출 없이 가상 값으로 같은 영역을 보여 줍니다.
+- **할 일:** 요약 숫자와 패널 네 개를 확인합니다. `?mock=admin`은 API 호출 없이 가상 값으로 같은 영역을 보여 줍니다.
 - **성공 시:**
+  - **요약 줄:** 고객사, 연결됨, 확인 필요(채널 없음·Jira에 없음), 오늘 브리핑 보냄. 아래 고객사 표에서 센 값이고, 확인 필요가 1 이상이면 주황색입니다.
   - **알림 설정:** 아침 브리핑·알림, AI 분석, 업무 중 확인(14:00)이 `alert_setting`과 같게 켜짐·꺼짐으로 보이고 Jira 링크 주소가 보입니다.
   - **고객사 연결 상태:** Jira 고객사 선택지 전부가 보이고, *채널 없음*(`alert_route`에 줄이 없어 그 고객사 이슈는 알림이 가지 않음)이 맨 위, 그다음 *Jira에 없음*(선택지가 없어진 경로), *꺼짐*, *연결됨* 순서입니다. Slack 채널, 정·부 담당 ID, 오늘 브리핑을 보냈는지가 함께 보입니다. 파일럿 가상 데이터로는 A고객사가 *연결됨*, B고객사가 *채널 없음*입니다.
   - **최근 실행:** 최근 10회를 KST로, 아침 브리핑인지 업무 중 확인인지, 건수와 채널 없는 고객사·전송 실패 고객사를 보여 줍니다.
@@ -639,6 +642,7 @@ Stage 5F.2 is complete when, on the pilot: the intake web, the admin page and th
 
 ### 참고
 
+- **접수 웹과 같은 모양(2026-12-19, 소유자 요청):** 관리자 화면은 접수 웹의 색, Pretendard 글꼴(접수 웹의 `/assets/fonts/`에서 읽어 따로 복사하지 않음), 어두운 상단 띠, 흰 패널을 그대로 써서 한 시스템으로 보입니다. 값은 `web/admin/assets/app.css`에 옮겨 두었으니 바꿀 때는 두 파일을 함께 고칩니다.
 - **입구를 하나로 둔 이유(2026-12-19, 소유자 결정):** nginx 서버 두 개를 다른 포트에 두면 브라우저가 Basic 로그인을 포트마다 따로 기억해서 두 번 로그인해야 했습니다. 이제 두 화면이 서버 하나, 로그인 하나 뒤에 있고, 사람마다 할 수 있는 일은 `opsflow_member`의 역할로만 정합니다. 둘 다 VM 루프백 주소에만 열리고 SSH 포워딩으로 접속하므로 포트를 따로 두어 얻는 보호는 없었습니다.
 - **역할:** `admin`(회원 관리 포함 전부), `operator`(고객사 채널·담당자·고객사별 켜기와 끄기, 접수), `engineer`(접수, 관리자 페이지는 읽기만), `viewer`(관리자 페이지 읽기만, 접수 안 됨). 관리자 API는 화면용으로 `can_intake`, `can_write`를 돌려주고, 접수 API는 5G.2부터 이를 확인합니다.
 - **DB 계정을 따로 둔 이유:** `opsflow_admin`은 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 메일 기록과 AI 판단은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_app`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.

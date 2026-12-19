@@ -1,45 +1,95 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
   <title>OpsFlow 관리자</title>
+  <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin/assets/app.css">
   <script src="/admin/assets/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <h1>OpsFlow 관리자</h1>
-    <p class="who"><span id="who" hidden></span> <a href="/">접수 웹</a></p>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
+  </svg>
+
+  <header class="band">
+    <div class="band-inner">
+      <div class="bar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">OF</span>
+          <span class="brand-name">OpsFlow</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">관리자</span>
+        </div>
+        <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
+        <div class="bar-right">
+          <span id="who" class="who" hidden></span>
+          <a class="bar-link" href="/"><svg class="ico"><use href="#i-open"/></svg><span>접수 웹</span></a>
+        </div>
+      </div>
+
+      <div class="headline" aria-live="polite">
+        <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
+        <h1 id="page-title">로그인 정보를 확인하는 중입니다</h1>
+        <p id="page-lead">잠시만 기다려 주세요.</p>
+      </div>
+    </div>
   </header>
+
   <main>
-    <section id="state" class="card" aria-live="polite">
-      <p class="muted">로그인 정보를 확인하는 중입니다.</p>
+    <section id="state" class="panel pad" hidden></section>
+
+    <section id="summary" class="stats" hidden></section>
+
+    <section id="settings" class="panel" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">알림 설정</h2>
+      </div>
+      <div id="settings-body" class="panel-body"></div>
     </section>
-    <section id="settings" class="card" hidden>
-      <h2>알림 설정</h2>
-      <div id="settings-body"></div>
+
+    <section id="customers" class="panel" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">고객사 연결 상태</h2>
+        <p class="panel-sub">Jira 고객사 선택지와 Slack 채널 연결을 함께 보여 줍니다. 채널이 없는 고객사의 이슈는 알림이 가지 않습니다.</p>
+      </div>
+      <div id="customers-body" class="panel-body"></div>
     </section>
-    <section id="customers" class="card" hidden>
-      <h2>고객사 연결 상태</h2>
-      <p class="muted">Jira 고객사 선택지와 Slack 채널 연결을 함께 보여 줍니다. 채널이 없는 고객사의 이슈는 알림이 가지 않습니다.</p>
-      <div id="customers-body"></div>
-    </section>
-    <section id="runs" class="card" hidden>
-      <h2>최근 실행</h2>
-      <div id="runs-body"></div>
-    </section>
-    <section id="audit" class="card" hidden>
-      <h2>변경 기록</h2>
-      <div id="audit-body"></div>
-    </section>
-    <section id="next" class="card" hidden>
-      <h2>준비 중인 기능</h2>
-      <ul>
-        <li>고객사별 채널, 정 담당, 부 담당 수정과 테스트 메시지</li>
-        <li>알림·AI·업무 중 확인 스위치 바꾸기</li>
-        <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
-      </ul>
+
+    <div class="cols">
+      <section id="runs" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">최근 실행</h2>
+          <p class="panel-sub">최근 10회. 후보·보냄은 이슈 줄 수입니다.</p>
+        </div>
+        <div id="runs-body" class="panel-body"></div>
+      </section>
+
+      <section id="audit" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">변경 기록</h2>
+          <p class="panel-sub">최근 30건.</p>
+        </div>
+        <div id="audit-body" class="panel-body"></div>
+      </section>
+    </div>
+
+    <section id="next" class="alert info next" hidden>
+      <svg class="ico"><use href="#i-info"/></svg>
+      <div>
+        <strong>준비 중인 기능</strong>
+        <ul>
+          <li>고객사별 채널, 정 담당, 부 담당 수정과 테스트 메시지</li>
+          <li>알림·AI·업무 중 확인 스위치 바꾸기</li>
+          <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
+        </ul>
+      </div>
     </section>
   </main>
 </body>
