@@ -111,6 +111,26 @@
   }
 
   // 이슈를 만든 뒤 체크한 파일을 하나씩 올린다. 실패해도 이슈는 그대로이고, 실패한 파일은 Jira에서 직접 첨부하도록 안내한다.
+  // 파일마다 상태 딱지(대기 → 올리는 중 → 첨부됨 / 실패, 올리지 못하는 파일은 직접 첨부)를 두고, 제목 줄과 막대로 전체 진행을 보여 준다.
+  const ATTACH_STATE = {
+    wait: { icon: "", text: "대기" },
+    busy: { icon: "", text: "올리는 중" },
+    ok:   { icon: "i-check", text: "첨부됨" },
+    fail: { icon: "i-alert", text: "실패" },
+    skip: { icon: "i-info", text: "직접 첨부 필요" }
+  };
+  function setAttachState(el, kind, text) {
+    const s = ATTACH_STATE[kind];
+    el.className = "attach-state " + kind;
+    el.replaceChildren();
+    if (kind === "busy") { const sp = document.createElement("span"); sp.className = "attach-spin"; sp.setAttribute("aria-hidden", "true"); el.append(sp); }
+    if (s.icon) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"); svg.setAttribute("class", "ico"); svg.setAttribute("aria-hidden", "true");
+      const use = document.createElementNS("http://www.w3.org/2000/svg", "use"); use.setAttribute("href", "#" + s.icon);
+      svg.append(use); el.append(svg);
+    }
+    el.append(text || s.text);
+  }
   async function uploadAttachments(intakeId, jiraKey) {
     const files = (state.mailFiles || []).filter(f => f.pick && f.blob);
     const skipped = (state.mailFiles || []).filter(f => !f.pick || !f.blob);
@@ -118,46 +138,62 @@
     const box = $("#result-attach");
     const list = $("#result-attach-list");
     const title = $("#result-attach-title");
+    const sub = $("#result-attach-sub");
+    const bar = $("#result-attach-bar");
     list.replaceChildren();
     box.hidden = false;
-    const rows = files.map(f => {
-      const li = document.createElement("li");
+    box.className = "result-attach";
+    const row = (f, cls) => {
+      const li = document.createElement("li"); if (cls) li.className = cls;
+      const g = document.createElement("span"); g.className = "tag"; g.textContent = f.tag || "첨부";
       const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
-      const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
-      const st = document.createElement("span"); st.className = "state"; st.textContent = "대기";
-      li.append(n, s, st);
+      const s = document.createElement("span"); s.className = "size";
+      const why = cls === "off" ? (/15MB/.test(f.note || "") ? "15MB 초과" : !f.blob ? "내용을 꺼내지 못함" : "") : "";
+      s.textContent = [f.size != null ? Mail.formatSize(f.size) : "", why].filter(Boolean).join(" · ");
+      const st = document.createElement("span");
+      li.append(g, n, s, st);
       list.append(li);
       return st;
-    });
-    for (const f of skipped) {
-      const li = document.createElement("li"); li.className = "off";
-      const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
-      const st = document.createElement("span"); st.className = "state";
-      st.textContent = f.note ? f.note + " · Jira에서 직접 첨부" : "올리지 않음";
-      li.append(n, st);
-      list.append(li);
-    }
+    };
+    const rows = files.map(f => { const st = row(f); setAttachState(st, "wait"); return st; });
+    for (const f of skipped) setAttachState(row(f, "off"), "skip");
+    const icon = $("#result-attach-icon");
+    icon.setAttribute("href", "#i-clip");
+    const progress = done => { bar.hidden = !files.length; bar.style.setProperty("--done", files.length ? (done / files.length * 100) + "%" : "0%"); };
+    progress(0);
     let ok = 0;
     const fails = [];
     for (let i = 0; i < files.length; i++) {
-      title.textContent = "Jira 첨부 올리는 중… (" + (i + 1) + "/" + files.length + ")";
-      rows[i].className = "state"; rows[i].textContent = "올리는 중";
+      title.textContent = "Jira 이슈에 파일을 첨부하고 있습니다";
+      sub.textContent = (i + 1) + " / " + files.length + " · 창을 닫지 말고 잠시 기다려 주세요.";
+      setAttachState(rows[i], "busy");
       const form = new FormData();
       form.append("intake_id", intakeId);
       form.append("jira_key", jiraKey);
       form.append("file", files[i].blob, files[i].name);
       const res = await postForm(API.attach, form, TIMEOUT_MS.attach);
       if (res.http === 200 && res.data && res.data.status === "ok") {
-        ok += 1; rows[i].className = "state ok"; rows[i].textContent = "올림";
+        ok += 1; setAttachState(rows[i], "ok");
       } else {
         fails.push(files[i].name);
-        rows[i].className = "state fail";
-        rows[i].textContent = "실패" + (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (시간 초과)" : " (연결 실패)");
+        setAttachState(rows[i], "fail", "실패" + (res.http ? " · HTTP " + res.http : res.aborted ? " · 시간 초과" : " · 연결 실패"));
       }
+      progress(i + 1);
     }
-    title.textContent = files.length
-      ? "Jira 첨부 " + files.length + "개 중 " + ok + "개를 올렸습니다." + (fails.length ? " 실패한 파일은 Jira 이슈에서 직접 첨부하세요." : "")
-      : "올릴 파일이 없습니다. 필요한 파일은 Jira 이슈에서 직접 첨부하세요.";
+    bar.hidden = true;
+    if (!files.length) {
+      title.textContent = "Jira에 올릴 파일이 없습니다";
+      sub.textContent = "필요한 파일은 Jira 이슈에서 직접 첨부하세요.";
+    } else if (!fails.length) {
+      box.classList.add("done"); icon.setAttribute("href", "#i-check");
+      title.textContent = "파일 " + ok + "개를 Jira 이슈에 첨부했습니다";
+      sub.textContent = skipped.length ? "올리지 않은 파일은 필요하면 Jira 이슈에서 직접 첨부하세요." : "";
+    } else {
+      box.classList.add("partial"); icon.setAttribute("href", "#i-alert");
+      title.textContent = "파일 " + files.length + "개 중 " + ok + "개를 첨부했습니다";
+      sub.textContent = "실패한 " + fails.length + "개는 Jira 이슈에서 직접 첨부하세요.";
+    }
+    sub.hidden = !sub.textContent;
   }
 
   function bindCounter(input, counter, limit) {
@@ -1356,7 +1392,7 @@
   }
 
   async function mockPostForm(url, form) {
-    await new Promise(r => setTimeout(r, 300));
+    await new Promise(r => setTimeout(r, 900));  // 미리보기에서 올리는 중 상태가 보이도록 조금 기다린다.
     const f = form.get("file");
     if (!/^opsflow-/.test(String(form.get("intake_id"))) || !form.get("jira_key") || !f) return { http: 400, data: { status: "invalid" } };
     return { http: 200, data: { status: "ok", jira_key: form.get("jira_key"), file_name: f.name } };

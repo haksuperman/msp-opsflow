@@ -18,6 +18,7 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 | 5C | [Register the first mail from a mail file](phase-5c.md) | Reading mail files (5C.8) and refusing registered mails and their replies (5C.9 to 5C.13) written and checked locally, not on the pilot; mail fields and attachment upload not built | [Rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file) |
 | 5D | [AI morning briefing](phase-5d.md) | Built and published (`v1.1.0`, `v1.2.0`, display fix counted as v1.2.1); people names as role labels (5D.12, `v1.2.2`) written, not yet in n8n; first scheduled run to check; current priority | [Rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing) |
 | 5E | [Daytime checks](phase-5e.md) | Built on the pilot with synthetic data and published (`v1.0.0`, `v1.0.1`, 2026-12-17); 5E.10 (`v1.0.2`) not yet in n8n; second run and the first scheduled 14:00 run to check; current priority | [Rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks) |
+| 5F | Not written; added with step 5F.2 (admin page: sign-in, roles, change record, customer channels and owners) | Planned 2026-12-18; not built | [Rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page) |
 | 6 | Not written | Not started | [Rollout plan, Phase 6](../oci-rollout-plan.md#phase-6-sync-one-approved-oracle-tenancy) |
 | 7–8 | Not written | Not started | [Rollout plan, Phases 7–8](../oci-rollout-plan.md#phase-7-approve-a-limited-live-pilot) |
 
@@ -74,6 +75,7 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 5C | [메일 파일에서 첫 메일만 등록](phase-5c.md#한국어) | 메일 파일 읽기(5C.8)와 등록된 메일·그 회신 거절(5C.9~5C.13) 작성, 로컬 확인. 파일럿 반영 전. 메일 필드·첨부 업로드 미구축 | [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록) |
 | 5D | [AI 아침 브리핑](phase-5d.md#한국어) | 구현, Publish(`v1.1.0`, `v1.2.0`, v1.2.1로 보는 표시 수정). 사람 이름 역할 표시(5D.12, `v1.2.2`) 작성, n8n 반영 전. 첫 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) |
 | 5E | [업무 중 확인 알림](phase-5e.md#한국어) | 가상 데이터로 파일럿 구축, Publish(`v1.0.0`, `v1.0.1`, 2026-12-17). 5E.10(`v1.0.2`) n8n 반영 전. 두 번째 실행과 첫 14:00 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림) |
+| 5F | 미작성. 5F.2 단계에서 추가(관리자 페이지: 로그인, 역할, 변경 기록, 고객사 채널·담당자) | 2026-12-18 계획, 미구축 | [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지) |
 | 6 | 미작성 | 미착수 | [구축 계획 Phase 6](../oci-rollout-plan.md#phase-6-승인된-테넌시-하나의-oracle-sr-동기화) |
 | 7–8 | 미작성 | 미착수 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
 

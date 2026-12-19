@@ -310,7 +310,11 @@
         </div>
         <dl class="result-summary" id="result-summary"></dl>
         <div class="result-attach" id="result-attach" hidden>
-          <p class="result-attach-title" id="result-attach-title"></p>
+          <div class="result-attach-head" role="status">
+            <p class="result-attach-title"><svg class="ico" aria-hidden="true"><use id="result-attach-icon" href="#i-clip"/></svg><span id="result-attach-title"></span></p>
+            <p class="result-attach-sub" id="result-attach-sub"></p>
+          </div>
+          <div class="attach-bar" id="result-attach-bar" hidden><span></span></div>
           <ul class="mailfiles" id="result-attach-list"></ul>
         </div>
       </div>

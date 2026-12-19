@@ -162,6 +162,7 @@ Real header values were not copied into this repository; only formats are record
 | Draft button gate for every channel (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: disabled with no channel, with **메신저**/**유선** and empty or blank text, enabled after text, disabled again when cleared and after *새 접수*; a phone request is drafted and registered; mail flows (first, duplicate, tick, three-file upload) unchanged. Not yet on the pilot. |
 | Mail drop only on the drop area (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: a file dropped with no channel or outside the area is ignored, a file dropped on the area after **메일** is read; the first screen opens with **메일** selected, the short lead and one grey note, also after *새 접수*; channel cards turn green-bordered on hover; mail and phone flows unchanged. Not yet on the pilot. |
 | One-line quote headers (2026-12-18, after a real Outlook reply on the pilot, Node and local Chromium with `?mock=1`) | Verified locally: Korean *…님이 작성:* (also wrapped over three lines and with spaces in the date), English *On … wrote:*, the Outlook From/Sent/Subject block unchanged, a date inside a sentence not taken as a quote; new synthetic `reply-gmail.synthetic.eml` → only the new text in the draft, and after registering the first mail it is shown as a reply of that issue. Not yet on the pilot. |
+| Attachment upload status display (2026-12-19, owner's request after the pilot result screen, local Chromium with `?mock=1`) | Verified locally: a synthetic mail with two files shows *Jira 이슈에 파일을 첨부하고 있습니다*, a progress bar and per-file labels *대기* → *올리는 중* → *✓ 첨부됨*, then *파일 2개를 Jira 이슈에 첨부했습니다* with a check. *실패* and the yellow *직접 첨부 필요* label (reason next to the size) checked only on a synthetic screen. Not yet on the pilot. |
 | Mail duplicate check on the pilot (2026-12-17 to 18, real and synthetic mails, pilot Jira project) | Partly verified: migrations 0005 and 0006 applied; mail-check API returns `200`; submit API v1.3.1 stores the Jira key (first try failed on a missing `updated_at` column, fixed in the node query and the test row corrected by hand); dropping an already registered mail shows the block and registers nothing; a real reply shows the reply warning; attach API answers `403` without the webhook header. Registering for another customer not yet tried |
 | Jira attachment upload on the pilot (2026-12-18, real mail, pilot token) | Verified: first try failed with HTTP 502 because Jira returned 400 *Required part 'file' is not present* (body row was *Form Data*); after switching it to *n8n Binary File* (attach API v1.0.1) the upload succeeded; the owner checked the files in Jira and marked it done |
 | Intake web on the pilot (steps 5C.8 to 5C.13), a real Outlook `.msg` in the page | Not verified. |
@@ -255,6 +256,41 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
+
+## Phase 5F: admin page
+
+Planned 2026-12-18 at the owner's request; nothing built yet. Requirements AD-01 to AD-09 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first.
+
+**Why:** customers will grow beyond the pilot's one. Today every customer route, channel, main and backup owner and switch is changed with `psql` in the VM shell, and nothing records who changed what. The admin page moves those changes to forms with sign-in, roles and a change record, and leaves the alert workflows unchanged.
+
+**Design**
+
+- **Same shape as the intake web:** static pages in `web/admin/`, an nginx server `admin-web` on `127.0.0.1:8081`, an n8n workflow `OpsFlow - 관리자 API` behind its own webhook key, and PostgreSQL. No new language, framework or server.
+- **Access in four layers:** network (localhost only, Bastion and SSH forwarding in the pilot); sign-in at nginx, which passes the signed-in user to n8n in a header it always overwrites; roles checked by the admin API in `admin_user`; every write stored with an `admin_audit` row in one transaction.
+- **Storage (migration 0007):** `admin_user` (sign-in ID, role, display name, enabled), `admin_audit` (time, actor, action, target, previous and new value, reason; insert only) and a database role `opsflow_admin` that can write only the settings and audit tables. `alert_route` and `alert_setting` keep their structure.
+- **Customer list:** Jira's current Customer options, merged with `alert_route` to show each customer as connected, without a channel, or switched off.
+
+**Steps** (one pull request each, with the [Phase 5F guide](phases/README.md#phases) updated in the same pull request; synthetic data only; writes only after access is verified)
+
+| Step | Scope | Exit check |
+| --- | --- | --- |
+| 5F.1 | Requirements AD-01 to AD-09, this section, AI-18 revised | Decisions recorded in the change log |
+| 5F.2 | Migration 0007, `admin-web` with Basic authentication, admin API `/me`; first Publish `v1.0.0 - 관리자 API 로그인 확인` | `401` without sign-in, `403` for an unregistered account, the role shown for a registered one; a user header sent by the browser is ignored; n8n without the webhook key answers `403`; port 8081 not reachable from outside the VM |
+| 5F.3 | Read-only screens: customers, settings, recent runs, change record | A고객사 shown as connected, B고객사 as without a channel; a viewer sees no edit buttons and gets `403` from write APIs |
+| 5F.4 | Customer channel, per-customer switch, main and backup owner, test message, disconnect | A test channel attached to B고객사 receives the test message and the next morning briefing; a channel without the bot shows `not_in_channel`; a wrong ID is a field error; every change is in `admin_audit` with previous and new values |
+| 5F.5 | Global switches, Jira site address, AI re-analysis, admin accounts | A switch turned off stops the next scheduled run at its first If; the last admin cannot remove their own role |
+| 5F.6 | Team access: internal load balancer and single sign-on (Slack or OCI IAM) | A second engineer signs in without SSH and is named in the change record; closes the Phase 3 second-engineer check |
+| 5F.7 | Later: picking from Slack lists, more than two owners, Jira-to-Slack user mapping | Decided separately; changes the 5D and 5E workflows |
+
+**Verification**
+
+| Check | Result |
+| --- | --- |
+| Plan | Done 2026-12-18 (this section). |
+| Everything else | Not built. |
+| Real customer data | Not approved (PR-04). |
+
+**Exit:** with synthetic data, every setting that operators changed with `psql` can be changed from the admin page by the right role only, each change is recorded with who and why, and the alert workflows pick up the change on their next run.
 
 ## Phase 6: sync one approved Oracle tenancy
 
@@ -429,6 +465,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 모든 경로의 초안 버튼 제어(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택, **메신저**·**유선**에서 빈칸이나 공백만 있으면 꺼짐, 글을 적으면 켜짐, 지우거나 *새 접수* 뒤 다시 꺼짐. 유선 요청 초안·등록 정상. 메일 흐름(첫 메일, 중복, 확인란, 파일 3개 업로드)은 그대로. 파일럿 미적용 |
 | 메일 파일은 놓는 칸에만(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택이나 칸 밖에 놓은 파일은 무시, **메일**을 고르고 칸에 놓으면 읽음. 첫 화면은 **메일** 선택 상태, 짧은 위 설명, 회색 안내 하나로 열리고 *새 접수* 뒤에도 같음. 경로 카드 호버는 테두리만 초록. 메일·유선 흐름은 그대로. 파일럿 미적용 |
 | 한 줄짜리 인용 머리글(2026-12-18, 파일럿의 실제 Outlook 회신 뒤, Node와 로컬 Chromium `?mock=1`) | 로컬 확인: 한국어 *…님이 작성:*(세 줄로 접힌 경우, 날짜에 띄어쓰기가 있는 경우 포함), 영어 *On … wrote:*, 기존 Outlook 보낸 사람·보낸 날짜·제목 블록은 그대로, 문장 속 날짜는 인용으로 보지 않음. 새 가상 파일 `reply-gmail.synthetic.eml`은 초안에 새 본문만 들어가고, 첫 메일을 등록한 뒤에는 그 이슈의 회신으로 표시됨. 파일럿 미적용 |
+| 첨부 업로드 상태 표시(2026-12-19, 파일럿 결과 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 2개짜리 가상 메일에서 *Jira 이슈에 파일을 첨부하고 있습니다*, 진행 막대, 파일별 딱지 *대기* → *올리는 중* → *✓ 첨부됨*, 끝나면 체크와 함께 *파일 2개를 Jira 이슈에 첨부했습니다*. *실패*와 노란 *직접 첨부 필요* 딱지(크기 옆에 이유)는 가상 화면으로만 확인. 파일럿 미적용 |
 | 파일럿 메일 중복 확인(2026-12-17~18, 실제·가상 메일, 파일럿 Jira 프로젝트) | 일부 검증: 마이그레이션 0005·0006 적용. 메일 확인 API `200`. 등록 API v1.3.1이 Jira 키를 저장(처음엔 없는 `updated_at` 열 때문에 실패, 노드 쿼리를 고치고 시험 행은 직접 바로잡음). 이미 등록된 메일을 놓으면 막히고 아무것도 등록되지 않음. 실제 회신 메일에 회신 경고가 보임. 첨부 API는 Webhook 헤더 없이 `403`. 다른 고객사로 등록은 아직 안 해 봄 |
 | 파일럿 Jira 첨부 업로드(2026-12-18, 실제 메일, 파일럿 토큰) | 검증: 처음엔 Jira가 400 *Required part 'file' is not present*를 돌려줘 HTTP 502로 실패(Body 줄이 *Form Data*). *n8n Binary File*로 바꾼 뒤(첨부 API v1.0.1) 업로드 성공. 소유자가 Jira에서 파일을 확인하고 완료로 정함 |
 | 파일럿의 접수 웹(5C.8~5C.13), 실제 Outlook `.msg`를 페이지에서 읽기 | 미검증 |
@@ -522,6 +559,41 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 실제 고객 데이터 | 미승인(PR-04). |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
+
+### Phase 5F: 관리자 페이지
+
+2026-12-18 소유자 요청으로 계획했고 아직 구축 전입니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~09입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음.
+
+**이유:** 고객사가 파일럿의 한 곳보다 늘어납니다. 지금은 고객사 경로, 채널, 정·부 담당, 스위치를 모두 VM 셸에서 `psql`로 바꾸고, 누가 무엇을 바꿨는지 남지 않습니다. 관리자 페이지는 이 변경을 로그인·역할·변경 기록이 있는 입력 폼으로 옮기고, 알림 워크플로는 고치지 않습니다.
+
+**설계**
+
+- **접수 웹과 같은 구조:** `web/admin/`의 정적 화면, `127.0.0.1:8081`의 nginx 서버 `admin-web`, 별도 Webhook 키를 쓰는 n8n 워크플로 `OpsFlow - 관리자 API`, PostgreSQL. 새 언어·프레임워크·서버는 두지 않습니다.
+- **네 겹의 접근제어:** 네트워크(localhost에만, 파일럿은 Bastion과 SSH 포워딩), nginx 로그인(로그인한 사용자를 항상 덮어쓰는 헤더로 n8n에 전달), 관리자 API의 `admin_user` 역할 확인, 모든 쓰기를 `admin_audit` 기록과 한 트랜잭션으로 저장.
+- **저장(마이그레이션 0007):** `admin_user`(로그인 ID, 역할, 표시 이름, 켜짐), `admin_audit`(시각, 한 사람, 작업, 대상, 이전·새 값, 사유. 추가만), 설정·기록 테이블에만 쓸 수 있는 DB 계정 `opsflow_admin`. `alert_route`와 `alert_setting` 구조는 그대로 둡니다.
+- **고객사 목록:** Jira의 현재 고객사 옵션을 `alert_route`와 합쳐 고객사마다 연결됨, 채널 없음, 꺼짐을 보여 줍니다.
+
+**단계**(단계마다 PR 하나, 같은 PR에서 [Phase 5F 가이드](phases/README.md#phase-목록) 갱신. 가상 데이터만. 쓰기는 접근제어 검증 뒤에)
+
+| 단계 | 범위 | 완료 확인 |
+| --- | --- | --- |
+| 5F.1 | 요구사항 AD-01~09, 이 절, AI-18 수정 | 결정이 변경 이력에 남음 |
+| 5F.2 | 마이그레이션 0007, Basic 인증을 쓰는 `admin-web`, 관리자 API `/me`. 첫 Publish `v1.0.0 - 관리자 API 로그인 확인` | 로그인 없이 `401`, 등록 안 된 계정 `403`, 등록 계정은 역할 표시. 브라우저가 보낸 사용자 헤더는 무시됨. Webhook 키 없이 n8n을 부르면 `403`. 8081은 VM 밖에서 안 열림 |
+| 5F.3 | 읽기 전용 화면: 고객사, 설정, 최근 실행, 변경 기록 | A고객사는 연결됨, B고객사는 채널 없음으로 보임. 조회 역할은 수정 버튼이 없고 쓰기 API에서 `403` |
+| 5F.4 | 고객사 채널, 고객사별 켜기·끄기, 정·부 담당, 테스트 메시지, 연결 해제 | B고객사에 붙인 테스트 채널로 테스트 메시지와 다음 아침 브리핑이 감. 봇 없는 채널은 `not_in_channel` 표시. 잘못된 ID는 입력 칸 오류. 모든 변경이 이전·새 값과 함께 `admin_audit`에 남음 |
+| 5F.5 | 전체 스위치, Jira 사이트 주소, AI 판단 다시 하기, 관리자 계정 | 스위치를 끄면 다음 예약 실행이 첫 If에서 멈춤. 마지막 관리자는 자기 역할을 뺄 수 없음 |
+| 5F.6 | 팀 접근: 내부 로드밸런서와 SSO(Slack 또는 OCI IAM) | 두 번째 엔지니어가 SSH 없이 로그인하고 변경 기록에 그 사람으로 남음. Phase 3의 두 번째 엔지니어 확인도 닫힘 |
+| 5F.7 | 나중: Slack 목록에서 고르기, 담당자 두 명 넘게, Jira↔Slack 사용자 매핑 | 따로 결정. 5D·5E 워크플로 수정이 따름 |
+
+**검증**
+
+| 확인 | 결과 |
+| --- | --- |
+| 계획 | 2026-12-18 완료(이 절) |
+| 나머지 | 미구축 |
+| 실제 고객 데이터 | 승인 전(PR-04) |
+
+**완료 기준:** 가상 데이터로, 운영자가 `psql`로 바꾸던 설정을 알맞은 역할만 관리자 페이지에서 바꿀 수 있고, 변경마다 누가 왜 바꿨는지 남고, 알림 워크플로가 다음 실행에서 바뀐 값을 읽습니다.
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 
