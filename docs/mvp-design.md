@@ -7,7 +7,7 @@ See the [phased OCI rollout plan](oci-rollout-plan.md) for deployment order, exi
 ## 1. Preflight
 
 - Reuse the original private n8n/PostgreSQL Compose project, not the restore drill. See the [restore drill](phase-2-restore-drill.md) for how the two deployments differ.
-- Prepare an internal Jira test space for requests and, when testing SR sync, a separate internal SR test space. There is no dedicated integration account: n8n calls Jira through `api.atlassian.com/ex/jira/<cloudId>` with one person's scoped API token, so that person is the reporter, and a separate credential with granular read scopes lists the assignee group. Limit access through token scopes and space permissions. Confirm create metadata, required fields, reporter, visibility, and notification recipients with test accounts before enabling writes.
+- Prepare an internal Jira test space for requests and, when testing SR sync, a separate internal SR test space. n8n calls Jira as the Atlassian service account `opsflow-bot` through `api.atlassian.com/ex/jira/<cloudId>` with scoped API tokens, so the reporter is that account rather than a person, and a separate token with granular read scopes lists the assignee group. The tokens expire and are rotated on a schedule ([Phase 3](phases/phase-3.md#311-rotate-the-service-account-tokens)). Limit access through token scopes and space permissions. Confirm create metadata, required fields, reporter, visibility, and notification recipients with test accounts before enabling writes.
 - Keep one configured test destination and one customer in the live pilot scope. Synthetic cases may exercise multiple Customer options from Jira create metadata. A filter is not a permission boundary.
 
 ## 2. Engineer-initiated intake
@@ -89,7 +89,7 @@ Keep AI provider inputs versioned and limited to approved data. The model has no
 ### 1. 사전 확인
 
 - 복원 테스트 프로젝트가 아니라 원본 n8n·PostgreSQL Compose 프로젝트를 사용합니다. 차이는 [복원 검증 문서](phase-2-restore-drill.md#한국어)에 있습니다.
-- 내부 Jira 요청 테스트 스페이스를 준비하고, SR 동기화용 테스트 스페이스는 별도로 둡니다. 전용 연동 계정은 두지 않습니다. n8n은 한 사람의 범위 지정 API 토큰으로 `api.atlassian.com/ex/jira/<cloudId>`를 호출하므로 그 사람이 보고자가 되고, 담당자 그룹 조회는 Granular 읽기 범위를 가진 별도 자격 증명으로 합니다. 접근은 토큰 범위와 스페이스 권한으로 제한합니다. 쓰기 전 테스트 계정으로 생성 메타데이터·필수 필드·보고자·열람 범위·알림 수신자를 확인합니다.
+- 내부 Jira 요청 테스트 스페이스를 준비하고, SR 동기화용 테스트 스페이스는 별도로 둡니다. n8n은 Atlassian 서비스 계정 `opsflow-bot`의 범위 지정 API 토큰으로 `api.atlassian.com/ex/jira/<cloudId>`를 호출하므로 보고자는 사람이 아니라 이 계정이고, 담당자 그룹 조회는 Granular 읽기 범위를 가진 별도 토큰으로 합니다. 토큰은 만료되므로 정해진 주기로 교체합니다([Phase 3](phases/phase-3.md#311-서비스-계정-토큰-교체)). 접근은 토큰 범위와 스페이스 권한으로 제한합니다. 쓰기 전 테스트 계정으로 생성 메타데이터·필수 필드·보고자·열람 범위·알림 수신자를 확인합니다.
 - 테스트 목적지는 하나로 고정하고 실제 파일럿은 고객사 한 곳으로 제한합니다. 가상 시험에서는 Jira 생성 메타데이터에 있는 여러 고객사 옵션을 사용할 수 있습니다. 필터는 접근 권한을 대신하지 않습니다.
 
 ### 2. 엔지니어가 시작하는 접수

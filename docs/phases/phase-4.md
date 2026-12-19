@@ -60,14 +60,14 @@
 
 ### 4.4 Ask OCI Generative AI for the draft
 
-- **Do:** add **HTTP Request**, named `OCI GenAI - 초안 생성`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `<OCI_GENAI_CREDENTIAL>`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**. Paste the whole content of [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt). It asks `openai.gpt-oss-120b` for `title`, `customer_company`, `customer_contact` (the writer or sender, never the addressee in the greeting, CC or MSP staff), `start_date` (only when the source states the first-contact day) and one to four `bullet_points`.
+- **Do:** add **HTTP Request**, named `OCI GenAI - 초안 생성`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `opsflow-genai-api-key`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**. Paste the whole content of [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt). It asks `openai.gpt-oss-120b` for `title`, `customer_company`, `customer_contact` (the writer or sender, never the addressee in the greeting, CC or MSP staff), `start_date` (only when the source states the first-contact day) and one to four `bullet_points`.
 - **Success:** the preview under the field is not red, and a test run returns a chat completion whose message content is a JSON object with those keys.
 - **If it fails:** a red preview is an Expression syntax error. A 401 or 404 points to the URL or credential.
 - **Source:** Recorded (body); URL and authentication not recorded.
 
 > **Placeholders**
 > - `<OCI_GENAI_CHAT_URL>`: the chat endpoint in the existing node's **URL** field. The request body uses the OpenAI-compatible shape (`model`, `messages`), so the URL is the OCI Generative AI endpoint for that API in your inference region; see References.
-> - `<OCI_GENAI_CREDENTIAL>`: the existing node's **Authentication** and **Credential** fields (see [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-genai-api-key` is the *Bearer Auth* credential for the model endpoint ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 4.5 Parse the model response
 
@@ -78,18 +78,18 @@
 
 ### 4.6 Read Jira create metadata
 
-- **Do:** add **HTTP Request**, named `Jira - 생성 메타데이터 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`; **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`.
+- **Do:** add **HTTP Request**, named `Jira - 생성 메타데이터 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`; **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`.
 - **Success:** the output has a `fields` list with `고객사` and `발생 경로` and their `allowedValues`.
 - **If it fails:** 400 "cloudId or product name are not provided" means the Cloud ID is missing from the URL. 401 means the token or its scopes.
 - **Source:** Base URL recorded; the path is reconstructed from the Jira API.
 
-> **Placeholders** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<JIRA_CREDENTIAL>`: see [Phase 3, steps 3.2 to 3.8](phase-3.md#34-read-create-metadata-and-note-the-ids).
+> **Placeholders** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`: see [Phase 3, steps 3.2 to 3.5](phase-3.md#34-read-create-metadata-and-note-the-ids). The credential `opsflow-jira-bot-work` is in [step 3.8](phase-3.md#38-create-the-n8n-credentials).
 
 ### 4.7 Read the team group
 
 - **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`; credential `Atlassian-read:group`. **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
 - **Success:** **Execute step** shows a `values` list with each member's `accountId` and `displayName`.
-- **If it fails:** 401 "scope does not match": the token needs the granular scopes in [Phase 3, step 3.7](phase-3.md#37-create-the-api-tokens). 404: the group name is wrong. A failure here does not stop the draft; the page then offers only 「미배정」.
+- **If it fails:** 401 "scope does not match": the token needs the granular scopes in [Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens). 404: the group name is wrong. A failure here does not stop the draft; the page then offers only 「미배정」.
 - **Source:** Recorded.
 
 ### 4.8 Build and return the response
@@ -192,14 +192,14 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.4 OCI Generative AI로 초안 만들기
 
-- **할 일:** **HTTP Request**를 `OCI GenAI - 초안 생성`이라는 이름으로 추가합니다: **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `<OCI_GENAI_CREDENTIAL>`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드. [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt) 전체를 붙여 넣습니다. `openai.gpt-oss-120b`에 `title`, `customer_company`, `customer_contact`(원문을 쓴 사람·발신자. 인사말의 받는 사람, 참조, MSP 직원은 제외), `start_date`(원문에 첫 연락일이 적힌 경우만), `bullet_points` 1~4개를 요청합니다.
+- **할 일:** **HTTP Request**를 `OCI GenAI - 초안 생성`이라는 이름으로 추가합니다: **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `opsflow-genai-api-key`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드. [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt) 전체를 붙여 넣습니다. `openai.gpt-oss-120b`에 `title`, `customer_company`, `customer_contact`(원문을 쓴 사람·발신자. 인사말의 받는 사람, 참조, MSP 직원은 제외), `start_date`(원문에 첫 연락일이 적힌 경우만), `bullet_points` 1~4개를 요청합니다.
 - **성공 시:** 칸 아래 미리보기가 빨간색이 아니고, 실행하면 메시지 내용이 위 키를 가진 JSON 객체인 채팅 응답이 나옵니다.
 - **실패 시 확인:** 미리보기가 빨간색이면 Expression 문법 오류입니다. 401·404는 URL이나 자격 증명 문제입니다.
 - **근거:** 기록됨(본문). URL과 인증은 기록하지 않았습니다.
 
 > **자리표시자**
 > - `<OCI_GENAI_CHAT_URL>`: 기존 노드의 **URL** 칸에 있는 채팅 엔드포인트. 본문이 OpenAI 호환 형식(`model`, `messages`)이므로 추론 리전의 OCI Generative AI 해당 API 주소입니다. 참고 문서를 보세요.
-> - `<OCI_GENAI_CREDENTIAL>`: 기존 노드의 **Authentication**과 **Credential** 칸([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 참고).
+> **참고** `opsflow-genai-api-key`는 모델 엔드포인트용 *Bearer Auth* 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 4.5 모델 응답 파싱
 
@@ -210,18 +210,18 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.6 Jira 생성 메타데이터 조회
 
-- **할 일:** **HTTP Request**를 `Jira - 생성 메타데이터 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`, **Authentication** *Generic Credential Type* → *Basic Auth* → `<JIRA_CREDENTIAL>`.
+- **할 일:** **HTTP Request**를 `Jira - 생성 메타데이터 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`.
 - **성공 시:** 출력의 `fields` 목록에 `고객사`, `발생 경로`와 `allowedValues`가 있습니다.
 - **실패 시 확인:** 400 "cloudId or product name are not provided"는 URL에 Cloud ID가 빠진 것입니다. 401은 토큰이나 범위 문제입니다.
 - **근거:** 기본 주소는 기록됨. 경로는 Jira API를 바탕으로 재구성.
 
-> **자리표시자** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<JIRA_CREDENTIAL>`: [Phase 3의 3.2~3.8](phase-3.md#34-생성-메타데이터-읽고-id-적기)을 참고하세요.
+> **자리표시자** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`: [Phase 3의 3.2~3.5](phase-3.md#34-생성-메타데이터-읽고-id-적기)를 참고하세요. 자격 증명 `opsflow-jira-bot-work`는 [3.8](phase-3.md#38-n8n-자격-증명-만들기)에 있습니다.
 
 #### 4.7 팀 그룹 조회
 
 - **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`, 자격 증명 `Atlassian-read:group`. **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
 - **성공 시:** **Execute step**을 누르면 `values` 목록에 멤버마다 `accountId`, `displayName`이 보입니다.
-- **실패 시 확인:** 401 "scope does not match": [Phase 3의 3.7](phase-3.md#37-api-토큰-만들기)의 Granular 범위가 필요합니다. 404: 그룹 이름이 틀렸습니다. 여기서 실패해도 초안은 만들어지고, 화면에는 「미배정」만 보입니다.
+- **실패 시 확인:** 401 "scope does not match": [Phase 3의 3.7](phase-3.md#37-서비스-계정과-api-토큰-만들기)의 Granular 범위가 필요합니다. 404: 그룹 이름이 틀렸습니다. 여기서 실패해도 초안은 만들어지고, 화면에는 「미배정」만 보입니다.
 - **근거:** 기록됨.
 
 #### 4.8 응답 만들고 돌려주기

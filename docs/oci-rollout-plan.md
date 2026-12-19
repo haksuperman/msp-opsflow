@@ -34,6 +34,8 @@ These phases record what was done before the intake workflow was built. Reuse th
 3. Prepare internal Jira test spaces for requests and SRs. Confirm allowed issue types, required fields, Customer and source fields, visibility, notifications, and how to link work items. Verify access with scoped test identities; a Customer filter is not an access boundary. Keep database roles and credentials separate for n8n, OpsFlow state and the SR worker. Name an approved internal destination for test alerts.
 4. Before real data, check successful, forced-failure, and waiting-review executions with a synthetic marker. Inspect what reaches execution history, logs, database and backups. Approve retention, access, deletion and inference region with the data owner. Keep real identifiers, credentials, customer content, workflow exports with pinned data, and internal traces out of Git. See the [public repository rules](../SECURITY.md).
 
+**Jira service account (done, verified 2026-12-19):** every Jira call moved from one person's API tokens to the Atlassian service account `opsflow-bot`, so the integration does not depend on a person's employment. It has the Jira **User** role, the member role in the request test space and *Browse users and groups* through the default users group. Two scoped tokens (`opsflow-jira-bot-work`, `opsflow-jira-bot-group-read`) replace the personal ones in the six published workflows; the old credentials, the personal tokens and the unpublished early experiment workflows were removed. Verified with synthetic data: assignee group lookup, issue creation and attachment upload, with `opsflow-bot` as reporter and uploader. The tokens expire on 2027-06-30 and must be rotated before then ([guide, steps 3.7, 3.8 and 3.11](phases/phase-3.md#37-create-the-service-account-and-its-api-tokens)).
+
 **Exit:** the original pilot is identified, sandbox and private access are confirmed, and no production writes or live alerts are enabled. Mock development can start while provider and SR permissions are pending.
 
 ## Phase 4: build a no-write intake preview
@@ -101,7 +103,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 - **Delivery:** a dedicated Slack app, `OpsFlow`, posts with a `chat:write` bot token. Each run sends at most one message per customer to that customer's internal channel, looked up by channel ID; each section lists up to ten issues. There is no shared fallback channel. Unrouted customers, channels without the bot and send failures are recorded in the database and n8n executions only.
 - **Storage:** tables in the private OpsFlow database ([migration](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting` (on/off switch and Jira site for links), `alert_route` (customer option ID to channel ID), `alert_sent` (send history per run), `alert_run` (per-run counts) and `alert_holiday`.
 - **Workflow `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색` (`POST /rest/api/3/search/jql` with pagination) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → record sent and run rows. Schedule: weekdays at 09:00 KST.
-- **Last update:** Jira's `updated` value, valid while n8n writes to Jira only at intake and alerts write only to Slack (FU-11). A dedicated integration account is not available; Jira calls use one person's API tokens through `https://api.atlassian.com/ex/jira/<cloud ID>/...`, which differs from the service-account assumption in the MVP design.
+- **Last update:** Jira's `updated` value, valid while n8n writes to Jira only at intake and alerts write only to Slack (FU-11). Jira calls use the Atlassian service account `opsflow-bot` through `https://api.atlassian.com/ex/jira/<cloud ID>/...` (since 2026-12-19; before that, one person's API tokens).
 - **Pilot setup:** the configuration is built as for production with synthetic issues. One synthetic customer (A고객사) is routed; B고객사 stays unrouted to exercise that path.
 
 **Build guide:** [Phase 5B step by step](phases/phase-5b.md).
@@ -306,6 +308,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 3. 요청·SR용 Jira 테스트 스페이스 두 개와 내부 알림 테스트 목적지를 준비합니다. 이슈 유형·필수 필드·고객사 필드·알림/열람 범위·양방향 링크를 확인합니다. n8n 운영 DB와 OpsFlow 업무 DB의 역할 및 접속 정보를 분리합니다.
 4. 가상 텍스트로 성공·강제 실패·승인 대기를 시험해 실행 기록과 DB·백업에 무엇이 남는지 확인합니다. 실제 고객 데이터는 처리 리전·저장·보존·권한이 승인된 뒤에만 사용합니다.
 
+**Jira 서비스 계정 (완료, 2026-12-19 검증):** 모든 Jira 호출을 한 사람의 API 토큰에서 Atlassian 서비스 계정 `opsflow-bot`으로 옮겨, 연동이 특정 사람의 재직 여부에 묶이지 않게 했습니다. 이 계정은 Jira **User** 역할, 요청 테스트 스페이스의 구성원 역할, 기본 사용자 그룹을 통한 *사용자와 그룹 찾아보기* 권한을 가집니다. 범위 지정 토큰 두 개(`opsflow-jira-bot-work`, `opsflow-jira-bot-group-read`)가 Publish된 워크플로 6개의 개인 토큰을 대체했고, 기존 자격 증명·개인 토큰·Publish되지 않은 초기 실험 워크플로는 정리했습니다. 가상 데이터로 담당자 그룹 조회, 이슈 생성, 첨부 업로드를 확인했고 보고자와 첨부 올린 사람은 `opsflow-bot`입니다. 토큰은 2027-06-30에 만료되므로 그 전에 교체해야 합니다([가이드 3.7·3.8·3.11](phases/phase-3.md#37-서비스-계정과-api-토큰-만들기)).
+
 **완료 기준:** 원본 파일럿과 테스트 대상이 식별되고 사설 접근이 확인됩니다. GenAI·SR 승인을 기다리는 동안 가상 입력으로 다음 단계를 진행할 수 있습니다.
 
 ### Phase 4: 붙여넣기 → 분석 → 수정 가능한 미리보기
@@ -366,7 +370,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **전송:** 전용 Slack 앱 `OpsFlow`가 `chat:write` 봇 토큰으로 보냅니다. 실행마다 고객사별 내부 채널(채널 ID로 찾음)에 메시지를 최대 하나 보내고, 구역마다 최대 10건을 적습니다. 공통 채널은 두지 않습니다. 경로가 없는 고객사, 봇이 없는 채널, 전송 실패는 DB와 n8n 실행 기록에만 남깁니다.
 - **저장:** 비공개 OpsFlow DB의 테이블([마이그레이션](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting`(켜기 스위치, 링크용 Jira 사이트), `alert_route`(고객사 옵션 ID와 채널 ID), `alert_sent`(실행별 발송 이력), `alert_run`(실행별 건수), `alert_holiday`.
 - **워크플로 `opsflow-followup-alert`:** `Postgres - 알림 설정 읽기` → `Jira - 후보 검색`(`POST /rest/api/3/search/jql`, 페이지 처리) → `Code - 알림 대상 계산` → `Slack - 알림 전송` → 발송·실행 기록 저장. 예약: 평일 오전 9시(KST).
-- **마지막 업데이트:** Jira의 `updated` 값입니다. n8n이 Jira에 쓰는 것이 접수 등록뿐이고 알림은 Slack에만 쓰는 동안 유효합니다(FU-11). 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰으로 `https://api.atlassian.com/ex/jira/<cloud ID>/...`를 통해 합니다. MVP 설계의 서비스 계정 전제와 다릅니다.
+- **마지막 업데이트:** Jira의 `updated` 값입니다. n8n이 Jira에 쓰는 것이 접수 등록뿐이고 알림은 Slack에만 쓰는 동안 유효합니다(FU-11). Jira 호출은 Atlassian 서비스 계정 `opsflow-bot`으로 `https://api.atlassian.com/ex/jira/<cloud ID>/...`를 통해 합니다(2026-12-19부터. 그 전에는 한 사람의 API 토큰).
 - **파일럿 구성:** 데이터는 가상이지만 구성은 운영과 같게 만듭니다. 가상 고객사 A고객사 한 곳만 경로를 등록하고, B고객사는 경로 없음 처리를 확인하는 데 씁니다.
 
 **구성 가이드:** [Phase 5B 단계별 가이드](phases/phase-5b.md#한국어)
