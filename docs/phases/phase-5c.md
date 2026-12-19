@@ -8,7 +8,7 @@
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
 - **Partly verified (pilot, 2026-12-18):** real `.msg` files dragged from Korean-language classic Outlook are read in the page; a reply whose quote starts with a one-line *…님이 작성:* header was not split before the fix in 5C.8 and is split after it (local check, not yet re-tried on the pilot).
 - **Not verified:** customers' mail clients.
-- **Partly verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; Korean filenames and image previews in Jira not yet recorded.
+- **Verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; the owner confirmed in Jira that the files arrived and marked it done.
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
 
@@ -359,7 +359,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
 - **일부 검증(파일럿, 2026-12-18):** 한국어 클래식 Outlook에서 끌어낸 실제 `.msg`를 페이지에서 읽음. 인용이 한 줄짜리 *…님이 작성:* 머리글로 시작하는 회신은 5C.8 수정 전에는 나뉘지 않았고, 수정 뒤 나뉨(로컬 확인, 파일럿 재확인 전).
 - **미검증:** 고객사 메일 프로그램.
-- **일부 검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. Jira의 한글 파일 이름과 이미지 미리보기는 아직 기록하지 않음.
+- **검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. 소유자가 Jira에서 파일이 올라온 것을 확인하고 완료로 정함.
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
 
