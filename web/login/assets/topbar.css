@@ -1,0 +1,56 @@
+/* 접수 웹(/)과 설정 화면(/admin/)이 함께 쓰는 상단 오른쪽 묶음. /login/assets/session.js가 만든다.
+   [접수][설정] 전환 버튼과 계정 이름(누르면 로그인 ID·역할·로그아웃). 색은 두 화면의 :root 값을 쓴다. */
+.of-top { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
+
+.of-tabs { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(255, 255, 255, .06); border: 1px solid var(--ink-line); }
+.of-tab {
+  display: inline-flex; align-items: center; height: 30px; padding: 0 14px; border-radius: 7px;
+  color: var(--ink-text); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, color .15s;
+}
+.of-tab:hover { color: #fff; }
+.of-tab[aria-current="page"] { background: var(--accent); color: #fff; font-weight: 600; }
+.of-tab:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+
+.of-account { position: relative; }
+.of-account-btn {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 4px; border-radius: 10px;
+  border: 1px solid transparent; background: transparent; color: #fff; cursor: pointer;
+  font: 600 14px/1 var(--font); white-space: nowrap; transition: background-color .15s, border-color .15s;
+}
+.of-account-btn:hover, .of-account-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: var(--ink-line); }
+.of-account-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.of-avatar {
+  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
+  background: rgba(255, 255, 255, .12); color: #fff; font-size: 12.5px; font-weight: 700;
+}
+.of-caret { width: 14px; height: 14px; fill: none; stroke: var(--ink-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.of-menu {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 50; min-width: 240px; padding: 6px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px -8px rgba(20, 27, 45, .28);
+}
+.of-menu-head { padding: 10px 12px 12px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.of-menu-head strong { display: block; font-size: 14.5px; }
+.of-menu-head span { display: block; color: var(--text-3); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.of-menu-head .of-role {
+  display: inline-block; margin-top: 8px; padding: 2px 9px; border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600;
+}
+.of-menu-item {
+  display: flex; width: 100%; align-items: center; height: 38px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text); font: 500 14px/1 var(--font); cursor: pointer; text-align: left;
+}
+.of-menu-item:hover { background: var(--sunk); }
+.of-menu-item:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.of-menu-item:disabled { opacity: .5; cursor: progress; }
+
+.brand { flex: none; }
+@media (max-width: 680px) {
+  .brand-sep, .brand-sub { display: none; }
+  .of-top { gap: 8px; }
+  .of-tab { padding: 0 11px; font-size: 13.5px; }
+  .of-name, .of-caret { display: none; }
+  .of-account-btn { padding: 0 4px; }
+}

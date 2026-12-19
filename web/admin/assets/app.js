@@ -94,15 +94,11 @@ async function load() {
 
   if (status === 200 && body && body.status === "ok") {
     ME = body;
-    const who = document.getElementById("who");
-    who.innerHTML = `<strong>${text(body.display_name)}</strong><span class="login">(${text(body.login)})</span><span class="role">${text(body.role_label)}</span>`;
-    who.hidden = false;
     const intake = body.can_intake === false ? " 이 역할은 접수 웹에서 이슈를 등록할 수 없습니다." : "";
     headline("설정", body.can_write
       ? `고객사별 Slack 채널과 정·부 담당을 연결하고 바꿉니다.${intake}`
       : `고객사별 Slack 채널과 정·부 담당을 확인합니다. 이 계정은 ${body.role_label} 역할이라 보기만 할 수 있습니다.${intake}`,
       body.can_write ? null : { kind: "info", icon: "#i-lock", text: "읽기 전용" });
-    document.getElementById("next").hidden = false;
     await loadOverview(useMock);
     return;
   }
@@ -160,9 +156,26 @@ async function loadOverview(useMock) {
     }
   }
   if (status !== 200 || !o || o.status !== "ok") {
-    section("settings", `<p class="alert danger">현황을 불러오지 못했습니다(HTTP ${status || "연결 실패"}). n8n에서 관리자 API 워크플로의 현황 조회가 Publish되어 있는지 확인하세요.</p>`);
+    for (const id of ["customers", "settings", "runs", "audit"]) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = true;
+    }
+    show(`<div class="load-error">
+      <span class="load-error-icon"><svg class="ico"><use href="#i-alert"/></svg></span>
+      <div>
+        <h2>현황을 불러오지 못했습니다</h2>
+        <p>잠시 뒤 다시 시도하세요. 계속되면 OpsFlow 관리자에게 알려 주세요.</p>
+        <button id="retry" class="btn ghost small" type="button">다시 시도</button>
+        <p class="tech">HTTP ${status || "연결 실패"} · n8n의 관리자 API 워크플로에 현황 조회(/overview)가 Publish되어 있는지 확인합니다.</p>
+      </div>
+    </div>`);
+    document.getElementById("retry").addEventListener("click", async (event) => {
+      event.currentTarget.disabled = true;
+      await loadOverview(useMock);
+    });
     return;
   }
+  document.getElementById("state").hidden = true;
 
   const cs = Array.isArray(o.customers) ? o.customers : [];
   CUSTOMERS = cs;

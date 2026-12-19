@@ -79,7 +79,7 @@ code { font: 500 13px/1.4 var(--font); font-variant-numeric: tabular-nums; lette
 
 .steps {
   display: flex; align-items: center; gap: 0;
-  margin: 0 0 0 auto; padding: 0; list-style: none;
+  margin: 0 0 18px; padding: 0; list-style: none;
 }
 .steps li { display: flex; align-items: center; gap: 10px; color: #7f8aa1; font-size: 14px; font-weight: 500; }
 .steps li + li::before {
@@ -561,37 +561,4 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 @media (max-width: 680px) {
   .mailcard-meta { grid-template-columns: 1fr; gap: 0; }
   .mailcard-meta dd { margin-bottom: 6px; }
-}
-
-/* 로그아웃 버튼(/login/assets/session.js가 단다) */
-.bar-logout {
-  display: inline-flex; align-items: center; height: 34px; padding: 0 12px; border-radius: 8px;
-  border: 1px solid var(--ink-line); background: transparent; color: var(--ink-text);
-  font: 500 14px/1 var(--font); cursor: pointer; transition: background-color .15s, color .15s;
-}
-.bar-logout:hover { background: rgba(255, 255, 255, .08); color: #fff; }
-.bar-logout:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
-.bar-logout:disabled { opacity: .5; cursor: progress; }
-
-/* 설정 화면으로 가는 톱니바퀴 아이콘(/login/assets/session.js가 단다) */
-.bar-icon {
-  display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
-  border: 1px solid var(--ink-line); color: var(--ink-text); text-decoration: none;
-  transition: background-color .15s, color .15s;
-}
-.bar-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
-.bar-icon:hover { background: rgba(255, 255, 255, .08); color: #fff; }
-.bar-icon:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
-.steps + .bar-icon, .steps + .bar-logout { margin-left: 24px; }
-.bar-icon + .bar-logout { margin-left: -8px; }
-.brand { flex: none; }
-.bar-icon, .bar-logout { flex: none; white-space: nowrap; }
-@media (max-width: 680px) {
-  .brand-sep, .brand-sub { display: none; }
-  .bar { gap: 10px; }
-  .bar-logout { height: 30px; padding: 0 9px; font-size: 13px; }
-  .bar-icon { width: 30px; height: 30px; }
-  .steps + .bar-icon, .steps + .bar-logout { margin-left: 10px; }
-  .bar-icon + .bar-logout { margin-left: 0; }
-  .brand-name, .steps li.is-current .step-text { display: none; }
 }
