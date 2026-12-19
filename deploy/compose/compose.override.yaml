@@ -1,4 +1,4 @@
-# OpsFlow 접수 웹(intake-web) 서비스. 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다.
+# OpsFlow 접수 웹(intake-web)과 관리자 페이지(admin-web, Phase 5F) 서비스. 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다.
 # 기존 compose.yaml은 고치지 않는다. 값은 같은 폴더의 비공개 .env에서 읽는다.
 services:
   intake-web:
@@ -15,3 +15,17 @@ services:
     volumes:
       - ./intake-web/html:/usr/share/nginx/html:ro
       - ./intake-web/templates:/etc/nginx/templates:ro
+  admin-web:
+    image: nginx:stable-alpine
+    restart: unless-stopped
+    depends_on:
+      - n8n
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      OPSFLOW_ADMIN_WEBHOOK_KEY: ${OPSFLOW_ADMIN_WEBHOOK_KEY:?OPSFLOW_ADMIN_WEBHOOK_KEY is required}
+      NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
+    volumes:
+      - ./admin-web/html:/usr/share/nginx/html:ro
+      - ./admin-web/templates:/etc/nginx/templates:ro
+      - ./admin-web/htpasswd:/etc/nginx/admin/htpasswd:ro
