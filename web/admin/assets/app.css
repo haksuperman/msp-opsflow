@@ -1,4 +1,4 @@
-/* OpsFlow 관리자 화면. 색, 글꼴, 상단 띠, 패널은 접수 웹(web/intake/assets/app.css)과 같은 값을 쓴다. */
+/* OpsFlow 설정 화면(/admin/). 색, 글꼴, 상단 띠, 패널은 접수 웹(web/intake/assets/app.css)과 같은 값을 쓴다. */
 @font-face {
   font-family: "Pretendard Variable";
   font-weight: 45 920;
@@ -121,19 +121,6 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 .panel-body { padding: 16px 28px 24px; }
 .cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: start; }
 
-/* 요약 숫자 */
-.stats {
-  display: grid; grid-template-columns: repeat(4, 1fr);
-  background: var(--panel); border-radius: 16px;
-  box-shadow: 0 1px 0 rgba(20, 27, 45, .04), 0 12px 32px -12px rgba(20, 27, 45, .18);
-}
-.stat { padding: 20px 28px; display: grid; gap: 2px; }
-.stat + .stat { border-left: 1px solid var(--line); }
-.stat span { font-size: 13px; color: var(--text-3); }
-.stat strong { font-size: 28px; line-height: 1.2; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
-.stat.warn strong { color: var(--warn); }
-.stat.ok strong { color: var(--ok); }
-
 /* 스위치 */
 .switches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .switches li {
@@ -157,6 +144,7 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table-wrap table { min-width: 560px; }
+#audit .table-wrap table { min-width: 0; }
 td code, .pill, .brand-name, .who, .bar-link { white-space: nowrap; }
 th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead th { background: var(--sunk); color: var(--text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -186,9 +174,6 @@ td .name { font-weight: 600; }
 @media (max-width: 1000px) {
   .cols { grid-template-columns: 1fr; }
   .switches { grid-template-columns: 1fr; }
-  .stats { grid-template-columns: repeat(2, 1fr); }
-  .stat:nth-child(3) { border-left: 0; }
-  .stat:nth-child(n+3) { border-top: 1px solid var(--line); }
 }
 @media (max-width: 680px) {
   .band { padding: 0 20px 96px; }

@@ -1,4 +1,4 @@
-// OpsFlow 관리자 페이지 (Phase 5F.2~5F.3): 로그인한 사용자와 역할, 그리고 읽기 전용 현황(요약, 설정, 고객사 연결, 최근 실행, 변경 기록).
+// OpsFlow 설정 화면(/admin/, Phase 5F.2~5F.3): 로그인한 사용자와 역할, 그리고 읽기 전용으로 고객사 연결, 알림 설정, 최근 실행, 변경 기록.
 // 모양은 접수 웹과 같은 틀(어두운 상단 띠, 흰 패널)을 쓴다.
 // ?mock=admin|operator|engineer|viewer|forbidden 은 API를 부르지 않고 가상 응답으로 화면만 확인한다.
 "use strict";
@@ -92,17 +92,17 @@ async function load() {
     who.innerHTML = `<strong>${text(body.display_name)}</strong><span class="login">(${text(body.login)})</span><span class="role">${text(body.role_label)}</span>`;
     who.hidden = false;
     const intake = body.can_intake === false ? " 이 역할은 접수 웹에서 이슈를 등록할 수 없습니다." : "";
-    headline("운영 현황", `${body.display_name} 님은 ${body.role_label} 역할입니다. 이 화면은 아직 읽기 전용입니다.${intake}`,
+    headline("설정", `고객사별 Slack 채널과 정·부 담당을 확인합니다. ${body.display_name} 님은 ${body.role_label} 역할이고, 지금은 보기만 할 수 있습니다.${intake}`,
       { kind: "info", icon: "#i-lock", text: "읽기 전용" });
     document.getElementById("next").hidden = false;
     await loadOverview(useMock);
     return;
   }
   if (status === 403) {
-    const reason = body && REASONS[body.reason] ? REASONS[body.reason] : "이 계정으로는 관리자 페이지를 쓸 수 없습니다.";
+    const reason = body && REASONS[body.reason] ? REASONS[body.reason] : "이 계정으로는 설정 화면을 쓸 수 없습니다.";
     headline("접근 권한 없음", reason, { kind: "warn", icon: "#i-alert", text: "권한 없음" });
     const login = body && body.login ? `<p>로그인 ID: <code>${text(body.login)}</code></p>` : "";
-    show(`<h2>관리자 페이지를 열 수 없습니다</h2><p>${text(reason)}</p>${login}`);
+    show(`<h2>설정 화면을 열 수 없습니다</h2><p>${text(reason)}</p>${login}`);
     return;
   }
   headline("확인하지 못함", "관리자 API가 응답하지 않았습니다.", { kind: "warn", icon: "#i-alert", text: `HTTP ${status || "연결 실패"}` });
@@ -157,16 +157,6 @@ async function loadOverview(useMock) {
   }
 
   const cs = Array.isArray(o.customers) ? o.customers : [];
-  const count = st => cs.filter(c => c.state === st).length;
-  const attention = count("no_channel") + count("not_in_jira");
-  const summary = document.getElementById("summary");
-  summary.innerHTML = `
-    <div class="stat"><span>고객사</span><strong>${cs.length}</strong></div>
-    <div class="stat ok"><span>연결됨</span><strong>${count("connected")}</strong></div>
-    <div class="stat${attention ? " warn" : ""}"><span>확인 필요(채널 없음·Jira에 없음)</span><strong>${attention}</strong></div>
-    <div class="stat"><span>오늘 브리핑 보냄</span><strong>${cs.filter(c => c.briefed_today).length}</strong></div>`;
-  summary.hidden = false;
-
   const s = o.settings || {};
   section("settings", `<ul class="switches">
       <li>아침 브리핑·알림 ${onOff(s.enabled)}</li>
