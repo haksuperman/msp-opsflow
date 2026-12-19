@@ -572,4 +572,26 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .bar-logout:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .bar-logout:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
 .bar-logout:disabled { opacity: .5; cursor: progress; }
-.steps + .bar-logout { margin-left: 24px; }
+
+/* 설정 화면으로 가는 톱니바퀴 아이콘(/login/assets/session.js가 단다) */
+.bar-icon {
+  display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 8px;
+  border: 1px solid var(--ink-line); color: var(--ink-text); text-decoration: none;
+  transition: background-color .15s, color .15s;
+}
+.bar-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.bar-icon:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+.bar-icon:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
+.steps + .bar-icon, .steps + .bar-logout { margin-left: 24px; }
+.bar-icon + .bar-logout { margin-left: -8px; }
+.brand { flex: none; }
+.bar-icon, .bar-logout { flex: none; white-space: nowrap; }
+@media (max-width: 680px) {
+  .brand-sep, .brand-sub { display: none; }
+  .bar { gap: 10px; }
+  .bar-logout { height: 30px; padding: 0 9px; font-size: 13px; }
+  .bar-icon { width: 30px; height: 30px; }
+  .steps + .bar-icon, .steps + .bar-logout { margin-left: 10px; }
+  .bar-icon + .bar-logout { margin-left: 0; }
+  .brand-name, .steps li.is-current .step-text { display: none; }
+}

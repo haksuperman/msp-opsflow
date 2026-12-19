@@ -99,8 +99,8 @@ async function load() {
     who.hidden = false;
     const intake = body.can_intake === false ? " 이 역할은 접수 웹에서 이슈를 등록할 수 없습니다." : "";
     headline("설정", body.can_write
-      ? `고객사별 Slack 채널과 정·부 담당을 연결하고 바꿉니다. ${body.display_name} 님은 ${body.role_label} 역할입니다.${intake}`
-      : `고객사별 Slack 채널과 정·부 담당을 확인합니다. ${body.display_name} 님은 ${body.role_label} 역할이라 보기만 할 수 있습니다.${intake}`,
+      ? `고객사별 Slack 채널과 정·부 담당을 연결하고 바꿉니다.${intake}`
+      : `고객사별 Slack 채널과 정·부 담당을 확인합니다. 이 계정은 ${body.role_label} 역할이라 보기만 할 수 있습니다.${intake}`,
       body.can_write ? null : { kind: "info", icon: "#i-lock", text: "읽기 전용" });
     document.getElementById("next").hidden = false;
     await loadOverview(useMock);

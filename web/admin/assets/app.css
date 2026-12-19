@@ -276,3 +276,10 @@ td.act { text-align: right; white-space: nowrap; }
 .bar-logout:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .bar-logout:focus-visible { outline: none; box-shadow: 0 0 0 4px var(--accent-ring); }
 .bar-logout:disabled { opacity: .5; cursor: progress; }
+.bar-right .bar-link + .bar-logout { margin-left: -10px; }
+.brand { flex: none; }
+.bar-link, .bar-logout { flex: none; white-space: nowrap; }
+@media (max-width: 680px) {
+  .brand-sep, .brand-sub { display: none; }
+  .bar-link, .bar-logout { height: 30px; padding: 0 9px; font-size: 13px; }
+}
