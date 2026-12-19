@@ -43,3 +43,4 @@ main { max-width: 760px; margin: 24px auto; padding: 0 16px; }
   color: var(--accent);
   font-size: 13px;
 }
+.who a { color: var(--accent); margin-left: 12px; }
