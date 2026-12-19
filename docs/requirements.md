@@ -20,7 +20,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
-| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) and read-only overview (5F.3) written and checked locally (2026-12-19), not on the pilot |
+| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) read-only overview (5F.3) and customer and owner forms (5F.4) written and checked locally (2026-12-19), not on the pilot |
 | 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
@@ -138,7 +138,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 - **AD-05** *Change record:* every write is stored together with an `admin_audit` row (who, when, what, previous and new value, reason) in one transaction. A reason is required for the global switches and for channel changes. Audit rows are only added, never changed or deleted.
 - **AD-06** *Checks before saving:* channel and member ID formats follow the database constraints and are shown as field errors. A test message button posts one message to the channel with the existing `chat:write` token and shows Slack's error (for example `not_in_channel`) as it is.
 - **AD-07** The existing workflows (5B, 5D, 5E) keep reading `alert_route` and `alert_setting` unchanged; a change applies from their next run.
-- **AD-08** No Slack scope is added in the first step; IDs are typed or pasted. Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and is decided in step 5F.7.
+- **AD-08** No Slack scope is added; IDs are typed or pasted, and the test message (AD-06) shows each owner ID as a name through the mention (owner decision 2026-12-19). Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and stays for step 5F.7, when the team grows.
 - **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API uses its own database role that can write only the members, settings and audit tables.
 
 ### 6. Sign-in and members
@@ -170,6 +170,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Owner decisions for the admin page: it is shown as **설정** (settings), the place for what was done with `psql`, not a separate admin console; owners stay Slack member IDs checked by the test message, with no new Slack scope (AD-08). Stage 5F.4 (customer and owner forms) written, and an [operations runbook](operations-runbook.md) added for customers, owners, people, credentials and routine checks. |
 | 2026-12-19 | Added 6 Sign-in and members (MB-01 to MB-06) and Phase 5G at the owner's request: the intake web and the admin page share one sign-in at one entry (the admin page moves to `/admin/` of the intake web) and one member list `opsflow_member` with four roles (engineer added). AD-03, AD-04 and AD-09 revised. Sign-in method stays Basic authentication in the pilot until the owner chooses (MB-02). |
 | 2026-12-18 | Added 5 Admin page (AD-01 to AD-09) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
 | 2026-12-17 | People mentioned in Jira are sent to GenAI as role labels (`@MSP담당N`), and so are their names typed as text (AI-05), at the owner's request. |
@@ -219,7 +220,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
-| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2)와 읽기 전용 현황(5F.3) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
+| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2), 읽기 전용 현황(5F.3), 고객사·담당자 입력(5F.4) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
 | 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
@@ -337,7 +338,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **AD-05** *변경 기록:* 모든 쓰기는 `admin_audit` 기록(누가, 언제, 무엇을, 이전 값과 새 값, 사유)과 한 트랜잭션으로 저장합니다. 전체 스위치와 채널 변경은 사유가 필수입니다. 기록은 추가만 하고 고치거나 지우지 않습니다.
 - **AD-06** *저장 전 확인:* 채널 ID와 멤버 ID 형식은 DB 제약과 같은 규칙으로 검사해 입력 칸 오류로 보여 줍니다. 테스트 메시지 버튼은 기존 `chat:write` 토큰으로 그 채널에 메시지 한 건을 보내고 Slack 오류(예: `not_in_channel`)를 그대로 보여 줍니다.
 - **AD-07** 기존 워크플로(5B, 5D, 5E)는 지금처럼 `alert_route`와 `alert_setting`을 읽고 고치지 않습니다. 바뀐 값은 다음 실행부터 적용됩니다.
-- **AD-08** 첫 단계에서는 Slack 권한을 추가하지 않고 ID를 입력하거나 붙여 넣습니다. Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 5F.7 단계에서 정합니다.
+- **AD-08** Slack 권한을 추가하지 않습니다. ID를 입력하거나 붙여 넣고, 테스트 메시지(AD-06)의 멘션으로 담당자 ID가 누구인지 이름으로 확인합니다(2026-12-19 소유자 결정). Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 팀이 커질 때 5F.7 단계에서 다시 봅니다.
 - **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API는 회원·설정·기록 테이블에만 쓸 수 있는 별도 DB 계정을 씁니다.
 
 #### 6. 로그인과 회원
@@ -369,6 +370,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-19 | 관리자 페이지 소유자 결정: 화면 이름은 **설정**(따로 된 관리 콘솔이 아니라 `psql`로 하던 일을 하는 곳). 담당자는 Slack 멤버 ID로 두고 테스트 메시지로 확인하며 Slack 권한은 추가하지 않음(AD-08). 5F.4 단계(고객사·담당자 입력) 작성, 고객사·담당자·사람·인증 정보·정기 확인을 담은 [운영 매뉴얼](operations-runbook.md#한국어) 추가 |
 | 2026-12-19 | 소유자 요청으로 6. 로그인과 회원(MB-01~06)과 Phase 5G 추가: 접수 웹과 관리자 페이지가 입구 하나의 로그인 하나(관리자 페이지는 접수 웹의 `/admin/`으로 이동)와 역할 네 가지(엔지니어 추가)의 회원 목록 `opsflow_member` 하나를 씀. AD-03, AD-04, AD-09 수정. 로그인 방식은 소유자가 고를 때까지 파일럿 Basic 인증 유지(MB-02). |
 | 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~09)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |
 | 2026-12-17 | 소유자 요청으로 Jira에서 멘션한 사람과 그 사람의 이름이 글자로 적힌 곳을 역할 표시(`@MSP담당N`)로 바꿔 GenAI에 보냄(AI-05). |
