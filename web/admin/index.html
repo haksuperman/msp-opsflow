@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpsFlow 관리자</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <h1>OpsFlow 관리자</h1>
+    <p id="who" class="who" hidden></p>
+  </header>
+  <main>
+    <section id="state" class="card" aria-live="polite">
+      <p class="muted">로그인 정보를 확인하는 중입니다.</p>
+    </section>
+    <section id="next" class="card" hidden>
+      <h2>준비 중인 화면</h2>
+      <ul>
+        <li>고객사 목록과 Slack 채널 연결 상태</li>
+        <li>고객사별 채널, 정 담당, 부 담당 수정</li>
+        <li>알림·AI·업무 중 확인 스위치</li>
+        <li>최근 실행과 변경 기록</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

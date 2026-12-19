@@ -260,7 +260,7 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 
 ## Phase 5F: admin page
 
-Planned 2026-12-18 at the owner's request; nothing built yet. Requirements AD-01 to AD-09 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first.
+Planned 2026-12-18 at the owner's request. Stage 5F.2 (access skeleton) written and checked locally 2026-12-19, not yet on the pilot; build steps in the [Phase 5F guide](phases/phase-5f.md). Requirements AD-01 to AD-09 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first.
 
 **Why:** customers will grow beyond the pilot's one. Today every customer route, channel, main and backup owner and switch is changed with `psql` in the VM shell, and nothing records who changed what. The admin page moves those changes to forms with sign-in, roles and a change record, and leaves the alert workflows unchanged.
 
@@ -271,7 +271,7 @@ Planned 2026-12-18 at the owner's request; nothing built yet. Requirements AD-01
 - **Storage (migration 0007):** `admin_user` (sign-in ID, role, display name, enabled), `admin_audit` (time, actor, action, target, previous and new value, reason; insert only) and a database role `opsflow_admin` that can write only the settings and audit tables. `alert_route` and `alert_setting` keep their structure.
 - **Customer list:** Jira's current Customer options, merged with `alert_route` to show each customer as connected, without a channel, or switched off.
 
-**Steps** (one pull request each, with the [Phase 5F guide](phases/README.md#phases) updated in the same pull request; synthetic data only; writes only after access is verified)
+**Steps** (one pull request each, with the [Phase 5F guide](phases/phase-5f.md) updated in the same pull request; synthetic data only; writes only after access is verified)
 
 | Step | Scope | Exit check |
 | --- | --- | --- |
@@ -288,7 +288,11 @@ Planned 2026-12-18 at the owner's request; nothing built yet. Requirements AD-01
 | Check | Result |
 | --- | --- |
 | Plan | Done 2026-12-18 (this section). |
-| Everything else | Not built. |
+| 5F.2 migration 0007 | Checked locally 2026-12-19 on PostgreSQL 16 after 0001 to 0006: `opsflow_admin` reads `admin_user` and adds `admin_audit` rows, writes `alert_route` and `alert_setting`; `permission denied` for updating or deleting `admin_audit`, reading `mail_message` and `ai_issue_insight`, and deleting `alert_sent`; a malformed login and an unknown role are refused by checks. Not applied on the pilot. |
+| 5F.2 admin API Code nodes | Checked locally with Node 2026-12-19: registered admin and viewer allowed with their role; unregistered, disabled, missing and malformed logins refused. Not built in n8n. |
+| 5F.2 `admin-web` nginx | Checked locally 2026-12-19 with the template and a stand-in for n8n: `401` without sign-in or with a wrong password; page `200`; `/me` reaches the webhook path with the key and the signed-in user, and a user header sent by the client is replaced; `POST` `403`; `/rest/login` and the intake API `404`; CSP and `Cache-Control: no-store` present. The pilot's `nginx:stable-alpine` image is not tested. |
+| 5F.2 on the pilot | Not done ([guide steps 5F.2.1 to 5F.2.9](phases/phase-5f.md)). |
+| 5F.3 to 5F.7 | Not built. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** with synthetic data, every setting that operators changed with `psql` can be changed from the admin page by the right role only, each change is recorded with who and why, and the alert workflows pick up the change on their next run.
@@ -564,7 +568,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5F: 관리자 페이지
 
-2026-12-18 소유자 요청으로 계획했고 아직 구축 전입니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~09입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음.
+2026-12-18 소유자 요청으로 계획했습니다. 5F.2 단계(접근제어 뼈대)는 2026-12-19 작성, 로컬 확인했고 파일럿 반영 전입니다. 구축 단계는 [Phase 5F 가이드](phases/phase-5f.md#한국어)에 있습니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~09입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음.
 
 **이유:** 고객사가 파일럿의 한 곳보다 늘어납니다. 지금은 고객사 경로, 채널, 정·부 담당, 스위치를 모두 VM 셸에서 `psql`로 바꾸고, 누가 무엇을 바꿨는지 남지 않습니다. 관리자 페이지는 이 변경을 로그인·역할·변경 기록이 있는 입력 폼으로 옮기고, 알림 워크플로는 고치지 않습니다.
 
@@ -575,7 +579,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 - **저장(마이그레이션 0007):** `admin_user`(로그인 ID, 역할, 표시 이름, 켜짐), `admin_audit`(시각, 한 사람, 작업, 대상, 이전·새 값, 사유. 추가만), 설정·기록 테이블에만 쓸 수 있는 DB 계정 `opsflow_admin`. `alert_route`와 `alert_setting` 구조는 그대로 둡니다.
 - **고객사 목록:** Jira의 현재 고객사 옵션을 `alert_route`와 합쳐 고객사마다 연결됨, 채널 없음, 꺼짐을 보여 줍니다.
 
-**단계**(단계마다 PR 하나, 같은 PR에서 [Phase 5F 가이드](phases/README.md#phase-목록) 갱신. 가상 데이터만. 쓰기는 접근제어 검증 뒤에)
+**단계**(단계마다 PR 하나, 같은 PR에서 [Phase 5F 가이드](phases/phase-5f.md#한국어) 갱신. 가상 데이터만. 쓰기는 접근제어 검증 뒤에)
 
 | 단계 | 범위 | 완료 확인 |
 | --- | --- | --- |
@@ -592,7 +596,11 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 확인 | 결과 |
 | --- | --- |
 | 계획 | 2026-12-18 완료(이 절) |
-| 나머지 | 미구축 |
+| 5F.2 마이그레이션 0007 | 2026-12-19 로컬 PostgreSQL 16에서 0001~0006 뒤에 확인: `opsflow_admin`이 `admin_user`를 읽고 `admin_audit`에 추가하며 `alert_route`, `alert_setting`을 씀. `admin_audit` 수정·삭제, `mail_message`·`ai_issue_insight` 조회, `alert_sent` 삭제는 `permission denied`. 형식이 틀린 로그인과 없는 역할은 제약으로 거부. 파일럿 적용 전 |
+| 5F.2 관리자 API Code 노드 | 2026-12-19 로컬 Node로 확인: 등록된 관리자·조회자는 역할과 함께 허용, 미등록·꺼짐·없음·형식 오류 로그인은 거부. n8n 구성 전 |
+| 5F.2 `admin-web` nginx | 2026-12-19 로컬에서 템플릿과 n8n 대용 서버로 확인: 로그인 없거나 비밀번호가 틀리면 `401`, 화면 `200`, `/me`는 키와 로그인 사용자를 붙여 Webhook 경로로 가고 클라이언트가 보낸 사용자 헤더는 바뀜, `POST` `403`, `/rest/login`과 접수 API `404`, CSP와 `Cache-Control: no-store` 있음. 파일럿의 `nginx:stable-alpine` 이미지로는 미확인 |
+| 5F.2 파일럿 반영 | 안 함([가이드 5F.2.1~5F.2.9](phases/phase-5f.md#한국어)) |
+| 5F.3~5F.7 | 미구축 |
 | 실제 고객 데이터 | 승인 전(PR-04) |
 
 **완료 기준:** 가상 데이터로, 운영자가 `psql`로 바꾸던 설정을 알맞은 역할만 관리자 페이지에서 바꿀 수 있고, 변경마다 누가 왜 바꿨는지 남고, 알림 워크플로가 다음 실행에서 바뀐 값을 읽습니다.
