@@ -1,31 +1,158 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OpsFlow 관리자</title>
+  <meta name="robots" content="noindex, nofollow">
+  <title>OpsFlow 설정</title>
+  <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin/assets/app.css">
   <script src="/admin/assets/app.js" defer></script>
 </head>
 <body>
-  <header class="top">
-    <h1>OpsFlow 관리자</h1>
-    <p class="who"><span id="who" hidden></span> <a href="/">접수 웹</a></p>
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4Z"/></symbol>
+    <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
+  </svg>
+
+  <header class="band">
+    <div class="band-inner">
+      <div class="bar">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">OF</span>
+          <span class="brand-name">OpsFlow</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-sub">설정</span>
+        </div>
+        <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
+        <div class="bar-right">
+          <span id="who" class="who" hidden></span>
+          <a class="bar-link" href="/"><svg class="ico"><use href="#i-open"/></svg><span>접수 웹</span></a>
+        </div>
+      </div>
+
+      <div class="headline" aria-live="polite">
+        <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
+        <h1 id="page-title">로그인 정보를 확인하는 중입니다</h1>
+        <p id="page-lead">잠시만 기다려 주세요.</p>
+      </div>
+    </div>
   </header>
+
   <main>
-    <section id="state" class="card" aria-live="polite">
-      <p class="muted">로그인 정보를 확인하는 중입니다.</p>
+    <section id="state" class="panel pad" hidden></section>
+
+    <section id="customers" class="panel" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">고객사 연결</h2>
+        <p class="panel-sub">고객사마다 알림을 받을 Slack 채널과 정·부 담당을 둡니다. 채널이 없는 고객사의 이슈는 알림이 가지 않습니다. 새 고객사는 Jira 고객사 필드에 선택지를 추가하면 여기에 <em>채널 없음</em>으로 나타납니다.</p>
+      </div>
+      <div id="customers-body" class="panel-body"></div>
     </section>
-    <section id="next" class="card" hidden>
-      <h2>준비 중인 화면</h2>
-      <ul>
-        <li>고객사 목록과 Slack 채널 연결 상태</li>
-        <li>고객사별 채널, 정 담당, 부 담당 수정</li>
-        <li>알림·AI·업무 중 확인 스위치</li>
-        <li>최근 실행과 변경 기록</li>
-        <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
-      </ul>
+
+    <section id="settings" class="panel" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">알림 설정</h2>
+      </div>
+      <div id="settings-body" class="panel-body"></div>
     </section>
+
+    <div class="cols">
+      <section id="runs" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">최근 실행</h2>
+          <p class="panel-sub">최근 10회. 후보·보냄은 이슈 줄 수입니다.</p>
+        </div>
+        <div id="runs-body" class="panel-body"></div>
+      </section>
+
+      <section id="audit" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">변경 기록</h2>
+          <p class="panel-sub">최근 30건.</p>
+        </div>
+        <div id="audit-body" class="panel-body"></div>
+      </section>
+    </div>
+
+    <section id="next" class="alert info next" hidden>
+      <svg class="ico"><use href="#i-info"/></svg>
+      <div>
+        <strong>다음 단계에서 열리는 기능</strong>
+        <ul>
+          <li>알림·AI·업무 중 확인 스위치, Jira 주소 바꾸기</li>
+          <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
+        </ul>
+      </div>
+    </section>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </main>
+
+  <div id="backdrop" class="backdrop" hidden></div>
+  <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <header class="drawer-head">
+      <div>
+        <p class="drawer-kicker" id="drawer-kicker">고객사 연결</p>
+        <h2 id="drawer-title">고객사</h2>
+        <p class="drawer-sub" id="drawer-sub"></p>
+      </div>
+      <button type="button" class="icon-btn" id="drawer-close" aria-label="닫기"><svg class="ico"><use href="#i-x"/></svg></button>
+    </header>
+    <form id="route-form" class="drawer-body" novalidate>
+      <ol id="new-steps" class="new-steps" hidden>
+        <li>Slack에 이 고객사의 내부 알림 채널을 만듭니다(고객은 초대하지 않음).</li>
+        <li>그 채널에서 <code>/invite @OpsFlow</code>로 봇을 초대합니다.</li>
+        <li>아래에 채널 ID와 정·부 담당 멤버 ID를 넣습니다.</li>
+        <li><strong>테스트 메시지</strong>로 채널과 담당자 이름을 확인한 뒤 <strong>저장</strong>합니다.</li>
+      </ol>
+      <div class="field" id="f-channel_id">
+        <label class="label" for="channel_id">Slack 채널 ID</label>
+        <input type="text" id="channel_id" name="channel_id" autocomplete="off" spellcheck="false" placeholder="C로 시작">
+        <p class="hint">Slack에서 채널 이름 클릭 → 정보 → 맨 아래 <b>채널 ID</b>를 복사합니다.</p>
+        <p class="error" data-for="channel_id"></p>
+      </div>
+      <label class="check switch-row">
+        <input type="checkbox" id="enabled" name="enabled" checked>
+        <span>이 고객사 알림 받기<small>끄면 채널 연결은 남기고 아침 브리핑과 업무 중 확인만 멈춥니다.</small></span>
+      </label>
+      <div class="row">
+        <div class="field" id="f-owner">
+          <label class="label" for="owner">정 담당 멤버 ID</label>
+          <input type="text" id="owner" name="owner" autocomplete="off" spellcheck="false" placeholder="U로 시작">
+          <p class="error" data-for="owner"></p>
+        </div>
+        <div class="field" id="f-backup">
+          <label class="label" for="backup">부 담당 멤버 ID <span class="optional">선택</span></label>
+          <input type="text" id="backup" name="backup" autocomplete="off" spellcheck="false" placeholder="U로 시작">
+          <p class="error" data-for="backup"></p>
+        </div>
+      </div>
+      <p class="hint">멤버 ID: Slack에서 사람 이름 클릭 → <b>전체 프로필 보기</b> → <b>⋮</b> → <b>멤버 ID 복사</b>. 이름이 맞는지는 테스트 메시지의 멘션으로 확인합니다.</p>
+      <div class="field" id="f-reason">
+        <label class="label" for="reason">변경 사유 <span class="optional">변경 기록에 남음</span></label>
+        <input type="text" id="reason" name="reason" maxlength="200" autocomplete="off" placeholder="예: 신규 고객사 연결, 담당자 교체">
+        <p class="error" data-for="reason"></p>
+      </div>
+      <p id="form-alert" class="alert" hidden></p>
+      <div id="confirm" class="confirm" hidden>
+        <p><strong>연결을 해제할까요?</strong> 이 고객사의 이슈는 더 이상 알림이 가지 않습니다. 잠시 멈추려면 해제 대신 <b>알림 받기</b>를 끄세요.</p>
+        <div class="confirm-actions">
+          <button type="button" class="btn small danger" id="btn-disconnect-yes">해제</button>
+          <button type="button" class="btn small ghost" id="btn-disconnect-no">취소</button>
+        </div>
+      </div>
+    </form>
+    <footer class="drawer-foot">
+      <button type="button" class="btn quiet danger-text" id="btn-disconnect">연결 해제</button>
+      <span class="spacer"></span>
+      <button type="button" class="btn ghost" id="btn-test"><svg class="ico"><use href="#i-send"/></svg><span>테스트 메시지</span></button>
+      <button type="submit" form="route-form" class="btn primary" id="btn-save"><span>저장</span></button>
+    </footer>
+  </aside>
 </body>
 </html>
