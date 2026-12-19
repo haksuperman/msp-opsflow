@@ -125,7 +125,13 @@
                 <input type="checkbox" id="mail-include-quoted" aria-describedby="mail-quoted-hint">
                 <span>이전 메일 인용도 AI 초안 분석에 넣기</span>
               </label>
-              <p class="hint" id="mail-quoted-hint">체크하지 않으면 새로 쓴 본문만 분석합니다. 전달한 공지나 이전 메일 안에 요청 내용이 있을 때 체크하세요.<br>예: OCI 점검 공지를 전달하며 「확인 부탁드립니다」만 적은 첫 메일</p>
+              <div class="hint" id="mail-quoted-hint">
+                <p>체크하지 않으면 받은 메일의 본문만 분석하고, 그 아래에 붙은 이전·전달 메일은 뺍니다.<br>요청 내용이 붙은 메일에 있으면 체크하세요. 예:</p>
+                <ul>
+                  <li>OCI 공지를 전달한 신규 메일</li>
+                  <li>고객이 포워딩 메일을 포함해 요청한 신규 메일</li>
+                </ul>
+              </div>
             </div>
           </div>
           <!-- 판정 안내는 메일 카드 밖, 바로 아래에 둔다(메일 내용과 등록 판단을 나눠 보이게). 카드와 함께 보이고 숨는다. -->
