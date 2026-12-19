@@ -4,11 +4,12 @@
 
 ## Status and scope
 
-- **Status (2026-12-18):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Steps 5C.8 (reading mail files), 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) and 5C.14 (uploading the mail's attachments and inline images to the new issue) are on the pilot and were tried there with real mails. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, linking replies and GenAI help are planned.
+- **Status (2026-12-19):** partly built. Steps 5C.1 to 5C.3 were done with synthetic test mails. Steps 5C.8 (reading mail files), 5C.9 to 5C.13 (refusing a mail already registered, and spotting replies and forwards of registered mails) and 5C.14 (uploading the mail's attachments and inline images to the new issue) are on the pilot and were tried there with real mails. Steps 5C.4 to 5C.7 prepare Jira and are not yet done. Jira mail fields, linking replies and GenAI help are planned.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
 - **Partly verified (pilot, 2026-12-18):** real `.msg` files dragged from Korean-language classic Outlook are read in the page; a reply whose quote starts with a one-line *…님이 작성:* header was not split before the fix in 5C.8 and is split after it (local check, not yet re-tried on the pilot).
 - **Not verified:** customers' mail clients.
-- **Verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; the owner confirmed in Jira that the files arrived and marked it done.
+- **Verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; the owner confirmed in Jira that the files arrived and marked it done. On 2026-12-19 the upload was checked again with synthetic data after the move to the service account `opsflow-bot`, which is now shown as the uploader ([Phase 3](phase-3.md)).
+- **Checked locally, not yet on the pilot (2026-12-19):** the grey hint with examples under **이전 메일 인용도 AI 초안 분석에 넣기** (5C.8) and the upload status labels and progress bar (5C.14).
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
 
@@ -300,7 +301,7 @@
 ### 5C.14 Upload the mail files to the new issue
 
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<PILOT_DIR>`, then the browser.
-- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown as *직접 첨부*: attach it in Jira by hand.
+- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -325,14 +326,14 @@
 
 - **Success:**
   - The `curl` returns `{"status":"forbidden"}` and `HTTP 403`: the path works, and a key that intake did not create is refused.
-  - In the browser, register a synthetic mail (5C.13 step 1). The result screen lists each file with *올림* and *Jira 첨부 2개 중 2개를 올렸습니다*. The issue's **Attachments** shows the files with their names.
+  - In the browser, register a synthetic mail (5C.13 step 1). The result screen shows *Jira 이슈에 파일을 첨부하고 있습니다* with a progress bar and a label per file that moves from *대기* to *올리는 중* to *✓ 첨부됨*, then the title *파일 2개를 Jira 이슈에 첨부했습니다* with a check. A failed file shows a red *실패 · HTTP 502* (or *시간 초과*, *연결 실패*) and the title becomes *파일 2개 중 1개를 첨부했습니다*. The issue's **Attachments** shows the files with their names.
 - **If it fails:**
   - `HTTP 502` on every file, and the n8n run shows Jira `400` *Required part 'file' is not present*: in `Jira - 첨부 추가` the body row's **Parameter Type** is *Form Data* (text). Set it to **n8n Binary File**, **Name** `file`, **Input Data Field Name** `data` (seen on the pilot, 2026-12-18).
   - `HTTP 413` from nginx: the template was not copied. `413` from n8n for a large file: raise `N8N_PAYLOAD_SIZE_MAX` or attach that file by hand.
   - `HTTP 400` with `file`: n8n did not receive a file; check that the Webhook node has no **Raw Body** option on.
-  - *실패 (HTTP 502)* on the result screen: open **Executions** and read the error of `Jira - 첨부 추가` (for example the attachment size limit in Jira, or the credential).
+  - *실패 · HTTP 502* on the result screen: open **Executions** and read the error of `Jira - 첨부 추가` (for example the attachment size limit in Jira, or the credential).
   - Korean file names show garbled in Jira: report it with the file name pattern; it depends on how n8n passes the name.
-- **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (all three files uploaded; on 2026-12-18 the per-file checkboxes were removed at the owner's request). The Jira upload itself and the 16 MB limits are not yet run on the pilot.
+- **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (all three files uploaded; on 2026-12-18 the per-file checkboxes were removed at the owner's request). On 2026-12-19, at the owner's request, the status display became labels, a progress bar and a finished title; waiting, uploading and attached were checked in local Chromium with `?mock=1` (failed and *직접 첨부 필요* only on a synthetic screen). The Jira upload itself ran on the pilot on 2026-12-18 (real mail, verified after the body-row fix above) and again on 2026-12-19 under `opsflow-bot` with synthetic data; the new status display and the 16 MB limits are not yet run on the pilot.
 
 ### Remaining build steps (planned)
 
@@ -355,11 +356,12 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 상태와 범위
 
-- **상태 (2026-12-18):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기), 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기), 5C.14(메일의 첨부와 본문 이미지를 새 이슈에 올리기)는 파일럿에 올려 실제 메일로 써 봤습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 회신 연결, GenAI 보조는 계획 단계입니다.
+- **상태 (2026-12-19):** 일부 구축. 5C.1~5C.3은 가상 테스트 메일로 했습니다. 5C.8(메일 파일 읽기), 5C.9~5C.13(이미 등록된 메일 거절, 등록된 메일의 회신·전달 알아보기), 5C.14(메일의 첨부와 본문 이미지를 새 이슈에 올리기)는 파일럿에 올려 실제 메일로 써 봤습니다. 5C.4~5C.7은 Jira 준비 단계로 아직 하지 않았습니다. Jira 메일 필드, 회신 연결, GenAI 보조는 계획 단계입니다.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
 - **일부 검증(파일럿, 2026-12-18):** 한국어 클래식 Outlook에서 끌어낸 실제 `.msg`를 페이지에서 읽음. 인용이 한 줄짜리 *…님이 작성:* 머리글로 시작하는 회신은 5C.8 수정 전에는 나뉘지 않았고, 수정 뒤 나뉨(로컬 확인, 파일럿 재확인 전).
 - **미검증:** 고객사 메일 프로그램.
-- **검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. 소유자가 Jira에서 파일이 올라온 것을 확인하고 완료로 정함.
+- **검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. 소유자가 Jira에서 파일이 올라온 것을 확인하고 완료로 정함. 2026-12-19 서비스 계정 `opsflow-bot`으로 옮긴 뒤 가상 데이터로 다시 확인했고, 첨부 올린 사람은 `opsflow-bot`으로 보임([Phase 3](phase-3.md#한국어)).
+- **로컬 확인, 파일럿 반영 전(2026-12-19):** **이전 메일 인용도 AI 초안 분석에 넣기** 아래 회색 안내와 예시(5C.8), 첨부 업로드 상태 딱지와 진행 막대(5C.14).
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
 
@@ -651,7 +653,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.14 메일 파일을 새 이슈에 첨부로 올리기
 
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<PILOT_DIR>`의 VM 셸, 브라우저.
-- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 *직접 첨부*로 보이며 Jira에서 직접 올립니다.
+- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -676,14 +678,14 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   - `curl`이 `{"status":"forbidden"}`과 `HTTP 403`을 돌려줍니다. 경로가 동작하고, 접수 웹이 만들지 않은 키는 거절한다는 뜻입니다.
-  - 브라우저에서 가상 메일을 등록하면(5C.13 1번) 결과 화면에 파일마다 *올림*과 *Jira 첨부 2개 중 2개를 올렸습니다*가 보이고, 이슈의 **첨부 파일**에 파일 이름 그대로 올라와 있습니다.
+  - 브라우저에서 가상 메일을 등록하면(5C.13 1번) 결과 화면에 *Jira 이슈에 파일을 첨부하고 있습니다*와 진행 막대가 보이고 파일마다 딱지가 *대기* → *올리는 중* → *✓ 첨부됨*으로 바뀐 뒤, 제목이 체크와 함께 *파일 2개를 Jira 이슈에 첨부했습니다*로 바뀝니다. 실패한 파일은 빨간 *실패 · HTTP 502*(또는 *시간 초과*, *연결 실패*)로, 제목은 *파일 2개 중 1개를 첨부했습니다*로 보입니다. 이슈의 **첨부 파일**에 파일 이름 그대로 올라와 있습니다.
 - **실패 시 확인:**
   - 모든 파일이 `HTTP 502`이고 n8n 실행에 Jira `400` *Required part 'file' is not present*: `Jira - 첨부 추가`의 Body 줄 **Parameter Type**이 *Form Data*(글자)입니다. **n8n Binary File**로 바꾸고 **Name** `file`, **Input Data Field Name** `data`(2026-12-18 파일럿에서 확인).
   - nginx의 `HTTP 413`: 템플릿을 복사하지 않음. 큰 파일에서 n8n의 `413`: `N8N_PAYLOAD_SIZE_MAX`를 올리거나 그 파일은 직접 첨부.
   - `file`과 함께 `HTTP 400`: n8n이 파일을 받지 못함. Webhook 노드에 **Raw Body** 옵션이 켜져 있지 않은지 확인.
-  - 결과 화면의 *실패 (HTTP 502)*: **Executions**에서 `Jira - 첨부 추가`의 오류를 확인(예: Jira 첨부 크기 제한, 자격 증명).
+  - 결과 화면의 *실패 · HTTP 502*: **Executions**에서 `Jira - 첨부 추가`의 오류를 확인(예: Jira 첨부 크기 제한, 자격 증명).
   - Jira에서 한글 파일 이름이 깨짐: 파일 이름 형태와 함께 알려 주세요. n8n이 이름을 넘기는 방식에 따라 다릅니다.
-- **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(파일 3개 모두 올림. 2026-12-18 소유자 요청으로 파일별 체크박스는 뺌). Jira 업로드 자체와 16MB 한도는 파일럿에서 아직 실행하지 않음.
+- **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(파일 3개 모두 올림. 2026-12-18 소유자 요청으로 파일별 체크박스는 뺌). 2026-12-19 소유자 요청으로 상태 표시를 딱지·진행 막대·완료 제목으로 바꾸고 로컬 Chromium `?mock=1`에서 대기·올리는 중·첨부됨을 확인(실패·직접 첨부 필요는 가상 화면으로만 확인). Jira 업로드 자체는 2026-12-18 파일럿에서 실제 메일로 실행(위 Body 줄 수정 뒤 검증)했고 2026-12-19 `opsflow-bot`으로 가상 데이터로 다시 실행. 새 상태 표시와 16MB 한도는 파일럿에서 아직 실행하지 않음.
 
 #### 남은 구축 단계 (계획)
 

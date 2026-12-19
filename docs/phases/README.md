@@ -11,13 +11,14 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 | 0 | [Repository and preflight](phase-0.md) | Done: design and preflight documents only | [Rollout plan, Phase 0](../oci-rollout-plan.md#phase-0-repository-and-preflight) |
 | 1 | [Private OCI Compute and access](phase-1.md) | Done: pilot operator access only | [Rollout plan, Phase 1](../oci-rollout-plan.md#phase-1-private-oci-compute-and-access) |
 | 2 | [n8n, PostgreSQL and restore drill](phase-2.md) | Done: restore verified on the same VM | [Rollout plan, Phase 2](../oci-rollout-plan.md#phase-2-n8n-postgresql-and-restore-drill), [restore drill](../phase-2-restore-drill.md) |
-| 3 | [Prepare the private pilot](phase-3.md) | Partly verified | [Rollout plan, Phase 3](../oci-rollout-plan.md#phase-3-prepare-the-private-pilot) |
+| 3 | [Prepare the private pilot](phase-3.md) | Partly verified; Jira service account `opsflow-bot` done (2026-12-19) | [Rollout plan, Phase 3](../oci-rollout-plan.md#phase-3-prepare-the-private-pilot) |
 | 4 | [No-write intake preview (draft API)](phase-4.md) | Partly verified | [Rollout plan, Phase 4](../oci-rollout-plan.md#phase-4-build-a-no-write-intake-preview) |
 | 5A | [Create test issues after review (submit API and intake web)](phase-5a.md) | Partly verified; recovery after an uncertain create on hold | [Rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review) |
 | 5B | [Request-side follow-up alerts](phase-5b.md) | Request side running on a weekday schedule; more than 100 results not verified; holidays not listed (weekends only) | [Rollout plan, Phase 5B](../oci-rollout-plan.md#phase-5b-test-independent-follow-up-clocks) |
-| 5C | [Register the first mail from a mail file](phase-5c.md) | Reading mail files (5C.8) and refusing registered mails and their replies (5C.9 to 5C.13) written and checked locally, not on the pilot; mail fields and attachment upload not built | [Rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file) |
+| 5C | [Register the first mail from a mail file](phase-5c.md) | Partly built: reading mail files, refusing registered mails and their replies, and attachment upload (5C.8 to 5C.14) are on the pilot; attachment upload verified (2026-12-18, again under the service account on 2026-12-19), duplicate check and reply warning partly verified; screen changes of 2026-12-18 to 19 (quote hint, upload status) checked locally only; Jira mail fields (5C.4 to 5C.7) not done | [Rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file) |
 | 5D | [AI morning briefing](phase-5d.md) | Built and published (`v1.1.0`, `v1.2.0`, display fix counted as v1.2.1); people names as role labels (5D.12, `v1.2.2`) written, not yet in n8n; first scheduled run to check; current priority | [Rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing) |
 | 5E | [Daytime checks](phase-5e.md) | Built on the pilot with synthetic data and published (`v1.0.0`, `v1.0.1`, 2026-12-17); 5E.10 (`v1.0.2`) not yet in n8n; second run and the first scheduled 14:00 run to check; current priority | [Rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks) |
+| 5F | Not written; added with step 5F.2 (admin page: sign-in, roles, change record, customer channels and owners) | Planned 2026-12-18; not built | [Rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page) |
 | 6 | Not written | Not started | [Rollout plan, Phase 6](../oci-rollout-plan.md#phase-6-sync-one-approved-oracle-tenancy) |
 | 7–8 | Not written | Not started | [Rollout plan, Phases 7–8](../oci-rollout-plan.md#phase-7-approve-a-limited-live-pilot) |
 
@@ -67,13 +68,14 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 0 | [저장소와 사전 점검](phase-0.md#한국어) | 완료: 설계·사전 점검 문서만 | [구축 계획 Phase 0](../oci-rollout-plan.md#phase-0-저장소와-사전-점검) |
 | 1 | [OCI 사설 VM과 접속 경로](phase-1.md#한국어) | 완료: 파일럿 운영자 접속만 | [구축 계획 Phase 1](../oci-rollout-plan.md#phase-1-oci-사설-vm과-접속-경로) |
 | 2 | [n8n·PostgreSQL 구성과 복원 시험](phase-2.md#한국어) | 완료: 같은 VM에서 복원 검증 | [구축 계획 Phase 2](../oci-rollout-plan.md#phase-2-n8npostgresql-구성과-복원-시험), [복원 절차](../phase-2-restore-drill.md#한국어) |
-| 3 | [파일럿 사전 준비](phase-3.md#한국어) | 일부 검증 | [구축 계획 Phase 3](../oci-rollout-plan.md#phase-3-oci-관리-테넌시-사전-준비) |
+| 3 | [파일럿 사전 준비](phase-3.md#한국어) | 일부 검증. Jira 서비스 계정 `opsflow-bot` 완료(2026-12-19) | [구축 계획 Phase 3](../oci-rollout-plan.md#phase-3-oci-관리-테넌시-사전-준비) |
 | 4 | [쓰기 없는 접수 미리보기(초안 API)](phase-4.md#한국어) | 일부 검증 | [구축 계획 Phase 4](../oci-rollout-plan.md#phase-4-붙여넣기--분석--수정-가능한-미리보기) |
 | 5A | [검토 후 테스트 이슈 등록(등록 API와 접수 웹)](phase-5a.md#한국어) | 일부 검증. 생성 결과 미확정 시 복구는 보류 | [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록) |
 | 5B | [요청 쪽 후속 알림](phase-5b.md#한국어) | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증. 공휴일은 등록하지 않음(주말만 제외) | [구축 계획 Phase 5B](../oci-rollout-plan.md#phase-5b-두-후속-관리-기준을-가상-데이터로-검증) |
-| 5C | [메일 파일에서 첫 메일만 등록](phase-5c.md#한국어) | 메일 파일 읽기(5C.8)와 등록된 메일·그 회신 거절(5C.9~5C.13) 작성, 로컬 확인. 파일럿 반영 전. 메일 필드·첨부 업로드 미구축 | [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록) |
+| 5C | [메일 파일에서 첫 메일만 등록](phase-5c.md#한국어) | 일부 구축. 메일 파일 읽기, 등록된 메일·그 회신 거절, 첨부 업로드(5C.8~5C.14)를 파일럿에 올림. 첨부 업로드는 검증(2026-12-18, 2026-12-19 서비스 계정으로 다시 확인), 중복 확인·회신 경고는 일부 검증. 2026-12-18~19 화면 변경(인용 안내, 업로드 상태 표시)은 로컬만 확인. Jira 메일 필드(5C.4~5C.7) 미착수 | [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록) |
 | 5D | [AI 아침 브리핑](phase-5d.md#한국어) | 구현, Publish(`v1.1.0`, `v1.2.0`, v1.2.1로 보는 표시 수정). 사람 이름 역할 표시(5D.12, `v1.2.2`) 작성, n8n 반영 전. 첫 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) |
 | 5E | [업무 중 확인 알림](phase-5e.md#한국어) | 가상 데이터로 파일럿 구축, Publish(`v1.0.0`, `v1.0.1`, 2026-12-17). 5E.10(`v1.0.2`) n8n 반영 전. 두 번째 실행과 첫 14:00 정기 실행 확인 남음. 현재 우선순위 | [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림) |
+| 5F | 미작성. 5F.2 단계에서 추가(관리자 페이지: 로그인, 역할, 변경 기록, 고객사 채널·담당자) | 2026-12-18 계획, 미구축 | [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지) |
 | 6 | 미작성 | 미착수 | [구축 계획 Phase 6](../oci-rollout-plan.md#phase-6-승인된-테넌시-하나의-oracle-sr-동기화) |
 | 7–8 | 미작성 | 미착수 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
 
