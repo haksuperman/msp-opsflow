@@ -20,7 +20,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
-| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) written and checked locally (2026-12-19), not on the pilot |
+| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) and read-only overview (5F.3) written and checked locally (2026-12-19), not on the pilot |
 | 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
@@ -219,7 +219,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
-| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
+| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2)와 읽기 전용 현황(5F.3) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
 | 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.

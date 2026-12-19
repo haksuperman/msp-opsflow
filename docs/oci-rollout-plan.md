@@ -260,7 +260,7 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 
 ## Phase 5F: admin page
 
-Planned 2026-12-18 at the owner's request. Stage 5F.2 (access skeleton) written and checked locally 2026-12-19, not yet on the pilot; build steps in the [Phase 5F guide](phases/phase-5f.md). Requirements AD-01 to AD-09 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first. **Revised 2026-12-19 (owner decision):** sign-in and members are OpsFlow-wide ([Phase 5G](#phase-5g-sign-in-and-members)): the admin page moved behind the intake web's entry at `/admin/`, accounts are members in `opsflow_member` with four roles, and the member screen and single sign-on moved to 5G.
+Planned 2026-12-18 at the owner's request. Stages 5F.2 (access skeleton) and 5F.3 (read-only overview) written and checked locally 2026-12-19, not yet on the pilot; build steps in the [Phase 5F guide](phases/phase-5f.md). Requirements AD-01 to AD-09 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first. **Revised 2026-12-19 (owner decision):** sign-in and members are OpsFlow-wide ([Phase 5G](#phase-5g-sign-in-and-members)): the admin page moved behind the intake web's entry at `/admin/`, accounts are members in `opsflow_member` with four roles, and the member screen and single sign-on moved to 5G.
 
 **Why:** customers will grow beyond the pilot's one. Today every customer route, channel, main and backup owner and switch is changed with `psql` in the VM shell, and nothing records who changed what. The admin page moves those changes to forms with sign-in, roles and a change record, and leaves the alert workflows unchanged.
 
@@ -293,7 +293,11 @@ Planned 2026-12-18 at the owner's request. Stage 5F.2 (access skeleton) written 
 | 5F.2 `admin-web` nginx (before 5G.1, separate server on 8081) | Checked locally 2026-12-19 with the template and a stand-in for n8n: `401` without sign-in or with a wrong password; page `200`; `/me` reaches the webhook path with the key and the signed-in user, and a user header sent by the client is replaced; `POST` `403`; `/rest/login` and the intake API `404`; CSP and `Cache-Control: no-store` present. The pilot's `nginx:stable-alpine` image is not tested. |
 | 5F.2 one entry (5G.1) | Checked locally 2026-12-19 with the merged `intake-web` template, nginx 1.24 and a stand-in for n8n: `/`, `/admin/` and `/api/admin/v1/me` `401` without sign-in; one sign-in opens `/`, `/admin/` and the admin assets (`200`) and the intake assets still load; `/admin` redirects to `/admin/` with a relative address; the intake APIs and the admin API receive the signed-in user in `X-OpsFlow-User` with their own key, and a client header is replaced; `/admin/index.html`, `/admin/x` and `/rest/login` `404`; the admin page's **접수 웹** link opens the intake web without a second sign-in (Chromium). |
 | 5F.2 on the pilot | Not done ([guide steps 5F.2.1 to 5F.2.9](phases/phase-5f.md)). After it, the intake web asks for a sign-in too. |
-| 5F.3 to 5F.7 | Not built. |
+| 5F.3 overview Code nodes | Checked locally with Node 2026-12-19 on synthetic data: a viewer is allowed; customers come out as without a channel, not in Jira (a route whose option was removed), off and connected (with *briefed today*), in that order; runs are told apart as briefing or check, with failed and unmapped customers listed; when Jira fails the routes from the database still show with the Jira error; unregistered, disabled and missing logins are refused. Not built in n8n. |
+| 5F.3 overview query | Checked locally 2026-12-19 on PostgreSQL 16 after 0001 to 0007, run as `opsflow_admin`: one row with member, settings, routes, last ten runs, customers briefed today and the last thirty change records; the member is empty for an unknown login. |
+| 5F.3 nginx and screen | Checked locally 2026-12-19 with the `intake-web` template, nginx 1.24 and a stand-in for n8n: `/api/admin/v1/overview` `401` without sign-in, `200` with it, a client user header replaced, `POST` `403`; the screen shows the four cards with no console errors (Chromium). |
+| 5F.3 on the pilot | Not done ([guide steps 5F.3.1 to 5F.3.4](phases/phase-5f.md)); needs 5F.2 first. |
+| 5F.4, 5F.5, 5F.7 | Not built. |
 | Real customer data | Not approved (PR-04). |
 
 **Exit:** with synthetic data, every setting that operators changed with `psql` can be changed from the admin page by the right role only, each change is recorded with who and why, and the alert workflows pick up the change on their next run.
@@ -599,7 +603,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5F: 관리자 페이지
 
-2026-12-18 소유자 요청으로 계획했습니다. 5F.2 단계(접근제어 뼈대)는 2026-12-19 작성, 로컬 확인했고 파일럿 반영 전입니다. 구축 단계는 [Phase 5F 가이드](phases/phase-5f.md#한국어)에 있습니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~09입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음. **2026-12-19 수정(소유자 결정):** 로그인과 회원은 OpsFlow 전체의 것으로 합니다([Phase 5G](#phase-5g-로그인과-회원)). 관리자 페이지는 접수 웹 입구의 `/admin/`으로 옮기고, 계정은 `opsflow_member`의 회원(역할 네 가지)이며, 회원 관리 화면과 SSO는 5G로 옮겼습니다.
+2026-12-18 소유자 요청으로 계획했습니다. 5F.2 단계(접근제어 뼈대)와 5F.3 단계(읽기 전용 현황)는 2026-12-19 작성, 로컬 확인했고 파일럿 반영 전입니다. 구축 단계는 [Phase 5F 가이드](phases/phase-5f.md#한국어)에 있습니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~09입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음. **2026-12-19 수정(소유자 결정):** 로그인과 회원은 OpsFlow 전체의 것으로 합니다([Phase 5G](#phase-5g-로그인과-회원)). 관리자 페이지는 접수 웹 입구의 `/admin/`으로 옮기고, 계정은 `opsflow_member`의 회원(역할 네 가지)이며, 회원 관리 화면과 SSO는 5G로 옮겼습니다.
 
 **이유:** 고객사가 파일럿의 한 곳보다 늘어납니다. 지금은 고객사 경로, 채널, 정·부 담당, 스위치를 모두 VM 셸에서 `psql`로 바꾸고, 누가 무엇을 바꿨는지 남지 않습니다. 관리자 페이지는 이 변경을 로그인·역할·변경 기록이 있는 입력 폼으로 옮기고, 알림 워크플로는 고치지 않습니다.
 
@@ -632,7 +636,11 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5F.2 `admin-web` nginx(5G.1 전, 8081의 별도 서버) | 2026-12-19 로컬에서 템플릿과 n8n 대용 서버로 확인: 로그인 없거나 비밀번호가 틀리면 `401`, 화면 `200`, `/me`는 키와 로그인 사용자를 붙여 Webhook 경로로 가고 클라이언트가 보낸 사용자 헤더는 바뀜, `POST` `403`, `/rest/login`과 접수 API `404`, CSP와 `Cache-Control: no-store` 있음. 파일럿의 `nginx:stable-alpine` 이미지로는 미확인 |
 | 5F.2 입구 하나(5G.1) | 2026-12-19 로컬에서 합친 `intake-web` 템플릿, nginx 1.24, n8n 대용 서버로 확인: 로그인 없이 `/`, `/admin/`, `/api/admin/v1/me`가 `401`. 한 번 로그인으로 `/`, `/admin/`, 관리자 화면 파일이 `200`이고 접수 웹 파일도 그대로 열림. `/admin`은 상대 주소로 `/admin/`에 이동. 접수 API와 관리자 API가 각자의 키와 함께 `X-OpsFlow-User`로 로그인 사용자를 받고 클라이언트가 보낸 헤더는 바뀜. `/admin/index.html`, `/admin/x`, `/rest/login`은 `404`. 관리자 화면의 **접수 웹** 링크가 다시 로그인하지 않고 접수 웹을 엶(Chromium) |
 | 5F.2 파일럿 반영 | 안 함([가이드 5F.2.1~5F.2.9](phases/phase-5f.md#한국어)). 반영하면 접수 웹도 로그인을 물음 |
-| 5F.3~5F.7 | 미구축 |
+| 5F.3 현황 Code 노드 | 2026-12-19 로컬 Node로 가상 데이터 확인: 조회 역할 허용. 고객사가 채널 없음, Jira에 없음(옵션이 지워진 연결), 꺼짐, 연결됨(*오늘 브리핑함* 표시) 순서로 나옴. 실행은 브리핑과 확인으로 나뉘고 실패·미매핑 고객사가 나열됨. Jira가 실패해도 DB의 연결은 Jira 오류와 함께 보임. 미등록·꺼짐·로그인 없음은 거부. n8n 구성 전 |
+| 5F.3 현황 쿼리 | 2026-12-19 로컬 PostgreSQL 16에서 0001~0007 뒤 `opsflow_admin`으로 실행: 회원, 설정, 연결, 최근 실행 10건, 오늘 브리핑한 고객사, 최근 변경 기록 30건이 한 행으로 나옴. 모르는 로그인은 회원이 비어 있음 |
+| 5F.3 nginx와 화면 | 2026-12-19 로컬에서 `intake-web` 템플릿, nginx 1.24, n8n 대용 서버로 확인: `/api/admin/v1/overview`가 로그인 없이 `401`, 로그인하면 `200`, 클라이언트가 보낸 사용자 헤더는 바뀜, `POST` `403`. 화면에 카드 네 개가 콘솔 오류 없이 보임(Chromium) |
+| 5F.3 파일럿 반영 | 안 함([가이드 5F.3.1~5F.3.4](phases/phase-5f.md#한국어)). 5F.2 반영이 먼저 |
+| 5F.4, 5F.5, 5F.7 | 미구축 |
 | 실제 고객 데이터 | 승인 전(PR-04) |
 
 **완료 기준:** 가상 데이터로, 운영자가 `psql`로 바꾸던 설정을 알맞은 역할만 관리자 페이지에서 바꿀 수 있고, 변경마다 누가 왜 바꿨는지 남고, 알림 워크플로가 다음 실행에서 바뀐 값을 읽습니다.

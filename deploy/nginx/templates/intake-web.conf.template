@@ -133,6 +133,19 @@ server {
         proxy_send_timeout 10s;
     }
 
+    # 관리자 페이지 현황(5F.3): 고객사 연결 상태, 설정, 최근 실행, 변경 기록. 조회만 한다.
+    location = /api/admin/v1/overview {
+        limit_except GET { deny all; }
+        proxy_pass http://n8n:5678/webhook/opsflow/admin/v1/overview;
+        proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 40s;
+        proxy_send_timeout 10s;
+    }
+
     location / {
         return 404;
     }

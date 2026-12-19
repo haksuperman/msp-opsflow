@@ -16,13 +16,28 @@
     <section id="state" class="card" aria-live="polite">
       <p class="muted">로그인 정보를 확인하는 중입니다.</p>
     </section>
+    <section id="settings" class="card" hidden>
+      <h2>알림 설정</h2>
+      <div id="settings-body"></div>
+    </section>
+    <section id="customers" class="card" hidden>
+      <h2>고객사 연결 상태</h2>
+      <p class="muted">Jira 고객사 선택지와 Slack 채널 연결을 함께 보여 줍니다. 채널이 없는 고객사의 이슈는 알림이 가지 않습니다.</p>
+      <div id="customers-body"></div>
+    </section>
+    <section id="runs" class="card" hidden>
+      <h2>최근 실행</h2>
+      <div id="runs-body"></div>
+    </section>
+    <section id="audit" class="card" hidden>
+      <h2>변경 기록</h2>
+      <div id="audit-body"></div>
+    </section>
     <section id="next" class="card" hidden>
-      <h2>준비 중인 화면</h2>
+      <h2>준비 중인 기능</h2>
       <ul>
-        <li>고객사 목록과 Slack 채널 연결 상태</li>
-        <li>고객사별 채널, 정 담당, 부 담당 수정</li>
-        <li>알림·AI·업무 중 확인 스위치</li>
-        <li>최근 실행과 변경 기록</li>
+        <li>고객사별 채널, 정 담당, 부 담당 수정과 테스트 메시지</li>
+        <li>알림·AI·업무 중 확인 스위치 바꾸기</li>
         <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
       </ul>
     </section>
