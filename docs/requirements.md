@@ -21,6 +21,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
 | 4. Pilot and expansion | 7–8 | Not started |
 | 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) written and checked locally (2026-12-19), not on the pilot |
+| 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
 
@@ -132,13 +133,24 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 
 - **AD-01** Settings that operators now change with `psql` are added, changed and removed with forms and buttons in an internal admin page: connecting a customer to a Slack channel, changing the channel, the main and backup owner, the per-customer switch, disconnecting a customer, the alert, AI and check switches, the Jira site address, re-analysing every AI judgement, and admin accounts. `psql` remains only for migrations, the first admin account and recovery when the admin page is down.
 - **AD-02** The customer list comes from Jira's current Customer options (IN-04). The admin page attaches a channel and owners to an option and never creates customer names. Customers that exist in Jira without a route are shown as not connected, so a new customer is not silently left out of alerts (FU-10).
-- **AD-03** *Access:* the admin page is its own nginx server bound to localhost, separate from the intake web, and reached the same way (OCI Bastion and SSH forwarding in the pilot); it is never public (PR-05). Each person signs in with their own account. The pilot uses nginx Basic authentication; team access moves to single sign-on behind an internal load balancer, with Slack or OCI IAM chosen then by company account policy. nginx always overwrites the user header sent to n8n, and the admin API has its own webhook key.
-- **AD-04** *Roles:* admin (everything), operator (customer channels, owners and per-customer switches, test messages) and viewer (read only). The admin API checks the role in `admin_user` on every request; an unknown or disabled account gets `403` even after a successful sign-in. The last admin cannot remove their own admin role. Limiting an operator to some customers is left for later.
+- **AD-03** *Access* (revised 2026-12-19): the admin page is served at `/admin/` by the intake web's nginx, behind the same OpsFlow sign-in (MB-01, MB-02), bound to localhost and reached the same way (OCI Bastion and SSH forwarding in the pilot); it is never public (PR-05). nginx always overwrites the user header sent to n8n, and the admin API has its own webhook key, separate from the intake key.
+- **AD-04** *Roles* (revised 2026-12-19): the member roles of MB-03. In the admin page, admin may change everything including members, operator may change customer channels, owners, per-customer switches and send test messages, and engineer and viewer read only. The admin API checks the role in `opsflow_member` on every request; an unknown or disabled member gets `403` even after a successful sign-in. Limiting an operator to some customers is left for later.
 - **AD-05** *Change record:* every write is stored together with an `admin_audit` row (who, when, what, previous and new value, reason) in one transaction. A reason is required for the global switches and for channel changes. Audit rows are only added, never changed or deleted.
 - **AD-06** *Checks before saving:* channel and member ID formats follow the database constraints and are shown as field errors. A test message button posts one message to the channel with the existing `chat:write` token and shows Slack's error (for example `not_in_channel`) as it is.
 - **AD-07** The existing workflows (5B, 5D, 5E) keep reading `alert_route` and `alert_setting` unchanged; a change applies from their next run.
 - **AD-08** No Slack scope is added in the first step; IDs are typed or pasted. Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and is decided in step 5F.7.
-- **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API uses its own database role that can write only the settings and audit tables.
+- **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API uses its own database role that can write only the members, settings and audit tables.
+
+### 6. Sign-in and members
+
+Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin page, has sign-in and member management.
+
+- **MB-01** *One sign-in:* every OpsFlow page and API (intake web, admin page) is behind one sign-in at one entry. A person signs in once and moves between the pages without signing in again.
+- **MB-02** *Sign-in method:* the pilot uses nginx Basic authentication, with passwords stored as hashes on the VM. Team access moves to company single sign-on (for example OCI IAM through an OIDC proxy) chosen by company account policy; OpsFlow then stores no passwords. Until it is chosen, the pilot proceeds with Basic authentication.
+- **MB-03** *Members and roles:* members are kept in one table, `opsflow_member` (sign-in ID, display name, role, on or off). Roles: admin (everything, including members), operator (customer settings in the admin page and intake), engineer (intake; admin page read only) and viewer (admin page read only; no intake). A member is turned off rather than deleted.
+- **MB-04** *Checked on every request:* each API reads the signed-in member's role and on/off state on every request; signing in is not enough. An unknown or turned-off member gets `403`.
+- **MB-05** *Member screen:* admins add members, change roles and turn members off in the admin page, with a reason; each change is stored in `admin_audit`. The last admin cannot remove their own admin role or turn themselves off. With Basic authentication the password line is still added on the VM.
+- **MB-06** *Who registered:* the intake records the signed-in member who registered each issue in the OpsFlow database and in one line of the Jira description, because Jira's reporter is the service account.
 
 ## Principles
 
@@ -158,6 +170,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 
 | Date | Change |
 | --- | --- |
+| 2026-12-19 | Added 6 Sign-in and members (MB-01 to MB-06) and Phase 5G at the owner's request: the intake web and the admin page share one sign-in at one entry (the admin page moves to `/admin/` of the intake web) and one member list `opsflow_member` with four roles (engineer added). AD-03, AD-04 and AD-09 revised. Sign-in method stays Basic authentication in the pilot until the owner chooses (MB-02). |
 | 2026-12-18 | Added 5 Admin page (AD-01 to AD-09) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
 | 2026-12-17 | People mentioned in Jira are sent to GenAI as role labels (`@MSP담당N`), and so are their names typed as text (AI-05), at the owner's request. |
 | 2026-12-17 | Public holidays are not listed; only weekends are skipped (FU-02, AI-13), owner decision. |
@@ -207,6 +220,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 | 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 | 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
+| 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
 
@@ -318,13 +332,24 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 
 - **AD-01** 지금 운영자가 `psql`로 바꾸는 설정을 내부 관리자 페이지의 입력 폼과 버튼으로 추가·수정·삭제합니다: 고객사와 Slack 채널 연결, 채널 변경, 정·부 담당, 고객사별 켜기·끄기, 연결 해제, 알림·AI·업무 중 확인 스위치, Jira 사이트 주소, AI 판단 전체 다시 하기, 관리자 계정. `psql`은 마이그레이션, 첫 관리자 계정, 관리자 페이지 장애 시 복구에만 씁니다.
 - **AD-02** 고객사 목록은 Jira의 현재 고객사 옵션에서 읽습니다(IN-04). 관리자 페이지는 옵션에 채널과 담당자를 붙이기만 하고 고객사 이름을 새로 만들지 않습니다. Jira에는 있는데 경로가 없는 고객사는 미연결로 보여 줘서, 새 고객사가 알림에서 조용히 빠지지 않게 합니다(FU-10).
-- **AD-03** *접근:* 관리자 페이지는 접수 웹과 다른 nginx 서버로 localhost에만 열고, 같은 방법(파일럿은 OCI Bastion과 SSH 포워딩)으로 접속합니다. 외부에 공개하지 않습니다(PR-05). 사람마다 자기 계정으로 로그인합니다. 파일럿은 nginx Basic 인증을 쓰고, 팀 접근은 내부 로드밸런서 뒤 SSO로 옮기며 Slack과 OCI IAM 중 무엇을 쓸지는 그때 회사 계정 정책에 따라 정합니다. nginx는 n8n으로 보내는 사용자 헤더를 항상 덮어쓰고, 관리자 API는 접수 웹과 다른 Webhook 키를 씁니다.
-- **AD-04** *역할:* 관리자(전부), 운영자(고객사 채널·담당자·고객사별 켜기와 끄기, 테스트 메시지), 조회(읽기만). 관리자 API가 요청마다 `admin_user`에서 역할을 확인하고, 등록되지 않았거나 꺼진 계정은 로그인에 성공해도 `403`입니다. 마지막 관리자는 자기 관리자 역할을 뺄 수 없습니다. 운영자를 일부 고객사로 제한하는 것은 나중에 정합니다.
+- **AD-03** *접근*(2026-12-19 수정): 관리자 페이지는 접수 웹 nginx가 같은 OpsFlow 로그인(MB-01, MB-02) 뒤에서 `/admin/`으로 제공합니다. localhost에만 열고 같은 방법(파일럿은 OCI Bastion과 SSH 포워딩)으로 접속하며 외부에 공개하지 않습니다(PR-05). nginx는 n8n으로 보내는 사용자 헤더를 항상 덮어쓰고, 관리자 API는 접수 웹과 다른 Webhook 키를 씁니다.
+- **AD-04** *역할*(2026-12-19 수정): MB-03의 회원 역할을 씁니다. 관리자 페이지에서 관리자는 회원을 포함해 전부, 운영자는 고객사 채널·담당자·고객사별 켜기와 끄기·테스트 메시지를 바꾸고, 엔지니어와 조회는 읽기만 합니다. 관리자 API가 요청마다 `opsflow_member`에서 역할을 확인하고, 등록되지 않았거나 꺼진 회원은 로그인에 성공해도 `403`입니다. 운영자를 일부 고객사로 제한하는 것은 나중에 정합니다.
 - **AD-05** *변경 기록:* 모든 쓰기는 `admin_audit` 기록(누가, 언제, 무엇을, 이전 값과 새 값, 사유)과 한 트랜잭션으로 저장합니다. 전체 스위치와 채널 변경은 사유가 필수입니다. 기록은 추가만 하고 고치거나 지우지 않습니다.
 - **AD-06** *저장 전 확인:* 채널 ID와 멤버 ID 형식은 DB 제약과 같은 규칙으로 검사해 입력 칸 오류로 보여 줍니다. 테스트 메시지 버튼은 기존 `chat:write` 토큰으로 그 채널에 메시지 한 건을 보내고 Slack 오류(예: `not_in_channel`)를 그대로 보여 줍니다.
 - **AD-07** 기존 워크플로(5B, 5D, 5E)는 지금처럼 `alert_route`와 `alert_setting`을 읽고 고치지 않습니다. 바뀐 값은 다음 실행부터 적용됩니다.
 - **AD-08** 첫 단계에서는 Slack 권한을 추가하지 않고 ID를 입력하거나 붙여 넣습니다. Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 5F.7 단계에서 정합니다.
-- **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API는 설정·기록 테이블에만 쓸 수 있는 별도 DB 계정을 씁니다.
+- **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API는 회원·설정·기록 테이블에만 쓸 수 있는 별도 DB 계정을 씁니다.
+
+#### 6. 로그인과 회원
+
+2026-12-19 소유자 요청으로 추가: 관리자 페이지만이 아니라 OpsFlow 전체에 로그인과 회원 관리를 둡니다.
+
+- **MB-01** *로그인 하나:* OpsFlow의 모든 화면과 API(접수 웹, 관리자 페이지)는 입구 하나의 로그인 하나 뒤에 있습니다. 한 번 로그인하면 다시 로그인하지 않고 화면 사이를 오갑니다.
+- **MB-02** *로그인 방식:* 파일럿은 nginx Basic 인증을 쓰고 비밀번호는 VM에 해시로 둡니다. 팀 접근은 회사 계정 정책에 따라 고른 회사 SSO(예: OIDC 프록시와 OCI IAM)로 옮기며, 그때 OpsFlow는 비밀번호를 저장하지 않습니다. 고르기 전까지 파일럿은 Basic 인증으로 진행합니다.
+- **MB-03** *회원과 역할:* 회원은 테이블 하나 `opsflow_member`(로그인 ID, 표시 이름, 역할, 켜짐)에 둡니다. 역할: 관리자(회원 포함 전부), 운영자(관리자 페이지의 고객사 설정과 접수), 엔지니어(접수, 관리자 페이지는 읽기만), 조회(관리자 페이지 읽기만, 접수 안 됨). 회원은 지우지 않고 끕니다.
+- **MB-04** *요청마다 확인:* 각 API가 요청마다 로그인한 회원의 역할과 켜짐을 읽습니다. 로그인만으로는 부족하고, 등록되지 않았거나 꺼진 회원은 `403`입니다.
+- **MB-05** *회원 관리 화면:* 관리자가 관리자 페이지에서 사유와 함께 회원을 추가하고 역할을 바꾸고 끕니다. 변경마다 `admin_audit`에 남습니다. 마지막 관리자는 자기 관리자 역할을 빼거나 자기를 끌 수 없습니다. Basic 인증에서는 비밀번호 줄은 여전히 VM에서 넣습니다.
+- **MB-06** *등록한 사람:* Jira 보고자는 서비스 계정이므로, 접수는 이슈를 등록한 로그인 회원을 OpsFlow DB와 Jira 본문 한 줄에 남깁니다.
 
 ### 원칙
 
@@ -344,6 +369,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-19 | 소유자 요청으로 6. 로그인과 회원(MB-01~06)과 Phase 5G 추가: 접수 웹과 관리자 페이지가 입구 하나의 로그인 하나(관리자 페이지는 접수 웹의 `/admin/`으로 이동)와 역할 네 가지(엔지니어 추가)의 회원 목록 `opsflow_member` 하나를 씀. AD-03, AD-04, AD-09 수정. 로그인 방식은 소유자가 고를 때까지 파일럿 Basic 인증 유지(MB-02). |
 | 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~09)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |
 | 2026-12-17 | 소유자 요청으로 Jira에서 멘션한 사람과 그 사람의 이름이 글자로 적힌 곳을 역할 표시(`@MSP담당N`)로 바꿔 GenAI에 보냄(AI-05). |
 | 2026-12-17 | 소유자 결정으로 공휴일은 따로 등록하지 않고 주말만 뺌(FU-02, AI-13). |

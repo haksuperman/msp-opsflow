@@ -1,18 +1,27 @@
-# OpsFlow 고객 요청 접수 웹 (intake-web)
+# OpsFlow 웹 입구 (intake-web): 접수 웹(/)과 관리자 페이지(/admin/)를 한 서버에서 연다.
+# 로그인은 이 입구에서 한 번만 한다(Phase 5G). 무엇을 할 수 있는지는 n8n API가 opsflow_member의 역할로 정한다.
 # nginx 공식 이미지는 /etc/nginx/templates/*.template의 ${환경 변수}를 시작할 때 치환한다.
 # 필요한 환경 변수(.env에만 보관, Git에 올리지 않음):
-#   OPSFLOW_INTAKE_WEBHOOK_KEY  n8n Webhook Header Auth 값
+#   OPSFLOW_INTAKE_WEBHOOK_KEY  접수 API Webhook Header Auth 값
+#   OPSFLOW_ADMIN_WEBHOOK_KEY   관리자 API Webhook Header Auth 값(접수 키와 다름)
 #   OPSFLOW_JIRA_BROWSE_BASE    결과 화면 링크용 Jira 주소(https://<사이트>/browse/). 비워도 됨
+# 로그인: /etc/nginx/opsflow/htpasswd (사람마다 한 줄, Git에 올리지 않음). 화면과 API 모두 로그인 뒤에만 열린다.
+# n8n에는 로그인한 사용자 ID를 X-OpsFlow-User로 넘긴다. 브라우저가 보낸 같은 이름의 헤더는 proxy_set_header가 덮어쓴다.
 # n8n 편집기, /rest, /webhook-test 등은 이 서버로 노출하지 않는다.
 
 server {
     listen 8080;
     server_name _;
     server_tokens off;
+    # SSH 포워딩의 PC 쪽 포트가 달라도 /admin → /admin/ 이동이 깨지지 않게 상대 주소로 보낸다.
+    absolute_redirect off;
 
     root /usr/share/nginx/html;
     charset utf-8;
     client_max_body_size 256k;
+
+    auth_basic "OpsFlow";
+    auth_basic_user_file /etc/nginx/opsflow/htpasswd;
 
     add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
     add_header X-Content-Type-Options "nosniff" always;
@@ -43,6 +52,7 @@ server {
         limit_except POST { deny all; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/draft;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
@@ -55,6 +65,7 @@ server {
         limit_except POST { deny all; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/mail-check;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
@@ -69,6 +80,7 @@ server {
         client_max_body_size 16m;
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/attach;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_request_buffering on;
@@ -81,11 +93,44 @@ server {
         limit_except POST { deny all; }
         proxy_pass http://n8n:5678/webhook/opsflow/intake/v1/submit;
         proxy_set_header X-OpsFlow-Intake-Key "${OPSFLOW_INTAKE_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
         proxy_set_header Cookie "";
         proxy_set_header Authorization "";
         proxy_connect_timeout 5s;
         proxy_read_timeout 90s;
         proxy_send_timeout 30s;
+    }
+
+    # 관리자 페이지(Phase 5F). 화면 파일은 /usr/share/nginx/admin에 따로 둔다(접수 웹 /assets/와 겹치지 않음).
+    location = /admin {
+        return 301 /admin/;
+    }
+
+    location = /admin/ {
+        root /usr/share/nginx;
+        try_files /admin/index.html =404;
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    location ^~ /admin/assets/ {
+        root /usr/share/nginx;
+        try_files $uri =404;
+    }
+
+    # 로그인한 사용자와 역할(5F.2). 조회만 한다.
+    location = /api/admin/v1/me {
+        limit_except GET { deny all; }
+        proxy_pass http://n8n:5678/webhook/opsflow/admin/v1/me;
+        proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $remote_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 20s;
+        proxy_send_timeout 10s;
     }
 
     location / {
