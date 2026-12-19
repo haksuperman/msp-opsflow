@@ -117,7 +117,7 @@
     busy: { icon: "", text: "올리는 중" },
     ok:   { icon: "i-check", text: "첨부됨" },
     fail: { icon: "i-alert", text: "실패" },
-    skip: { icon: "i-info", text: "직접 첨부" }
+    skip: { icon: "i-info", text: "직접 첨부 필요" }
   };
   function setAttachState(el, kind, text) {
     const s = ATTACH_STATE[kind];
