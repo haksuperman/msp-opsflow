@@ -1,6 +1,7 @@
 // 접수 웹(/)과 설정 화면(/admin/)이 함께 쓰는 로그인 도우미(모양은 /login/assets/topbar.css).
 // 1) API가 401(로그인 만료)을 돌려주면 로그인 페이지로 보낸다.
-// 2) 상단 띠 오른쪽에 [접수][설정] 전환 버튼과 계정 이름을 단다. 이름을 누르면 로그인 ID·역할·로그아웃이 나온다.
+// 2) 상단 띠 오른쪽에 설정(톱니바퀴) 아이콘과 계정 이름을 단다. 이름을 누르면 로그인 ID·역할·로그아웃이 나온다.
+//    접수 화면으로는 왼쪽 로고(OpsFlow)와 설정 화면의 '접수 화면으로' 링크로 돌아간다.
 // 화면 스크립트보다 먼저 불러야 한다(<script defer> 순서).
 "use strict";
 (() => {
@@ -25,6 +26,23 @@
     for (const c of children) node.appendChild(c);
     return node;
   };
+
+  function gearIcon() {
+    const NS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "of-gear");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    for (const d of [
+      "M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+      "M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
+    ]) {
+      const p = document.createElementNS(NS, "path");
+      p.setAttribute("d", d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
 
   function caret() {
     const NS = "http://www.w3.org/2000/svg";
@@ -56,11 +74,8 @@
     const bar = document.querySelector(".bar");
     if (!bar) return;
 
-    const tabs = el("nav", { class: "of-tabs", "aria-label": "화면" }, [
-      el("a", { class: "of-tab", href: "/", text: "접수" }),
-      el("a", { class: "of-tab", href: "/admin/", text: "설정" }),
-    ]);
-    tabs.querySelector(`a[href="${here}"]`).setAttribute("aria-current", "page");
+    const gear = el("a", { class: "of-icon-btn", href: "/admin/", title: "설정", "aria-label": "설정" }, [gearIcon()]);
+    if (here === "/admin/") gear.setAttribute("aria-current", "page");
 
     const avatar = el("span", { class: "of-avatar", "aria-hidden": "true", text: "·" });
     const name = el("span", { class: "of-name", text: "" });
@@ -74,7 +89,7 @@
       logout,
     ]);
     const account = el("div", { class: "of-account" }, [btn, menu]);
-    bar.appendChild(el("div", { class: "of-top" }, [tabs, account]));
+    bar.appendChild(el("div", { class: "of-top" }, [gear, account]));
 
     const open = (on) => {
       menu.hidden = !on;
