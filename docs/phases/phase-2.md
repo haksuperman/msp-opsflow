@@ -58,7 +58,7 @@
   sudo docker compose exec -T postgres psql -U postgres -Atc "select datname, pg_get_userbyid(datdba) from pg_database where datname in ('n8n','opsflow') order by 1"
   ```
 
-- **Success:** two lines, `n8n|n8n_app` and `opsflow|opsflow_app`.
+- **Success:** two lines, `n8n|n8n_app` and `opsflow|opsflow_n8n`.
 - **If it fails:** a missing line means `10-init.sh` did not run; see 2.2.
 - **Source:** Reconstructed from the script.
 
@@ -84,7 +84,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 ## Notes
 
 - Docker is installed in [Phase 1, step 1.9](phase-1.md#19-install-docker-and-git).
-- The intake web (`intake-web`) is added to this Compose project later, with an override file; see [Phase 5A](phase-5a.md).
+- The intake web (`frontend`) is added to this Compose project later, with an override file; see [Phase 5A](phase-5a.md).
 - To check which n8n image is running, use `sudo docker compose images` (the pilot ran n8n 3.4.4).
 
 ---
@@ -147,7 +147,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
   sudo docker compose exec -T postgres psql -U postgres -Atc "select datname, pg_get_userbyid(datdba) from pg_database where datname in ('n8n','opsflow') order by 1"
   ```
 
-- **성공 시:** `n8n|n8n_app`, `opsflow|opsflow_app` 두 줄이 나옵니다.
+- **성공 시:** `n8n|n8n_app`, `opsflow|opsflow_n8n` 두 줄이 나옵니다.
 - **실패 시 확인:** 줄이 빠졌으면 `10-init.sh`가 실행되지 않은 것입니다. 2.2를 참고하세요.
 - **근거:** 스크립트를 바탕으로 재구성.
 
@@ -173,7 +173,7 @@ readiness가 통과하고, 두 DB의 소유자가 분리되어 있고, Owner 계
 ### 참고
 
 - Docker 설치는 [Phase 1의 1.9](phase-1.md#19-docker와-git-설치)에 있습니다.
-- 접수 웹(`intake-web`)은 나중에 override 파일로 이 Compose 프로젝트에 추가합니다. [Phase 5A](phase-5a.md#한국어)를 참고하세요.
+- 접수 웹(`frontend`)는 나중에 override 파일로 이 Compose 프로젝트에 추가합니다. [Phase 5A](phase-5a.md#한국어)를 참고하세요.
 - 실행 중인 n8n 이미지는 `sudo docker compose images`로 확인합니다(파일럿은 n8n 3.4.4).
 
 ---

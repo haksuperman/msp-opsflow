@@ -182,6 +182,36 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .channel-name .nowrap { white-space: nowrap; }
 /* 이름이 긴 경로(OCI-HelpCenter (JSM))는 단어 중간에서 끊기지 않게 조금 작게 쓴다. */
 #channel-jsm .channel-name { font-size: 14px; letter-spacing: -.01em; word-break: keep-all; overflow-wrap: normal; }
+.jsm-list-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.jsm-list-head .label { margin: 0; }
+.btn.sm { height: 34px; padding: 0 12px; font-size: 13px; }
+.jsm-list {
+  max-height: 320px; overflow-y: auto; margin-top: 8px;
+  border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
+}
+.jsm-list:empty { display: none; }
+.jsm-item {
+  display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; align-items: center;
+  padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer;
+}
+.jsm-item:first-child { border-top: 0; }
+.jsm-item:hover { background: var(--sunk); }
+.jsm-item input { margin: 0; accent-color: var(--accent); }
+.jsm-item.is-on { background: var(--accent-soft); }
+.jsm-item.is-done { cursor: default; color: var(--text-3); }
+.jsm-item.is-done:hover { background: none; }
+.jsm-item-key { font-family: var(--mono, ui-monospace, monospace); font-weight: 600; white-space: nowrap; }
+.jsm-item-main { min-width: 0; }
+.jsm-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jsm-item-meta { display: block; font-size: 12px; color: var(--text-2); }
+.jsm-item.is-done .jsm-item-meta { color: var(--text-3); }
+.jsm-item-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--text-2); white-space: nowrap; }
+.jsm-item-badge.done { background: var(--accent-soft); color: var(--accent); }
+.jsm-list-msg { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+.jsm-list-msg.is-error { color: var(--danger); }
+.jsm-manual { margin-top: 10px; }
+.jsm-manual summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.jsm-manual[open] summary { margin-bottom: 8px; }
 .jsm-row { display: flex; gap: 8px; align-items: stretch; }
 .jsm-row input { flex: 1; min-width: 0; text-transform: uppercase; font-family: var(--mono, ui-monospace, monospace); }
 .jsm-card {

@@ -140,8 +140,8 @@
   | --- | --- | --- | --- |
   | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가` (5C), `Jira - 후보 검색` (5B, 5E), `Jira - 최근 댓글 조회` (5D, 5E) |
   | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회` (both APIs) |
-  | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | both intake Webhooks ([Phase 4](phase-4.md)) |
-  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | every `Postgres - …` node |
+  | `opsflow-frontendhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | both intake Webhooks ([Phase 4](phase-4.md)) |
+  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_n8n`, Password `<OPSFLOW_N8N_DB_PASSWORD>`, Port `5432`, SSL disable | every `Postgres - …` node |
   | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석` (5D) |
 
 - **Success:** each credential saves; Postgres passes **Test**. Basic Auth has no **Test** button: the Jira credentials are proven by the first run of a Jira node.
@@ -149,7 +149,7 @@
 - **Source:** Recorded (2026-12-19): names, types and the nodes using each credential, read from the pilot's **Credentials** list. Credentials created before the naming rule were renamed then, and the old personal-token Jira credentials were deleted.
 
 > **Placeholders**
-> - `<OPSFLOW_DB_PASSWORD>`: the `OPSFLOW_DB_PASSWORD` line in `<PILOT_DIR>/.env`. Show it only on your screen: `sudo grep '^OPSFLOW_DB_PASSWORD=' .env | cut -d= -f2-`.
+> - `<OPSFLOW_N8N_DB_PASSWORD>`: the `OPSFLOW_N8N_DB_PASSWORD` line in `<PILOT_DIR>/.env`. Show it only on your screen: `sudo grep '^OPSFLOW_N8N_DB_PASSWORD=' .env | cut -d= -f2-`.
 > - `<WEBHOOK_KEY>`: the `OPSFLOW_INTAKE_WEBHOOK_KEY` line in `<PILOT_DIR>/.env`, created in [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential).
 > - `<OCI_GENAI_API_KEY>`: the key for the OCI Generative AI endpoint of [Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft). Where it was issued is not recorded.
 
@@ -325,8 +325,8 @@ The original pilot is identified, the `작업` type and five fields are readable
   | --- | --- | --- | --- |
   | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가`(5C), `Jira - 후보 검색`(5B·5E), `Jira - 최근 댓글 조회`(5D·5E) |
   | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회`(두 API) |
-  | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | 두 접수 Webhook([Phase 4](phase-4.md#한국어)) |
-  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | 모든 `Postgres - …` 노드 |
+  | `opsflow-frontendhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | 두 접수 Webhook([Phase 4](phase-4.md#한국어)) |
+  | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_n8n`, Password `<OPSFLOW_N8N_DB_PASSWORD>`, Port `5432`, SSL disable | 모든 `Postgres - …` 노드 |
   | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석`(5D) |
 
 - **성공 시:** 모두 저장되고 Postgres는 **Test**를 통과합니다. Basic Auth에는 **Test** 버튼이 없어서, Jira 자격 증명은 Jira 노드의 첫 실행으로 확인합니다.
@@ -334,7 +334,7 @@ The original pilot is identified, the `작업` type and five fields are readable
 - **근거:** 기록됨(2026-12-19): 파일럿 **Credentials** 목록에서 확인한 이름, 유형, 쓰는 노드. 이름 규칙 전에 만든 자격 증명은 이때 이름을 바꿨고, 개인 토큰을 쓰던 기존 Jira 자격 증명은 지웠습니다.
 
 > **자리표시자**
-> - `<OPSFLOW_DB_PASSWORD>`: `<PILOT_DIR>/.env`의 `OPSFLOW_DB_PASSWORD` 줄. 내 화면에서만 확인합니다: `sudo grep '^OPSFLOW_DB_PASSWORD=' .env | cut -d= -f2-`.
+> - `<OPSFLOW_N8N_DB_PASSWORD>`: `<PILOT_DIR>/.env`의 `OPSFLOW_N8N_DB_PASSWORD` 줄. 내 화면에서만 확인합니다: `sudo grep '^OPSFLOW_N8N_DB_PASSWORD=' .env | cut -d= -f2-`.
 > - `<WEBHOOK_KEY>`: `<PILOT_DIR>/.env`의 `OPSFLOW_INTAKE_WEBHOOK_KEY` 줄. [Phase 4의 4.1](phase-4.md#41-webhook-키와-자격-증명-만들기)에서 만듭니다.
 > - `<OCI_GENAI_API_KEY>`: [Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기) OCI Generative AI 엔드포인트용 키. 어디서 발급했는지는 기록하지 않았습니다.
 

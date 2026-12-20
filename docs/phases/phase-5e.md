@@ -49,7 +49,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
   ```
 
 - **Success:** `BEGIN`, several `ALTER TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `TRUNCATE TABLE`, `COMMIT`. `check_enabled` is `false`. The migration empties `ai_issue_insight`, so the next briefing re-analyses up to 30 issues with the new prompt.
@@ -71,7 +71,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   4. In the VM shell:
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "SELECT day, customer_option_id, ts FROM alert_message ORDER BY created_at DESC LIMIT 3;" -c "SELECT issue_key, comment_count, last_comment_at, promise_due FROM ai_issue_insight LIMIT 5;"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "SELECT day, customer_option_id, ts FROM alert_message ORDER BY created_at DESC LIMIT 3;" -c "SELECT issue_key, comment_count, last_comment_at, promise_due FROM ai_issue_insight LIMIT 5;"
      ```
 
   5. **Publish** with **Version name** `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장` and **Describe changes** `AI 분석 캐시 읽기 쿼리 확장, AI 요청 구성·결과 정리에 약속·댓글 정보 추가, 알림 대상 계산에 약속일 경과 배지, 기록 SQL 구성에 alert_message 저장`. Check the previous version in **Publish Timeline** first.
@@ -87,7 +87,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   2. Open `psql`, list the routes and set both owners per customer:
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
      ```
 
      ```sql
@@ -174,7 +174,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   1. Turn on:
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET check_enabled = true, updated_at = now();"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET check_enabled = true, updated_at = now();"
      ```
 
   2. For a promise, add this comment to one synthetic A고객사 issue, with a time about 10 minutes from now:
@@ -278,7 +278,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
   ```
 
 - **성공 시:** `BEGIN`, `ALTER TABLE` 여러 줄, `CREATE INDEX`, `CREATE TABLE` 두 줄, `TRUNCATE TABLE`, `COMMIT`. `check_enabled`는 `false`입니다. 마이그레이션이 `ai_issue_insight`를 비우므로 다음 브리핑이 새 프롬프트로 최대 30건을 다시 분석합니다.
@@ -300,7 +300,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   4. VM 셸에서:
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "SELECT day, customer_option_id, ts FROM alert_message ORDER BY created_at DESC LIMIT 3;" -c "SELECT issue_key, comment_count, last_comment_at, promise_due FROM ai_issue_insight LIMIT 5;"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "SELECT day, customer_option_id, ts FROM alert_message ORDER BY created_at DESC LIMIT 3;" -c "SELECT issue_key, comment_count, last_comment_at, promise_due FROM ai_issue_insight LIMIT 5;"
      ```
 
   5. **Publish Timeline**에서 직전 버전을 확인하고 **Version name** `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장`, **Describe changes** `AI 분석 캐시 읽기 쿼리 확장, AI 요청 구성·결과 정리에 약속·댓글 정보 추가, 알림 대상 계산에 약속일 경과 배지, 기록 SQL 구성에 alert_message 저장`으로 Publish합니다.
@@ -316,7 +316,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   2. `psql`을 열고 경로를 확인한 뒤 고객사마다 두 사람을 넣습니다.
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
      ```
 
      ```sql
@@ -403,7 +403,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   1. 켭니다.
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET check_enabled = true, updated_at = now();"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET check_enabled = true, updated_at = now();"
      ```
 
   2. 약속 시험: 가상 A고객사 이슈 하나에 지금부터 10분쯤 뒤 시각으로 댓글을 답니다.

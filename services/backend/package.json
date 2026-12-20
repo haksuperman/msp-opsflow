@@ -1,5 +1,5 @@
 {
-  "name": "opsflow-admin-api",
+  "name": "opsflow-backend",
   "version": "1.0.0",
   "private": true,
   "description": "OpsFlow 설정 화면 API (Phase 5F). nginx 뒤에서 /v1/me, /v1/overview, /v1/route, /v1/settings를 처리한다.",

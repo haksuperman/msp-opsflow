@@ -1,7 +1,7 @@
 // 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0010을 적용하고,
 // 가짜 Slack·Jira 서버를 띄운 뒤 서버를 실행해 HTTP로 부른다.
 // OPSFLOW_TEST_PG_SUPER(예: postgres://postgres@localhost:5432/postgres)가 없으면 건너뛴다.
-// 그 PostgreSQL에는 opsflow_app, opsflow_admin 역할이 있어야 한다(5F.2.1, Phase 5B).
+// 그 PostgreSQL에는 opsflow_n8n, opsflow_backend 역할이 있어야 한다(5F.2.1, Phase 5B).
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -13,7 +13,7 @@ const { Client, Pool } = require("pg");
 const W = require("../src/watch");
 
 const SUPER = process.env.OPSFLOW_TEST_PG_SUPER;
-const DB = "opsflow_admin_api_test";
+const DB = "opsflow_backend_test";
 const KEY = "k".repeat(40);
 const MIG = path.join(__dirname, "../../../db/migrations");
 
@@ -21,19 +21,19 @@ function listen(handler) {
   return new Promise(r => { const s = http.createServer(handler); s.listen(0, "127.0.0.1", () => r(s)); });
 }
 
-test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, async t => {
+test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, async t => {
   const su = new Client({ connectionString: SUPER });
   await su.connect();
   await su.query(`DROP DATABASE IF EXISTS ${DB}`);
-  await su.query(`CREATE DATABASE ${DB} OWNER opsflow_app`);
+  await su.query(`CREATE DATABASE ${DB} OWNER opsflow_n8n`);
   await su.end();
   const u = new URL(SUPER);
   u.pathname = `/${DB}`;
   const db = new Client({ connectionString: u.toString() });
   await db.connect();
-  await db.query("SET ROLE opsflow_app");
+  await db.query("SET ROLE opsflow_n8n");
   for (const f of fs.readdirSync(MIG).filter(f => f.endsWith(".sql")).sort()) await db.query(fs.readFileSync(path.join(MIG, f), "utf8"));
-  await db.query(`GRANT CONNECT ON DATABASE ${DB} TO opsflow_admin`);
+  await db.query(`GRANT CONNECT ON DATABASE ${DB} TO opsflow_backend`);
   await db.query(`INSERT INTO opsflow_member (login, role, display_name) VALUES
     ('admin-sample', 'admin', '가상 관리자'), ('op-sample', 'operator', ''), ('viewer-sample', 'viewer', ''), ('off-sample', 'operator', '')`);
   await db.query(`UPDATE opsflow_member SET enabled = false WHERE login = 'off-sample'`);
@@ -62,10 +62,22 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   });
   let jiraFail = false;
   const jiraIssueGets = [];
+  const jiraSearches = [];
   const jira = await listen((req, res) => {
     if (jiraFail || req.headers.authorization !== `Basic ${Buffer.from("bot@example.com:jira-token").toString("base64")}`) { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("Content-Type", "application/json");
     const iu = new URL(req.url, "http://x");
+    if (iu.pathname === "/rest/api/3/search/jql" && req.method === "POST") {
+      let b = ""; req.on("data", c => (b += c)); req.on("end", () => {
+        jiraSearches.push(JSON.parse(b));
+        res.end(JSON.stringify({ issues: [
+          { key: "HELP-31", fields: { summary: "가상 새 요청", created: "2026-12-20T02:00:00.000+0000", status: { name: "대기 중", statusCategory: { key: "new" } }, reporter: { displayName: "가상 고객 B" } } },
+          { key: "HELP-30", fields: { summary: "가상 등록한 요청", created: "2026-12-19T02:00:00.000+0000", status: { name: "진행 중", statusCategory: { key: "indeterminate" } }, reporter: { displayName: "가상 고객" } } },
+          { key: "bad key", fields: {} },
+        ] }));
+      });
+      return;
+    }
     if (iu.pathname.startsWith("/rest/api/3/issue/") && !iu.pathname.includes("createmeta")) {
       // 가상 JSM 요청. HELP-404는 없는 요청, HELP-7은 다른 번호로 옮겨진 요청으로 흉내 낸다.
       const key = decodeURIComponent(iu.pathname.split("/").pop());
@@ -87,8 +99,8 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   const port = 18090 + Math.floor(Math.random() * 500);
   const child = spawn(process.execPath, [path.join(__dirname, "../src/server.js")], {
     env: {
-      PATH: process.env.PATH, PORT: String(port), OPSFLOW_ADMIN_API_KEY: KEY,
-      PGHOST: u.hostname, PGPORT: u.port || "5432", PGDATABASE: DB, PGUSER: "opsflow_admin", PGPASSWORD: process.env.OPSFLOW_TEST_PG_ADMIN_PASSWORD || "",
+      PATH: process.env.PATH, PORT: String(port), OPSFLOW_BACKEND_KEY: KEY,
+      PGHOST: u.hostname, PGPORT: u.port || "5432", PGDATABASE: DB, PGUSER: "opsflow_backend", PGPASSWORD: process.env.OPSFLOW_TEST_PG_ADMIN_PASSWORD || "",
       OPSFLOW_SLACK_BOT_TOKEN: "xoxb-test", OPSFLOW_SLACK_API_BASE: `http://127.0.0.1:${slack.address().port}`,
       OPSFLOW_JIRA_API_BASE: `http://127.0.0.1:${jira.address().port}`, OPSFLOW_JIRA_EMAIL: "bot@example.com", OPSFLOW_JIRA_API_TOKEN: "jira-token",
       OPSFLOW_JIRA_PROJECT_KEY: "OPS", OPSFLOW_JIRA_ISSUE_TYPE_ID: "10000", OPSFLOW_JIRA_CUSTOMER_FIELD: "customfield_1",
@@ -102,7 +114,7 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   for (let i = 0; i < 50 && !log.includes("listening"); i++) await new Promise(r => setTimeout(r, 100));
 
   const call = async (method, p, user, body, extra = {}) => {
-    const headers = { "X-OpsFlow-Admin-Key": KEY, ...extra };
+    const headers = { "X-OpsFlow-Backend-Key": KEY, ...extra };
     if (user) headers["X-OpsFlow-User"] = user;
     if (body !== undefined) headers["Content-Type"] = "application/json";
     const r = await fetch(`http://127.0.0.1:${port}${p}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -110,7 +122,7 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   };
 
   await t.test("키와 회원 확인", async () => {
-    assert.equal((await call("GET", "/v1/me", "admin-sample", undefined, { "X-OpsFlow-Admin-Key": "wrong" })).status, 403);
+    assert.equal((await call("GET", "/v1/me", "admin-sample", undefined, { "X-OpsFlow-Backend-Key": "wrong" })).status, 403);
     assert.equal((await call("GET", "/healthz")).body.status, "ok");
     assert.equal((await call("GET", "/v1/me", "")).body.reason, "no_login");
     assert.equal((await call("GET", "/v1/me", "nobody")).body.reason, "not_registered");
@@ -172,6 +184,24 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.equal(jiraIssueGets.length, n, "이미 등록한 요청은 Jira를 부르지 않는다");
   });
 
+  await t.test("JSM 최근 요청 목록", async () => {
+    assert.equal((await call("GET", "/v1/jsm-requests", "viewer-sample")).body.reason, "no_intake");
+    const r = await call("GET", "/v1/jsm-requests", "op-sample");
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.projects, ["HELP"]);
+    assert.equal(jiraSearches.at(-1).jql, 'project in ("HELP") AND created >= -30d ORDER BY created DESC');
+    assert.equal(jiraSearches.at(-1).maxResults, 50);
+    assert.deepEqual(r.body.items, [
+      { key: "HELP-31", summary: "가상 새 요청", reporter: "가상 고객 B", created: "2026-12-20 11:00", status: "대기 중", status_category: "new", registered: false, jira_key: null },
+      { key: "HELP-30", summary: "가상 등록한 요청", reporter: "가상 고객", created: "2026-12-19 11:00", status: "진행 중", status_category: "indeterminate", registered: true, jira_key: "OPS-9" },
+    ]);
+    jiraFail = true;
+    const f = await call("GET", "/v1/jsm-requests", "op-sample");
+    jiraFail = false;
+    assert.equal(f.status, 502);
+    assert.equal(f.body.reason, "jira_denied");
+  });
+
   await t.test("고객사 연결", async () => {
     assert.equal((await call("POST", "/v1/route", "viewer-sample", { action: "save" })).body.reason, "read_only");
     const bad = await call("POST", "/v1/route", "op-sample", { action: "save", option_id: "10002", customer_name: "B고객사", channel_id: "general" });
@@ -211,7 +241,7 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   });
 
   await t.test("요청 형식", async () => {
-    const r = await fetch(`http://127.0.0.1:${port}/v1/settings`, { method: "POST", headers: { "X-OpsFlow-Admin-Key": KEY, "X-OpsFlow-User": "admin-sample", "Content-Type": "text/plain" }, body: "x" });
+    const r = await fetch(`http://127.0.0.1:${port}/v1/settings`, { method: "POST", headers: { "X-OpsFlow-Backend-Key": KEY, "X-OpsFlow-User": "admin-sample", "Content-Type": "text/plain" }, body: "x" });
     assert.equal(r.status, 415);
     const big = await call("POST", "/v1/settings", "admin-sample", { action: "holiday_add", name: "x".repeat(9000) });
     assert.equal(big.status, 413);
@@ -226,8 +256,8 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.equal(o.status, 200);
   });
 
-  await t.test("조용한 실패 감시(opsflow_admin 권한)", async () => {
-    const pool = new Pool({ host: u.hostname, port: Number(u.port || 5432), database: DB, user: "opsflow_admin", password: process.env.OPSFLOW_TEST_PG_ADMIN_PASSWORD || "" });
+  await t.test("조용한 실패 감시(opsflow_backend 권한)", async () => {
+    const pool = new Pool({ host: u.hostname, port: Number(u.port || 5432), database: DB, user: "opsflow_backend", password: process.env.OPSFLOW_TEST_PG_ADMIN_PASSWORD || "" });
     try {
       await db.query("UPDATE alert_setting SET enabled = true, check_enabled = true");
       await db.query("DELETE FROM alert_run");

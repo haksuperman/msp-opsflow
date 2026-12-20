@@ -124,14 +124,14 @@
 ### 5C.8 Read mail files in the intake web
 
 - **Where:** VM shell, then the browser through the SSH forward of [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
-- **Do:** update the page files only, as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web) (*Updates later*). This step uses `?mock=1`, so no n8n or Jira change is needed yet. Without `?mock=1`, until 5C.10 to 5C.12 are done, the card says *등록된 메일인지 확인하지 못했습니다(HTTP 404)*; a first mail can still be registered and a reply needs the tick.
+- **Do:** update the page files only, as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-frontend) (*Updates later*). This step uses `?mock=1`, so no n8n or Jira change is needed yet. Without `?mock=1`, until 5C.10 to 5C.12 are done, the card says *등록된 메일인지 확인하지 못했습니다(HTTP 404)*; a first mail can still be registered and a reply needs the tick.
 - **Paste:**
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
   cd <PILOT_DIR>
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   ```
 
@@ -163,9 +163,9 @@
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d mail_message'
   ```
 
 - **Success:** for 0005 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` twice, `COMMIT`; for 0006 `BEGIN`, `ALTER TABLE` three times, `COMMIT`. `\d` lists the column `customer` (`text`, `not null`, default `''`), the primary key `mail_message_pkey` on `(message_key, customer)` and the indexes `mail_message_subject_idx` and `mail_message_intake_idx`.
@@ -176,7 +176,7 @@
 
 - **Where:** n8n → **Overview** → **Create workflow**.
 - **Do:** name `opsflow-intake-mail-check-api`, tags `opsflow`, `intake`, `api`. The page calls it right after reading a mail file. It only reads `mail_message`; it never writes or calls Jira. It receives no body text or attachments (ML-10), only the mail key, the Message-IDs in the reply headers and the quoted blocks (sender, sent minute, normalised subject).
-  1. **Webhook**, named `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/mail-check`; **Authentication** *Header Auth*, credential `opsflow-intake-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+  1. **Webhook**, named `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/mail-check`; **Authentication** *Header Auth*, credential `opsflow-frontendhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
   2. **Code**, named `Code - 메일 확인 요청 검증`, *Run Once for All Items*, JavaScript: paste [`code-mail-check-validate.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-validate.js).
   3. **If**, named `If - 메일 확인 요청 통과`: **Boolean** → `{{ $json.ok }}` → *is true*. On **false** add **Respond to Webhook**, named `Respond - 메일 확인 검증 실패`: *JSON*, **Response Code** `400`, **Response Body** (Expression):
 
@@ -237,13 +237,13 @@
 - **If a mail stays *pending*:** when `Jira - 이슈 생성` fails after the claim, the mail row keeps an empty Jira key and the page refuses that mail with *결과가 확인되지 않았습니다* (IN-08). First search Jira for the intake ID shown on the page. If an issue exists, store its key:
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   If no issue exists, release the mail so it can be registered again (the guard row of the intake ID stays, so that ID is never reused):
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   Each command prints `UPDATE 1` or `DELETE 1`; `0` means the intake ID was typed wrong or the row already has a key.
@@ -256,13 +256,13 @@
 ### 5C.12 Serve the mail-check path
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** copy the updated nginx template (it adds `location = /api/intake/v1/mail-check`, POST only, 20 s timeout) and the page files, then restart `intake-web`. The template is read when the container starts.
+- **Do:** copy the updated nginx template (it adds `location = /api/intake/v1/mail-check`, POST only, 20 s timeout) and the page files, then restart `frontend`. The template is read when the container starts.
 - **Paste:**
 
   ```bash
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
     -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
     http://127.0.0.1:8080/api/intake/v1/mail-check
@@ -283,7 +283,7 @@
   5. Check the table:
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **Success:**
@@ -303,7 +303,7 @@
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<PILOT_DIR>`, then the browser.
 - **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
-     - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
+     - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
      - **If** `If - 첨부 요청 통과`: `{{ $json.ok }}` *is true*; **false** → **Respond to Webhook** `Respond - 첨부 검증 실패`, `400`, body `{{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}`.
      - **Postgres** `Postgres - 첨부 대상 확인` (same credential as `Postgres - 접수 ID 선점`): **Query** from `SELECT EXISTS` in [`attach-target.sql`](../../workflows/opsflow-intake-attach-api/attach-target.sql), **Query Parameters** `{{ [ $json.intake_id, $json.jira_key ] }}`.
@@ -317,9 +317,9 @@
 - **Paste** (VM shell, step 2 and a check that the path reaches n8n):
 
   ```bash
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   printf 'x' > /tmp/opsflow-attach-check.txt
   curl -s -w '\nHTTP %{http_code}\n' -F intake_id=opsflow-1 -F jira_key=NONE-1 -F file=@/tmp/opsflow-attach-check.txt http://127.0.0.1:8080/api/intake/v1/attach
   ```
@@ -482,8 +482,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   ```bash
   git -C ~/opsflow-repo pull --ff-only
   cd <PILOT_DIR>
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   ```
 
@@ -515,9 +515,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d mail_message'
   ```
 
 - **성공 시:** 0005는 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` 두 번, `COMMIT`. 0006은 `BEGIN`, `ALTER TABLE` 세 번, `COMMIT`. `\d`에 열 `customer`(`text`, `not null`, 기본값 `''`), `(message_key, customer)`의 기본 키 `mail_message_pkey`, 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
@@ -528,7 +528,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **화면:** n8n → **Overview** → **Create workflow**.
 - **할 일:** 이름 `opsflow-intake-mail-check-api`, 태그 `opsflow`, `intake`, `api`. 페이지가 메일 파일을 읽은 직후 이 API를 부릅니다. `mail_message`를 읽기만 하고 쓰지 않으며 Jira도 부르지 않습니다. 본문과 첨부는 받지 않고(ML-10) 메일 키, 회신 헤더의 Message-ID, 본문 인용 블록(발신자, 보낸 시각(분), 정규화한 제목)만 받습니다.
-  1. **Webhook**, 이름 `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/mail-check`, **Authentication** *Header Auth*(자격 증명 `opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
+  1. **Webhook**, 이름 `Webhook - 메일 확인 요청 수신`: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/mail-check`, **Authentication** *Header Auth*(자격 증명 `opsflow-frontendhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
   2. **Code**, 이름 `Code - 메일 확인 요청 검증`, *Run Once for All Items*, JavaScript: [`code-mail-check-validate.js`](../../workflows/opsflow-intake-mail-check-api/code-mail-check-validate.js)를 붙여 넣습니다.
   3. **If**, 이름 `If - 메일 확인 요청 통과`: **Boolean** → `{{ $json.ok }}` → *is true*. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 메일 확인 검증 실패`로 합니다. *JSON*, **Response Code** `400`, **Response Body**(Expression):
 
@@ -589,13 +589,13 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **메일이 *결과 미확정*으로 남으면:** 선점 뒤 `Jira - 이슈 생성`이 실패하면 메일 행의 Jira 키가 빈 채로 남고, 페이지는 *결과가 확인되지 않았습니다*로 그 메일을 막습니다(IN-08). 먼저 페이지에 보이는 접수 ID로 Jira를 검색합니다. 이슈가 있으면 그 키를 넣습니다.
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   이슈가 없으면 다시 등록할 수 있게 메일을 풀어 줍니다(그 접수 ID의 선점 행은 남으므로 같은 ID는 다시 쓰이지 않습니다).
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   각각 `UPDATE 1`이나 `DELETE 1`이 나옵니다. `0`이면 접수 ID를 잘못 적었거나 이미 키가 들어간 행입니다.
@@ -608,13 +608,13 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.12 메일 확인 경로 열기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 갱신한 nginx 템플릿(`location = /api/intake/v1/mail-check` 추가, POST만, 20초 제한)과 페이지 파일을 복사하고 `intake-web`을 다시 시작합니다. 템플릿은 컨테이너가 시작할 때 읽습니다.
+- **할 일:** 갱신한 nginx 템플릿(`location = /api/intake/v1/mail-check` 추가, POST만, 20초 제한)과 페이지 파일을 복사하고 `frontend`를 다시 시작합니다. 템플릿은 컨테이너가 시작할 때 읽습니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
     -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
     http://127.0.0.1:8080/api/intake/v1/mail-check
@@ -635,7 +635,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   5. 테이블을 확인합니다.
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **성공 시:**
@@ -655,7 +655,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<PILOT_DIR>`의 VM 셸, 브라우저.
 - **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
-     - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-intake-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
+     - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
      - **If** `If - 첨부 요청 통과`: `{{ $json.ok }}` *is true*. **false** → **Respond to Webhook** `Respond - 첨부 검증 실패`, `400`, 본문 `{{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}`.
      - **Postgres** `Postgres - 첨부 대상 확인`(`Postgres - 접수 ID 선점`과 같은 자격 증명): **Query**는 [`attach-target.sql`](../../workflows/opsflow-intake-attach-api/attach-target.sql)의 `SELECT EXISTS`부터, **Query Parameters** `{{ [ $json.intake_id, $json.jira_key ] }}`.
@@ -669,9 +669,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용**(VM 셸. 2번과, 경로가 n8n까지 가는지 확인):
 
   ```bash
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
-  sudo docker compose restart intake-web
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -rf frontend/html/README.md frontend/html/vendor-src
+  sudo docker compose restart frontend
   printf 'x' > /tmp/opsflow-attach-check.txt
   curl -s -w '\nHTTP %{http_code}\n' -F intake_id=opsflow-1 -F jira_key=NONE-1 -F file=@/tmp/opsflow-attach-check.txt http://127.0.0.1:8080/api/intake/v1/attach
   ```

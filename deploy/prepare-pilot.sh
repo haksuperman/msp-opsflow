@@ -13,7 +13,7 @@ cd -- "$1"
 {
   printf 'POSTGRES_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)"
   printf 'N8N_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
-  printf 'OPSFLOW_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
+  printf 'OPSFLOW_N8N_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)"
   printf 'N8N_ENCRYPTION_KEY=%s\n' "$(openssl rand -hex 32)"
 } > .env
 
@@ -25,7 +25,7 @@ services:
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?required}
       N8N_DB_PASSWORD: ${N8N_DB_PASSWORD:?required}
-      OPSFLOW_DB_PASSWORD: ${OPSFLOW_DB_PASSWORD:?required}
+      OPSFLOW_N8N_DB_PASSWORD: ${OPSFLOW_N8N_DB_PASSWORD:?required}
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./10-init.sh:/docker-entrypoint-initdb.d/10-init.sh:ro,Z
@@ -68,11 +68,11 @@ cat > 10-init.sh <<'INIT'
 # Sourced by the official Postgres image the first time the data volume is empty.
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname postgres <<'SQL'
 \getenv n8n_password N8N_DB_PASSWORD
-\getenv opsflow_password OPSFLOW_DB_PASSWORD
+\getenv opsflow_password OPSFLOW_N8N_DB_PASSWORD
 CREATE ROLE n8n_app LOGIN PASSWORD :'n8n_password';
-CREATE ROLE opsflow_app LOGIN PASSWORD :'opsflow_password';
+CREATE ROLE opsflow_n8n LOGIN PASSWORD :'opsflow_password';
 CREATE DATABASE n8n OWNER n8n_app;
-CREATE DATABASE opsflow OWNER opsflow_app;
+CREATE DATABASE opsflow OWNER opsflow_n8n;
 REVOKE CONNECT, TEMPORARY ON DATABASE n8n FROM PUBLIC;
 REVOKE CONNECT, TEMPORARY ON DATABASE opsflow FROM PUBLIC;
 SQL

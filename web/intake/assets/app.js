@@ -9,8 +9,9 @@
     submit: "/api/intake/v1/submit",
     mailCheck: "/api/intake/v1/mail-check",
     attach: "/api/intake/v1/attach",
-    // JSM 요청 불러오기(Phase 5H). 설정 API가 같은 Jira 사이트에서 읽는다.
-    jsm: "/api/admin/v1/jsm-request"
+    // JSM 요청 불러오기(Phase 5H). 백엔드가 같은 Jira 사이트에서 읽는다.
+    jsm: "/api/backend/v1/jsm-request",
+    jsmList: "/api/backend/v1/jsm-requests"
   };
   // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
   const ATTACH_MAX = 15 * 1024 * 1024;
@@ -329,6 +330,7 @@
     $("#text-field").hidden = !ch || file || (ch === "jsm" && !state.jsm);
     if (!file && state.mail) clearMail();
     if (ch !== "jsm" && state.jsm) clearJsm(true);
+    if (ch === "jsm" && !jsmList.loaded && !jsmList.loading) loadJsmList();
     updateDraftGate();
   }
 
@@ -343,11 +345,101 @@
     jsm_off: "JSM 불러오기가 아직 켜지지 않았습니다. OpsFlow 담당자에게 알리세요.",
     no_intake: "이 계정에는 접수 권한이 없습니다."
   };
+  // 최근 요청 목록. 고르면 아래 loadJsm()으로 그 요청 하나를 읽어 온다.
+  const jsmList = { loaded: false, loading: false, items: [] };
+  const LIST_ERRORS = {
+    jsm_off: JSM_ERRORS.jsm_off,
+    no_intake: JSM_ERRORS.no_intake,
+    jira_denied: "OpsFlow 계정이 JSM 요청을 볼 수 없습니다. OpsFlow 담당자에게 알리세요.",
+    jira_not_configured: "OpsFlow의 Jira 연결 정보가 없습니다. OpsFlow 담당자에게 알리세요."
+  };
+  function listMsg(text, isError) {
+    const el = $("#jsm-list-msg");
+    el.textContent = text || "";
+    el.hidden = !text;
+    el.classList.toggle("is-error", !!isError);
+  }
+  function syncJsmList() {
+    const cur = state.jsm ? state.jsm.key : "";
+    $("#jsm-list").querySelectorAll(".jsm-item").forEach(row => {
+      const input = row.querySelector("input");
+      input.checked = input.value === cur;
+      row.classList.toggle("is-on", input.checked);
+    });
+  }
+  function markJsmDone(key, jiraKey) {
+    const it = jsmList.items.find(i => i.key === key);
+    if (it) { it.registered = true; it.jira_key = jiraKey || it.jira_key || null; renderJsmList(); }
+  }
+  function renderJsmList() {
+    const box = $("#jsm-list");
+    box.textContent = "";
+    jsmList.items.forEach(it => {
+      const row = document.createElement("label");
+      row.className = "jsm-item" + (it.registered ? " is-done" : "");
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "jsm_pick";
+      input.value = it.key;
+      input.disabled = !!it.registered;
+      const key = document.createElement("span");
+      key.className = "jsm-item-key";
+      key.textContent = it.key;
+      const main = document.createElement("span");
+      main.className = "jsm-item-main";
+      const title = document.createElement("span");
+      title.className = "jsm-item-title";
+      title.textContent = it.summary || "(제목 없음)";
+      title.title = it.summary || "";
+      const meta = document.createElement("span");
+      meta.className = "jsm-item-meta";
+      meta.textContent = [it.reporter, it.created].filter(Boolean).join(" · ");
+      main.append(title, meta);
+      const badge = document.createElement("span");
+      badge.className = "jsm-item-badge" + (it.registered ? " done" : "");
+      badge.textContent = it.registered ? (it.jira_key ? "등록됨 " + it.jira_key : "등록 시도됨") : (it.status || "");
+      row.append(input, key, main, badge);
+      input.addEventListener("change", () => { if (input.checked) pickJsm(it.key); });
+      box.appendChild(row);
+    });
+    syncJsmList();
+  }
+  async function loadJsmList() {
+    jsmList.loading = true;
+    const btn = $("#btn-jsm-refresh");
+    btn.disabled = true;
+    $("#jsm-list").setAttribute("aria-busy", "true");
+    listMsg("목록을 불러오는 중입니다…");
+    const res = await getJson(API.jsmList, 45000);
+    jsmList.loading = false;
+    btn.disabled = false;
+    $("#jsm-list").setAttribute("aria-busy", "false");
+    const d = res.data || {};
+    if (res.http === 200 && d.status === "ok" && Array.isArray(d.items)) {
+      jsmList.loaded = true;
+      jsmList.items = d.items;
+      renderJsmList();
+      const open = d.items.filter(i => !i.registered).length;
+      listMsg(d.items.length
+        ? (open ? "" : "최근 30일 요청은 모두 등록되어 있습니다.")
+        : "최근 30일 동안 들어온 요청이 없습니다. 더 오래된 요청은 아래에서 번호로 불러오세요.");
+      return;
+    }
+    listMsg(LIST_ERRORS[d.reason] || ("목록을 불러오지 못했습니다" + (res.http ? "(HTTP " + res.http + ")" : res.aborted ? "(응답 시간 초과)" : "(연결 실패)") + ". 「목록 새로 고침」을 누르거나 아래에서 번호로 불러오세요."), true);
+  }
+  async function pickJsm(key) {
+    jsmKeyInput.value = key;
+    await loadJsm();
+    syncJsmList();
+  }
+  $("#btn-jsm-refresh").addEventListener("click", loadJsmList);
+
   function clearJsm(keepKey) {
     state.jsm = null;
     if (!keepKey) jsmKeyInput.value = "";
     $("#jsm-card").hidden = true;
     setError(formInput, "jsm", "");
+    syncJsmList();
   }
   function renderJsmCard(j) {
     const link = $("#jsm-card-link");
@@ -371,7 +463,7 @@
     setError(formInput, "jsm", "");
     if (!/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(key)) { setError(formInput, "jsm", JSM_ERRORS.bad_key); jsmKeyInput.focus(); return; }
     if (state.jsm && state.jsm.key === key) return;
-    if (state.jsm && sourceText.value.trim() && !window.confirm("상세 내용을 새 요청의 내용으로 바꿉니다. 계속할까요?")) return;
+    if (state.jsm && sourceText.value.trim() && !window.confirm("상세 내용을 새 요청의 내용으로 바꿉니다. 계속할까요?")) { jsmKeyInput.value = state.jsm.key; syncJsmList(); return; }
     const btn = $("#btn-jsm-load");
     btn.disabled = true;
     jsmKeyInput.disabled = true;
@@ -392,6 +484,7 @@
     applyChannel();
     let msg;
     if (res.http === 409 && d.status === "duplicate") {
+      markJsmDone(key, d.jira_key);
       msg = d.jira_key
         ? "이미 등록한 요청입니다. 내부 이슈 " + d.jira_key + "에 이어서 기록하세요."
         : "이 요청으로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다. Jira에서 요청 번호나 제목으로 먼저 찾아보세요.";
@@ -542,7 +635,7 @@
     const ch = currentChannel();
     const empty = !ch ? "접수 경로를 고르면 초안을 만들 수 있습니다."
       : usesMailFile() ? (state.mail ? "" : "메일 파일을 올리면 초안을 만들 수 있습니다.")
-      : ch === "jsm" && !state.jsm ? "JSM 요청 번호를 넣고 「불러오기」를 누르면 초안을 만들 수 있습니다."
+      : ch === "jsm" && !state.jsm ? "등록할 JSM 요청을 목록에서 고르면 초안을 만들 수 있습니다."
       : sourceText.value.trim() ? "" : "상세 내용을 입력하면 초안을 만들 수 있습니다. 비밀번호, 키, 개인정보는 지우고 적으세요.";
     const reason = empty || (usesMailFile() && state.mail ? mailBlockReason() : "");
     btn.disabled = Boolean(reason);
@@ -662,7 +755,7 @@
       const mailBlock = state.mail ? mailBlockReason() : "메일 파일을 놓거나 「파일 선택」으로 고르세요.";
       if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
       else if (!text.trim()) { setError(formInput, "mail_file", "메일 내용을 읽지 못했습니다. 메일 파일을 다시 저장해 올려 주세요."); ok = false; }
-    } else if (channel.value === "jsm" && !state.jsm) { setError(formInput, "jsm", "요청 번호를 넣고 「불러오기」를 누르세요."); ok = false; }
+    } else if (channel.value === "jsm" && !state.jsm) { setError(formInput, "jsm", "등록할 JSM 요청을 목록에서 고르세요."); ok = false; }
     else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
@@ -1516,6 +1609,15 @@
   // 미리보기의 가상 JSM 요청. HELP-404는 없는 요청, 한 번 등록한 번호는 중복으로 흉내 낸다.
   async function mockGet(url) {
     await new Promise(r => setTimeout(r, 500));
+    if (new URL(url, location.href).pathname === API.jsmList) {
+      const items = [
+        ["HELP-12", "가상 VPN 접속이 자주 끊김", "가상 고객 A", "2026-12-20 09:30", "대기 중"],
+        ["HELP-11", "가상 Object Storage 버킷 권한 문의", "가상 고객 B", "2026-12-19 16:05", "진행 중"],
+        ["HELP-10", "가상 DB 백업 실패 알림", "가상 고객 A", "2026-12-18 08:40", "대기 중"]
+      ].map(([key, summary, reporter, created, status]) => ({ key, summary, reporter, created, status, status_category: "new",
+        registered: mockJsm.has(key) || key === "HELP-10", jira_key: mockJsm.has(key) || key === "HELP-10" ? "MOCK-1" : null }));
+      return { http: 200, data: { status: "ok", projects: ["HELP"], items } };
+    }
     const key = new URL(url, location.href).searchParams.get("key") || "";
     if (!/^HELP-/.test(key)) return { http: 400, data: { status: "invalid", reason: "not_allowed_project" } };
     if (key === "HELP-404") return { http: 404, data: { status: "jira_error", reason: "not_found" } };

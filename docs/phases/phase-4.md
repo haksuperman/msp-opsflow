@@ -23,7 +23,7 @@
 ### 4.1 Create the webhook key and credential
 
 - **Where:** VM shell in `<PILOT_DIR>`, then n8n → **Create Credential** → *Header Auth*.
-- **Do:** add the key to `.env` without printing it, then create the credential `opsflow-intake-webhook-key` with **Name** `X-OpsFlow-Intake-Key` and **Value** `<WEBHOOK_KEY>`.
+- **Do:** add the key to `.env` without printing it, then create the credential `opsflow-frontendhook-key` with **Name** `X-OpsFlow-Intake-Key` and **Value** `<WEBHOOK_KEY>`.
 - **Paste:**
 
   ```bash
@@ -40,7 +40,7 @@
 ### 4.2 Create the workflow and webhook
 
 - **Where:** n8n → **Overview** → **Create workflow**.
-- **Do:** name `opsflow-intake-draft-api`, tags `opsflow`, `intake`, `api`. Add **Webhook**, named `Webhook - 초안 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/draft` (fixed text); **Authentication** *Header Auth*, credential `opsflow-intake-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+- **Do:** name `opsflow-intake-draft-api`, tags `opsflow`, `intake`, `api`. Add **Webhook**, named `Webhook - 초안 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/draft` (fixed text); **Authentication** *Header Auth*, credential `opsflow-frontendhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
 - **Success:** the production URL ends with `/webhook/opsflow/intake/v1/draft`.
 - **Source:** Recorded.
 
@@ -155,7 +155,7 @@ The production draft webhook answers 403 without the header and a complete draft
 #### 4.1 Webhook 키와 자격 증명 만들기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸, 이어서 n8n → **Create Credential** → *Header Auth*.
-- **할 일:** 화면에 출력하지 않고 `.env`에 키를 추가한 뒤, 자격 증명 `opsflow-intake-webhook-key`를 **Name** `X-OpsFlow-Intake-Key`, **Value** `<WEBHOOK_KEY>`로 만듭니다.
+- **할 일:** 화면에 출력하지 않고 `.env`에 키를 추가한 뒤, 자격 증명 `opsflow-frontendhook-key`를 **Name** `X-OpsFlow-Intake-Key`, **Value** `<WEBHOOK_KEY>`로 만듭니다.
 - **붙여 넣을 내용:**
 
   ```bash
@@ -172,7 +172,7 @@ The production draft webhook answers 403 without the header and a complete draft
 #### 4.2 워크플로와 Webhook 만들기
 
 - **화면:** n8n → **Overview** → **Create workflow**.
-- **할 일:** 이름 `opsflow-intake-draft-api`, 태그 `opsflow`, `intake`, `api`. **Webhook**을 `Webhook - 초안 요청 수신`이라는 이름으로 추가합니다: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/draft`(고정 값), **Authentication** *Header Auth*(`opsflow-intake-webhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
+- **할 일:** 이름 `opsflow-intake-draft-api`, 태그 `opsflow`, `intake`, `api`. **Webhook**을 `Webhook - 초안 요청 수신`이라는 이름으로 추가합니다: **HTTP Method** `POST`, **Path** `opsflow/intake/v1/draft`(고정 값), **Authentication** *Header Auth*(`opsflow-frontendhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
 - **성공 시:** Production URL이 `/webhook/opsflow/intake/v1/draft`로 끝납니다.
 - **근거:** 기록됨.
 
