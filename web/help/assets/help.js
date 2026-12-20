@@ -7,7 +7,7 @@
     user: { file: "/help/user-manual.md", title: "사용자 가이드", lead: "접수 웹으로 요청을 등록하고, Slack 아침 브리핑과 14:00 확인에 대응하는 방법입니다." },
     admin: { file: "/help/admin-manual.md", title: "관리자 가이드", lead: "고객사·담당자 연결, 휴무일, 인증 정보 교체, 정기 확인과 문제 대응 방법입니다." },
   };
-  const REPO = "https://github.com/haksuperman/msp-opsflow/blob/main/docs/";
+  const REPO = "https://github.com/haksuperman/opsflow-repo/blob/main/docs/";
   const LOCAL = { "user-manual.md": "/help/?doc=user", "operations-runbook.md": "/help/?doc=admin" };
 
   const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");

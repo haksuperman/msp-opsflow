@@ -39,8 +39,8 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0003_ai_briefing.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
   ```
 
 - **Success:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled` is `false`, so the briefing does not change yet.
@@ -283,8 +283,8 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0003_ai_briefing.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
   ```
 
 - **성공 시:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled`가 `false`라 브리핑은 아직 그대로입니다.

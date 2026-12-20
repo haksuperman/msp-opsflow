@@ -45,19 +45,19 @@
 
   ```bash
   cd <OPS_DIR>
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0011_jsm_intake.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
   printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp -r ~/msp-opsflow/web/intake/assets/. intake-web/html/assets/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. intake-web/html/assets/
   sudo docker compose up -d --build admin-api
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
@@ -162,19 +162,19 @@
 
   ```bash
   cd <OPS_DIR>
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0011_jsm_intake.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
   printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp -r ~/msp-opsflow/web/intake/assets/. intake-web/html/assets/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. intake-web/html/assets/
   sudo docker compose up -d --build admin-api
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web

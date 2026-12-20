@@ -23,7 +23,7 @@
 - **Paste:**
 
   ```bash
-  curl -fsSLo prepare-pilot.sh https://raw.githubusercontent.com/haksuperman/msp-opsflow/main/deploy/prepare-pilot.sh
+  curl -fsSLo prepare-pilot.sh https://raw.githubusercontent.com/haksuperman/opsflow-repo/main/deploy/prepare-pilot.sh
   bash prepare-pilot.sh "$HOME/opsflow-pilot"
   ```
 
@@ -75,7 +75,7 @@
 - **Where:** VM shell, then the Windows browser.
 - **Do:** follow the [restore drill](../phase-2-restore-drill.md) sections 1 to 3 in order. It contains the full commands, the extra `15678` forward and the stop command.
 - **Success:** both readiness checks pass, and the restored instance accepts the original Owner sign-in.
-- **Source:** Recorded ([verification commit](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7)).
+- **Source:** Recorded ([verification commit](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7)).
 
 ## Exit check
 
@@ -112,7 +112,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 - **붙여 넣을 내용:**
 
   ```bash
-  curl -fsSLo prepare-pilot.sh https://raw.githubusercontent.com/haksuperman/msp-opsflow/main/deploy/prepare-pilot.sh
+  curl -fsSLo prepare-pilot.sh https://raw.githubusercontent.com/haksuperman/opsflow-repo/main/deploy/prepare-pilot.sh
   bash prepare-pilot.sh "$HOME/opsflow-pilot"
   ```
 
@@ -164,7 +164,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 - **화면:** VM 셸, 이어서 Windows 브라우저.
 - **할 일:** [복원 절차](../phase-2-restore-drill.md#한국어)의 1~3을 순서대로 따릅니다. 전체 명령, 추가 `15678` 포워딩, 중지 명령이 들어 있습니다.
 - **성공 시:** 두 readiness 확인이 통과하고, 복원본에서 원본 Owner 계정으로 로그인됩니다.
-- **근거:** 기록됨([검증 커밋](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7)).
+- **근거:** 기록됨([검증 커밋](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7)).
 
 ### 완료 확인
 

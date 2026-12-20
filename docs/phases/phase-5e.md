@@ -48,8 +48,8 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0004_daytime_checks.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
   ```
 
 - **Success:** `BEGIN`, several `ALTER TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `TRUNCATE TABLE`, `COMMIT`. `check_enabled` is `false`. The migration empties `ai_issue_insight`, so the next briefing re-analyses up to 30 issues with the new prompt.
@@ -277,8 +277,8 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0004_daytime_checks.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0004_daytime_checks.sql
   ```
 
 - **성공 시:** `BEGIN`, `ALTER TABLE` 여러 줄, `CREATE INDEX`, `CREATE TABLE` 두 줄, `TRUNCATE TABLE`, `COMMIT`. `check_enabled`는 `false`입니다. 마이그레이션이 `ai_issue_insight`를 비우므로 다음 브리핑이 새 프롬프트로 최대 30건을 다시 분석합니다.
