@@ -1,0 +1,22 @@
+/* 가이드 화면(/help/). 띠와 패널은 설정 화면(/admin/assets/app.css)을 그대로 쓰고, 본문 글 모양만 더한다. */
+.help-doc { padding: 28px 36px 36px; line-height: 1.7; font-size: 15px; color: var(--text); max-width: 100%; overflow-wrap: anywhere; }
+.help-doc h2 { margin: 32px 0 10px; font-size: 19px; letter-spacing: -.01em; padding-top: 18px; border-top: 1px solid var(--line); }
+.help-doc h2:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.help-doc h3 { margin: 26px 0 8px; font-size: 16px; }
+.help-doc h4 { margin: 20px 0 6px; font-size: 15px; }
+.help-doc p { margin: 8px 0; }
+.help-doc ul, .help-doc ol { margin: 8px 0; padding-left: 22px; }
+.help-doc li { margin: 3px 0; }
+.help-doc li > ul, .help-doc li > ol { margin: 4px 0; }
+.help-doc a { color: var(--accent); }
+.help-doc code { font-size: .88em; padding: 1px 6px; border-radius: 6px; background: var(--sunk); }
+.help-doc pre { margin: 10px 0; padding: 14px 16px; border-radius: 10px; background: var(--ink); color: #e6e9ef; overflow-x: auto; line-height: 1.55; }
+.help-doc pre code { padding: 0; background: none; color: inherit; font-size: 13px; }
+.help-doc blockquote { margin: 10px 0; padding: 8px 14px; border-left: 3px solid var(--accent); background: var(--sunk); border-radius: 0 8px 8px 0; color: var(--text-2); }
+.help-doc .table-wrap { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; }
+.help-doc table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.help-doc th, .help-doc td { padding: 9px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
+.help-doc th { background: var(--sunk); font-weight: 600; }
+.help-doc tr:last-child td { border-bottom: 0; }
+.help-doc .muted { color: var(--text-3); }
+@media (max-width: 680px) { .help-doc { padding: 20px 18px 26px; font-size: 14.5px; } }

@@ -2,6 +2,17 @@
    설정(톱니바퀴) 아이콘과 계정 이름(누르면 로그인 ID·역할·로그아웃), 로고 링크, 설정 화면의 '접수 화면으로'. 색은 두 화면의 :root 값을 쓴다. */
 .of-top { margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none; }
 
+/* 톱니바퀴 왼쪽 가이드 메뉴. 지금 보는 가이드도 따로 강조하지 않는다(제목이 알려 줌). */
+.of-guides { display: flex; align-items: center; gap: 4px; }
+.of-guide {
+  display: inline-flex; align-items: center; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid transparent;
+  color: var(--ink-text); font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s, color .15s, border-color .15s;
+}
+.of-guide:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: var(--ink-line); }
+.of-guide:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.of-menu .of-menu-guide { display: none; text-decoration: none; }
+
 .of-icon-btn {
   display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px;
   border: 1px solid transparent; color: var(--ink-text); transition: background-color .15s, color .15s, border-color .15s;
@@ -59,5 +70,7 @@ a.brand-home:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-r
 @media (max-width: 680px) {
   .brand-sep, .brand-sub { display: none; }
   .of-top { gap: 8px; }
+  .of-guides { display: none; }
+  .of-menu .of-menu-guide { display: flex; }
   .of-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }

@@ -1,11 +1,13 @@
 // 접수 웹(/)과 설정 화면(/admin/)이 함께 쓰는 로그인 도우미(모양은 /login/assets/topbar.css).
 // 1) API가 401(로그인 만료)을 돌려주면 로그인 페이지로 보낸다.
-// 2) 상단 띠 오른쪽에 설정(톱니바퀴) 아이콘과 계정 이름을 단다. 이름을 누르면 로그인 ID·역할·로그아웃이 나온다.
+// 2) 상단 띠 오른쪽에 사용자 가이드·관리자 가이드 메뉴, 설정(톱니바퀴) 아이콘과 계정 이름을 단다.
+//    좁은 화면에서는 두 가이드를 계정 메뉴 안으로 옮긴다(topbar.css). 이름을 누르면 로그인 ID·역할·로그아웃이 나온다.
 //    접수 화면으로는 왼쪽 로고(OpsFlow)와 설정 화면의 '접수 화면으로' 링크로 돌아간다.
 // 화면 스크립트보다 먼저 불러야 한다(<script defer> 순서).
 "use strict";
 (() => {
-  const here = location.pathname.startsWith("/admin/") ? "/admin/" : "/";
+  const here = location.pathname.startsWith("/admin/") ? "/admin/"
+    : location.pathname.startsWith("/help/") ? `/help/${location.search.includes("doc=admin") ? "?doc=admin" : ""}` : "/";
   const mock = Boolean(new URLSearchParams(location.search).get("mock"));
   const toLogin = (reason) => location.replace(`/login/?reason=${reason}&next=${encodeURIComponent(here)}`);
 
@@ -74,6 +76,15 @@
     const bar = document.querySelector(".bar");
     if (!bar) return;
 
+    const doc = location.pathname.startsWith("/help/") ? (location.search.includes("doc=admin") ? "admin" : "user") : "";
+    const guide = (key, label, cls) => {
+      const a = el("a", { class: cls, href: `/help/?doc=${key}`, text: label });
+      if (doc === key) a.setAttribute("aria-current", "page");
+      return a;
+    };
+    const guides = el("nav", { class: "of-guides", "aria-label": "가이드" }, [
+      guide("user", "사용자 가이드", "of-guide"), guide("admin", "관리자 가이드", "of-guide"),
+    ]);
     const gear = el("a", { class: "of-icon-btn", href: "/admin/", title: "설정", "aria-label": "설정" }, [gearIcon()]);
     if (here === "/admin/") gear.setAttribute("aria-current", "page");
 
@@ -85,10 +96,12 @@
     const logout = el("button", { class: "of-menu-item", type: "button", role: "menuitem", text: "로그아웃" });
     const menu = el("div", { class: "of-menu", role: "menu", hidden: "" }, [
       el("div", { class: "of-menu-head" }, [headName, headLogin, headRole]),
+      guide("user", "사용자 가이드", "of-menu-item of-menu-guide"),
+      guide("admin", "관리자 가이드", "of-menu-item of-menu-guide"),
       logout,
     ]);
     const account = el("div", { class: "of-account" }, [btn, menu]);
-    bar.appendChild(el("div", { class: "of-top" }, [gear, account]));
+    bar.appendChild(el("div", { class: "of-top" }, [guides, gear, account]));
 
     const open = (on) => {
       menu.hidden = !on;

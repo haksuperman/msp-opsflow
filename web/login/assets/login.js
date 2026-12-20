@@ -4,7 +4,7 @@
 // 로그인 뒤에 갈 곳은 이 서버 안의 화면으로만 제한한다.
 function nextPath() {
   const next = new URLSearchParams(location.search).get("next") || "/";
-  return /^\/(admin\/)?(\?[A-Za-z0-9=&_.-]*)?$/.test(next) ? next : "/";
+  return /^\/((admin|help)\/)?(\?[A-Za-z0-9=&_.-]*)?$/.test(next) ? next : "/";
 }
 
 const MESSAGES = {

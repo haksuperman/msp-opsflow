@@ -7,6 +7,7 @@
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
 - **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `admin-api` in [`services/admin-api/`](../../services/admin-api/) instead of n8n: `GET /api/admin/v1/me` and `/overview`, `POST /api/admin/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
 - **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, R17](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
+- **Guide menus (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.2):** **사용자 가이드** and **관리자 가이드** left of the gear open the manuals inside OpsFlow at `/help/`; the top bar of the intake page and the settings page no longer shift.
 - **Optional, off (owner decision 2026-12-20):** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
 - **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
@@ -414,6 +415,38 @@ Every change writes one `admin_audit` row with the previous and new values in th
 
 > **Note:** a member added here still needs a line in the sign-in file to sign in ([admin manual, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
 
+### 5F.5.2 Add the guide menus and align the top bar
+
+Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자 가이드** sit left of the gear on every page and open the Korean part of the [user manual](../user-manual.md) and the [admin manual](../operations-runbook.md) inside OpsFlow (`/help/?doc=user`, `/help/?doc=admin`), behind the same sign-in. On a phone they move into the account menu. The manuals are copied to the server, so the page shows the version that is deployed. The intake page and the settings page also keep the same top bar position now: the long settings page used to shift by the width of the scrollbar.
+
+- **Where:** VM shell in `<PILOT_DIR>`, then the browser.
+- **Do:** paste the block below. It copies the guide page and the two manuals into the intake web folder, the new nginx template and the shared page files, then recreates `intake-web`.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo mkdir -p intake-web/html/help
+  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
+  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 3; sudo docker compose ps intake-web
+  curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
+  curl -s -o /dev/null -w 'manual without sign-in %{http_code}\n' http://127.0.0.1:8080/help/user-manual.md
+  ```
+
+- **Success:** `intake-web` is `Up`; `help without sign-in 302` and `manual without sign-in 401`. In the browser (Ctrl+Shift+R) the top bar shows **사용자 가이드** and **관리자 가이드** left of the gear; each opens its guide with tables and code blocks; the top bar of the intake page and the settings page sit in the same place.
+- **If it fails:** *가이드를 불러오지 못했습니다(HTTP 404)*: the manual files are not in `intake-web/html/help/`. `intake-web` is `Restarting`: `sudo docker compose logs --tail 20 intake-web`; to go back, copy the `.bak-…` template to its name and recreate `intake-web`.
+- **Source:** Reconstructed; checked locally on 2026-12-20 with the `nginx:stable-alpine` image and the same template: `/help/` without sign-in `302` to the sign-in page and back to the same guide after signing in, manual `200` as `text/markdown` when signed in and `401` without; the page in Chromium at desktop and phone width.
+
+> **Note:** after a manual changes in the repository, run the three `cp` lines for `help` again; no restart is needed.
+
 ### 5F.8.1 Turn on the quiet-failure alert (optional, off)
 
 **Not applied on the pilot (owner decision 2026-12-20):** the team checks runs with the [admin manual](../operations-runbook.md) (R13, R17) instead. The code stays in `admin-api` and does nothing while `OPSFLOW_OPS_CHANNEL_ID` is empty. Follow this step only if the team decides to turn it on later.
@@ -503,6 +536,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
 - **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/admin-api/`](../../services/admin-api/)의 `admin-api` 컨테이너가 맡습니다: `GET /api/admin/v1/me`, `/overview`, `POST /api/admin/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
 - **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 R17](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
+- **가이드 메뉴(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.2):** 톱니바퀴 왼쪽 **사용자 가이드**, **관리자 가이드**가 OpsFlow 안의 `/help/`에서 매뉴얼을 엽니다. 접수 화면과 설정 화면의 상단이 더 이상 밀리지 않습니다.
 - **선택, 꺼 둠(2026-12-20 소유자 결정):** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
 - **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
@@ -909,6 +943,38 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16에서 규칙을 확인함(2026-12-20): `operator`의 관리자 전용 작업 거부, 전체 스위치 끄기 거부와 켜기 저장, AI 다시 하기는 없는 작업으로 거부, 끝의 `/`와 대문자를 정리한 Jira 주소, 휴무일 추가·삭제·없는 날짜 삭제, 마지막 관리자 유지, 회원 추가. 화면은 Chromium에서 `?mock=admin`으로 데스크톱·휴대폰 폭 확인.
 
 > **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([관리자 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+
+#### 5F.5.2 가이드 메뉴 넣기와 상단 위치 맞추기
+
+2026-12-20 소유자 요청으로 추가. 모든 화면의 톱니바퀴 왼쪽에 **사용자 가이드**와 **관리자 가이드**가 있고, [사용자 매뉴얼](../user-manual.md#한국어)과 [관리자 매뉴얼](../operations-runbook.md#한국어)의 한국어 부분을 OpsFlow 안에서 같은 로그인 뒤로 보여 줍니다(`/help/?doc=user`, `/help/?doc=admin`). 휴대폰에서는 계정 메뉴 안으로 들어갑니다. 매뉴얼은 서버에 복사하므로 배포된 버전이 보입니다. 접수 화면과 설정 화면의 상단 위치도 이제 같습니다. 긴 설정 화면은 스크롤바 폭만큼 상단이 밀렸었습니다.
+
+- **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
+- **할 일:** 아래 블록을 붙여 넣습니다. 가이드 화면과 매뉴얼 두 개를 접수 웹 폴더에, 새 nginx 템플릿과 공통 화면 파일을 복사하고 `intake-web`을 다시 만듭니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo mkdir -p intake-web/html/help
+  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
+  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 3; sudo docker compose ps intake-web
+  curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
+  curl -s -o /dev/null -w 'manual without sign-in %{http_code}\n' http://127.0.0.1:8080/help/user-manual.md
+  ```
+
+- **성공 시:** `intake-web`이 `Up`, `help without sign-in 302`, `manual without sign-in 401`. 브라우저(Ctrl+Shift+R)에서 톱니바퀴 왼쪽에 **사용자 가이드**와 **관리자 가이드**가 보이고, 누르면 표와 코드 블록이 있는 가이드가 열립니다. 접수 화면과 설정 화면의 상단이 같은 자리에 있습니다.
+- **실패 시 확인:** *가이드를 불러오지 못했습니다(HTTP 404)*: `intake-web/html/help/`에 매뉴얼 파일이 없습니다. `intake-web`이 `Restarting`: `sudo docker compose logs --tail 20 intake-web`. 되돌리려면 `.bak-…` 템플릿을 원래 이름으로 복사하고 `intake-web`을 다시 만듭니다.
+- **근거:** 재구성. 2026-12-20 `nginx:stable-alpine` 이미지와 같은 템플릿으로 로컬 확인: 로그인 없이 `/help/`는 로그인 페이지로 `302`, 로그인 뒤 같은 가이드로 돌아옴, 로그인하면 매뉴얼 `200`(`text/markdown`), 로그인 없으면 `401`. 화면은 Chromium에서 데스크톱·휴대폰 폭 확인.
+
+> **참고:** 저장소에서 매뉴얼이 바뀌면 `help` 줄의 `cp` 세 줄만 다시 실행합니다. 재시작은 필요 없습니다.
 
 #### 5F.8.1 조용한 실패 알림 켜기(선택, 꺼 둠)
 
