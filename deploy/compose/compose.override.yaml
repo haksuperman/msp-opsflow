@@ -1,4 +1,5 @@
-# OpsFlow 웹 입구(intake-web): 접수 웹(/)과 관리자 페이지(/admin/)를 한 nginx 서비스로 연다(Phase 5F·5G).
+# OpsFlow 웹 입구(intake-web): 접수 웹(/)과 설정 화면(/admin/)을 한 nginx 서비스로 연다(Phase 5F·5G).
+# 설정 API(admin-api): 설정 화면이 부르는 작은 Node.js 서버. <PILOT_DIR>/admin-api에 services/admin-api를 복사해 빌드한다(5F.3).
 # 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다. 기존 compose.yaml은 고치지 않는다.
 # 값은 같은 폴더의 비공개 .env에서 읽는다. intake-web/nginx.conf는 컨테이너를 띄우기 전에 복사한다
 # (없으면 Docker가 같은 이름의 빈 폴더를 만들어 nginx가 시작하지 못한다).
@@ -9,6 +10,7 @@ services:
     restart: unless-stopped
     depends_on:
       - n8n
+      - admin-api
     ports:
       - "127.0.0.1:8080:8080"
     environment:
@@ -25,3 +27,30 @@ services:
       - ./intake-web/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./intake-web/njs:/etc/nginx/njs:ro
       - ./intake-web/auth:/etc/nginx/opsflow:ro
+
+  admin-api:
+    build: ./admin-api
+    image: opsflow-admin-api:local
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    # 바깥 포트는 열지 않는다. intake-web만 Docker 내부망으로 부른다.
+    environment:
+      OPSFLOW_ADMIN_API_KEY: ${OPSFLOW_ADMIN_WEBHOOK_KEY:?OPSFLOW_ADMIN_WEBHOOK_KEY is required}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: opsflow
+      PGUSER: opsflow_admin
+      PGPASSWORD: ${OPSFLOW_ADMIN_DB_PASSWORD:?OPSFLOW_ADMIN_DB_PASSWORD is required}
+      OPSFLOW_SLACK_BOT_TOKEN: ${OPSFLOW_SLACK_BOT_TOKEN:-}
+      OPSFLOW_JIRA_API_BASE: ${OPSFLOW_JIRA_API_BASE:-}
+      OPSFLOW_JIRA_EMAIL: ${OPSFLOW_JIRA_EMAIL:-}
+      OPSFLOW_JIRA_API_TOKEN: ${OPSFLOW_JIRA_API_TOKEN:-}
+      OPSFLOW_JIRA_PROJECT_KEY: ${OPSFLOW_JIRA_PROJECT_KEY:-}
+      OPSFLOW_JIRA_ISSUE_TYPE_ID: ${OPSFLOW_JIRA_ISSUE_TYPE_ID:-}
+      OPSFLOW_JIRA_CUSTOMER_FIELD: ${OPSFLOW_JIRA_CUSTOMER_FIELD:-}
+      # 조용한 실패 감시(5F.8). 비워 두면 감시를 끕니다.
+      OPSFLOW_OPS_CHANNEL_ID: ${OPSFLOW_OPS_CHANNEL_ID:-}
+      OPSFLOW_WATCH_BRIEFING_AT: ${OPSFLOW_WATCH_BRIEFING_AT:-09:30}
+      OPSFLOW_WATCH_CHECK_AT: ${OPSFLOW_WATCH_CHECK_AT:-14:30}
+      TZ: Asia/Seoul

@@ -7,6 +7,7 @@
   <title>OpsFlow 설정</title>
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin/assets/app.css">
+  <link rel="stylesheet" href="/login/assets/topbar.css">
   <script src="/login/assets/session.js" defer></script>
   <script src="/admin/assets/app.js" defer></script>
 </head>
@@ -16,6 +17,7 @@
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17.2v.1"/></symbol>
     <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.6v.1"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></symbol>
     <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4Z"/></symbol>
     <symbol id="i-open" viewBox="0 0 24 24"><path d="M14 4.5h5.5V10M19.5 4.5 11 13M18 14v3.8a1.7 1.7 0 0 1-1.7 1.7H6.2a1.7 1.7 0 0 1-1.7-1.7V7.7A1.7 1.7 0 0 1 6.2 6H10"/></symbol>
@@ -24,20 +26,17 @@
   <header class="band">
     <div class="band-inner">
       <div class="bar">
-        <div class="brand">
+        <a class="brand" href="/" title="접수 화면으로">
           <span class="brand-mark" aria-hidden="true">OF</span>
           <span class="brand-name">OpsFlow</span>
           <span class="brand-sep" aria-hidden="true"></span>
           <span class="brand-sub">설정</span>
-        </div>
+        </a>
         <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
-        <div class="bar-right">
-          <span id="who" class="who" hidden></span>
-          <a class="bar-link" href="/">접수 웹</a>
-        </div>
       </div>
 
       <div class="headline" aria-live="polite">
+        <a class="of-back" href="/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>접수 화면으로</a>
         <span id="status-chip" class="status-chip" hidden><svg class="ico"><use id="status-chip-icon" href="#i-check"/></svg><span id="status-chip-text"></span></span>
         <h1 id="page-title">로그인 정보를 확인하는 중입니다</h1>
         <p id="page-lead">잠시만 기다려 주세요.</p>
@@ -59,9 +58,28 @@
     <section id="settings" class="panel" hidden>
       <div class="panel-head">
         <h2 class="panel-title">알림 설정</h2>
+        <p class="panel-sub">전체 스위치는 모든 고객사에 걸립니다. 한 고객사만 멈추려면 고객사 연결에서 <em>알림 받기</em>를 끄세요.</p>
       </div>
       <div id="settings-body" class="panel-body"></div>
     </section>
+
+    <div class="cols even">
+      <section id="holidays" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">휴무일</h2>
+          <p class="panel-sub">이 날에는 아침 브리핑과 업무 중 확인을 건너뜁니다. 토·일요일은 넣지 않아도 됩니다.</p>
+        </div>
+        <div id="holidays-body" class="panel-body"></div>
+      </section>
+
+      <section id="members" class="panel" hidden>
+        <div class="panel-head">
+          <h2 class="panel-title">회원</h2>
+          <p class="panel-sub">OpsFlow에 들어올 수 있는 로그인과 역할입니다. 관리자에게만 보입니다.</p>
+        </div>
+        <div id="members-body" class="panel-body"></div>
+      </section>
+    </div>
 
     <div class="cols">
       <section id="runs" class="panel" hidden>
@@ -81,20 +99,22 @@
       </section>
     </div>
 
-    <section id="next" class="alert info next" hidden>
-      <svg class="ico"><use href="#i-info"/></svg>
-      <div>
-        <strong>다음 단계에서 열리는 기능</strong>
-        <ul>
-          <li>알림·AI·업무 중 확인 스위치, Jira 주소 바꾸기</li>
-          <li>회원 관리(관리자만): 추가, 역할 변경, 끄기</li>
-        </ul>
-      </div>
-    </section>
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </main>
 
   <div id="backdrop" class="backdrop" hidden></div>
+  <div id="modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+    <form id="modal-form" class="modal-card" novalidate>
+      <h2 id="modal-title"></h2>
+      <p id="modal-lead" class="modal-lead"></p>
+      <div id="modal-fields" class="modal-fields"></div>
+      <p id="modal-alert" class="alert" hidden></p>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" id="modal-cancel">취소</button>
+        <button type="submit" class="btn primary" id="modal-ok"><span>확인</span></button>
+      </div>
+    </form>
+  </div>
   <aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
     <header class="drawer-head">
       <div>

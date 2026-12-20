@@ -5,10 +5,10 @@
 ## Status and scope
 
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
-- **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.3, read-only overview: the API `GET /api/admin/v1/overview` ([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js)) and the switches, customer connection state, recent runs and change record on the admin page (steps 5F.3.1 to 5F.3.4).
-- **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.4, customer routes from the settings page: the API `POST /api/admin/v1/route` ([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js)) and the **연결하기**/**수정** panel: connect, change channel, switch and owners, test message, disconnect (steps 5F.4.1 to 5F.4.4). Day-to-day use is in the [operations runbook](../operations-runbook.md).
-- **Not built:** 5F.5 and 5F.7 (global switches and Jira address, picking owners from a Slack list). The member screen and single sign-on moved to [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members) (5G.4, 5G.5). Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
-- Requirements: AD-01 to AD-09 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
+- **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `admin-api` in [`services/admin-api/`](../../services/admin-api/) instead of n8n: `GET /api/admin/v1/me` and `/overview`, `POST /api/admin/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
+- **Written, checked locally (2026-12-20), not on the pilot:** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
+- **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
+- Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
 - **After this stage the intake web also asks for a sign-in.** Everyone who uses it needs an account in the sign-in file (5F.2.6); one shared team account is enough. The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
 - **Step numbers:** the rollout plan splits 5F into stages 5F.1 to 5F.7. Steps in this guide carry the stage first, so 5F.2.3 is step 3 of stage 5F.2.
 - **Source:** every step below is *Reconstructed*: written from the files in this repository and the vendor documentation, and checked locally, but not yet run on the pilot. Confirm each screen on the pilot and change the label to *Recorded* when it passes.
@@ -23,12 +23,11 @@
 
 ## Workflow at a glance
 
-Browser → `intake-web` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin webhook key on `/api/admin/`) → n8n `opsflow-admin-api`:
+Browser → `intake-web` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin key on `/api/admin/`) → since 5F.3: the container `admin-api` (`admin-api:8090` on the Docker network, no port on the VM) → PostgreSQL as `opsflow_admin`, Slack `chat.postMessage` for test messages, Jira create metadata for the Customer options.
 
-`Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용`
+Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` built in 5F.2.4:
 
-- true → `Respond - 내 정보` (200)
-- false → `Respond - 접근 거부` (403)
+`Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용` → `Respond - 내 정보` (200) or `Respond - 접근 거부` (403)
 
 ## Steps
 
@@ -235,188 +234,237 @@ Browser → `intake-web` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and
 ### 5F.2.9 Sign in from the browser
 
 - **Where:** the Windows browser, through the existing intake web forward ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)). No new forward is needed.
-- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/`. The OpsFlow sign-in page opens; enter the login and password of step 5F.2.6. Then click **접수 웹** at the top right, and finally **로그아웃**.
-- **Success:** the sign-in page has the intake web's look (dark top band, a white card with *로그인*, the two fields and a green **로그인** button); a wrong password shows a red *로그인 ID 또는 비밀번호가 맞지 않습니다.* After sign-in the settings page opens with `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, the 관리자 tag, **접수 웹** and **로그아웃** at the top right. **접수 웹** opens without asking again; its top bar has a gear icon (설정) next to **로그아웃** that returns to the settings page. **로그아웃** returns to the sign-in page with *로그아웃했습니다.* A login in `users` but not in `opsflow_member` sees *접근 권한 없음* on the settings page.
+- **Do:** open `http://localhost:<INTAKE_LOCAL_PORT>/admin/`. The OpsFlow sign-in page opens; enter the login and password of step 5F.2.6. Then click **접수 화면으로** above the title (or the OpsFlow logo), then the gear icon at the top right, and finally the account name → **로그아웃**.
+- **Success:** the sign-in page has the intake web's look (dark top band, a white card with *로그인*, the two fields and a green **로그인** button); a wrong password shows a red *로그인 ID 또는 비밀번호가 맞지 않습니다.* After sign-in the settings page opens. Both pages show the same group at the top right: the gear icon (설정; green on the settings page) and the account button (a round initial, `<ADMIN_DISPLAY_NAME>` and ▾). Clicking the account button shows the display name, the login, the role tag (관리자) and **로그아웃**. The intake page opens from **접수 화면으로** or the OpsFlow logo without asking again, and its step indicator (1·2·3) sits above the title. **로그아웃** returns to the sign-in page with *로그아웃했습니다.* A login in `users` but not in `opsflow_member` sees *접근 권한 없음* on the settings page.
 - **If it fails:** the browser's own grey sign-in box appears: the old template is still in use; repeat step 5F.2.7. *로그인 시도가 너무 많습니다*: wait a minute. *확인하지 못함 (HTTP 404)* on the settings page: the workflow is not published. A sign-in lasts 12 hours; after that the next action returns to the sign-in page with *로그인이 만료되었습니다*.
 - **Source:** Recorded on the pilot (2026-12-19); before that, the flow was checked locally in Chromium through the `nginx:stable-alpine` image (2026-12-19).
 
 > **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the Tabby forward to `127.0.0.1:8080` that you already use for the intake web. Check it in Tabby → *Private VM* profile → **Ports**.
 
-### 5F.3.1 Add the overview branch to `opsflow-admin-api`
+### 5F.3.1 Put the settings API values in `.env`
 
-Stage 5F.3 adds one read-only API, `GET /api/admin/v1/overview`, and four read-only sections to the admin page: alert switches, customer connection state, recent runs and the change record. Every enabled member may read it, `viewer` included; nothing on the page can change a setting yet.
+From stage 5F.3 the settings page talks to its own small server, the container `admin-api` ([`services/admin-api/`](../../services/admin-api/), Node.js), instead of n8n (owner decision 2026-12-20: the settings change often, so the code is deployed from the repository with `git pull` and a rebuild, not built node by node in n8n). One container serves everything the settings page needs: who is signed in (`/me`), the overview (5F.3), customer routes (5F.4), and switches, Jira address, AI reset, holidays and members (5F.5). nginx keeps the sign-in and passes only signed-in requests, with the shared key and the user ID, over the Docker network; the container opens no port on the VM.
 
-- **Where:** n8n → workflow `opsflow-admin-api` (the same workflow as 5F.2.4; node names only need to be unique inside it).
-- **Do:** add a second branch with these nodes, in order.
-  1. **Webhook**, named `Webhook - 현황 요청 수신`: **HTTP Method** `GET`; **Path** `opsflow/admin/v1/overview`; **Authentication** *Header Auth*, credential `opsflow-admin-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Postgres**, named `Postgres - 현황 조회`: **Credential** `opsflow-admin-postgres`; **Operation** *Execute Query*; **Query**: the `SELECT` of [`overview.sql`](../../workflows/opsflow-admin-api/overview.sql); **Options** → **Query Parameters** (Expression):
+The container needs a Slack bot token for test messages and a read-only Jira token for the Customer options. n8n keeps its own copies; the values here are only for `admin-api`.
 
-     ```text
-     {{ [ String($json.headers['x-opsflow-user'] ?? '') ] }}
-     ```
-
-     The query always returns one row, so **Always Output Data** is not needed.
-  3. **Code**, named `Code - 현황 접근 확인`: *Run Once for All Items*, *JavaScript*; paste all of [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js).
-  4. **If**, named `If - 현황 접근 허용`. Condition: **Boolean** → `{{ $json.allowed }}` → *is true*.
-  5. On **false**, **Respond to Webhook**, named `Respond - 현황 접근 거부`: **Respond With** *JSON*; **Response Code** `403`; **Response Body** (Expression) `{{ JSON.stringify($json.body) }}`.
-  6. On **true**, **HTTP Request**, named `Jira - 고객사 선택지 조회`: the same **Method**, **URL** and credential as `Jira - 생성 메타데이터 조회` in [Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata) (copy that node and rename it). **Settings**: **Always Output Data** on, **On Error** *Continue (regular output)*, so a Jira failure still shows the database values.
-  7. **Code**, named `Code - 현황 응답 구성`: *Run Once for All Items*, *JavaScript*; paste all of [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js) and replace `<CF_CUSTOMER>` with the Customer field ID.
-  8. **Respond to Webhook**, named `Respond - 현황`: *JSON*; **Response Code** `200`; **Response Body** (Expression) `{{ JSON.stringify($json) }}`.
-- **Success:** with a test call (step 5F.3.2 with the test URL) the run ends in `Respond - 현황`, and `Code - 현황 응답 구성` shows `customers` with one entry per Jira Customer option.
-- **If it fails:** `jira_error` says `고객사 필드를 찾지 못했습니다.`: `<CF_CUSTOMER>` is not the field ID; copy it from `Code - 초안 응답 구성` of the draft API. `permission denied for table …` in `Postgres - 현황 조회`: migration 0007 was not applied, or the credential does not use `opsflow_admin`.
-- **Source:** Reconstructed; the query ran on a local PostgreSQL 16 as `opsflow_admin`, and the two Code files were checked locally with Node (viewer allowed; unregistered, disabled and missing logins refused; Jira failure keeps database rows; states *connected*, *off*, *no channel* and *not in Jira*).
-
-> **Placeholder** `<CF_CUSTOMER>`: the Jira field ID of 고객사 ([Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids)), the same value as in `Code - 초안 응답 구성` of the draft API.
-
-### 5F.3.2 Publish and check from the VM
-
-- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
-- **Do:** check the last version in the Publish timeline (`v1.0.0` from 5F.2.5) and publish with **Version name** `v1.1.0 - 관리자 현황 조회 추가` and **Describe changes** `Webhook - 현황 요청 수신, Postgres - 현황 조회, Code - 현황 접근 확인·현황 응답 구성, Jira - 고객사 선택지 조회 추가`.
+- **Where:** Slack app settings, Atlassian Administration, then VM shell in `<PILOT_DIR>`.
+- **Do:**
+  1. Copy the Slack **Bot User OAuth Token** (`xoxb-…`) from the OpsFlow app's **OAuth & Permissions** page ([Phase 5B, step 5B.2](phase-5b.md)).
+  2. In Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**, create an API token named `opsflow-admin-api-read`, app Jira, classic scope `read:jira-work` only, expiry `2027-06-30` ([Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens)). Copy it once.
+  3. Add the values to `.env` without showing them on screen. Each `read` asks for one value.
 - **Paste:**
 
   ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/overview
-  curl -sS -o /dev/null -w 'no key: HTTP %{http_code}\n' "$url"
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
-  curl -sS -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url" | python3 -c 'import json,sys; o=json.load(sys.stdin); print(o["status"], repr(o["jira_error"])); [print(c["name"], c["state"]) for c in o["customers"]]'
-  unset key
+  cd <PILOT_DIR>
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  add() { sudo grep -q "^$1=" .env || printf '%s=%s\n' "$1" "$2" | sudo tee -a .env >/dev/null; }
+  read -r -s -p 'Slack bot token: ' v; echo; add OPSFLOW_SLACK_BOT_TOKEN "$v"
+  read -r -s -p 'Jira read token: ' v; echo; add OPSFLOW_JIRA_API_TOKEN "$v"
+  read -r -p 'Jira API base (https://api.atlassian.com/ex/jira/...): ' v; add OPSFLOW_JIRA_API_BASE "$v"
+  read -r -p 'service account email: ' v; add OPSFLOW_JIRA_EMAIL "$v"
+  read -r -p 'project key: ' v; add OPSFLOW_JIRA_PROJECT_KEY "$v"
+  read -r -p 'issue type ID: ' v; add OPSFLOW_JIRA_ISSUE_TYPE_ID "$v"
+  read -r -p 'customer field ID (customfield_...): ' v; add OPSFLOW_JIRA_CUSTOMER_FIELD "$v"
+  unset v; unset -f add
+  sudo grep -c '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_' .env
   ```
 
-- **Success:** `no key: HTTP 403`; `{"status":"forbidden","reason":"not_registered","login":"not-registered"} HTTP 403`; then `ok ''` and one line per customer, for example `B고객사 no_channel` and `A고객사 connected`.
-- **If it fails:** `jira_error` is not empty: the Jira credential or URL (see 5F.3.1). A customer you routed shows `not_in_jira`: its `customer_option_id` in `alert_route` is not a current option ID; check it against the create metadata.
-- **Source:** Reconstructed.
-
-### 5F.3.3 Update the admin page and nginx
-
-- **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** copy the new admin page and the template (it adds `location = /api/admin/v1/overview`), then restart `intake-web`.
-- **Paste:**
-
-  ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo docker compose restart intake-web
-  u=http://127.0.0.1:8080
-  curl -s -o /dev/null -w 'no login: %{http_code}\n' "$u/api/admin/v1/overview"
-  read -r -s -p 'password: ' p; echo
-  curl -s -o /dev/null -w 'overview: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u/api/admin/v1/overview"
-  curl -s -o /dev/null -w 'POST: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -X POST "$u/api/admin/v1/overview"
-  unset p
-  ```
-
-- **Success:** `no login: 401`, `overview: 200`, `POST: 403`.
-- **If it fails:** `404` for `overview`: the template in `intake-web/templates/` is the old one; copy it again and restart. `504`: Jira took longer than 40 seconds; try again and check `Jira - 고객사 선택지 조회` in **Executions**.
-- **Source:** Reconstructed; the same calls passed locally with nginx 1.24 and a stand-in for n8n (2026-12-19).
-
-### 5F.3.4 Read the page
-
-- **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (reload with Ctrl+Shift+R).
-- **Do:** check the four panels, from the top: 고객사 연결, 알림 설정, 최근 실행, 변경 기록. `?mock=admin` shows the same sections with synthetic values and no API call.
-- **Success:**
-  - **고객사 연결:** every Jira Customer option, with *채널 없음* first (no row in `alert_route`, so its issues get no alert), then *Jira에 없음* (a route whose option no longer exists), *꺼짐* and *연결됨*; the Slack channel, main and backup owner IDs, and whether today's briefing was sent. With the pilot's synthetic data, A고객사 is *연결됨* and B고객사 *채널 없음*.
-  - **알림 설정:** 아침 브리핑·알림, AI 분석 and 업무 중 확인(14:00) as 켜짐 or 꺼짐, matching `alert_setting`, and the Jira link address.
-  - **최근 실행:** the last ten runs in KST, 아침 브리핑 or 업무 중 확인, with counts and the customers without a channel or with a failed send.
-  - **변경 기록:** the last thirty `admin_audit` rows, starting with the first admin of 5F.2.2.
-  - A `viewer` sees the same and no edit buttons (there are none yet).
-- **If it fails:** *현황을 불러오지 못했습니다(HTTP 404)*: the workflow version from 5F.3.2 is not published. A yellow note *Jira 고객사 선택지를 읽지 못해…*: the Jira call failed; the table then lists only customers in `alert_route`.
-- **Source:** Reconstructed; checked locally through nginx with the response built by the two Code files and with `?mock=admin`.
-
-### 5F.4.1 Add the customer route branch to `opsflow-admin-api`
-
-Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack channel, change the channel, the per-customer switch and the main and backup owner, send a test message, and disconnect a customer, all from the settings page instead of `psql`. One API, `POST /api/admin/v1/route`, carries the three actions `save`, `test` and `disconnect`. Every save and disconnect writes the change and an `admin_audit` row (previous and new values) in one SQL statement; a test message is recorded as `route.test`. Owners are entered as Slack member IDs and checked by the mention in the test message (owner decision 2026-12-19: no new Slack scope).
-
-- **Where:** n8n → workflow `opsflow-admin-api`.
-- **Do:** add a third branch with these nodes.
-  1. **Webhook**, named `Webhook - 연결 수정 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/admin/v1/route`; **Authentication** *Header Auth*, credential `opsflow-admin-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Postgres**, named `Postgres - 수정 요청자 조회`: **Credential** `opsflow-admin-postgres`; **Operation** *Execute Query*; **Query**: the `SELECT` of [`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql); **Options** → **Query Parameters** (Expression):
-
-     ```text
-     {{ [ String($json.headers['x-opsflow-user'] ?? ''), String($json.body?.option_id ?? '') ] }}
-     ```
-
-  3. **Code**, named `Code - 수정 요청 확인`: *Run Once for All Items*, *JavaScript*; paste all of [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js).
-  4. **If**, named `If - 수정 허용`. Condition: **Boolean** → `{{ $json.allowed }}` → *is true*.
-  5. On **false**, **Respond to Webhook**, named `Respond - 수정 거부`: **Respond With** *JSON*; **Response Body** (Expression) `{{ JSON.stringify($json.body) }}`; **Options** → **Response Code** (Expression) `{{ $json.status_code }}`.
-  6. On **true**, **If**, named `If - 테스트 메시지인지`. Condition: **String** → `{{ $json.action }}` → *is equal to* → `test`.
-  7. On its **true**, **Slack** → *Send a message*, named `Slack - 테스트 메시지`: credential `opsflow-followup-slack-bot`; **Send Message To** `Channel`; **Channel** *By ID*, Expression `{{ $json.test.channel_id }}`; **Message Type** `Simple Text Message`; **Message Text** (Expression) `{{ $json.test.text }}`; **Add option** → **Include Link to Workflow** off. **Settings** → **On Error** *Continue (regular output)*, so a channel without the bot returns a readable error.
-  8. **Code**, named `Code - 테스트 결과 기록`: *Run Once for All Items*, *JavaScript*; paste all of [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js).
-  9. **Postgres** → *Execute a SQL query*, named `Postgres - 연결 쓰기`: **Credential** `opsflow-admin-postgres`; **Query** (Expression) `{{ $json.sql }}`. Connect **both** the **false** output of `If - 테스트 메시지인지` and `Code - 테스트 결과 기록` to it.
-  10. **Code**, named `Code - 수정 응답 구성`: *Run Once for All Items*, *JavaScript*; paste all of [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js).
-  11. **Respond to Webhook**, named `Respond - 수정 결과`: *JSON*; **Response Body** (Expression) `{{ JSON.stringify($json.body) }}`; **Options** → **Response Code** (Expression) `{{ $json.status_code }}`.
-- **Success:** with the test URL and the calls of step 5F.4.2, an invalid channel ends in `Respond - 수정 거부`, and a test message ends in `Respond - 수정 결과` after `Slack - 테스트 메시지`.
-- **If it fails:** `Code - 수정 요청 확인` says the node `Webhook - 연결 수정 요청 수신` does not exist: the Webhook name differs from the first line of the code. `permission denied for table alert_route` in `Postgres - 연결 쓰기`: the credential is `opsflow-postgres` instead of `opsflow-admin-postgres`. The Respond node answers `200` for a refusal: **Response Code** is not an Expression.
-- **Source:** Reconstructed; the three Code files and the generated SQL were run locally (Node and PostgreSQL 16 as `opsflow_admin`) for fourteen cases: viewer and unregistered refused, a channel name and a wrong member ID rejected per field, the same person as main and backup rejected, create, update with quotes and `$$` in the name, test sent, test to a channel without the bot (`not_in_channel`), disconnect without a reason rejected, disconnect, disconnect of a customer already disconnected, a channel change without a reason rejected and with a reason saved, and an owner change without a reason saved. Not built in n8n; whether **Response Code** accepts an Expression in the pilot's n8n version is not checked.
-
-### 5F.4.2 Publish and check from the VM
-
-- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
-- **Do:** check the last version in the Publish timeline (`v1.1.0` from 5F.3.2) and publish with **Version name** `v1.2.0 - 고객사 연결 수정 추가` and **Describe changes** `Webhook - 연결 수정 요청 수신, Postgres - 수정 요청자 조회·연결 쓰기, Code - 수정 요청 확인·테스트 결과 기록·수정 응답 구성, Slack - 테스트 메시지 추가`. Then send one invalid request and one test message. Nothing is saved yet.
-- **Paste:**
-
-  ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/route
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  h=(-H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' -H 'Content-Type: application/json')
-  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"save","option_id":"<B_OPTION_ID>","customer_name":"B고객사","channel_id":"general"}' "$url"
-  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"test","option_id":"<B_OPTION_ID>","customer_name":"B고객사","channel_id":"<TEST_CHANNEL_ID>","owner":"<OWNER_SLACK_MEMBER_ID>"}' "$url"
-  unset key h
-  ```
-
-- **Success:** the first call answers `{"status":"invalid","reason":"invalid_input","errors":{"channel_id":"채널 ID는 C로 시작…"}} HTTP 400`; the second answers `{"status":"ok","result":"tested",…,"slack":{"ok":true}} HTTP 200`, and the test channel shows `[OpsFlow 설정 확인] 이 채널로 B고객사 알림이 옵니다.` with the owner's name as a mention.
-- **If it fails:** `"slack":{"ok":false,"error":"not_in_channel"}`: run `/invite @OpsFlow` in the test channel. `"reason":"read_only"`: `<ADMIN_LOGIN>` has the role `engineer` or `viewer`.
+- **Success:** the last line prints `7`.
+- **If it fails:** a number above `7`: a key was already there and is listed twice; open `.env` with `sudo vi .env` and keep one line per key.
 - **Source:** Reconstructed.
 
 > **Placeholders**
-> - `<B_OPTION_ID>`: the Jira Customer option ID of B고객사, shown on the settings page under the customer name when you open it (*Jira 고객사 선택지 ID …*), or in the `5F.3.2` output.
-> - `<TEST_CHANNEL_ID>`: a Slack channel for this check with the bot invited (`/invite @OpsFlow`), not a customer's channel. Slack → the channel name → **About** → **Channel ID** (starts with `C`).
-> - `<OWNER_SLACK_MEMBER_ID>`: your own Slack member ID: your profile → **⋮** → **Copy member ID** ([Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
+> - `<JIRA_API_BASE>` (asked as *Jira API base*): `https://api.atlassian.com/ex/jira/<CLOUD_ID>` ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)).
+> - `<SERVICE_ACCOUNT_EMAIL>` (asked as *service account email*): the email of `opsflow-bot` on its service account page ([Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens)).
+> - `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_CUSTOMER>` (project key, issue type ID, customer field ID): [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), the same values the draft API uses.
 
-### 5F.4.3 Update the settings page and nginx
+### 5F.3.2 Apply migration 0008 and start `admin-api`
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** copy the page and the template (it adds `location = /api/admin/v1/route`), restart `intake-web`, and check the nginx guards. The route accepts only `POST` with `Content-Type: application/json` and the header `X-OpsFlow-Request: 1`, so another web site cannot use your browser's sign-in to change settings.
+- **Do:** apply [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql) once (it lets `opsflow_admin` add and delete holidays and delete, not read, AI judgements), copy the server code, replace the Compose override with the repository version (it adds the `admin-api` service), and build and start the container.
 - **Paste:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo docker compose restart intake-web
-  u=http://127.0.0.1:8080/api/admin/v1/route
-  read -r -s -p 'password: ' p; echo
-  a=(-s -o /dev/null -u "<ADMIN_LOGIN>:$p")
-  echo "GET: $(curl "${a[@]}" -w '%{http_code}' "$u")"
-  echo "no header: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$u")"
-  echo "form: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'X-OpsFlow-Request: 1' -d 'a=b' "$u")"
-  echo "json: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d '{}' "$u")"
-  unset p a
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo docker compose config --services
+  sudo docker compose up -d --build admin-api
+  sleep 5; sudo docker compose ps admin-api
+  sudo docker compose exec admin-api wget -qO- http://127.0.0.1:8090/healthz; echo
+  sudo docker compose logs --tail 5 admin-api
   ```
 
-- **Success:** `GET: 403`, `no header: 403`, `form: 415`, `json: 400` (the request reached the admin API, which rejected the empty action).
-- **If it fails:** `json: 404`: the template in `intake-web/templates/` is the old one. `json: 403` with your admin login: check the `<ADMIN_LOGIN>` role with `SELECT login, role, enabled FROM opsflow_member;`.
-- **Source:** Reconstructed; the same calls passed locally with nginx 1.24 and a stand-in for n8n (2026-12-19), plus `413` for a body over 8 KB, `401` without sign-in when the two headers are sent, and the client's `X-OpsFlow-User` replaced by the signed-in user.
+- **Success:** the migration prints `BEGIN`, `GRANT`, `GRANT`, `COMMIT`; `config --services` lists `admin-api` with the others; `admin-api` is `Up` (later `healthy`); `healthz` prints `{"status":"ok"}`; the log shows `opsflow-admin-api listening on 8090`.
+- **If it fails:**
+  - `npm error` during the build: the VM cannot reach `registry.npmjs.org`; check outbound HTTPS from the VM.
+  - `{"status":"db_unavailable"}` or `password authentication failed` in the log: `OPSFLOW_ADMIN_DB_PASSWORD` in `.env` differs from the `opsflow_admin` password of step 5F.2.1.
+  - `OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다`: `OPSFLOW_ADMIN_WEBHOOK_KEY` is missing from `.env`.
+  - To go back: copy the `.bak-…` override back and run `sudo docker compose up -d --remove-orphans`.
+- **Source:** Reconstructed; the image was built from this folder and run locally (2026-12-20): `healthz` `200`, the process runs as `node`, not root.
 
-### 5F.4.4 Connect a customer from the settings page
+### 5F.3.3 Point nginx at `admin-api` and update the pages
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** copy the template (its four `/api/admin/v1/` locations now go to `admin-api:8090` instead of n8n), the settings page and the shared top bar, restart `intake-web`, and check through nginx.
+- **Paste:**
+
+  ```bash
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  h=http://127.0.0.1:8080; j=$(mktemp)
+  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
+  printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w 'sign in %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
+  unset p
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
+  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/admin/v1/overview"
+  curl -s -b "$j" "$h/api/admin/v1/overview" | grep -o '"jira_error":"[^"]*"'
+  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/admin/v1/settings"
+  rm -f "$j"; unset u j
+  ```
+
+- **Success:** `sign in 200`; `/me` answers your member with `"role":"admin"` and `HTTP 200`; `overview 200`; `"jira_error":""`; `settings without header 403`.
+- **If it fails:**
+  - `/me` `502`: nginx cannot reach `admin-api`; check `sudo docker compose ps admin-api`.
+  - `/me` `403` with `"reason":"bad_key"`: `intake-web` and `admin-api` read different keys; recreate both with `sudo docker compose up -d --force-recreate intake-web admin-api`.
+  - `"jira_error":"Jira HTTP 401"`: the email or the read token of 5F.3.1 is wrong (the whole service account email is needed). `"jira_error":"고객사 필드를 찾지 못했습니다."`: `OPSFLOW_JIRA_CUSTOMER_FIELD` is not the field ID. After changing `.env`, run `sudo docker compose up -d admin-api`.
+- **Source:** Reconstructed; the same template, pages and image were run locally with `nginx:stable-alpine` on one Docker network (2026-12-20): sign-in, `/me`, overview, a holiday added and deleted through nginx and in Chromium, `403` without the request header, and `/me` still `200` after `admin-api` restarted (nginx finds the new address through Docker DNS).
+
+### 5F.3.4 Retire the n8n workflow `opsflow-admin-api`
+
+- **Where:** n8n.
+- **Do:** open `opsflow-admin-api` (built in 5F.2.4, `v1.0.2`) → **Unpublish** (or turn it off). Then delete the credentials `opsflow-admin-webhook-key` and `opsflow-admin-postgres` (**Overview** → **Credentials**). Nothing calls them any more. Keep the `.env` keys `OPSFLOW_ADMIN_WEBHOOK_KEY` and `OPSFLOW_ADMIN_DB_PASSWORD`; `admin-api` uses them.
+- **Success:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me` on the VM prints `404`, and the settings page still opens.
+- **If it fails:** the settings page shows *확인하지 못함* after this step: step 5F.3.3 was not done, so nginx still sends to n8n.
+- **Source:** Reconstructed.
+
+### 5F.3.5 Read the settings page
 
 - **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (Ctrl+Shift+R).
+- **Do:** read the sections from top to bottom.
+- **Success:** **고객사 연결** lists every Jira Customer option with *연결됨*, *꺼짐*, *채널 없음* or *Jira에 없음*, channel and owners; **알림 설정** shows the three switches, the Jira link address and the AI judgement row; **휴무일** and (for an `admin`) **회원** are filled; **최근 실행** and **변경 기록** show the last runs and changes. With `?mock=viewer` there are no buttons.
+- **If it fails:** a yellow note *Jira 고객사 선택지를 읽지 못해…*: see 5F.3.3. *현황을 불러오지 못했습니다* with **다시 시도**: `admin-api` is not running.
+- **Source:** Reconstructed; checked locally in Chromium (2026-12-20).
+
+### 5F.4.1 Connect a customer from the settings page
+
+Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack channel, change the channel, the per-customer switch and the main and backup owner, send a test message, and disconnect a customer. The API `POST /api/admin/v1/route` is already in `admin-api`; this step only checks it. Owners are Slack member IDs, checked by the mention in the test message (owner decision 2026-12-19: no new Slack scope).
+
+- **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
 - **Do:**
   1. In **고객사 연결**, B고객사 shows *채널 없음* and a green **연결하기** button. Click it; a panel opens on the right with the four steps for a new customer.
   2. **Slack 채널 ID** `<TEST_CHANNEL_ID>`, **정 담당 멤버 ID** `<OWNER_SLACK_MEMBER_ID>`, **변경 사유** `5F.4 확인`.
   3. Click **테스트 메시지**. Check the Slack channel: the message mentions the right person.
   4. Click **저장**.
   5. Open B고객사 again (**수정**), click **연결 해제**, then **해제** in the red box. It asks for a reason; type `5F.4 확인 끝` and click **해제** again. This puts the pilot back to B고객사 without a channel.
-  6. Open the page as a member with the role `viewer` (or `?mock=viewer`): there are no **연결하기** or **수정** buttons.
-- **Success:** after step 3 a green note *테스트 메시지를 보냈습니다…*; after step 4 the panel closes, *B고객사 연결을 저장했습니다.* appears at the bottom, B고객사 is *연결됨*, and **변경 기록** shows `route.test` and `route.create`; after step 5 B고객사 is *채널 없음* again and the record shows `route.delete` with the reason.
-- **If it fails:** a red note *보내지 못했습니다(not_in_channel)…*: invite the bot to the channel. A field turns red: the value is a channel name or a display name instead of an ID. *요청이 거부되었습니다(HTTP 403)* on every action: the page was loaded before 5F.4.3; reload it.
-- **Source:** Reconstructed; the same flow was checked locally in Chromium through nginx with a stand-in for n8n and with `?mock=admin` (2026-12-19).
+- **Success:** after step 3 a green note *테스트 메시지를 보냈습니다…*; after step 4 *B고객사 연결을 저장했습니다.*, B고객사 is *연결됨*, and **변경 기록** shows `route.test` and `route.create`; after step 5 B고객사 is *채널 없음* again and the record shows `route.delete` with the reason.
+- **If it fails:** *보내지 못했습니다(not_in_channel)…*: run `/invite @OpsFlow` in the channel. *(not_configured)*: `OPSFLOW_SLACK_BOT_TOKEN` is not in `.env`; add it and run `sudo docker compose up -d admin-api`. *(invalid_auth)*: the token is wrong. A field turns red: the value is a channel name or a display name instead of an ID.
+- **Source:** Reconstructed; the API was checked by the automated tests of `admin-api` against PostgreSQL 16 with a stand-in Slack (2026-12-20): field errors, test sent and `not_in_channel`, create with quotes and `$$` in the name, channel change without a reason refused, disconnect and second disconnect, and the `admin_audit` rows in order.
+
+> **Placeholders**
+> - `<TEST_CHANNEL_ID>`: a Slack channel for this check with the bot invited (`/invite @OpsFlow`), not a customer's channel. Slack → the channel name → **About** → **Channel ID** (starts with `C`).
+> - `<OWNER_SLACK_MEMBER_ID>`: your own Slack member ID: your profile → **⋮** → **Copy member ID** ([Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
+
+### 5F.5.1 Use switches, holidays and members
+
+Stage 5F.5 (with the member screen of Phase 5G, step 5G.4) moves the last everyday `psql` work to the settings page. The API `POST /api/admin/v1/settings` is already in `admin-api`. Who may do what:
+
+| Action | What it changes | Roles |
+| --- | --- | --- |
+| Switch **끄기**/**켜기** | `alert_setting.enabled`, `ai_enabled`, `check_enabled` (a reason is needed to turn one off) | `admin` |
+| Jira link address **바꾸기** | `alert_setting.jira_site_url` | `admin` |
+| AI judgement **다시 하기** | deletes every row of `ai_issue_insight` (needs a reason) | `admin` |
+| **휴무일** add and delete | `alert_holiday` | `admin`, `operator` |
+| **회원** add and change | `opsflow_member`; the last enabled `admin` cannot be demoted or turned off | `admin` |
+
+Every change writes one `admin_audit` row with the previous and new values in the same statement.
+
+- **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/`, signed in with an `admin` member.
+- **Do:**
+  1. **알림 설정**: click **끄기** on *업무 중 확인(14:00)*; type the reason `5F.5 확인` and click **끄기**. Then click **켜기**.
+  2. **Jira 링크 주소** → **바꾸기**: the box shows the current address. Click **취소**.
+  3. **휴무일**: pick a date, type a name and click **추가**; then **삭제** it.
+  4. **회원**: open your own row, choose another role and click **저장**: while you are the only admin, it answers *마지막 관리자입니다…*. Click **취소**.
+  5. Open the page as an `operator` (or `?mock=operator`): the switches have no buttons, the holiday form is there, and **회원** is not shown.
+- **Success:** each change shows a short note at the bottom and appears in **변경 기록** (`setting.switches`, `holiday.add`, `holiday.delete`).
+- **If it fails:** *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`. `permission denied for table alert_holiday` in `sudo docker compose logs admin-api`: migration 0008 of step 5F.3.2 was not applied.
+- **Source:** Reconstructed; the rules were checked by the automated tests of `admin-api` against PostgreSQL 16 (2026-12-20): admin-only actions refused for an operator, no change refused, switches, Jira address cleaned of a trailing `/` and capitals, AI reset with a count, holiday add, delete and delete of a missing date, the last admin kept, a member created; the page was checked in Chromium with `?mock=admin`, `?mock=operator` and `?mock=viewer`.
+
+> **Note:** a member added here still needs a line in the sign-in file to sign in ([operations runbook, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
+
+### 5F.8.1 Turn on the quiet-failure alert
+
+Stage 5F.8 (owner request 2026-12-20) tells the team when the morning briefing or the daytime check stops quietly. `admin-api` checks every five minutes, apart from n8n, so it also notices when n8n is down. On a business day (Monday to Friday, not in **휴무일**) it posts once to an operations channel when:
+
+| Run | Deadline (KST) | Alert when | Not expected when |
+| --- | --- | --- | --- |
+| Morning briefing (09:00) | 09:30 | no `alert_run` row today, or the last one has customers it could not send to | **알림** switch off |
+| Daytime check (14:00) | 14:30 | the same for the check | **알림** or **업무 중 확인** switch off |
+
+Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql) keeps the record); if Slack refuses the post, it tries again five minutes later. The watch does not cover `admin-api` itself being down; the daily look at **최근 실행** (operations runbook R13) covers that.
+
+- **Where:** Slack, then VM shell in `<PILOT_DIR>`.
+- **Do:**
+  1. In Slack create a private channel for OpsFlow operations (for example *opsflow-ops*), add the people who should be told, and run `/invite @OpsFlow` in it. Copy its channel ID (channel name → **About** → **Channel ID**).
+  2. Apply the migration, add the channel ID to `.env`, and recreate `admin-api`.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0009_ops_watch.sql
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo docker compose up -d --build admin-api
+  sleep 5; sudo docker compose logs --tail 5 admin-api
+  ```
+
+- **Success:** the migration prints `BEGIN`, `CREATE TABLE`, `GRANT`, `COMMIT`; the log shows `watch on: briefing 09:30, check 14:30 KST`.
+- **Check once (optional, on a business day before 14:00):** set the check deadline to now so the missing 14:00 run triggers an alert, then put it back:
+
+  ```bash
+  echo "OPSFLOW_WATCH_CHECK_AT=$(TZ=Asia/Seoul date +%H:%M)" | sudo tee -a .env >/dev/null
+  sudo docker compose up -d admin-api; sleep 45; sudo docker compose logs --tail 3 admin-api
+  sudo sed -i '/^OPSFLOW_WATCH_CHECK_AT=/d' .env
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
+  sudo docker compose up -d admin-api
+  ```
+
+  The operations channel gets *[OpsFlow 운영 알림] … 업무 중 확인(14:00) 실행 기록이 …까지 없습니다.* and the log shows `watch check missing: sent`. The `DELETE` lets the real 14:30 check run as usual.
+- **If it fails:**
+  - `watch off: OPSFLOW_OPS_CHANNEL_ID not set`: the ID is missing or is a channel name; it starts with `C` or `G`.
+  - `watch check missing: slack not_in_channel` in the log: run `/invite @OpsFlow` in the operations channel. `slack not_configured`: `OPSFLOW_SLACK_BOT_TOKEN` is missing (5F.3.1).
+  - `permission denied for table ops_watch_alert`: the migration was not applied.
+  - No alert in the optional check: the **알림** or **업무 중 확인** switch is off, today is a holiday, or a check already ran today.
+- **Source:** Reconstructed; the rules were checked by unit tests and, as `opsflow_admin`, on PostgreSQL 16 and 17 (2026-12-20): before the deadline, weekends and holidays stay quiet, switches off are not expected, yesterday's run does not count, briefing and check are told apart, failed customers are listed, a later successful run clears it, one alert a day, and a refused Slack post is retried.
+
+> **Placeholder:** the operations channel ID is read by the prompt *ops channel ID*. It is not a customer channel; keep it out of the repository.
+
+### Update `admin-api` later
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo docker compose logs --tail 3 admin-api
+  ```
+
+- **Success:** the log ends with `opsflow-admin-api listening on 8090`. nginx does not need a restart. When a change also touches `web/admin/`, copy that folder too (5F.3.3).
 
 ## Exit check
 
-Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and the admin page go to the sign-in page and the admin API answers `401`; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; n8n answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
+Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and the admin page go to the sign-in page and the admin API answers `401`; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; the admin API answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stages 5F.3 to 5F.5 run in `admin-api` (built and `healthy`, the n8n branch unpublished). Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Stage 5F.5 is complete when an `admin` turns a switch off and the next scheduled run stops at its first If, a holiday added on the page is skipped by the morning briefing, members are added and changed on the page, the last admin cannot be demoted, every change is in `admin_audit`, and an `operator` can change holidays but not the switches. Stage 5F.8 is complete when `admin-api` logs `watch on` and a missing run reaches the operations channel once. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
 
 ## Notes
 
@@ -424,8 +472,9 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **OpsFlow sign-in page instead of the browser box (2026-12-19, owner request):** the browser's Basic authentication box cannot be styled and has no sign-out. The entry now shows its own page in the intake web's look; nginx checks the password itself with njs (built into the official image), so n8n is not called for sign-in or for every file. Passwords are stored only as PBKDF2-SHA256 hashes; the cookie is HttpOnly and SameSite=Strict, lasts 12 hours, and is signed with the account's hash, so a password change or a removed account ends the sign-in at once. Ten attempts per minute per address.
 - **One shared team account (2026-12-19, owner plan):** the owner plans one shared account, with the network limited to the company. This works: create one account in `users` and one `opsflow_member` row (role `admin` or `operator`). The change record (`admin_audit.actor`) then shows the shared login, not the person, so ask for a clear *사유* on changes; separate accounts can be added later without other changes. If the entry is opened beyond SSH forwarding to the company network, put HTTPS in front of it first: over plain HTTP the password and cookie cross the network unencrypted (the cookie gets `Secure` automatically when served over HTTPS).
 - **Why one entry (2026-12-19, owner decision):** with two nginx servers on two ports the browser keeps a separate Basic sign-in for each, so people signed in twice. Both pages now sit behind one server and one sign-in; what each person may do comes only from their role in `opsflow_member`. Both stay on the VM's loopback address and are reached through SSH forwarding, so a second port added no protection.
+- **Why a backend container (2026-12-20, owner decision):** the settings are not a fixed workflow; they change as customers are added. In n8n every change meant rebuilding nodes by hand, where one wrong node name or a trailing space in an If broke it (seen on the pilot in 5F.2.5). `admin-api` is plain code in the repository with automated tests (`npm test`, PostgreSQL 16 with stand-in Slack and Jira) and is updated with `git pull` and `docker compose up -d --build admin-api`. The cost is one more container and a second copy of the Slack bot token and a separate read-only Jira token in `.env` ([operations runbook, Credentials](../operations-runbook.md#credentials)). The briefing, the check and the intake APIs stay in n8n.
 - **Roles:** `admin` (everything, including members), `operator` (customer channels, owners, per-customer switches, intake), `engineer` (intake; admin page read only), `viewer` (admin page read only; no intake). The admin API returns `can_intake` and `can_write` for the screens; the intake APIs start checking them in step 5G.2.
-- **Why a separate database role:** `opsflow_admin` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. It cannot read mail records or AI judgements. `opsflow_app` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
+- **Why a separate database role:** `opsflow_admin` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. Since migration 0008 it can also add and delete holidays and delete, but not read, AI judgements. It cannot read mail records. `opsflow_app` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
 - **Single sign-on later (5G.5):** only the entry changes. A proxy in front of `intake-web` sets `X-OpsFlow-User` to the SSO user ID, and `opsflow_member.login` is updated to that ID.
 
 ---
@@ -435,10 +484,10 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 ### 상태와 범위
 
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
-- **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.3 단계인 읽기 전용 현황. API `GET /api/admin/v1/overview`([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js))와 관리자 화면의 스위치, 고객사 연결 상태, 최근 실행, 변경 기록(5F.3.1~5F.3.4).
-- **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.4 단계인 설정 화면에서 고객사 연결. API `POST /api/admin/v1/route`([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js))와 **연결하기**·**수정** 패널: 연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제(5F.4.1~5F.4.4). 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
-- **미구축:** 5F.5, 5F.7(전체 스위치와 Jira 주소, Slack 목록에서 담당자 고르기). 회원 관리 화면과 SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)(5G.4, 5G.5)로 옮김. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
-- 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~09와 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
+- **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/admin-api/`](../../services/admin-api/)의 `admin-api` 컨테이너가 맡습니다: `GET /api/admin/v1/me`, `/overview`, `POST /api/admin/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
+- **작성, 로컬 확인(2026-12-20), 파일럿 반영 전:** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
+- **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
+- 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
 - **이 단계부터 접수 웹도 로그인을 묻습니다.** 접수 웹을 쓰는 사람은 로그인 파일(5F.2.6)의 계정으로 들어갑니다. 팀 공용 계정 하나로도 됩니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
 - **단계 번호:** 구축 계획은 5F를 5F.1~5F.7 단계로 나눕니다. 이 가이드의 단계 번호는 그 단계를 앞에 붙여, 5F.2.3은 5F.2 단계의 3번째 작업입니다.
 - **근거:** 아래 모든 단계는 *재구성*입니다. 이 저장소의 파일과 공식 문서로 쓰고 로컬에서 확인했지만 파일럿에서는 아직 실행하지 않았습니다. 파일럿에서 화면을 확인하고 통과하면 *기록됨*으로 바꿉니다.
@@ -453,12 +502,11 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 ### 워크플로 한눈에 보기
 
-브라우저 → `intake-web` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/admin/`에 `X-OpsFlow-User`와 관리자 Webhook 키를 붙임) → n8n `opsflow-admin-api`:
+브라우저 → `intake-web` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/admin/`에 `X-OpsFlow-User`와 관리자 키를 붙임) → 5F.3부터 `admin-api` 컨테이너(Docker 내부망의 `admin-api:8090`, VM에 포트 없음) → `opsflow_admin`으로 PostgreSQL, 테스트 메시지는 Slack `chat.postMessage`, 고객사 선택지는 Jira 생성 메타데이터.
 
-`Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용`
+5F.3.3 전까지는 같은 경로가 5F.2.4에서 만든 n8n 워크플로 `opsflow-admin-api`로 갔습니다:
 
-- true → `Respond - 내 정보` (200)
-- false → `Respond - 접근 거부` (403)
+`Webhook - 내 정보 요청 수신` → `Code - 회원 요청 확인` → `Postgres - 회원 역할 조회` → `Code - 내 정보 응답 구성` → `If - 접근 허용` → `Respond - 내 정보`(200) 또는 `Respond - 접근 거부`(403)
 
 ### 단계
 
@@ -665,188 +713,237 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.2.9 브라우저에서 로그인
 
 - **화면:** 접수 웹에 쓰던 기존 포워딩([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기))으로 연 Windows 브라우저. 새 포워딩은 필요 없습니다.
-- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. OpsFlow 로그인 페이지가 열리면 5F.2.6의 로그인 ID와 비밀번호를 넣습니다. 그다음 오른쪽 위 **접수 웹**, 마지막으로 **로그아웃**을 누릅니다.
-- **성공 시:** 로그인 페이지가 접수 웹과 같은 모양(어두운 상단 띠, *로그인* 제목과 입력 칸 두 개, 초록 **로그인** 버튼이 있는 흰 카드)입니다. 비밀번호가 틀리면 빨간 *로그인 ID 또는 비밀번호가 맞지 않습니다.*가 보입니다. 로그인하면 설정 화면이 열리고 오른쪽 위에 `<ADMIN_DISPLAY_NAME> (<ADMIN_LOGIN>)`, 관리자 표시, **접수 웹**, **로그아웃**이 있습니다. **접수 웹**은 다시 묻지 않고 열리며, 상단의 **로그아웃** 옆 톱니바퀴 아이콘(설정)으로 설정 화면에 돌아옵니다. **로그아웃**하면 로그인 페이지로 돌아가 *로그아웃했습니다.*가 보입니다. `users`에는 있지만 `opsflow_member`에 없는 로그인은 설정 화면에서 *접근 권한 없음*을 봅니다.
+- **할 일:** `http://localhost:<INTAKE_LOCAL_PORT>/admin/`을 엽니다. OpsFlow 로그인 페이지가 열리면 5F.2.6의 로그인 ID와 비밀번호를 넣습니다. 그다음 제목 위 **접수 화면으로**(또는 왼쪽 OpsFlow 로고), 오른쪽 위 톱니바퀴 아이콘을 차례로 누르고, 마지막으로 계정 이름 → **로그아웃**을 누릅니다.
+- **성공 시:** 로그인 페이지가 접수 웹과 같은 모양(어두운 상단 띠, *로그인* 제목과 입력 칸 두 개, 초록 **로그인** 버튼이 있는 흰 카드)입니다. 비밀번호가 틀리면 빨간 *로그인 ID 또는 비밀번호가 맞지 않습니다.*가 보입니다. 로그인하면 설정 화면이 열립니다. 두 화면 모두 오른쪽 위에 같은 묶음이 있습니다. 톱니바퀴 아이콘(설정, 설정 화면에서는 초록색)과 계정 버튼(이름 첫 글자 동그라미, `<ADMIN_DISPLAY_NAME>`, ▾)입니다. 계정 버튼을 누르면 표시 이름, 로그인 ID, 역할 표시(관리자), **로그아웃**이 나옵니다. **접수 화면으로**나 OpsFlow 로고는 다시 묻지 않고 접수 웹을 열고, 접수 웹의 단계 표시(1·2·3)는 제목 위에 있습니다. **로그아웃**하면 로그인 페이지로 돌아가 *로그아웃했습니다.*가 보입니다. `users`에는 있지만 `opsflow_member`에 없는 로그인은 설정 화면에서 *접근 권한 없음*을 봅니다.
 - **실패 시 확인:** 브라우저 기본 회색 로그인 창이 뜨면 예전 템플릿이 쓰이고 있습니다. 5F.2.7을 다시 합니다. *로그인 시도가 너무 많습니다*: 1분 기다립니다. 설정 화면의 *확인하지 못함 (HTTP 404)*: 워크플로를 Publish하지 않았습니다. 로그인은 12시간 유지되고, 지나면 다음 동작에서 *로그인이 만료되었습니다*와 함께 로그인 페이지로 돌아갑니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 로컬에서 `nginx:stable-alpine` 이미지를 거쳐 Chromium으로 확인(2026-12-19).
 
 > **자리표시자** `<INTAKE_LOCAL_PORT>`: 접수 웹에 이미 쓰는 Tabby 포워딩(→ `127.0.0.1:8080`)의 내 PC 쪽 포트. Tabby → *Private VM* 프로필 → **Ports**에서 확인합니다.
 
-#### 5F.3.1 `opsflow-admin-api`에 현황 조회 가지 추가
+#### 5F.3.1 `.env`에 설정 API 값 넣기
 
-5F.3 단계는 읽기 전용 API `GET /api/admin/v1/overview` 하나와 관리자 화면의 읽기 전용 영역 네 개(알림 스위치, 고객사 연결 상태, 최근 실행, 변경 기록)를 더합니다. 켜진 회원이면 `viewer`를 포함해 누구나 읽을 수 있고, 화면에서 설정을 바꾸는 기능은 아직 없습니다.
+5F.3 단계부터 설정 화면은 n8n 대신 전용 작은 서버인 `admin-api` 컨테이너([`services/admin-api/`](../../services/admin-api/), Node.js)와 이야기합니다(2026-12-20 소유자 결정: 설정 기능은 자주 바뀌므로 n8n 화면에서 노드를 하나씩 만들지 않고 저장소 코드를 `git pull`과 다시 빌드로 반영). 컨테이너 하나가 설정 화면에 필요한 것을 모두 맡습니다: 로그인한 사람 확인(`/me`), 현황(5F.3), 고객사 연결(5F.4), 스위치·Jira 주소·AI 다시 하기·휴무일·회원(5F.5). nginx는 로그인을 그대로 맡고, 로그인한 요청만 공용 키와 사용자 ID를 붙여 Docker 내부망으로 넘깁니다. 컨테이너는 VM에 포트를 열지 않습니다.
 
-- **화면:** n8n → 워크플로 `opsflow-admin-api`(5F.2.4와 같은 워크플로. 노드 이름은 이 안에서만 겹치지 않으면 됩니다).
-- **할 일:** 아래 노드로 두 번째 가지를 순서대로 추가합니다.
-  1. **Webhook**, 이름 `Webhook - 현황 요청 수신`: **HTTP Method** `GET`, **Path** `opsflow/admin/v1/overview`, **Authentication** *Header Auth*, 자격 증명 `opsflow-admin-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Postgres**, 이름 `Postgres - 현황 조회`: **Credential** `opsflow-admin-postgres`, **Operation** *Execute Query*, **Query**는 [`overview.sql`](../../workflows/opsflow-admin-api/overview.sql)의 `SELECT`, **Options** → **Query Parameters**(Expression):
+컨테이너에는 테스트 메시지용 Slack 봇 토큰과 고객사 선택지를 읽을 Jira 읽기 토큰이 필요합니다. n8n은 자기 자격 증명을 그대로 쓰고, 여기 값은 `admin-api`만 씁니다.
 
-     ```text
-     {{ [ String($json.headers['x-opsflow-user'] ?? '') ] }}
-     ```
-
-     이 쿼리는 항상 한 줄을 돌려주므로 **Always Output Data**는 필요 없습니다.
-  3. **Code**, 이름 `Code - 현황 접근 확인`: *Run Once for All Items*, *JavaScript*. [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js) 전체를 붙여 넣습니다.
-  4. **If**, 이름 `If - 현황 접근 허용`. 조건: **Boolean** → `{{ $json.allowed }}` → *is true*.
-  5. **false** 쪽에 **Respond to Webhook**, 이름 `Respond - 현황 접근 거부`: **Respond With** *JSON*, **Response Code** `403`, **Response Body**(Expression) `{{ JSON.stringify($json.body) }}`.
-  6. **true** 쪽에 **HTTP Request**, 이름 `Jira - 고객사 선택지 조회`: [Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회) `Jira - 생성 메타데이터 조회`와 같은 **Method**, **URL**, 자격 증명(그 노드를 복사해 이름만 바꿈). **Settings**: **Always Output Data** 켬, **On Error** *Continue (regular output)*. Jira가 실패해도 DB 값은 보이게 합니다.
-  7. **Code**, 이름 `Code - 현황 응답 구성`: *Run Once for All Items*, *JavaScript*. [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js) 전체를 붙여 넣고 `<CF_CUSTOMER>`를 고객사 필드 ID로 바꿉니다.
-  8. **Respond to Webhook**, 이름 `Respond - 현황`: *JSON*, **Response Code** `200`, **Response Body**(Expression) `{{ JSON.stringify($json) }}`.
-- **성공 시:** 테스트 호출(5F.3.2를 테스트 URL로)이 `Respond - 현황`에서 끝나고, `Code - 현황 응답 구성`의 `customers`에 Jira 고객사 선택지마다 한 줄이 보입니다.
-- **실패 시 확인:** `jira_error`가 `고객사 필드를 찾지 못했습니다.`: `<CF_CUSTOMER>`가 필드 ID가 아닙니다. 초안 API의 `Code - 초안 응답 구성`에서 복사합니다. `Postgres - 현황 조회`에서 `permission denied for table …`: 마이그레이션 0007을 적용하지 않았거나 자격 증명이 `opsflow_admin`이 아닙니다.
-- **근거:** 재구성. 쿼리는 로컬 PostgreSQL 16에서 `opsflow_admin`으로 실행했고, 두 Code 파일은 로컬 Node로 확인(조회 역할 허용, 미등록·꺼짐·로그인 없음 거부, Jira 실패 시 DB 값 유지, 상태 *연결됨*·*꺼짐*·*채널 없음*·*Jira에 없음*).
-
-> **자리표시자** `<CF_CUSTOMER>`: Jira 고객사 필드 ID([Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)). 초안 API `Code - 초안 응답 구성`의 값과 같습니다.
-
-#### 5F.3.2 Publish하고 VM에서 확인
-
-- **화면:** n8n 편집기 → **Publish**, 이어서 `<PILOT_DIR>`의 VM 셸.
-- **할 일:** Publish timeline에서 직전 버전(5F.2.5의 `v1.0.0`)을 확인하고 **Version name** `v1.1.0 - 관리자 현황 조회 추가`, **Describe changes** `Webhook - 현황 요청 수신, Postgres - 현황 조회, Code - 현황 접근 확인·현황 응답 구성, Jira - 고객사 선택지 조회 추가`로 Publish합니다.
+- **화면:** Slack 앱 설정, Atlassian Administration, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **할 일:**
+  1. OpsFlow 앱의 **OAuth & Permissions** 화면에서 **Bot User OAuth Token**(`xoxb-…`)을 복사합니다([Phase 5B의 5B.2](phase-5b.md#한국어)).
+  2. Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**에서 API 토큰을 만듭니다. 이름 `opsflow-admin-api-read`, 앱 Jira, classic 스코프는 `read:jira-work` 하나만, 만료 `2027-06-30`([Phase 3의 3.7](phase-3.md#한국어)). 토큰은 한 번만 보이니 바로 복사합니다.
+  3. 값을 화면에 보이지 않게 `.env`에 넣습니다. `read`마다 값 하나를 묻습니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/overview
-  curl -sS -o /dev/null -w 'no key: HTTP %{http_code}\n' "$url"
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
-  curl -sS -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url" | python3 -c 'import json,sys; o=json.load(sys.stdin); print(o["status"], repr(o["jira_error"])); [print(c["name"], c["state"]) for c in o["customers"]]'
-  unset key
+  cd <PILOT_DIR>
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  add() { sudo grep -q "^$1=" .env || printf '%s=%s\n' "$1" "$2" | sudo tee -a .env >/dev/null; }
+  read -r -s -p 'Slack bot token: ' v; echo; add OPSFLOW_SLACK_BOT_TOKEN "$v"
+  read -r -s -p 'Jira read token: ' v; echo; add OPSFLOW_JIRA_API_TOKEN "$v"
+  read -r -p 'Jira API base (https://api.atlassian.com/ex/jira/...): ' v; add OPSFLOW_JIRA_API_BASE "$v"
+  read -r -p 'service account email: ' v; add OPSFLOW_JIRA_EMAIL "$v"
+  read -r -p 'project key: ' v; add OPSFLOW_JIRA_PROJECT_KEY "$v"
+  read -r -p 'issue type ID: ' v; add OPSFLOW_JIRA_ISSUE_TYPE_ID "$v"
+  read -r -p 'customer field ID (customfield_...): ' v; add OPSFLOW_JIRA_CUSTOMER_FIELD "$v"
+  unset v; unset -f add
+  sudo grep -c '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_' .env
   ```
 
-- **성공 시:** `no key: HTTP 403`, `{"status":"forbidden","reason":"not_registered","login":"not-registered"} HTTP 403`, 그다음 `ok ''`와 고객사마다 한 줄. 예: `B고객사 no_channel`, `A고객사 connected`.
-- **실패 시 확인:** `jira_error`가 비어 있지 않으면 Jira 자격 증명이나 URL을 봅니다(5F.3.1). 경로를 넣은 고객사가 `not_in_jira`이면 `alert_route`의 `customer_option_id`가 현재 선택지 ID가 아닙니다. 생성 메타데이터와 대조합니다.
+- **성공 시:** 마지막 줄이 `7`입니다.
+- **실패 시 확인:** `7`보다 크면 이미 있던 키가 두 번 들어간 것입니다. `sudo vi .env`로 열어 키마다 한 줄만 남깁니다.
 - **근거:** 재구성.
 
-#### 5F.3.3 관리자 화면과 nginx 갱신
+> **참고 자리표시자**
+> - `<JIRA_API_BASE>`(*Jira API base*로 물음): `https://api.atlassian.com/ex/jira/<CLOUD_ID>`([Phase 3의 3.5](phase-3.md#한국어)).
+> - `<SERVICE_ACCOUNT_EMAIL>`(*service account email*로 물음): 서비스 계정 화면에 있는 `opsflow-bot`의 이메일([Phase 3의 3.7](phase-3.md#한국어)).
+> - `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_CUSTOMER>`(프로젝트 키, 이슈 유형 ID, 고객사 필드 ID): [Phase 3의 3.4](phase-3.md#한국어). 초안 API가 쓰는 값과 같습니다.
+
+#### 5F.3.2 마이그레이션 0008 적용과 `admin-api` 띄우기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 새 관리자 화면과 템플릿(`location = /api/admin/v1/overview` 추가)을 복사하고 `intake-web`을 재시작합니다.
+- **할 일:** [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql)을 한 번만 적용합니다(`opsflow_admin`이 휴무일을 추가·삭제하고, AI 판단을 읽지는 못하고 지우기만 할 수 있게 함). 서버 코드를 복사하고, Compose override를 저장소 버전으로 바꾸고(`admin-api` 서비스가 추가됨), 컨테이너를 빌드해 띄웁니다.
 - **붙여 넣을 내용:**
 
   ```bash
   git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo docker compose config --services
+  sudo docker compose up -d --build admin-api
+  sleep 5; sudo docker compose ps admin-api
+  sudo docker compose exec admin-api wget -qO- http://127.0.0.1:8090/healthz; echo
+  sudo docker compose logs --tail 5 admin-api
+  ```
+
+- **성공 시:** 마이그레이션이 `BEGIN`, `GRANT`, `GRANT`, `COMMIT`을 출력합니다. `config --services`에 다른 서비스와 함께 `admin-api`가 있습니다. `admin-api`가 `Up`(잠시 뒤 `healthy`)이고, `healthz`가 `{"status":"ok"}`를 출력하고, 로그에 `opsflow-admin-api listening on 8090`이 보입니다.
+- **실패 시 확인:**
+  - 빌드 중 `npm error`: VM이 `registry.npmjs.org`에 닿지 못합니다. VM의 바깥 HTTPS 연결을 확인합니다.
+  - `{"status":"db_unavailable"}`나 로그의 `password authentication failed`: `.env`의 `OPSFLOW_ADMIN_DB_PASSWORD`가 5F.2.1에서 만든 `opsflow_admin` 비밀번호와 다릅니다.
+  - `OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다`: `.env`에 `OPSFLOW_ADMIN_WEBHOOK_KEY`가 없습니다.
+  - 되돌리기: `.bak-…` override를 원래 이름으로 복사하고 `sudo docker compose up -d --remove-orphans`를 실행합니다.
+- **근거:** 재구성. 이 폴더로 이미지를 빌드해 로컬에서 실행함(2026-12-20): `healthz` `200`, 프로세스는 root가 아닌 `node` 사용자.
+
+#### 5F.3.3 nginx를 `admin-api`로 돌리고 화면 갱신
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 템플릿(`/api/admin/v1/` 경로 네 개가 이제 n8n 대신 `admin-api:8090`으로 감), 설정 화면, 공통 상단 띠를 복사하고 `intake-web`을 다시 띄운 뒤 nginx를 거쳐 확인합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
   sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo docker compose restart intake-web
-  u=http://127.0.0.1:8080
-  curl -s -o /dev/null -w 'no login: %{http_code}\n' "$u/api/admin/v1/overview"
-  read -r -s -p 'password: ' p; echo
-  curl -s -o /dev/null -w 'overview: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" "$u/api/admin/v1/overview"
-  curl -s -o /dev/null -w 'POST: %{http_code}\n' -u "<ADMIN_LOGIN>:$p" -X POST "$u/api/admin/v1/overview"
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  h=http://127.0.0.1:8080; j=$(mktemp)
+  read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
+  printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w 'sign in %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
+  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/admin/v1/overview"
+  curl -s -b "$j" "$h/api/admin/v1/overview" | grep -o '"jira_error":"[^"]*"'
+  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/admin/v1/settings"
+  rm -f "$j"; unset u j
   ```
 
-- **성공 시:** `no login: 401`, `overview: 200`, `POST: 403`.
-- **실패 시 확인:** `overview`가 `404`: `intake-web/templates/`의 템플릿이 이전 것입니다. 다시 복사하고 재시작합니다. `504`: Jira가 40초 넘게 걸렸습니다. 다시 해 보고 **Executions**에서 `Jira - 고객사 선택지 조회`를 봅니다.
-- **근거:** 재구성. 같은 호출을 로컬 nginx 1.24와 n8n 대용 서버로 통과(2026-12-19).
+- **성공 시:** `sign in 200`, `/me`가 내 회원과 `"role":"admin"`, `HTTP 200`, `overview 200`, `"jira_error":""`, `settings without header 403`.
+- **실패 시 확인:**
+  - `/me`가 `502`: nginx가 `admin-api`에 닿지 못합니다. `sudo docker compose ps admin-api`를 봅니다.
+  - `/me`가 `403`과 `"reason":"bad_key"`: `intake-web`과 `admin-api`가 다른 키를 읽고 있습니다. `sudo docker compose up -d --force-recreate intake-web admin-api`로 둘 다 다시 만듭니다.
+  - `"jira_error":"Jira HTTP 401"`: 5F.3.1의 이메일이나 읽기 토큰이 틀렸습니다(서비스 계정 이메일 전체가 필요). `"jira_error":"고객사 필드를 찾지 못했습니다."`: `OPSFLOW_JIRA_CUSTOMER_FIELD`가 필드 ID가 아닙니다. `.env`를 고친 뒤 `sudo docker compose up -d admin-api`를 실행합니다.
+- **근거:** 재구성. 같은 템플릿, 화면, 이미지를 `nginx:stable-alpine`과 한 Docker 네트워크에서 로컬로 실행함(2026-12-20): 로그인, `/me`, 현황, nginx를 거친 휴무일 추가·삭제와 Chromium 화면, 요청 헤더 없이 `403`, `admin-api`를 다시 시작한 뒤에도 `/me` `200`(nginx가 Docker DNS로 새 주소를 찾음).
 
-#### 5F.3.4 화면 읽기
+#### 5F.3.4 n8n 워크플로 `opsflow-admin-api` 정리
 
-- **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(Ctrl+Shift+R로 새로 고침).
-- **할 일:** 위에서부터 패널 네 개(고객사 연결, 알림 설정, 최근 실행, 변경 기록)를 확인합니다. `?mock=admin`은 API 호출 없이 가상 값으로 같은 영역을 보여 줍니다.
-- **성공 시:**
-  - **고객사 연결:** Jira 고객사 선택지 전부가 보이고, *채널 없음*(`alert_route`에 줄이 없어 그 고객사 이슈는 알림이 가지 않음)이 맨 위, 그다음 *Jira에 없음*(선택지가 없어진 경로), *꺼짐*, *연결됨* 순서입니다. Slack 채널, 정·부 담당 ID, 오늘 브리핑을 보냈는지가 함께 보입니다. 파일럿 가상 데이터로는 A고객사가 *연결됨*, B고객사가 *채널 없음*입니다.
-  - **알림 설정:** 아침 브리핑·알림, AI 분석, 업무 중 확인(14:00)이 `alert_setting`과 같게 켜짐·꺼짐으로 보이고 Jira 링크 주소가 보입니다.
-  - **최근 실행:** 최근 10회를 KST로, 아침 브리핑인지 업무 중 확인인지, 건수와 채널 없는 고객사·전송 실패 고객사를 보여 줍니다.
-  - **변경 기록:** `admin_audit` 최근 30건. 5F.2.2의 첫 관리자 등록부터 보입니다.
-  - `viewer`도 같은 화면을 보고 수정 버튼은 없습니다(아직 수정 기능이 없음).
-- **실패 시 확인:** *현황을 불러오지 못했습니다(HTTP 404)*: 5F.3.2의 워크플로 버전을 Publish하지 않았습니다. 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: Jira 호출이 실패해 `alert_route`에 있는 고객사만 보입니다.
-- **근거:** 재구성. 두 Code 파일이 만든 응답과 `?mock=admin`으로 로컬 nginx를 거쳐 확인.
-
-#### 5F.4.1 `opsflow-admin-api`에 고객사 연결 수정 분기 추가
-
-5F.4 단계에서는 `admin`과 `operator` 회원이 `psql` 대신 설정 화면에서 고객사를 Slack 채널에 연결하고, 채널·고객사별 켜기·끄기·정·부 담당을 바꾸고, 테스트 메시지를 보내고, 연결을 해제합니다. API 하나 `POST /api/admin/v1/route`가 세 작업 `save`, `test`, `disconnect`를 받습니다. 저장과 해제는 변경과 `admin_audit` 기록(이전·새 값)을 SQL 한 문장에서 함께 씁니다. 테스트 메시지는 `route.test`로 기록합니다. 담당자는 Slack 멤버 ID로 넣고, 테스트 메시지의 멘션으로 맞는 사람인지 확인합니다(2026-12-19 소유자 결정: Slack 권한 추가 없음).
-
-- **화면:** n8n → 워크플로 `opsflow-admin-api`.
-- **할 일:** 세 번째 분기로 아래 노드를 추가합니다.
-  1. **Webhook**, 이름 `Webhook - 연결 수정 요청 수신`: **HTTP Method** `POST`, **Path** `opsflow/admin/v1/route`, **Authentication** *Header Auth*, 자격 증명 `opsflow-admin-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Postgres**, 이름 `Postgres - 수정 요청자 조회`: **Credential** `opsflow-admin-postgres`, **Operation** *Execute Query*, **Query**에 [`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql)의 `SELECT`, **Options** → **Query Parameters**(Expression):
-
-     ```text
-     {{ [ String($json.headers['x-opsflow-user'] ?? ''), String($json.body?.option_id ?? '') ] }}
-     ```
-
-  3. **Code**, 이름 `Code - 수정 요청 확인`: *Run Once for All Items*, *JavaScript*. [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js) 전체를 붙여 넣습니다.
-  4. **If**, 이름 `If - 수정 허용`. 조건: **Boolean** → `{{ $json.allowed }}` → *is true*.
-  5. **false** 쪽에 **Respond to Webhook**, 이름 `Respond - 수정 거부`: **Respond With** *JSON*, **Response Body**(Expression) `{{ JSON.stringify($json.body) }}`, **Options** → **Response Code**(Expression) `{{ $json.status_code }}`.
-  6. **true** 쪽에 **If**, 이름 `If - 테스트 메시지인지`. 조건: **String** → `{{ $json.action }}` → *is equal to* → `test`.
-  7. 그 **true** 쪽에 **Slack** → *Send a message*, 이름 `Slack - 테스트 메시지`: 자격 증명 `opsflow-followup-slack-bot`, **Send Message To** `Channel`, **Channel** *By ID*에 Expression `{{ $json.test.channel_id }}`, **Message Type** `Simple Text Message`, **Message Text**(Expression) `{{ $json.test.text }}`, **Add option** → **Include Link to Workflow** 끄기. **Settings** → **On Error** *Continue (regular output)*. 봇이 없는 채널도 읽을 수 있는 오류로 돌아옵니다.
-  8. **Code**, 이름 `Code - 테스트 결과 기록`: *Run Once for All Items*, *JavaScript*. [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js) 전체를 붙여 넣습니다.
-  9. **Postgres** → *Execute a SQL query*, 이름 `Postgres - 연결 쓰기`: **Credential** `opsflow-admin-postgres`, **Query**(Expression) `{{ $json.sql }}`. `If - 테스트 메시지인지`의 **false** 출력과 `Code - 테스트 결과 기록`을 **둘 다** 여기에 연결합니다.
-  10. **Code**, 이름 `Code - 수정 응답 구성`: *Run Once for All Items*, *JavaScript*. [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js) 전체를 붙여 넣습니다.
-  11. **Respond to Webhook**, 이름 `Respond - 수정 결과`: *JSON*, **Response Body**(Expression) `{{ JSON.stringify($json.body) }}`, **Options** → **Response Code**(Expression) `{{ $json.status_code }}`.
-- **성공 시:** 테스트 URL로 5F.4.2의 호출을 보내면 잘못된 채널은 `Respond - 수정 거부`에서, 테스트 메시지는 `Slack - 테스트 메시지`를 지나 `Respond - 수정 결과`에서 끝납니다.
-- **실패 시 확인:** `Code - 수정 요청 확인`이 `Webhook - 연결 수정 요청 수신` 노드가 없다고 함: Webhook 이름이 코드 첫 줄과 다릅니다. `Postgres - 연결 쓰기`에서 `permission denied for table alert_route`: 자격 증명이 `opsflow-admin-postgres`가 아니라 `opsflow-postgres`입니다. 거부인데 `200`으로 답함: **Response Code**가 Expression이 아닙니다.
-- **근거:** 재구성. 세 Code 파일과 만들어진 SQL을 로컬(Node, PostgreSQL 16의 `opsflow_admin`)에서 14가지 경우로 실행: 조회 역할·미등록 거부, 채널 이름·잘못된 멤버 ID는 칸별 오류, 정·부 담당이 같은 사람이면 거부, 새로 연결, 이름에 따옴표와 `$$`가 든 수정, 테스트 전송, 봇 없는 채널 테스트(`not_in_channel`), 사유 없는 해제 거부, 해제, 이미 해제된 고객사 해제, 사유 없는 채널 변경 거부와 사유 있는 변경 저장, 사유 없는 담당자 변경 저장. n8n 구성 전이며, 파일럿 n8n 버전에서 **Response Code**가 Expression을 받는지는 확인하지 않았습니다.
-
-#### 5F.4.2 Publish하고 VM에서 확인
-
-- **화면:** n8n 편집기 → **Publish**, 그다음 `<PILOT_DIR>`의 VM 셸.
-- **할 일:** Publish 타임라인에서 직전 버전(5F.3.2의 `v1.1.0`)을 확인하고 **Version name** `v1.2.0 - 고객사 연결 수정 추가`, **Describe changes** `Webhook - 연결 수정 요청 수신, Postgres - 수정 요청자 조회·연결 쓰기, Code - 수정 요청 확인·테스트 결과 기록·수정 응답 구성, Slack - 테스트 메시지 추가`로 Publish합니다. 그다음 잘못된 요청 하나와 테스트 메시지 하나를 보냅니다. 아직 아무것도 저장하지 않습니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/route
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  h=(-H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' -H 'Content-Type: application/json')
-  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"save","option_id":"<B_OPTION_ID>","customer_name":"B고객사","channel_id":"general"}' "$url"
-  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"test","option_id":"<B_OPTION_ID>","customer_name":"B고객사","channel_id":"<TEST_CHANNEL_ID>","owner":"<OWNER_SLACK_MEMBER_ID>"}' "$url"
-  unset key h
-  ```
-
-- **성공 시:** 첫 호출은 `{"status":"invalid","reason":"invalid_input","errors":{"channel_id":"채널 ID는 C로 시작…"}} HTTP 400`, 두 번째는 `{"status":"ok","result":"tested",…,"slack":{"ok":true}} HTTP 200`이고 테스트 채널에 `[OpsFlow 설정 확인] 이 채널로 B고객사 알림이 옵니다.`와 담당자 이름 멘션이 보입니다.
-- **실패 시 확인:** `"slack":{"ok":false,"error":"not_in_channel"}`: 테스트 채널에서 `/invite @OpsFlow`를 실행합니다. `"reason":"read_only"`: `<ADMIN_LOGIN>`의 역할이 `engineer`나 `viewer`입니다.
+- **화면:** n8n.
+- **할 일:** `opsflow-admin-api`(5F.2.4에서 만든 `v1.0.2`)를 열고 **Unpublish**(또는 끄기)합니다. 그다음 자격 증명 `opsflow-admin-webhook-key`와 `opsflow-admin-postgres`를 지웁니다(**Overview** → **Credentials**). 이제 이것들을 부르는 곳이 없습니다. `.env`의 `OPSFLOW_ADMIN_WEBHOOK_KEY`와 `OPSFLOW_ADMIN_DB_PASSWORD`는 `admin-api`가 쓰므로 그대로 둡니다.
+- **성공 시:** VM에서 `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me`가 `404`를 출력하고, 설정 화면은 계속 열립니다.
+- **실패 시 확인:** 이 단계 뒤에 설정 화면이 *확인하지 못함*을 보이면 5F.3.3을 하지 않아 nginx가 아직 n8n으로 보내고 있는 것입니다.
 - **근거:** 재구성.
 
-> **참고**
-> - `<B_OPTION_ID>`: B고객사의 Jira 고객사 선택지 ID. 설정 화면에서 고객사를 열면 이름 아래(*Jira 고객사 선택지 ID …*)에, 또는 5F.3.2 출력에 보입니다.
-> - `<TEST_CHANNEL_ID>`: 이 확인용으로 봇을 초대한(`/invite @OpsFlow`) Slack 채널. 고객사 채널이 아닌 것. Slack → 채널 이름 → **정보** → **채널 ID**(C로 시작).
-> - `<OWNER_SLACK_MEMBER_ID>`: 내 Slack 멤버 ID. 내 프로필 → **⋮** → **멤버 ID 복사**([Phase 5E의 5E.3](phase-5e.md#5e3-고객사별-정부-담당-정하기)).
-
-#### 5F.4.3 설정 화면과 nginx 갱신
-
-- **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 화면과 템플릿(`location = /api/admin/v1/route` 추가)을 복사하고 `intake-web`을 다시 시작한 뒤 nginx의 막는 규칙을 확인합니다. 이 경로는 `Content-Type: application/json`과 `X-OpsFlow-Request: 1` 헤더가 있는 `POST`만 받습니다. 그래서 다른 웹사이트가 내 브라우저의 로그인을 빌려 설정을 바꾸지 못합니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo docker compose restart intake-web
-  u=http://127.0.0.1:8080/api/admin/v1/route
-  read -r -s -p 'password: ' p; echo
-  a=(-s -o /dev/null -u "<ADMIN_LOGIN>:$p")
-  echo "GET: $(curl "${a[@]}" -w '%{http_code}' "$u")"
-  echo "no header: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$u")"
-  echo "form: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'X-OpsFlow-Request: 1' -d 'a=b' "$u")"
-  echo "json: $(curl "${a[@]}" -w '%{http_code}' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d '{}' "$u")"
-  unset p a
-  ```
-
-- **성공 시:** `GET: 403`, `no header: 403`, `form: 415`, `json: 400`(요청이 관리자 API까지 가서 빈 작업이라 거부됨).
-- **실패 시 확인:** `json: 404`: `intake-web/templates/`의 템플릿이 예전 것입니다. 관리자 로그인인데 `json: 403`: `SELECT login, role, enabled FROM opsflow_member;`로 `<ADMIN_LOGIN>`의 역할을 확인합니다.
-- **근거:** 재구성. 같은 호출이 2026-12-19 로컬 nginx 1.24와 n8n 대용 서버에서 통과했고, 8 KB가 넘는 본문은 `413`, 두 헤더를 보내도 로그인이 없으면 `401`, 클라이언트가 보낸 `X-OpsFlow-User`는 로그인 사용자로 바뀌는 것도 확인했습니다.
-
-#### 5F.4.4 설정 화면에서 고객사 연결
+#### 5F.3.5 설정 화면 읽기
 
 - **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(Ctrl+Shift+R).
+- **할 일:** 위에서 아래로 영역을 읽습니다.
+- **성공 시:** **고객사 연결**에 Jira 고객사 선택지마다 *연결됨*, *꺼짐*, *채널 없음*, *Jira에 없음* 중 하나와 채널, 담당자가 보입니다. **알림 설정**에 스위치 세 개, Jira 링크 주소, AI 판단 줄이 있습니다. **휴무일**과 (`admin`이면) **회원**이 채워져 있습니다. **최근 실행**과 **변경 기록**에 최근 실행과 변경이 보입니다. `?mock=viewer`로 열면 버튼이 없습니다.
+- **실패 시 확인:** 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: 5F.3.3을 봅니다. **다시 시도**가 있는 *현황을 불러오지 못했습니다*: `admin-api`가 실행 중이 아닙니다.
+- **근거:** 재구성. 로컬 Chromium에서 확인함(2026-12-20).
+
+#### 5F.4.1 설정 화면에서 고객사 연결
+
+5F.4 단계에서는 `admin`과 `operator` 회원이 고객사를 Slack 채널에 연결하고, 채널·고객사별 켜기와 끄기·정·부 담당을 바꾸고, 테스트 메시지를 보내고, 연결을 해제합니다. API `POST /api/admin/v1/route`는 이미 `admin-api`에 있으므로 이 단계는 확인만 합니다. 담당자는 Slack 멤버 ID로 넣고 테스트 메시지의 멘션으로 확인합니다(2026-12-19 소유자 결정: Slack 권한을 늘리지 않음).
+
+- **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
 - **할 일:**
-  1. **고객사 연결**에서 B고객사가 *채널 없음*이고 초록 **연결하기** 버튼이 있습니다. 누르면 오른쪽에 새 고객사용 네 단계가 적힌 패널이 열립니다.
+  1. **고객사 연결**에서 B고객사가 *채널 없음*과 초록 **연결하기** 버튼으로 보입니다. 누르면 오른쪽에 새 고객사 네 단계가 있는 패널이 열립니다.
   2. **Slack 채널 ID** `<TEST_CHANNEL_ID>`, **정 담당 멤버 ID** `<OWNER_SLACK_MEMBER_ID>`, **변경 사유** `5F.4 확인`.
   3. **테스트 메시지**를 누르고 Slack 채널에서 맞는 사람이 멘션됐는지 봅니다.
   4. **저장**을 누릅니다.
-  5. B고객사를 다시 열고(**수정**) **연결 해제** → 빨간 상자의 **해제**를 누릅니다. 사유를 물으면 `5F.4 확인 끝`을 적고 **해제**를 다시 누릅니다. 파일럿을 B고객사 채널 없음 상태로 되돌리는 것입니다.
-  6. `viewer` 역할 회원으로(또는 `?mock=viewer`) 열면 **연결하기**, **수정** 버튼이 없습니다.
-- **성공 시:** 3 뒤에 초록 안내 *테스트 메시지를 보냈습니다…*. 4 뒤에 패널이 닫히고 아래에 *B고객사 연결을 저장했습니다.*, B고객사가 *연결됨*, **변경 기록**에 `route.test`와 `route.create`. 5 뒤에 B고객사가 다시 *채널 없음*, 기록에 사유와 함께 `route.delete`.
-- **실패 시 확인:** 빨간 안내 *보내지 못했습니다(not_in_channel)…*: 채널에 봇을 초대합니다. 입력 칸이 빨개짐: ID 대신 채널 이름이나 표시 이름을 넣었습니다. 모든 작업이 *요청이 거부되었습니다(HTTP 403)*: 5F.4.3 전에 연 화면입니다. 새로 고칩니다.
-- **근거:** 재구성. 같은 흐름을 2026-12-19 로컬 Chromium에서 nginx와 n8n 대용 서버, 그리고 `?mock=admin`으로 확인.
+  5. B고객사를 다시 열고(**수정**) **연결 해제** → 빨간 상자의 **해제**를 누릅니다. 사유를 물으면 `5F.4 확인 끝`을 넣고 **해제**를 한 번 더 누릅니다. 파일럿을 채널 없는 B고객사로 되돌리는 단계입니다.
+- **성공 시:** 3번 뒤 초록 안내 *테스트 메시지를 보냈습니다…*, 4번 뒤 *B고객사 연결을 저장했습니다.*와 B고객사 *연결됨*, **변경 기록**에 `route.test`와 `route.create`. 5번 뒤 B고객사가 다시 *채널 없음*이고 기록에 사유와 함께 `route.delete`.
+- **실패 시 확인:** *보내지 못했습니다(not_in_channel)…*: 채널에서 `/invite @OpsFlow`. *(not_configured)*: `.env`에 `OPSFLOW_SLACK_BOT_TOKEN`이 없습니다. 넣고 `sudo docker compose up -d admin-api`. *(invalid_auth)*: 토큰이 틀렸습니다. 칸이 빨개지면 ID가 아니라 채널 이름이나 표시 이름을 넣은 것입니다.
+- **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16과 가짜 Slack에 확인함(2026-12-20): 칸 오류, 테스트 전송과 `not_in_channel`, 이름에 따옴표와 `$$`가 있는 연결, 사유 없는 채널 변경 거부, 연결 해제와 두 번째 해제, `admin_audit` 행 순서.
+
+> **참고 자리표시자**
+> - `<TEST_CHANNEL_ID>`: 봇을 초대한(`/invite @OpsFlow`) 확인용 Slack 채널. 고객사 채널이 아닙니다. Slack → 채널 이름 → **정보** → **채널 ID**(`C`로 시작).
+> - `<OWNER_SLACK_MEMBER_ID>`: 내 Slack 멤버 ID. 프로필 → **⋮** → **멤버 ID 복사**([Phase 5E의 5E.3](phase-5e.md#한국어)).
+
+#### 5F.5.1 스위치, 휴무일, 회원 쓰기
+
+5F.5 단계(Phase 5G의 5G.4 회원 화면 포함)는 평소 `psql`로 하던 남은 작업을 설정 화면으로 옮깁니다. API `POST /api/admin/v1/settings`는 이미 `admin-api`에 있습니다. 누가 무엇을 할 수 있는지는 이렇습니다.
+
+| 작업 | 바뀌는 곳 | 역할 |
+| --- | --- | --- |
+| 스위치 **끄기**·**켜기** | `alert_setting.enabled`, `ai_enabled`, `check_enabled`(끌 때 사유 필요) | `admin` |
+| Jira 링크 주소 **바꾸기** | `alert_setting.jira_site_url` | `admin` |
+| AI 판단 **다시 하기** | `ai_issue_insight`의 모든 행 삭제(사유 필요) | `admin` |
+| **휴무일** 추가·삭제 | `alert_holiday` | `admin`, `operator` |
+| **회원** 추가·변경 | `opsflow_member`. 마지막으로 켜진 `admin`은 역할을 내리거나 끌 수 없음 | `admin` |
+
+모든 변경은 같은 문장 안에서 이전 값과 새 값을 담은 `admin_audit` 행 하나를 남깁니다.
+
+- **화면:** `admin` 회원으로 로그인한 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
+- **할 일:**
+  1. **알림 설정**: *업무 중 확인(14:00)*의 **끄기**를 누르고 사유 `5F.5 확인`을 넣어 **끄기**. 그다음 **켜기**.
+  2. **Jira 링크 주소** → **바꾸기**: 상자에 지금 주소가 보입니다. **취소**를 누릅니다.
+  3. **휴무일**: 날짜를 고르고 이름을 넣어 **추가**. 그다음 **삭제**.
+  4. **회원**: 내 줄을 열어 다른 역할을 고르고 **저장**: 관리자가 나 하나뿐이면 *마지막 관리자입니다…*로 답합니다. **취소**를 누릅니다.
+  5. `operator`로(또는 `?mock=operator`) 열면 스위치에 버튼이 없고, 휴무일 입력은 있고, **회원**은 보이지 않습니다.
+- **성공 시:** 변경마다 아래쪽에 짧은 안내가 뜨고 **변경 기록**에 남습니다(`setting.switches`, `holiday.add`, `holiday.delete`).
+- **실패 시 확인:** *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다. `sudo docker compose logs admin-api`에 `permission denied for table alert_holiday`: 5F.3.2의 마이그레이션 0008을 적용하지 않았습니다.
+- **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16에서 규칙을 확인함(2026-12-20): `operator`의 관리자 전용 작업 거부, 바뀐 것 없음 거부, 스위치, 끝의 `/`와 대문자를 정리한 Jira 주소, 지운 개수를 돌려주는 AI 다시 하기, 휴무일 추가·삭제·없는 날짜 삭제, 마지막 관리자 유지, 회원 추가. 화면은 Chromium에서 `?mock=admin`, `?mock=operator`, `?mock=viewer`로 확인.
+
+> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([운영 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+
+#### 5F.8.1 조용한 실패 알림 켜기
+
+5F.8 단계(2026-12-20 소유자 요청)는 아침 브리핑이나 업무 중 확인이 조용히 멈추면 팀에 알립니다. `admin-api`가 n8n과 따로 5분마다 확인하므로 n8n이 멈춘 것도 알아챕니다. 영업일(월~금, **휴무일** 제외)에 다음 경우 운영 채널에 한 번 알립니다.
+
+| 실행 | 마감(KST) | 알리는 경우 | 기대하지 않는 경우 |
+| --- | --- | --- | --- |
+| 아침 브리핑(09:00) | 09:30 | 오늘 `alert_run` 기록이 없거나, 마지막 실행에 보내지 못한 고객사가 있음 | **알림** 스위치 꺼짐 |
+| 업무 중 확인(14:00) | 14:30 | 확인에 대해 같은 경우 | **알림**이나 **업무 중 확인** 스위치 꺼짐 |
+
+종류마다 하루 한 번만 보냅니다([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)이 기록). Slack이 전송을 거절하면 5분 뒤 다시 보냅니다. `admin-api` 자체가 멈춘 것은 이 감시가 잡지 못하므로, 매일 **최근 실행**을 보는 일(운영 매뉴얼 R13)이 맡습니다.
+
+- **화면:** Slack, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **할 일:**
+  1. Slack에 OpsFlow 운영용 비공개 채널(예: *opsflow-ops*)을 만들고, 알림을 받을 사람을 넣고, 채널에서 `/invite @OpsFlow`를 실행합니다. 채널 ID를 복사합니다(채널 이름 → **정보** → **채널 ID**).
+  2. 마이그레이션을 적용하고, `.env`에 채널 ID를 넣고, `admin-api`를 다시 만듭니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0009_ops_watch.sql
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo docker compose up -d --build admin-api
+  sleep 5; sudo docker compose logs --tail 5 admin-api
+  ```
+
+- **성공 시:** 마이그레이션이 `BEGIN`, `CREATE TABLE`, `GRANT`, `COMMIT`을 출력하고, 로그에 `watch on: briefing 09:30, check 14:30 KST`가 보입니다.
+- **한 번 확인(선택, 영업일 14:00 전):** 확인 마감을 지금으로 바꿔 아직 없는 14:00 실행으로 알림이 가게 한 뒤 되돌립니다.
+
+  ```bash
+  echo "OPSFLOW_WATCH_CHECK_AT=$(TZ=Asia/Seoul date +%H:%M)" | sudo tee -a .env >/dev/null
+  sudo docker compose up -d admin-api; sleep 45; sudo docker compose logs --tail 3 admin-api
+  sudo sed -i '/^OPSFLOW_WATCH_CHECK_AT=/d' .env
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
+  sudo docker compose up -d admin-api
+  ```
+
+  운영 채널에 *[OpsFlow 운영 알림] … 업무 중 확인(14:00) 실행 기록이 …까지 없습니다.*가 오고, 로그에 `watch check missing: sent`가 보입니다. `DELETE`는 실제 14:30 확인이 평소대로 돌게 합니다.
+- **실패 시 확인:**
+  - `watch off: OPSFLOW_OPS_CHANNEL_ID not set`: ID가 없거나 채널 이름을 넣었습니다. ID는 `C`나 `G`로 시작합니다.
+  - 로그에 `watch check missing: slack not_in_channel`: 운영 채널에서 `/invite @OpsFlow`. `slack not_configured`: `OPSFLOW_SLACK_BOT_TOKEN`이 없습니다(5F.3.1).
+  - `permission denied for table ops_watch_alert`: 마이그레이션을 적용하지 않았습니다.
+  - 선택 확인에서 알림이 없음: **알림**이나 **업무 중 확인** 스위치가 꺼졌거나, 오늘이 휴무일이거나, 오늘 확인이 이미 돌았습니다.
+- **근거:** 재구성. 단위 테스트와 `opsflow_admin`으로 PostgreSQL 16·17에서 규칙을 확인함(2026-12-20): 마감 전·주말·휴무일에는 조용함, 스위치가 꺼지면 기대하지 않음, 어제 실행은 치지 않음, 브리핑과 확인 구분, 보내지 못한 고객사 목록, 나중에 다시 성공하면 알리지 않음, 하루 한 번, Slack 거절 시 다시 보냄.
+
+> **참고 자리표시자:** 운영 채널 ID는 *ops channel ID* 질문에 넣습니다. 고객사 채널이 아니며 저장소에 넣지 않습니다.
+
+#### 나중에 `admin-api` 갱신하기
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo docker compose logs --tail 3 admin-api
+  ```
+
+- **성공 시:** 로그가 `opsflow-admin-api listening on 8090`으로 끝납니다. nginx는 다시 시작하지 않아도 됩니다. 변경이 `web/admin/`도 건드리면 그 폴더도 복사합니다(5F.3.3).
 
 ### 완료 확인
 
-파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지는 로그인 페이지로 가고 관리자 API는 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 n8n은 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
+파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지는 로그인 페이지로 가고 관리자 API는 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 관리자 API는 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3~5F.5 단계는 `admin-api`에서 돌아갑니다(빌드되어 `healthy`, n8n 가지는 Unpublish). 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 5F.5 단계는 `admin`이 스위치를 끄면 다음 예약 실행이 첫 If에서 멈추고, 화면에서 넣은 휴무일을 아침 브리핑이 건너뛰고, 화면에서 회원을 추가·변경하고, 마지막 관리자는 역할을 내릴 수 없고, 모든 변경이 `admin_audit`에 남고, `operator`는 휴무일은 바꾸지만 스위치는 못 바꾸면 마칩니다. 5F.8 단계는 `admin-api` 로그에 `watch on`이 보이고, 빠진 실행 알림이 운영 채널에 한 번 오면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
 
 ### 참고
 
@@ -854,8 +951,9 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **브라우저 창 대신 OpsFlow 로그인 페이지(2026-12-19, 소유자 요청):** 브라우저의 Basic 인증 창은 모양을 바꿀 수 없고 로그아웃도 없습니다. 이제 입구가 접수 웹 모양의 자체 페이지를 보여 주고, 비밀번호는 nginx가 njs(공식 이미지에 포함)로 직접 확인해서 로그인이나 파일마다 n8n을 부르지 않습니다. 비밀번호는 PBKDF2-SHA256 해시로만 저장합니다. 쿠키는 HttpOnly, SameSite=Strict, 12시간이며 그 계정의 해시로 서명해서, 비밀번호를 바꾸거나 계정을 지우면 로그인이 바로 풀립니다. 주소마다 1분에 10번까지 시도할 수 있습니다.
 - **팀 공용 계정 하나(2026-12-19, 소유자 계획):** 소유자는 공용 계정 하나를 두고 네트워크로 사내 접근만 허용할 계획입니다. 이대로 됩니다. `users`에 계정 하나, `opsflow_member`에 행 하나(역할 `admin`이나 `operator`)를 만듭니다. 이때 변경 기록(`admin_audit.actor`)에는 사람이 아니라 공용 로그인이 남으므로 변경할 때 *사유*를 분명히 적게 합니다. 나중에 계정을 사람별로 더해도 다른 것은 바꿀 필요가 없습니다. SSH 포워딩이 아니라 사내망에 입구를 열 때는 먼저 HTTPS를 앞에 둡니다. 일반 HTTP로는 비밀번호와 쿠키가 암호화되지 않고 네트워크를 지나갑니다(HTTPS로 열면 쿠키에 `Secure`가 자동으로 붙음).
 - **입구를 하나로 둔 이유(2026-12-19, 소유자 결정):** nginx 서버 두 개를 다른 포트에 두면 브라우저가 Basic 로그인을 포트마다 따로 기억해서 두 번 로그인해야 했습니다. 이제 두 화면이 서버 하나, 로그인 하나 뒤에 있고, 사람마다 할 수 있는 일은 `opsflow_member`의 역할로만 정합니다. 둘 다 VM 루프백 주소에만 열리고 SSH 포워딩으로 접속하므로 포트를 따로 두어 얻는 보호는 없었습니다.
+- **백엔드 컨테이너로 한 이유(2026-12-20, 소유자 결정):** 설정은 고정된 워크플로가 아니라 고객사가 늘면서 계속 바뀝니다. n8n에서는 바꿀 때마다 노드를 손으로 다시 만들어야 했고, 노드 이름 한 글자나 If 값 끝의 공백 하나로 실패했습니다(파일럿 5F.2.5에서 겪음). `admin-api`는 저장소의 일반 코드이고 자동 테스트(`npm test`, PostgreSQL 16과 가짜 Slack·Jira)가 있으며, `git pull`과 `docker compose up -d --build admin-api`로 갱신합니다. 대신 컨테이너가 하나 늘고, `.env`에 Slack 봇 토큰 사본과 따로 만든 Jira 읽기 토큰이 들어갑니다([운영 매뉴얼의 인증 정보](../operations-runbook.md#한국어)). 브리핑, 업무 중 확인, 접수 API는 n8n에 그대로 둡니다.
 - **역할:** `admin`(회원 관리 포함 전부), `operator`(고객사 채널·담당자·고객사별 켜기와 끄기, 접수), `engineer`(접수, 관리자 페이지는 읽기만), `viewer`(관리자 페이지 읽기만, 접수 안 됨). 관리자 API는 화면용으로 `can_intake`, `can_write`를 돌려주고, 접수 API는 5G.2부터 이를 확인합니다.
-- **DB 계정을 따로 둔 이유:** `opsflow_admin`은 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 메일 기록과 AI 판단은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_app`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.
+- **DB 계정을 따로 둔 이유:** `opsflow_admin`은 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 마이그레이션 0008부터 휴무일 추가·삭제와 AI 판단 삭제(읽기는 안 됨)도 할 수 있습니다. 메일 기록은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_app`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.
 - **나중의 SSO(5G.5):** 입구만 바뀝니다. `intake-web` 앞의 프록시가 `X-OpsFlow-User`에 SSO 사용자 ID를 넣고, `opsflow_member.login`을 그 ID로 바꿉니다.
 
 ---
@@ -873,4 +971,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - [n8n: Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/), [Respond to Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/), [Postgres node: query parameters](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
 - [Slack API: chat.postMessage (errors such as `not_in_channel`)](https://api.slack.com/methods/chat.postMessage), [Formatting: mentioning users](https://api.slack.com/reference/surfaces/formatting#mentioning-users)
 - [MDN: CORS preflight request](https://developer.mozilla.org/en-US/docs/Glossary/Preflight_request), [OWASP: CSRF prevention, custom request headers](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)
+- [Docker Compose: `build` and `up --build`](https://docs.docker.com/reference/compose-file/build/), [Docker: HEALTHCHECK](https://docs.docker.com/reference/dockerfile/#healthcheck)
+- [node-postgres: parameterized queries](https://node-postgres.com/features/queries#parameterized-query), [Node.js: test runner](https://nodejs.org/api/test.html)
+- [Jira Cloud REST: get create field metadata for a project and issue type](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-createmeta-projectidorkey-issuetypes-issuetypeid-get)
+- [nginx: `resolver` and variables in `proxy_pass`](https://nginx.org/en/docs/http/ngx_http_core_module.html#resolver)
 - [PostgreSQL: data-modifying statements in WITH](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING), [INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT)

@@ -97,7 +97,8 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 ### R4 Pause alerts
 
 - **One customer:** R2 step 1.
-- **All customers, or only the AI part or the 14:00 check** (`psql`, until 5F.5):
+- **All customers, or only the AI part or the 14:00 check:** settings page → **알림 설정** → **끄기** on the switch, with a reason (`admin` only, after [5F.5](phases/phase-5f.md#5f51-use-switches-holidays-and-members) is on the pilot). Turn it back on with **켜기**.
+- **`psql` way (before 5F.5):**
 
   ```sql
   UPDATE alert_setting SET enabled = false, updated_at = now();        -- morning briefing and alerts
@@ -113,8 +114,8 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 
 Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17); add a day here to skip it.
 
-- **Where:** `psql`.
-- **Paste:**
+- **Settings page (after 5F.5):** **휴무일** → pick the date, type the name, **추가**. **삭제** removes one. `admin` and `operator`.
+- **`psql` way (before 5F.5):**
 
   ```sql
   INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<HOLIDAY_NAME>');
@@ -133,7 +134,7 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 - **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
   1. Sign-in account: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
-  2. Member: in `psql`, `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
+  2. Member: settings page → **회원** → **회원 추가** (`admin` only, after 5F.5), with the same login ID as in step 1. Before 5F.5, in `psql`: `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `opsflow-oci-msp-team` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
   4. Give them R0 and the bastion access they need (OCI policy, their SSH key).
 - **Success:** they sign in and see their role at the top right; they appear in the assignee dropdown.
@@ -154,16 +155,19 @@ Keep the expiry dates in the team calendar, owned by a role, not a person.
 | Credential | Where it is used | Expires | How to replace |
 | --- | --- | --- | --- |
 | Jira tokens `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | every Jira call | **2027-06-30** | R8 |
-| Slack bot token `opsflow-followup-slack-bot` | briefing, check, test message | No expiry (token rotation off) | R9, when leaked or the app is reinstalled |
+| Slack bot token: n8n credential `opsflow-followup-slack-bot` and `OPSFLOW_SLACK_BOT_TOKEN` in `.env` (same token, two copies) | briefing and check (n8n); settings page test message (`admin-api`) | No expiry (token rotation off) | R9, when leaked or the app is reinstalled |
+| Jira read token `opsflow-admin-api-read` (`OPSFLOW_JIRA_API_TOKEN` in `.env`) | settings page Customer options (`admin-api`) | **2027-06-30** | R8 |
 | OCI Generative AI key `opsflow-genai-api-key` | draft, AI briefing | **Not recorded** | R10 |
-| Webhook keys `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | No expiry | R11, when leaked |
-| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | No expiry | R12, when leaked |
+| Keys `OPSFLOW_INTAKE_WEBHOOK_KEY` (nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY` (nginx → `admin-api`) | intake and settings APIs | No expiry | R11, when leaked |
+| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api` (role `opsflow_admin`) | No expiry | R12, when leaked |
 | Sign-in passwords | `intake-web/auth/users` | No expiry; change a shared one when someone leaves | R7 |
 | Session key `OPSFLOW_SESSION_SECRET` | sign-in cookie | No expiry | R11 (same steps, no n8n credential); everyone signs in again |
 
 ### R8 Rotate the Jira tokens
 
 Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tokens): create the new token with the same scopes, replace **Password** in the n8n credential, check a draft and a registration, then delete the old token. Start two weeks before 2027-06-30 and update the date in the table above.
+
+For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` only): create the new token the same way, then on the VM in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, and `sudo docker compose up -d admin-api`. **Success:** the settings page shows the Customer options with no yellow Jira note. Then delete the old token.
 
 ### R9 Replace the Slack bot token
 
@@ -173,7 +177,8 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
   1. If it leaked, revoke the old token first: **OAuth & Permissions** → the bot token is revoked by calling `auth.revoke` with it, or by removing the app from the workspace (**Manage apps**). Alerts stop until step 3.
   2. **OAuth & Permissions** → **Install to Workspace** (or **Reinstall**) → **Allow**. Copy the new **Bot User OAuth Token** (`xoxb-…`) into the password manager only.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → replace **Access Token** → **Save** ("Connection tested successfully").
-  4. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
+  4. The settings page has its own copy: in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, then `sudo docker compose up -d admin-api`.
+  5. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
 - **Success:** a test message from the settings page arrives.
 - **Source:** Reconstructed from the Slack token documentation; not run.
 
@@ -185,8 +190,8 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
 
 ### R11 Replace a webhook key
 
-- **Where:** VM shell in `<PILOT_DIR>`, then n8n.
-- **Do (admin key; the intake key is the same with `INTAKE` and the credential `opsflow-intake-webhook-key`):**
+- **Where:** VM shell in `<PILOT_DIR>` (and n8n for the intake key).
+- **Do (admin key, used only by nginx and `admin-api` since 5F.3; for the intake key use `INTAKE`, then also replace **Value** in the n8n credential `opsflow-intake-webhook-key`):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -194,13 +199,13 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
   sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env
   ```
 
-  Then n8n → **Credentials** → `opsflow-admin-webhook-key` → **Value** = the new key (show it on your own screen with `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`) → **Save**. Then recreate the web container so it reads the new value: `sudo docker compose up -d intake-web` (`restart` keeps the old value).
-- **Success:** the settings page loads; `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me` without the key prints `403`.
-- **If it fails:** the settings page says *확인하지 못함 (HTTP 403)*: the n8n credential and `.env` differ, or the container was restarted instead of recreated.
+  Then recreate both containers so they read the new value: `sudo docker compose up -d intake-web admin-api` (`restart` keeps the old value).
+- **Success:** the settings page loads.
+- **If it fails:** the settings page says *확인하지 못함 (HTTP 403)*: one of the two containers was restarted instead of recreated.
 
 ### R12 Change the admin database password
 
-Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_admin PASSWORD '%s';`, after writing the new value to `.env`; then update **Password** in the n8n credential `opsflow-admin-postgres` and **Test** it.
+Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_admin PASSWORD '%s';`, after writing the new value to `.env`; then run `sudo docker compose up -d admin-api` and reload the settings page.
 
 ## Routine checks
 
@@ -219,7 +224,7 @@ Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-
 
 ### R15 No morning briefing
 
-Check in this order:
+An *[OpsFlow 운영 알림]* in the operations channel (stage 5F.8) starts here too. Check in this order:
 
 1. Weekend or a day in `alert_holiday` (R5)? Then nothing is expected.
 2. **알림 설정**: *아침 브리핑·알림* is *켜짐*?
@@ -238,8 +243,8 @@ Check in this order:
 
 ## Known gaps (review 2026-12-19)
 
-- The settings page edits customers only after 5F.4 is on the pilot; global switches, holidays and members still need `psql` (5F.5, 5G.4).
-- Nobody is told when a scheduled run fails or does not run; R13 depends on someone looking. A failure alert to an operations channel is not built.
+- The settings page edits customers only after 5F.4 is on the pilot, and global switches, holidays and members only after 5F.5; until then they need `psql`.
+- A failed or missing 09:00 briefing or 14:00 check is posted to the operations channel once stage 5F.8 is on the pilot ([5F.8.1](phases/phase-5f.md#5f81-turn-on-the-quiet-failure-alert)). If `admin-api` itself is down nothing is posted; R13 still covers that.
 - The OCI Generative AI key's origin and expiry are not recorded (R10).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
@@ -344,7 +349,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 #### R4 알림 멈추기
 
 - **고객사 하나:** R2의 1.
-- **전체, 또는 AI나 14:00 확인만**(`psql`, 5F.5 전까지):
+- **전체, 또는 AI나 14:00 확인만:** 설정 화면 → **알림 설정** → 그 스위치의 **끄기**, 사유 입력(`admin`만, [5F.5](phases/phase-5f.md#한국어) 파일럿 반영 후). 다시 켤 때는 **켜기**.
+- **`psql` 방법(5F.5 전):**
 
   ```sql
   UPDATE alert_setting SET enabled = false, updated_at = now();        -- 아침 브리핑과 알림
@@ -360,8 +366,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 주말은 건너뜁니다. 공휴일은 등록하지 않았습니다(2026-12-17 소유자 결정). 건너뛸 날을 여기에 넣습니다.
 
-- **화면:** `psql`.
-- **붙여 넣을 내용:**
+- **설정 화면(5F.5 후):** **휴무일** → 날짜 고르기, 이름 입력, **추가**. **삭제**로 지웁니다. `admin`과 `operator`.
+- **`psql` 방법(5F.5 전):**
 
   ```sql
   INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<HOLIDAY_NAME>');
@@ -380,7 +386,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
   1. 로그인 계정: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
-  2. 회원: `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
+  2. 회원: 설정 화면 → **회원** → **회원 추가**(`admin`만, 5F.5 후). 1의 로그인 ID와 똑같이 넣습니다. 5F.5 전에는 `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `opsflow-oci-msp-team`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
   4. R0과 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
 - **성공 시:** 로그인하면 오른쪽 위에 역할이 보이고, 담당자 목록에 나옵니다.
@@ -401,16 +407,19 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 | 인증 정보 | 쓰는 곳 | 만료 | 교체 방법 |
 | --- | --- | --- | --- |
 | Jira 토큰 `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | 모든 Jira 호출 | **2027-06-30** | R8 |
-| Slack 봇 토큰 `opsflow-followup-slack-bot` | 브리핑, 확인, 테스트 메시지 | 없음(토큰 순환 꺼짐) | R9. 유출되거나 앱을 다시 설치했을 때 |
+| Slack 봇 토큰: n8n 자격 증명 `opsflow-followup-slack-bot`과 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`(같은 토큰, 사본 두 개) | 브리핑과 확인(n8n), 설정 화면 테스트 메시지(`admin-api`) | 없음(토큰 순환 꺼짐) | R9. 유출되거나 앱을 다시 설치했을 때 |
+| Jira 읽기 토큰 `opsflow-admin-api-read`(`.env`의 `OPSFLOW_JIRA_API_TOKEN`) | 설정 화면 고객사 선택지(`admin-api`) | **2027-06-30** | R8 |
 | OCI Generative AI 키 `opsflow-genai-api-key` | 초안, AI 브리핑 | **기록 없음** | R10 |
-| Webhook 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | 없음 | R11. 유출 시 |
-| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | 없음 | R12. 유출 시 |
+| 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`(nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY`(nginx → `admin-api`) | 접수·설정 API | 없음 | R11. 유출 시 |
+| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api`(계정 `opsflow_admin`) | 없음 | R12. 유출 시 |
 | 로그인 비밀번호 | `intake-web/auth/users` | 없음. 공용 계정은 팀원이 나갈 때 바꿈 | R7 |
 | 세션 키 `OPSFLOW_SESSION_SECRET` | 로그인 쿠키 | 없음 | R11(같은 순서, n8n 자격 증명 없음). 모두 다시 로그인 |
 
 #### R8 Jira 토큰 교체
 
 [Phase 3의 3.11](phases/phase-3.md#311-서비스-계정-토큰-교체)을 따릅니다. 같은 범위로 새 토큰을 만들고, n8n 자격 증명의 **Password**를 바꾸고, 초안과 등록을 확인한 뒤 옛 토큰을 지웁니다. 2027-06-30 두 주 전에 시작하고 위 표의 날짜를 고칩니다.
+
+설정 화면용 토큰 `opsflow-admin-api-read`(classic `read:jira-work`만): 같은 방법으로 새 토큰을 만들고, VM의 `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, `sudo docker compose up -d admin-api`를 실행합니다. **성공 시:** 설정 화면에 고객사 선택지가 보이고 노란 Jira 안내가 없습니다. 그다음 옛 토큰을 지웁니다.
 
 #### R9 Slack 봇 토큰 교체
 
@@ -420,7 +429,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   1. 유출됐다면 먼저 옛 토큰을 폐기합니다. 그 토큰으로 `auth.revoke`를 부르거나, 워크스페이스에서 앱을 제거합니다(**앱 관리**). 3까지 알림이 멈춥니다.
   2. **OAuth & Permissions** → **Install to Workspace**(또는 **Reinstall**) → **허용**. 새 **Bot User OAuth Token**(`xoxb-…`)은 비밀번호 관리자에만 넣습니다.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → **Access Token** 교체 → **Save**("Connection tested successfully").
-  4. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
+  4. 설정 화면은 사본을 따로 씁니다. `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, 그다음 `sudo docker compose up -d admin-api`.
+  5. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
 - **성공 시:** 설정 화면 테스트 메시지가 도착합니다.
 - **근거:** Slack 토큰 문서로 재구성. 실행하지 않았습니다.
 
@@ -432,8 +442,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R11 Webhook 키 교체
 
-- **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 n8n.
-- **할 일(관리자 키. 접수 키는 `INTAKE`와 자격 증명 `opsflow-intake-webhook-key`로 같게):**
+- **화면:** `<PILOT_DIR>`의 VM 셸(접수 키는 n8n도).
+- **할 일(관리자 키. 5F.3부터 nginx와 `admin-api`만 씀. 접수 키는 `INTAKE`로 바꾸고 n8n 자격 증명 `opsflow-intake-webhook-key`의 **Value**도 바꿈):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -441,13 +451,13 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env
   ```
 
-  그다음 n8n → **Credentials** → `opsflow-admin-webhook-key` → **Value**를 새 키로(내 화면에서만 `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`로 확인) → **Save**. 웹 컨테이너가 새 값을 읽도록 다시 만듭니다: `sudo docker compose up -d intake-web`(`restart`는 옛 값을 유지).
-- **성공 시:** 설정 화면이 열리고, 키 없이 `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me`가 `403`.
-- **실패 시 확인:** 설정 화면이 *확인하지 못함 (HTTP 403)*: n8n 자격 증명과 `.env`가 다르거나, 컨테이너를 다시 만들지 않고 restart만 했습니다.
+  그다음 두 컨테이너가 새 값을 읽도록 다시 만듭니다: `sudo docker compose up -d intake-web admin-api`(`restart`는 옛 값을 유지).
+- **성공 시:** 설정 화면이 열립니다.
+- **실패 시 확인:** 설정 화면이 *확인하지 못함 (HTTP 403)*: 두 컨테이너 중 하나를 다시 만들지 않고 restart만 했습니다.
 
 #### R12 관리자 DB 비밀번호 변경
 
-새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '%s';`를 실행합니다. 그다음 n8n 자격 증명 `opsflow-admin-postgres`의 **Password**를 바꾸고 **Test**합니다.
+새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '%s';`를 실행합니다. 그다음 `sudo docker compose up -d admin-api`를 실행하고 설정 화면을 새로 고칩니다.
 
 ### 정기 확인
 
@@ -466,7 +476,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R15 아침 브리핑이 오지 않음
 
-이 순서로 확인합니다.
+운영 채널의 *[OpsFlow 운영 알림]*(5F.8 단계)도 여기서 시작합니다. 이 순서로 확인합니다.
 
 1. 주말이거나 `alert_holiday`에 있는 날(R5)? 그러면 오지 않는 게 맞습니다.
 2. **알림 설정**의 *아침 브리핑·알림*이 *켜짐*?
@@ -485,8 +495,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ### 알려진 빈틈(2026-12-19 검토)
 
-- 설정 화면의 고객사 수정은 5F.4를 파일럿에 반영한 뒤부터. 전체 스위치, 휴무일, 회원은 아직 `psql`(5F.5, 5G.4).
-- 예약 실행이 실패하거나 돌지 않아도 아무도 알림을 받지 않습니다. R13은 누군가 들여다봐야 합니다. 운영 채널로 가는 실패 알림은 미구축.
+- 설정 화면의 고객사 수정은 5F.4, 전체 스위치·휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
+- 5F.8을 파일럿에 반영하면 09:00 브리핑이나 14:00 확인이 실패하거나 돌지 않았을 때 운영 채널에 알림이 갑니다([5F.8.1](phases/phase-5f.md#한국어)). `admin-api` 자체가 멈추면 알림이 없으므로 R13은 계속 필요합니다.
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(R10).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).

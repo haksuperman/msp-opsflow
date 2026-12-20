@@ -1,0 +1,18 @@
+{
+  "name": "opsflow-admin-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OpsFlow 설정 화면 API (Phase 5F). nginx 뒤에서 /v1/me, /v1/overview, /v1/route, /v1/settings를 처리한다.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "pg": "8.23.1"
+  }
+}
