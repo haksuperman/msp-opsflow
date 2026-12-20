@@ -128,9 +128,9 @@
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   cd <PILOT_DIR>
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   ```
@@ -162,9 +162,9 @@
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0006_mail_customer.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
   ```
 
@@ -260,8 +260,8 @@
 - **Paste:**
 
   ```bash
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
     -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
@@ -317,8 +317,8 @@
 - **Paste** (VM shell, step 2 and a check that the path reaches n8n):
 
   ```bash
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   printf 'x' > /tmp/opsflow-attach-check.txt
   curl -s -w '\nHTTP %{http_code}\n' -F intake_id=opsflow-1 -F jira_key=NONE-1 -F file=@/tmp/opsflow-attach-check.txt http://127.0.0.1:8080/api/intake/v1/attach
@@ -480,9 +480,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   cd <PILOT_DIR>
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   for p in / /assets/mail.js /assets/vendor/mail-parsers.js; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
   ```
@@ -514,9 +514,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/0006_mail_customer.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
   ```
 
@@ -612,8 +612,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   curl -s -w '\nHTTP %{http_code}\n' -X POST -H 'Content-Type: application/json' \
     -d '{"message_key":"<opsflow-check-0001@example.invalid>","references":[],"quotes":[]}' \
@@ -669,8 +669,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **붙여 넣을 내용**(VM 셸. 2번과, 경로가 n8n까지 가는지 확인):
 
   ```bash
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp -r ~/msp-opsflow/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -r ~/opsflow-repo/web/intake/. intake-web/html/ && sudo rm -rf intake-web/html/README.md intake-web/html/vendor-src
   sudo docker compose restart intake-web
   printf 'x' > /tmp/opsflow-attach-check.txt
   curl -s -w '\nHTTP %{http_code}\n' -F intake_id=opsflow-1 -F jira_key=NONE-1 -F file=@/tmp/opsflow-attach-check.txt http://127.0.0.1:8080/api/intake/v1/attach

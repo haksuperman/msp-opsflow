@@ -138,7 +138,7 @@ Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-
 
 - **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
-  1. Sign-in account: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
+  1. Sign-in account: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
   2. Member: settings page → **회원** → **회원 추가** (`admin` only, after 5F.5), with the same login ID as in step 1. Before 5F.5, in `psql`: `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `<JIRA_TEAM_GROUP>` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
   4. Give them *Open OpsFlow* and the bastion access they need (OCI policy, their SSH key).
@@ -149,8 +149,8 @@ Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-
 
 ### Remove a person or reset a password
 
-- **Remove:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `<JIRA_TEAM_GROUP>` and from the customer owners (*Set or change the main and backup owner*).
-- **Reset a password:** run `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` with the same login. Everyone signed in with that account is signed out at once, which is also how to end a shared account's sessions when someone leaves the team.
+- **Remove:** `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `<JIRA_TEAM_GROUP>` and from the customer owners (*Set or change the main and backup owner*).
+- **Reset a password:** run `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` with the same login. Everyone signed in with that account is signed out at once, which is also how to end a shared account's sessions when someone leaves the team.
 - nginx reads the sign-in file on each request; no restart is needed.
 
 ## Credentials
@@ -426,7 +426,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 - **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
-  1. 로그인 계정: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
+  1. 로그인 계정: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
   2. 회원: 설정 화면 → **회원** → **회원 추가**(`admin`만, 5F.5 후). 1의 로그인 ID와 똑같이 넣습니다. 5F.5 전에는 `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `<JIRA_TEAM_GROUP>`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
   4. 「OpsFlow 열기」와 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
@@ -437,8 +437,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### 사람 제거, 비밀번호 재설정
 
-- **제거:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `<JIRA_TEAM_GROUP>`과 고객사 담당자(「정·부 담당 지정과 변경」)에서도 뺍니다.
-- **비밀번호 재설정:** 같은 로그인으로 `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`를 실행합니다. 그 계정으로 로그인한 모든 사람이 바로 로그아웃됩니다. 공용 계정을 쓰다 팀원이 나갈 때도 이렇게 바꿉니다.
+- **제거:** `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `<JIRA_TEAM_GROUP>`과 고객사 담당자(「정·부 담당 지정과 변경」)에서도 뺍니다.
+- **비밀번호 재설정:** 같은 로그인으로 `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`를 실행합니다. 그 계정으로 로그인한 모든 사람이 바로 로그아웃됩니다. 공용 계정을 쓰다 팀원이 나갈 때도 이렇게 바꿉니다.
 - nginx는 요청마다 로그인 파일을 읽으므로 다시 시작할 필요가 없습니다.
 
 ### 인증 정보

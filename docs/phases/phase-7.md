@@ -78,8 +78,8 @@
 - **Paste:**
 
   ```bash
-  git clone https://github.com/haksuperman/msp-opsflow.git ~/msp-opsflow
-  bash ~/msp-opsflow/deploy/prepare-pilot.sh ~/<OPS_DIR>
+  git clone https://github.com/haksuperman/opsflow-repo.git ~/opsflow-repo
+  bash ~/opsflow-repo/deploy/prepare-pilot.sh ~/<OPS_DIR>
   cd ~/<OPS_DIR>
   sudo docker compose up -d
   sleep 20; sudo docker compose ps
@@ -90,22 +90,24 @@
 - **Source:** Reconstructed from [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh) and [Phase 2](phase-2.md).
 
 > **Placeholder** `<OPS_DIR>`: a new folder name for the operations project, for example `opsflow-ops`. Every later step runs in it.
+>
+> **Two folders:** `~/opsflow-repo` is the shared code and guides from GitHub; it holds no secrets, nothing runs from it, and `git pull` updates it. `<OPS_DIR>` holds what belongs to this VM only: `.env` with its secrets, `compose.yaml`, and the files copied from the repository. The data itself is in the Docker volumes of the `<OPS_DIR>` project. Back up `<OPS_DIR>` and a database dump; the repository can always be cloned again. A VM cloned earlier as `~/msp-opsflow` can be renamed with `mv ~/msp-opsflow ~/opsflow-repo`.
 
 ### 7.5 Apply every migration
 
 - **Where:** VM shell in `<OPS_DIR>`.
-- **Do:** apply the migrations in number order, then create the settings role as in [Phase 5F, step 5F.2.1](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role).
+- **Do:** first create the settings role `opsflow_admin` with the block of [Phase 5F, step 5F.2.1](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) (run it in `<OPS_DIR>`); migration 0007 needs it. Then apply the migrations in number order.
 - **Paste:**
 
   ```bash
-  for f in ~/msp-opsflow/db/migrations/*.sql; do
+  for f in ~/opsflow-repo/db/migrations/*.sql; do
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
   ```
 
-- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0010_drop_ai_reset.sql`.
-- **If it fails:** `role "opsflow_admin" does not exist` on 0007 or later: do 5F.2.1 first, then run the loop again from that file. A file that stops halfway rolls back as a whole.
+- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`.
+- **If it fails:** `role "opsflow_admin" does not exist` on 0007 or later: the role was skipped. Do 5F.2.1, then run the loop again from that file, for example `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. A file that stops halfway rolls back as a whole.
 - **Source:** Reconstructed.
 
 ### 7.6 Create the new Jira space and note its IDs
@@ -133,8 +135,15 @@
   - the intake webhook key ([Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential)), with a new key;
   - the Slack bot token ([Phase 5B, step 5B.3](phase-5b.md#5b3-register-the-bot-token-in-n8n));
   - the OCI Generative AI credential and the Postgres credential, as on the pilot.
+- **Moving them instead (n8n 3.x):** an encrypted export cannot be opened by another n8n 3.x installation, even with the same `N8N_ENCRYPTION_KEY`, because each installation encrypts credentials with an internal key kept in its own n8n database (`Deployment key 'signing.hmac'`). Export decrypted on the pilot and import on the new VM; the file holds tokens in plain text, so keep it `chmod 600` and delete it everywhere right after:
+  1. Pilot: `sudo docker compose exec -T n8n n8n export:credentials --all --decrypted --output=/tmp/cp.json`, then `sudo docker compose cp n8n:/tmp/cp.json ~/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json`, `sudo chown opc: ~/cp.json; chmod 600 ~/cp.json`.
+  2. Copy it to the new VM (for example with Tabby SFTP), then `shred -u ~/cp.json` on the pilot and delete the copy on the PC.
+  3. New VM: `chmod 600 ~/cp.json`, `sudo docker compose cp ~/cp.json n8n:/tmp/cp.json`, `sudo docker compose exec -T n8n n8n import:credentials --input=/tmp/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json; shred -u ~/cp.json`.
+  4. Open the Postgres credential and set **Password** to this VM's `OPSFLOW_DB_PASSWORD` (Host `postgres`, Database `opsflow`, User `opsflow_app`). Open the others and **Save**. Workflows can be moved the same way with `export:workflow --all` and `import:workflow`; they arrive inactive.
+  5. If the intake webhook key moves with them, put the pilot's `OPSFLOW_INTAKE_WEBHOOK_KEY` in this VM's `.env` so nginx sends the same key.
 - **Success:** each credential's test says *Connection tested successfully* where n8n offers a test.
-- **Source:** Reconstructed.
+- **If it fails:** an imported credential opens with empty fields: it came from an encrypted export. Import the decrypted one over it.
+- **Source:** Reconstructed; the move was recorded on the operations VM (2026-12-20).
 
 ### 7.8 Move the workflows and point them at the new space
 
@@ -358,8 +367,8 @@
 - **붙여 넣을 내용:**
 
   ```bash
-  git clone https://github.com/haksuperman/msp-opsflow.git ~/msp-opsflow
-  bash ~/msp-opsflow/deploy/prepare-pilot.sh ~/<OPS_DIR>
+  git clone https://github.com/haksuperman/opsflow-repo.git ~/opsflow-repo
+  bash ~/opsflow-repo/deploy/prepare-pilot.sh ~/<OPS_DIR>
   cd ~/<OPS_DIR>
   sudo docker compose up -d
   sleep 20; sudo docker compose ps
@@ -370,22 +379,24 @@
 - **근거:** [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh)와 [Phase 2](phase-2.md#한국어)로 재구성.
 
 > **참고** `<OPS_DIR>`: 운영 프로젝트의 새 폴더 이름. 예: `opsflow-ops`. 이후 단계는 모두 이 폴더에서 합니다.
+>
+> **두 폴더:** `~/opsflow-repo`는 GitHub에서 받은 공용 코드와 가이드입니다. 비밀 값이 없고, 여기서 실행하지 않으며, `git pull`로 새 버전을 받습니다. `<OPS_DIR>`에는 이 VM만의 것이 있습니다. 비밀 값이 든 `.env`, `compose.yaml`, 저장소에서 복사해 온 파일입니다. 실제 데이터는 `<OPS_DIR>` 프로젝트의 Docker 볼륨에 있습니다. 백업은 `<OPS_DIR>`와 DB 덤프를 챙기면 되고, 저장소는 언제든 다시 받을 수 있습니다. 예전에 `~/msp-opsflow`로 받은 VM은 `mv ~/msp-opsflow ~/opsflow-repo`로 이름을 바꿉니다.
 
 #### 7.5 마이그레이션 모두 적용
 
 - **화면:** `<OPS_DIR>`의 VM 셸.
-- **할 일:** 마이그레이션을 번호 순서대로 적용합니다. 설정용 DB 역할은 [Phase 5F의 5F.2.1](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)처럼 만듭니다.
+- **할 일:** 먼저 [Phase 5F의 5F.2.1](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기) 블록으로 설정용 DB 계정 `opsflow_admin`을 만듭니다(`<OPS_DIR>`에서 실행). 마이그레이션 0007이 이 계정을 씁니다. 그다음 마이그레이션을 번호 순서대로 적용합니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  for f in ~/msp-opsflow/db/migrations/*.sql; do
+  for f in ~/opsflow-repo/db/migrations/*.sql; do
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
   ```
 
-- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0010_drop_ai_reset.sql`입니다.
-- **실패 시 확인:** 0007 이후에서 `role "opsflow_admin" does not exist`: 5F.2.1을 먼저 하고 그 파일부터 다시 돌립니다. 중간에 멈춘 파일은 통째로 되돌려집니다.
+- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다.
+- **실패 시 확인:** 0007 이후에서 `role "opsflow_admin" does not exist`: 계정 만들기를 건너뛴 것입니다. 5F.2.1을 하고 그 파일부터 다시 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. 중간에 멈춘 파일은 통째로 되돌려집니다.
 - **근거:** 재구성.
 
 #### 7.6 새 Jira 스페이스를 만들고 ID 적기
@@ -413,8 +424,15 @@
   - 접수 Webhook 키([Phase 4의 4.1](phase-4.md#한국어)). 키는 새로 만듭니다.
   - Slack 봇 토큰([Phase 5B의 5B.3](phase-5b.md#한국어))
   - OCI Generative AI 자격 증명과 Postgres 자격 증명(파일럿과 같게)
+- **새로 만들지 않고 옮기기(n8n 3.x):** 암호화된 내보내기는 `N8N_ENCRYPTION_KEY`가 같아도 다른 n8n 3.x 설치본에서 열 수 없습니다. 설치본마다 자기 n8n DB에 둔 내부 키(`Deployment key 'signing.hmac'`)로 자격 증명을 한 번 더 잠그기 때문입니다. 파일럿에서 풀린 상태로 내보내 새 VM에서 가져옵니다. 파일에 토큰이 평문으로 있으니 `chmod 600`으로 두고, 옮긴 뒤 모든 곳에서 바로 지웁니다.
+  1. 파일럿: `sudo docker compose exec -T n8n n8n export:credentials --all --decrypted --output=/tmp/cp.json`, 이어서 `sudo docker compose cp n8n:/tmp/cp.json ~/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json`, `sudo chown opc: ~/cp.json; chmod 600 ~/cp.json`.
+  2. 새 VM으로 옮기고(예: Tabby SFTP), 파일럿에서 `shred -u ~/cp.json`, PC의 사본도 지웁니다.
+  3. 새 VM: `chmod 600 ~/cp.json`, `sudo docker compose cp ~/cp.json n8n:/tmp/cp.json`, `sudo docker compose exec -T n8n n8n import:credentials --input=/tmp/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json; shred -u ~/cp.json`.
+  4. Postgres 자격 증명을 열어 **Password**를 이 VM의 `OPSFLOW_DB_PASSWORD`로 바꿉니다(Host `postgres`, Database `opsflow`, User `opsflow_app`). 나머지는 열어서 **Save**합니다. 워크플로도 `export:workflow --all`과 `import:workflow`로 같은 방법으로 옮길 수 있고, 꺼진 상태로 들어옵니다.
+  5. 접수 Webhook 키를 그대로 옮겼다면 파일럿의 `OPSFLOW_INTAKE_WEBHOOK_KEY`를 이 VM의 `.env`에 넣어 nginx가 같은 키를 보내게 합니다.
 - **성공 시:** 테스트가 있는 자격 증명은 *Connection tested successfully*.
-- **근거:** 재구성.
+- **실패 시 확인:** 가져온 자격 증명의 칸이 비어 있음: 암호화된 내보내기에서 온 것입니다. 풀린 파일을 그 위에 다시 가져옵니다.
+- **근거:** 재구성. 옮기기는 운영 VM에서 기록됨(2026-12-20).
 
 #### 7.8 워크플로를 옮기고 새 스페이스로 바꾸기
 

@@ -24,7 +24,7 @@ These phases record what was done before the intake workflow was built. Reuse th
 ### Phase 2: n8n, PostgreSQL, and restore drill
 
 - **Completed:** Ran n8n and PostgreSQL with Docker Compose on the private VM, separated the n8n and OpsFlow databases, and set up the original n8n Owner account.
-- **Verified:** Restored database dumps and n8n data to a separate Compose project on the same VM, checked readiness for both instances, and signed in to the restored instance with the existing Owner account. The original pilot remained separate. See the [restore drill procedure](phase-2-restore-drill.md) and [recorded result](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7).
+- **Verified:** Restored database dumps and n8n data to a separate Compose project on the same VM, checked readiness for both instances, and signed in to the restored instance with the existing Owner account. The original pilot remained separate. See the [restore drill procedure](phase-2-restore-drill.md) and [recorded result](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7).
 - **Not verified by this drill:** Recovery on another host or decryption and reuse of real connector credentials. See Phases 4 and 5A for later intake and test Jira verification.
 
 ## Phase 3: prepare the private pilot
@@ -403,7 +403,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 #### Phase 2: n8n·PostgreSQL 구성과 복원 시험
 
 - **완료:** 사설 VM에서 Docker Compose로 n8n·PostgreSQL을 띄우고, n8n과 OpsFlow의 DB를 분리했습니다. 원본 n8n Owner 계정도 만들었습니다.
-- **검증:** 같은 VM의 별도 Compose 프로젝트에 DB 덤프와 n8n 데이터를 복원했습니다. 원본과 복원본의 응답 상태를 확인하고, 복원본에서 기존 Owner 계정으로 로그인했습니다. [복원 절차](phase-2-restore-drill.md#한국어)와 [검증 기록](https://github.com/haksuperman/msp-opsflow/commit/905fe4b7)을 참고하세요.
+- **검증:** 같은 VM의 별도 Compose 프로젝트에 DB 덤프와 n8n 데이터를 복원했습니다. 원본과 복원본의 응답 상태를 확인하고, 복원본에서 기존 Owner 계정으로 로그인했습니다. [복원 절차](phase-2-restore-drill.md#한국어)와 [검증 기록](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7)을 참고하세요.
 - **이 시험에서 미검증:** 다른 호스트에서의 재해 복구와 실제 연동 인증 정보의 복호화·재사용. 접수와 Jira 테스트 등록 결과는 이후 Phase 4와 5A에 기록합니다.
 
 ### Phase 3: OCI 관리 테넌시 사전 준비

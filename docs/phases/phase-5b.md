@@ -76,7 +76,7 @@
 
   ```bash
   for f in 0001_followup_alert.sql 0002_followup_alert_history.sql; do
-    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/$f || break
+    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/$f || break
   done
   sudo docker compose exec postgres psql -n -U opsflow_app -d opsflow
   ```
@@ -90,7 +90,7 @@
   ```
 
 - **Success:** `COMMIT` for each file, then `UPDATE 1`. `enabled` stays `false` until step 5B.9.
-- **If it fails:** `relation "alert_setting" already exists`: the tables are there; do not run the migrations again. A missing `~/msp-opsflow`: run the `git clone` line in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
+- **If it fails:** `relation "alert_setting" already exists`: the tables are there; do not run the migrations again. A missing `~/opsflow-repo`: run the `git clone` line in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
 - **Source:** Recorded. The pilot reached this state through earlier drafts (webhook columns, then a rebuild); the migration files are the final structure. Reading the files from the clone is reconstructed; the pilot pasted their content.
 
 > **Placeholders** `<PILOT_DIR>` ([Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project)) and `<JIRA_SITE>` ([Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids)): type the full address, for example `https://<name>.atlassian.net`.
@@ -276,7 +276,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
   ```bash
   for f in 0001_followup_alert.sql 0002_followup_alert_history.sql; do
-    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/msp-opsflow/db/migrations/$f || break
+    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/$f || break
   done
   sudo docker compose exec postgres psql -n -U opsflow_app -d opsflow
   ```
@@ -290,7 +290,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
   ```
 
 - **성공 시:** 파일마다 `COMMIT`, 그다음 `UPDATE 1`. `enabled`는 5B.9 전까지 `false`입니다.
-- **실패 시 확인:** `relation "alert_setting" already exists`: 테이블이 이미 있습니다. 마이그레이션을 다시 실행하지 않습니다. `~/msp-opsflow`가 없으면 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)의 `git clone` 줄을 실행합니다.
+- **실패 시 확인:** `relation "alert_setting" already exists`: 테이블이 이미 있습니다. 마이그레이션을 다시 실행하지 않습니다. `~/opsflow-repo`가 없으면 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)의 `git clone` 줄을 실행합니다.
 - **근거:** 기록됨. 파일럿은 웹훅 칸이 있던 초안과 재생성을 거쳐 이 상태가 되었고, 마이그레이션 파일이 최종 구조입니다. 클론에서 파일을 읽는 방식은 재구성이며, 파일럿에서는 파일 내용을 붙여 넣었습니다.
 
 > **자리표시자** `<PILOT_DIR>`([Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)), `<JIRA_SITE>`([Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)): 전체 주소를 입력합니다. 예: `https://<이름>.atlassian.net`.

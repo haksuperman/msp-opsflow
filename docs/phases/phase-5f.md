@@ -20,7 +20,7 @@
 ## Before you start
 
 - Phases [5B](phase-5b.md) and [5E](phase-5e.md) are built, so `alert_route`, `alert_setting`, `alert_run`, `alert_message` and `alert_holiday` exist (migrations 0001 to 0006).
-- The intake web runs ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)); the repository is cloned at `~/msp-opsflow` on the VM.
+- The intake web runs ([Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web)); the repository is cloned at `~/opsflow-repo` on the VM.
 - A VM shell in `<PILOT_DIR>` and the n8n editor through the SSH forward ([Phase 1, step 1.8](phase-1.md#18-save-the-connection-in-tabby)).
 
 > **Placeholder** `<PILOT_DIR>`: the folder of the pilot Compose project ([Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project)).
@@ -65,8 +65,8 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0007_member_access.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
   INSERT INTO opsflow_member (login, role, display_name) VALUES ('<ADMIN_LOGIN>', 'admin', '<ADMIN_DISPLAY_NAME>');
   INSERT INTO admin_audit (actor, action, target, after, reason)
@@ -160,18 +160,18 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   sudo grep -q '^OPSFLOW_SESSION_SECRET=' .env || printf 'OPSFLOW_SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
   sudo grep -c '^OPSFLOW_SESSION_SECRET=' .env
   sudo mkdir -p intake-web/auth intake-web/admin intake-web/login intake-web/njs
-  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
-  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
+  sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
+  sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
   ls -l intake-web/auth/users
   ```
 
 - **Success:** `grep -c` prints `1`; the script prints `added: <ADMIN_LOGIN>`; `list` shows the login; `ls -l` starts with `-rw-r--r--` (a file, not a directory).
 - **If it fails:** `비밀번호는 10자 이상이어야 합니다`: use a longer password. `… 가 폴더입니다`: an earlier start created a directory named `users`; `sudo rmdir intake-web/auth/users` and run the `set` line again. `python3: command not found`: install it with `sudo dnf install -y python3`.
-- **Notes:** the login must be exactly the `opsflow_member.login` of step 5F.2.2 (case counts). Change a password with the same `set` line; remove an account with `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`. Both take effect on the next request without a restart, and the old sign-in of that account stops working at once. `<PILOT_DIR>` is readable only by its owner, so mode `644` does not expose the hashes to other VM users; the container's nginx user needs to read the file.
+- **Notes:** the login must be exactly the `opsflow_member.login` of step 5F.2.2 (case counts). Change a password with the same `set` line; remove an account with `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`. Both take effect on the next request without a restart, and the old sign-in of that account stops working at once. `<PILOT_DIR>` is readable only by its owner, so mode `644` does not expose the hashes to other VM users; the container's nginx user needs to read the file.
 - **Source:** Recorded on the pilot (2026-12-19); before that, the script's hash was accepted by the login check in the same `nginx:stable-alpine` image locally (2026-12-19).
 
 ### 5F.2.7 Serve the sign-in page, the admin page and the intake web from one entry
@@ -181,16 +181,16 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 - **Paste:**
 
   ```bash
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
-  sudo cp ~/msp-opsflow/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
-  sudo cp ~/msp-opsflow/deploy/nginx/nginx.conf intake-web/nginx.conf
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp ~/opsflow-repo/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
+  sudo cp ~/opsflow-repo/deploy/nginx/nginx.conf intake-web/nginx.conf
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   ls -ld intake-web/nginx.conf intake-web/auth/users
   sudo docker compose config --services
   sudo docker compose up -d --no-deps --force-recreate intake-web
@@ -205,7 +205,7 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
   - `dlopen() … ngx_http_js_module.so failed`: the image is not the official `nginx:stable-alpine`; keep the image of the override.
   - To go back: copy the two `.bak-…` files over the template and override and run the `up -d` line again.
 - **Coming from the Basic sign-in version (pilot, 2026-12-19):** do steps 5F.2.6 and 5F.2.7 as written, then remove the old file with `sudo rm -rf intake-web/htpasswd`.
-- **Updates later:** `git -C ~/msp-opsflow pull --ff-only`, repeat the first eight `cp` lines, `sudo docker compose restart intake-web`. Updating the intake web itself stays as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
+- **Updates later:** `git -C ~/opsflow-repo pull --ff-only`, repeat the first eight `cp` lines, `sudo docker compose restart intake-web`. Updating the intake web itself stays as in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
 - **Source:** Recorded on the pilot (2026-12-19); written from [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web); the configuration was started locally in the same `nginx:stable-alpine` image (nginx 1.30, njs 1.0).
 
 ### 5F.2.8 Check sign-in and headers through nginx
@@ -289,11 +289,11 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose config --services
   sudo docker compose up -d --build admin-api
   sleep 5; sudo docker compose ps admin-api
@@ -316,12 +316,12 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 - **Paste:**
 
   ```bash
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo docker compose up -d --no-deps --force-recreate intake-web
   h=http://127.0.0.1:8080; j=$(mktemp)
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
@@ -401,13 +401,13 @@ Every change writes one `admin_audit` row with the previous and new values in th
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0010_drop_ai_reset.sql
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
   sleep 5; sudo docker compose ps admin-api; sudo docker compose logs --tail 3 admin-api
   ```
 
@@ -426,18 +426,18 @@ Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   sudo mkdir -p intake-web/html/help
-  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
-  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -r ~/opsflow-repo/web/help/. intake-web/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -459,14 +459,14 @@ Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
-  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/help/. intake-web/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
   ```
 
@@ -485,15 +485,15 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
@@ -523,12 +523,12 @@ Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migratio
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0009_ops_watch.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --build admin-api
   sleep 5; sudo docker compose logs --tail 5 admin-api
   ```
@@ -560,8 +560,8 @@ Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migratio
 - **Paste:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
   sudo docker compose logs --tail 3 admin-api
   ```
@@ -605,7 +605,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 ### 시작 전에
 
 - [5B](phase-5b.md#한국어)와 [5E](phase-5e.md#한국어)가 구축되어 `alert_route`, `alert_setting`, `alert_run`, `alert_message`, `alert_holiday`가 있습니다(마이그레이션 0001~0006).
-- 접수 웹이 실행 중이고([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)), VM의 `~/msp-opsflow`에 저장소가 있습니다.
+- 접수 웹이 실행 중이고([Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)), VM의 `~/opsflow-repo`에 저장소가 있습니다.
 - `<PILOT_DIR>`의 VM 셸과 SSH 포워딩으로 연 n8n 편집기([Phase 1의 1.8](phase-1.md#18-tabby에-접속-저장하기)).
 
 > **자리표시자** `<PILOT_DIR>`: 파일럿 Compose 프로젝트 폴더([Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)).
@@ -650,8 +650,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0007_member_access.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
   sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
   INSERT INTO opsflow_member (login, role, display_name) VALUES ('<ADMIN_LOGIN>', 'admin', '<ADMIN_DISPLAY_NAME>');
   INSERT INTO admin_audit (actor, action, target, after, reason)
@@ -745,18 +745,18 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   sudo grep -q '^OPSFLOW_SESSION_SECRET=' .env || printf 'OPSFLOW_SESSION_SECRET=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
   sudo grep -c '^OPSFLOW_SESSION_SECRET=' .env
   sudo mkdir -p intake-web/auth intake-web/admin intake-web/login intake-web/njs
-  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
-  sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
+  sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set intake-web/auth/users
+  sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py list intake-web/auth/users
   ls -l intake-web/auth/users
   ```
 
 - **성공 시:** `grep -c`가 `1`, 스크립트가 `added: <ADMIN_LOGIN>`, `list`에 그 로그인, `ls -l`이 `-rw-r--r--`로 시작(폴더가 아니라 파일).
 - **실패 시 확인:** `비밀번호는 10자 이상이어야 합니다`: 더 긴 비밀번호를 씁니다. `… 가 폴더입니다`: 예전에 컨테이너가 먼저 떠서 `users` 폴더가 생겼습니다. `sudo rmdir intake-web/auth/users` 후 `set` 줄을 다시 실행합니다. `python3: command not found`: `sudo dnf install -y python3`로 설치합니다.
-- **참고:** 로그인 ID는 5F.2.2의 `opsflow_member.login`과 정확히 같아야 합니다(대소문자 구분). 비밀번호는 같은 `set` 줄로 바꾸고, 계정은 `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`으로 지웁니다. 둘 다 재시작 없이 다음 요청부터 적용되고, 그 계정의 기존 로그인은 바로 풀립니다. `<PILOT_DIR>`은 소유자만 읽을 수 있어 `644`로 두어도 다른 VM 사용자에게 해시가 보이지 않습니다. 컨테이너의 nginx 사용자가 읽어야 해서 이 권한이 필요합니다.
+- **참고:** 로그인 ID는 5F.2.2의 `opsflow_member.login`과 정확히 같아야 합니다(대소문자 구분). 비밀번호는 같은 `set` 줄로 바꾸고, 계정은 `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`으로 지웁니다. 둘 다 재시작 없이 다음 요청부터 적용되고, 그 계정의 기존 로그인은 바로 풀립니다. `<PILOT_DIR>`은 소유자만 읽을 수 있어 `644`로 두어도 다른 VM 사용자에게 해시가 보이지 않습니다. 컨테이너의 nginx 사용자가 읽어야 해서 이 권한이 필요합니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 스크립트로 만든 해시를 같은 `nginx:stable-alpine` 이미지의 로그인 처리가 받아들이는 것을 로컬에서 확인(2026-12-19).
 
 #### 5F.2.7 로그인 페이지·관리자 페이지·접수 웹을 입구 하나로 띄우기
@@ -766,16 +766,16 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
-  sudo cp ~/msp-opsflow/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
-  sudo cp ~/msp-opsflow/deploy/nginx/nginx.conf intake-web/nginx.conf
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp ~/opsflow-repo/deploy/nginx/njs/opsflow-auth.js intake-web/njs/
+  sudo cp ~/opsflow-repo/deploy/nginx/nginx.conf intake-web/nginx.conf
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   ls -ld intake-web/nginx.conf intake-web/auth/users
   sudo docker compose config --services
   sudo docker compose up -d --no-deps --force-recreate intake-web
@@ -790,7 +790,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   - `dlopen() … ngx_http_js_module.so failed`: 공식 `nginx:stable-alpine` 이미지가 아닙니다. override의 이미지를 그대로 씁니다.
   - 되돌리기: `.bak-…` 파일 두 개를 템플릿과 override 자리에 복사하고 `up -d` 줄을 다시 실행합니다.
 - **Basic 인증 버전에서 바꿀 때(파일럿, 2026-12-19):** 5F.2.6과 5F.2.7을 그대로 한 뒤 `sudo rm -rf intake-web/htpasswd`로 예전 파일을 지웁니다.
-- **나중에 갱신할 때:** `git -C ~/msp-opsflow pull --ff-only`, 앞의 `cp` 여덟 줄 반복, `sudo docker compose restart intake-web`. 접수 웹 자체 갱신은 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)와 같습니다.
+- **나중에 갱신할 때:** `git -C ~/opsflow-repo pull --ff-only`, 앞의 `cp` 여덟 줄 반복, `sudo docker compose restart intake-web`. 접수 웹 자체 갱신은 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)와 같습니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)를 바탕으로 쓰고, 같은 `nginx:stable-alpine` 이미지(nginx 1.30, njs 1.0)에서 이 설정으로 시작하는 것을 로컬에서 확인.
 
 #### 5F.2.8 nginx로 로그인과 헤더 확인
@@ -874,11 +874,11 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose config --services
   sudo docker compose up -d --build admin-api
   sleep 5; sudo docker compose ps admin-api
@@ -901,12 +901,12 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo docker compose up -d --no-deps --force-recreate intake-web
   h=http://127.0.0.1:8080; j=$(mktemp)
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
@@ -986,13 +986,13 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0010_drop_ai_reset.sql
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
   sleep 5; sudo docker compose ps admin-api; sudo docker compose logs --tail 3 admin-api
   ```
 
@@ -1011,18 +1011,18 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
+  git -C ~/opsflow-repo pull --ff-only
   sudo mkdir -p intake-web/html/help
-  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
-  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
+  sudo cp -r ~/opsflow-repo/web/help/. intake-web/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp ~/opsflow-repo/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -1044,14 +1044,14 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
-  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
-  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp -r ~/opsflow-repo/web/login/. intake-web/login/
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/opsflow-repo/web/help/. intake-web/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
   ```
 
@@ -1070,15 +1070,15 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
-  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
-  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -r ~/opsflow-repo/web/admin/. intake-web/admin/
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
@@ -1108,12 +1108,12 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0009_ops_watch.sql
+  git -C ~/opsflow-repo pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
-  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --build admin-api
   sleep 5; sudo docker compose logs --tail 5 admin-api
   ```
@@ -1145,8 +1145,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **붙여 넣을 내용:**
 
   ```bash
-  git -C ~/msp-opsflow pull --ff-only
-  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  git -C ~/opsflow-repo pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/opsflow-repo/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
   sudo docker compose up -d --build admin-api
   sudo docker compose logs --tail 3 admin-api
   ```
