@@ -89,3 +89,14 @@ test("설정 변경 규칙", () => {
   assert.equal(L.settingsRequest("admin-sample", { action: "member_save", login: "admin-sample", role: "operator" }, { ...last, admin_count: 2 }).ok, true);
   assert.ok(L.settingsRequest("admin-sample", { action: "member_save", login: "a b", role: "viewer" }, { member: admin }).body.errors.login);
 });
+
+test("Slack 이름", () => {
+  assert.deepEqual(L.slackIds("U12345678, C12345678 ,x,U12345678,G12345678"), ["U12345678", "C12345678", "G12345678"]);
+  assert.equal(L.slackIds(Array(60).fill(0).map((_, i) => `U${String(i).padStart(9, "1")}`).join(",")).length, L.MAX_NAME_IDS);
+  assert.equal(L.slackKind("G12345678"), "channel");
+  assert.deepEqual(L.slackName("user", { ok: true, user: { name: "a", profile: { display_name: "박가상" } } }), { name: "박가상", note: "" });
+  assert.deepEqual(L.slackName("user", { ok: true, user: { name: "a", deleted: true, profile: {} } }), { name: "a", note: "비활성 사용자" });
+  assert.deepEqual(L.slackName("channel", { ok: true, channel: { name: "x", is_archived: true } }), { name: "#x", note: "보관된 채널" });
+  assert.deepEqual(L.slackName("channel", { ok: false, error: "missing_scope", needed: "channels:read" }), { error: "missing_scope", needed: "channels:read" });
+  assert.deepEqual(L.slackName("user", null), { error: "unreachable" });
+});

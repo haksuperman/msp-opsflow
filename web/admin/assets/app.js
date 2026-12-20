@@ -143,8 +143,62 @@ function onOff(on) {
   return on ? '<span class="pill ok">켜짐</span>' : '<span class="pill off">꺼짐</span>';
 }
 
+// Slack ID는 이름이 오면 "이름(ID)"로 바뀐다(fillSlackNames).
 function id(v) {
-  return v ? `<code>${text(v)}</code>` : '<span class="muted">없음</span>';
+  return v ? `<span class="sid" data-sid="${text(v)}"><code>${text(v)}</code></span>` : '<span class="muted">없음</span>';
+}
+
+// ---------- Slack ID → 이름(2026-12-20) ----------
+// admin-api가 Slack users.info·conversations.info로 읽는다. 권한이 없으면 ID만 남는다.
+const SLACK_NAMES = new Map();
+const MOCK_SLACK = {
+  "<SAMPLE_CHANNEL_1>": { name: "#a고객사-알림", note: "" },
+  "<SAMPLE_CHANNEL_3>": { name: "#c고객사-알림", note: "" },
+  "<SAMPLE_CHANNEL_9>": { name: "#옛고객사", note: "보관된 채널" },
+  "<SAMPLE_USER_1>": { name: "가상 정담당", note: "" },
+  "<SAMPLE_USER_2>": { name: "가상 부담당", note: "" },
+};
+const SID_RE = /^([CG][A-Z0-9]{8,}|[UW][A-Z0-9]{8,})$/;
+
+async function lookupSlack(ids) {
+  const want = [...new Set(ids)].filter(v => v && !SLACK_NAMES.has(v) && (USE_MOCK || SID_RE.test(v)));
+  let missing = [];
+  if (want.length && USE_MOCK) {
+    for (const v of want) SLACK_NAMES.set(v, MOCK_SLACK[v] || (/0{6}$/.test(v) ? { error: "not_found" } : { name: /^[CG]/.test(v) ? "#가상-채널" : "가상 사용자", note: "" }));
+  } else if (want.length) {
+    try {
+      const res = await fetch(`/api/admin/v1/slack-names?ids=${encodeURIComponent(want.join(","))}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const b = await res.json().catch(() => null);
+      if (res.ok && b && b.status === "ok") {
+        for (const v of want) {
+          if (b.names && b.names[v]) SLACK_NAMES.set(v, b.names[v]);
+          else if (b.errors && ["user_not_found", "channel_not_found"].includes(b.errors[v])) SLACK_NAMES.set(v, { error: "not_found" });
+        }
+        missing = Array.isArray(b.missing_scope) ? b.missing_scope : [];
+      }
+    } catch { /* 이름 없이 ID만 보인다 */ }
+  }
+  return missing;
+}
+
+function sidHtml(v) {
+  const n = SLACK_NAMES.get(v);
+  if (!n || !n.name) return `<code>${text(v)}</code>${n && n.error === "not_found" ? '<span class="sid-note bad">Slack에서 찾지 못함</span>' : ""}`;
+  return `<span class="sid-name">${text(n.name)}</span><code class="sid-id">(${text(v)})</code>${n.note ? `<span class="sid-note">${text(n.note)}</span>` : ""}`;
+}
+
+async function fillSlackNames() {
+  const els = [...document.querySelectorAll("[data-sid]")];
+  if (!els.length) return;
+  const missing = await lookupSlack(els.map(e => e.dataset.sid));
+  for (const e of els) e.innerHTML = sidHtml(e.dataset.sid);
+  const note = document.getElementById("slack-scope-note");
+  if (note) {
+    note.hidden = !missing.length;
+    note.innerHTML = missing.length
+      ? `Slack 이름을 보려면 봇에 <code>${missing.map(text).join("</code>, <code>")}</code> 권한이 필요합니다. 지금은 ID만 보입니다(<a href="/help/?doc=admin">관리자 가이드</a>의 「Slack 이름 보기 권한 추가」).`
+      : "";
+  }
 }
 
 const DASH = '<span class="muted">-</span>';
@@ -257,9 +311,10 @@ async function loadOverview(useMock) {
       ${canWrite ? `<td class="act"><button type="button" class="btn ${c.state === "no_channel" ? "primary" : "ghost"} row-btn" data-edit="${i}">${c.state === "no_channel" ? "연결하기" : "수정"}</button></td>` : ""}
     </tr>`;
   }).join("");
-  section("customers", `${warn}${cs.length
+  section("customers", `${warn}<p class="alert warn" id="slack-scope-note" hidden></p>${cs.length
     ? table(`<th>고객사</th><th>상태</th><th>Slack 채널</th><th>정 담당 / 부 담당</th><th>오늘 브리핑</th>${canWrite ? '<th><span class="sr">작업</span></th>' : ""}`, rows)
     : '<p class="empty">고객사가 없습니다.</p>'}`);
+  fillSlackNames();
 
   const audit = Array.isArray(o.audit) ? o.audit : [];
   const auditRows = audit.map(a => `<tr>
@@ -561,6 +616,7 @@ function openEditor(c) {
   $id("confirm").hidden = true;
   clearErrors();
   setAlert("");
+  for (const f of ["channel_id", "owner", "backup"]) showSidHint(f);
   $id("backdrop").hidden = false;
   $id("drawer").hidden = false;
   $id("channel_id").focus();
@@ -571,6 +627,29 @@ function closeEditor() {
   $id("backdrop").hidden = true;
   editing = null;
   if (lastFocus && lastFocus.focus) lastFocus.focus();
+}
+
+// 수정 패널: ID를 넣으면 칸 아래에 Slack 이름을 보여 준다(입력을 멈추고 0.4초 뒤).
+const sidTimers = {};
+async function showSidHint(field) {
+  const el = document.querySelector(`[data-sid-for="${field}"]`);
+  if (!el) return;
+  const v = $id(field).value.trim();
+  el.className = "sid-hint";
+  if (!v || !(USE_MOCK || SID_RE.test(v))) { el.innerHTML = ""; return; }
+  await lookupSlack([v]);
+  if ($id(field).value.trim() !== v) return;
+  const n = SLACK_NAMES.get(v);
+  if (n && n.error) el.className = "sid-hint bad";
+  el.innerHTML = !n ? "" : n.name
+    ? `<svg class="ico"><use href="#i-check"/></svg><span>${text(n.name)}</span>${n.note ? `<span class="sid-note">${text(n.note)}</span>` : ""}`
+    : "Slack에서 찾지 못했습니다. ID를 다시 복사하세요.";
+}
+for (const f of ["channel_id", "owner", "backup"]) {
+  document.getElementById(f)?.addEventListener("input", () => {
+    clearTimeout(sidTimers[f]);
+    sidTimers[f] = setTimeout(() => showSidHint(f), 400);
+  });
 }
 
 function clearErrors() {

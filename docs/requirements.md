@@ -138,7 +138,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 - **AD-05** *Change record:* every write is stored together with an `admin_audit` row (who, when, what, previous and new value, reason) in one transaction. A reason is required for channel changes. Audit rows are only added, never changed or deleted.
 - **AD-06** *Checks before saving:* channel and member ID formats follow the database constraints and are shown as field errors. A test message button posts one message to the channel with the existing `chat:write` token and shows Slack's error (for example `not_in_channel`) as it is.
 - **AD-07** The existing workflows (5B, 5D, 5E) keep reading `alert_route` and `alert_setting` unchanged; a change applies from their next run.
-- **AD-08** No Slack scope is added; IDs are typed or pasted, and the test message (AD-06) shows each owner ID as a name through the mention (owner decision 2026-12-19). Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and stays for step 5F.7, when the team grows.
+- **AD-08** IDs are typed or pasted. Since 2026-12-20 (owner request, replacing the 2026-12-19 choice of no new scope) the bot also has `users:read`, `channels:read` and `groups:read`, and the settings page shows each channel and owner as `name(ID)`; without the scopes it shows only IDs and the test message (AD-06) checks names through the mention. Picking channels and people from Slack lists stays for step 5F.7, when the team grows.
 - **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API (since 2026-12-20 its own container `admin-api`, reachable only from nginx on the Docker network with a shared key) uses its own database role that can write only the members, settings, holidays and audit tables and delete AI judgements; its Slack and Jira tokens are kept in the VM's `.env`, not in the repository.
 - **AD-10** *Quiet failures* (2026-12-20; optional and off by owner decision the same day, runs are checked with the admin manual): on a business day, if the 09:00 morning briefing has no run by 09:30 or its last run could not post to a customer, and likewise the 14:00 check by 14:30, an operations Slack channel is told once that day. Switches that are off and holidays are not alerted. It runs apart from n8n so that n8n being down is also noticed.
 
@@ -171,6 +171,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | AD-08 at the owner's request: the bot gets `users:read`, `channels:read` and `groups:read` so the settings page shows Slack channels and owners as `name(ID)` (replaces the 2026-12-19 choice of no new scope). |
 | 2026-12-20 | Owner decisions: AI-04 the AI judges every open issue each morning (no reuse, up to 60), so clearing AI judgements is removed; AD-04 and AD-05 the global switches are on by default and not turned off from the page, special cases use the per-customer switch; the run list leaves the settings page; AD-10 optional and off. Added the [user manual](user-manual.md). |
 | 2026-12-20 | AD-10 at the owner's request: an operations channel is told when the morning briefing or the daytime check did not run or could not post (stage 5F.8). |
 | 2026-12-20 | AD-09: the admin API moves from n8n to a separate backend container `admin-api` (owner decision: the settings are not a fixed workflow, so they are deployed as code with tests rather than built as n8n nodes). |
@@ -344,7 +345,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **AD-05** *변경 기록:* 모든 쓰기는 `admin_audit` 기록(누가, 언제, 무엇을, 이전 값과 새 값, 사유)과 한 트랜잭션으로 저장합니다. 채널 변경은 사유가 필수입니다. 기록은 추가만 하고 고치거나 지우지 않습니다.
 - **AD-06** *저장 전 확인:* 채널 ID와 멤버 ID 형식은 DB 제약과 같은 규칙으로 검사해 입력 칸 오류로 보여 줍니다. 테스트 메시지 버튼은 기존 `chat:write` 토큰으로 그 채널에 메시지 한 건을 보내고 Slack 오류(예: `not_in_channel`)를 그대로 보여 줍니다.
 - **AD-07** 기존 워크플로(5B, 5D, 5E)는 지금처럼 `alert_route`와 `alert_setting`을 읽고 고치지 않습니다. 바뀐 값은 다음 실행부터 적용됩니다.
-- **AD-08** Slack 권한을 추가하지 않습니다. ID를 입력하거나 붙여 넣고, 테스트 메시지(AD-06)의 멘션으로 담당자 ID가 누구인지 이름으로 확인합니다(2026-12-19 소유자 결정). Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 팀이 커질 때 5F.7 단계에서 다시 봅니다.
+- **AD-08** ID는 입력하거나 붙여 넣습니다. 2026-12-20부터(소유자 요청, 2026-12-19의 "권한 추가 없음" 결정을 바꿈) 봇에 `users:read`, `channels:read`, `groups:read`가 있고, 설정 화면은 채널과 담당자를 `이름(ID)`로 보여 줍니다. 권한이 없으면 ID만 보이고, 테스트 메시지(AD-06)의 멘션으로 이름을 확인합니다. Slack 목록에서 채널과 사람을 고르는 기능은 팀이 커질 때 5F.7 단계로 둡니다.
 - **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API(2026-12-20부터 별도 컨테이너 `admin-api`. Docker 내부망에서 공용 키를 가진 nginx만 부를 수 있음)는 회원·설정·휴무일·기록 테이블에만 쓰고 AI 판단은 지우기만 할 수 있는 별도 DB 계정을 씁니다. Slack·Jira 토큰은 저장소가 아니라 VM의 `.env`에 둡니다.
 - **AD-10** *조용한 실패*(2026-12-20. 같은 날 소유자 결정으로 선택·꺼 둠, 실행 확인은 관리자 매뉴얼로): 영업일에 09:00 아침 브리핑이 09:30까지 실행 기록이 없거나 마지막 실행이 고객사에 보내지 못했으면, 14:00 확인도 14:30까지 같으면, 운영 Slack 채널에 그날 한 번 알립니다. 꺼진 스위치와 휴무일은 알리지 않습니다. n8n과 따로 돌아 n8n이 멈춘 것도 알아챕니다.
 
@@ -377,6 +378,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 요청으로 AD-08 변경: 설정 화면이 Slack 채널과 담당자를 `이름(ID)`로 보여 주도록 봇에 `users:read`, `channels:read`, `groups:read` 추가(2026-12-19 "권한 추가 없음" 결정을 바꿈). |
 | 2026-12-20 | 소유자 결정: AI-04 AI가 매일 아침 열린 이슈를 모두 판단(재사용 없음, 최대 60건)하므로 AI 판단 지우기 삭제. AD-04·AD-05 전체 스위치는 기본 적용이고 화면에서 끄지 않으며 특수한 경우는 고객사별 스위치. 설정 화면에서 실행 목록 제외. AD-10 선택·꺼 둠. [사용자 매뉴얼](user-manual.md) 추가. |
 | 2026-12-20 | 소유자 요청으로 AD-10 추가: 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8 단계). |
 | 2026-12-20 | AD-09: 관리자 API를 n8n에서 별도 백엔드 컨테이너 `admin-api`로 옮김(소유자 결정: 설정은 고정된 워크플로가 아니므로 n8n 노드 대신 테스트가 있는 코드로 배포). |

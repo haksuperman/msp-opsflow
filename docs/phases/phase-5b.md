@@ -48,7 +48,7 @@
 - **Where:** `https://api.slack.com/apps`, then Slack.
 - **Do:**
   1. **Create New App** → **From scratch** → App Name `OpsFlow`, choose the workspace → **Create App**.
-  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`.
+  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`. (Since 2026-12-20 the settings page also uses `users:read`, `channels:read`, `groups:read` to show names; see [5F.5.4](phase-5f.md#554-show-slack-names-next-to-ids).)
   3. **Install to Workspace** → **Allow**. Keep `<SLACK_BOT_TOKEN>` in a password manager only.
   4. In each customer's internal alert channel run `/invite @OpsFlow`.
   5. Note the channel's `<SLACK_CHANNEL_ID>`.
@@ -248,7 +248,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **화면:** `https://api.slack.com/apps`, 이어서 Slack.
 - **할 일:**
   1. **Create New App** → **From scratch** → App Name `OpsFlow`, 워크스페이스 선택 → **Create App**.
-  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`.
+  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`. (2026-12-20부터 설정 화면이 이름을 보여 주려고 `users:read`, `channels:read`, `groups:read`도 씁니다. [5F.5.4](phase-5f.md#554-slack-id-옆에-이름-보이기) 참고.)
   3. **Install to Workspace** → **허용**. `<SLACK_BOT_TOKEN>`은 비밀번호 관리자에만 둡니다.
   4. 고객사별 내부 알림 채널에서 `/invite @OpsFlow`를 실행합니다.
   5. 채널의 `<SLACK_CHANNEL_ID>`를 메모합니다.

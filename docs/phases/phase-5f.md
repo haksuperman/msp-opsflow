@@ -9,6 +9,7 @@
 - **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, *Look at run history*](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
 - **Guide menus (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.2):** **사용자 가이드** and **관리자 가이드** left of the gear open the manuals inside OpsFlow at `/help/`; the top bar of the intake page and the settings page no longer shift.
 - **Top bar flicker and guide readability (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.3):** the top bar no longer flashes between pages; the guides use task titles instead of R1/U1 codes and open with a table of contents.
+- **Slack names next to IDs (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.4):** the settings page shows `이름(ID)` for channels and owners; needs the Slack scopes `users:read`, `channels:read`, `groups:read`. Replaces the 2026-12-19 choice of IDs only.
 - **Optional, off (owner decision 2026-12-20):** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
 - **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
@@ -472,6 +473,33 @@ Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking
 - **If it fails:** the top bar still flashes: the old `session.js` is cached; refresh with Ctrl+Shift+R. The guide still shows codes: the manual files were not copied.
 - **Source:** Reconstructed; checked locally on 2026-12-20 with the `nginx:stable-alpine` image: on every move between pages, 0 frames without the menu and the menu at the same position; `admin-api` tests pass (the message text of the quiet-failure alert now names the section).
 
+### 5F.5.4 Show Slack names next to IDs
+
+Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` for each Slack channel and owner, for example `박가상(U…)` and `#a고객사-알림(C…)`, and shows the name under each ID field of the edit panel as you type. `admin-api` asks Slack (`users.info`, `conversations.info`) through a new read-only `GET /api/admin/v1/slack-names` and remembers names for ten minutes. This reverses the 2026-12-19 choice of IDs only, and needs three Slack read scopes.
+
+- **Where:** Slack app settings, then the VM shell in `<PILOT_DIR>`, then the browser.
+- **Do:**
+  1. Add the scopes: admin manual *Add the Slack scopes for names* (`users:read`, `channels:read`, `groups:read`) and reinstall the app.
+  2. Paste the block below. It rebuilds `admin-api`, copies the settings page, the guide and the nginx template, then recreates `intake-web`.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 5; sudo docker compose ps admin-api intake-web
+  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
+  ```
+
+- **Success:** both containers are `Up`; `names without sign-in 401`. In the browser (Ctrl+Shift+R) **고객사 연결** shows names with IDs in brackets; in **수정** a check mark and the name appear under each ID.
+- **If it fails:** a yellow note *Slack 이름을 보려면 봇에 … 권한이 필요합니다*: the scope it names is missing or the app was not reinstalled; IDs still work. *Slack에서 찾지 못함*: the ID is wrong or from another workspace. `names without sign-in 404`: the nginx template was not copied.
+- **Source:** Reconstructed; checked locally on 2026-12-20: `admin-api` tests with a fake Slack server (names, unknown IDs, missing scope, cache, unregistered user 403) and the `nginx:stable-alpine` template (401 without sign-in, query passed to `admin-api`, POST 403); the page in Chromium with the preview data.
+
 ### 5F.8.1 Turn on the quiet-failure alert (optional, off)
 
 **Not applied on the pilot (owner decision 2026-12-20):** the team checks runs with the [admin manual](../operations-runbook.md) (*Check every business day*, *Look at run history*) instead. The code stays in `admin-api` and does nothing while `OPSFLOW_OPS_CHANNEL_ID` is empty. Follow this step only if the team decides to turn it on later.
@@ -563,6 +591,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 「실행 기록 보기」](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
 - **가이드 메뉴(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.2):** 톱니바퀴 왼쪽 **사용자 가이드**, **관리자 가이드**가 OpsFlow 안의 `/help/`에서 매뉴얼을 엽니다. 접수 화면과 설정 화면의 상단이 더 이상 밀리지 않습니다.
 - **상단 깜빡임과 가이드 가독성(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.3):** 화면을 옮겨도 상단이 깜빡이지 않습니다. 가이드는 R1/U1 번호 대신 하는 일 제목을 쓰고 맨 위에 목차가 있습니다.
+- **Slack ID 옆 이름(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.4):** 설정 화면이 채널과 정·부 담당을 `이름(ID)`로 보여 줍니다. Slack 권한 `users:read`, `channels:read`, `groups:read`가 필요합니다. 2026-12-19의 "ID만" 결정을 바꿉니다.
 - **선택, 꺼 둠(2026-12-20 소유자 결정):** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
 - **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
@@ -1025,6 +1054,33 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **성공 시:** 브라우저에서 Ctrl+Shift+R을 한 번 한 뒤, 접수 화면, 설정 화면, 두 가이드를 오가도 상단이 그대로 있습니다. 가이드는 목차와 하는 일 제목으로 열립니다.
 - **실패 시 확인:** 상단이 계속 깜빡이면 예전 `session.js`가 캐시에 있습니다. Ctrl+Shift+R로 새로 고칩니다. 가이드에 번호가 그대로면 매뉴얼 파일이 복사되지 않았습니다.
 - **근거:** 재구성. 2026-12-20 `nginx:stable-alpine` 이미지로 로컬 확인: 화면을 옮길 때마다 메뉴 없는 프레임 0개, 메뉴 위치 동일. `admin-api` 테스트 통과(조용한 실패 알림 문구가 번호 대신 제목을 가리킴).
+
+#### 5F.5.4 Slack ID 옆에 이름 보이기
+
+2026-12-20 소유자 요청으로 추가. 설정 화면이 Slack 채널과 정·부 담당을 `이름(ID)`로 보여 줍니다. 예: `박가상(U…)`, `#a고객사-알림(C…)`. 수정 패널에서는 ID를 입력하면 칸 아래에 이름이 나옵니다. `admin-api`가 새 조회 전용 `GET /api/admin/v1/slack-names`로 Slack(`users.info`, `conversations.info`)에 묻고, 이름을 10분 동안 기억합니다. 2026-12-19의 "ID만" 결정을 바꾸는 것이라 Slack 읽기 권한 세 개가 필요합니다.
+
+- **화면:** Slack 앱 설정, 그다음 `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
+- **할 일:**
+  1. 권한 추가: 관리자 매뉴얼 「Slack 이름 보기 권한 추가」(`users:read`, `channels:read`, `groups:read`)를 하고 앱을 다시 설치합니다.
+  2. 아래 블록을 붙여 넣습니다. `admin-api`를 다시 빌드하고, 설정 화면·가이드·nginx 템플릿을 복사한 뒤 `intake-web`을 다시 만듭니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 5; sudo docker compose ps admin-api intake-web
+  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
+  ```
+
+- **성공 시:** 두 컨테이너가 `Up`, `names without sign-in 401`. 브라우저(Ctrl+Shift+R) **고객사 연결**에 이름과 괄호 안 ID가 보이고, **수정**에서 ID 칸 아래에 체크 표시와 이름이 나옵니다.
+- **실패 시 확인:** 노란 안내 *Slack 이름을 보려면 봇에 … 권한이 필요합니다*: 안내에 나온 권한이 없거나 앱을 다시 설치하지 않았습니다. ID는 그대로 동작합니다. *Slack에서 찾지 못함*: ID가 틀렸거나 다른 워크스페이스의 ID입니다. `names without sign-in 404`: nginx 템플릿이 복사되지 않았습니다.
+- **근거:** 재구성. 2026-12-20 로컬 확인: 가짜 Slack 서버로 `admin-api` 테스트(이름, 없는 ID, 권한 없음, 기억, 미등록 사용자 403), `nginx:stable-alpine` 템플릿(로그인 없이 401, 쿼리가 `admin-api`로 전달, POST 403), 미리보기 데이터로 Chromium 화면 확인.
 
 #### 5F.8.1 조용한 실패 알림 켜기(선택, 꺼 둠)
 

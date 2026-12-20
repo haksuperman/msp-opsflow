@@ -81,15 +81,16 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
 
 ### Set or change the main and backup owner
 
-The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs; it does not link Jira users to Slack users and cannot look up names (owner decision 2026-12-19: no new Slack scope). The test message shows the name for each ID.
+The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs; it does not link Jira users to Slack users. Since 2026-12-20 the settings page shows the Slack name next to each ID, for example `박가상(U…)` and `#a고객사-알림(C…)`, once the bot has the read scopes (*Add the Slack scopes for names*). Without them only the IDs show, and the test message is the way to check names.
 
 - **Where:** Slack, then the settings page.
 - **Do:**
   1. In Slack, click the person → **View full profile** → **⋮** → **Copy member ID** (starts with `U`, sometimes `W`).
   2. Settings page → the customer → **수정** → paste into **정 담당 멤버 ID** or **부 담당 멤버 ID**; **변경 사유** for example `담당자 교체: 휴직`.
-  3. **테스트 메시지** → check the names in Slack → **저장**.
+  3. Under each field the Slack name appears after you stop typing. Check that it is the right person.
+  4. **테스트 메시지** → check the mentions in Slack → **저장**.
 - **`psql` way:** [Phase 5E, step 5E.3](phases/phase-5e.md#5e3-set-each-customers-owners).
-- **Success:** the table shows the new IDs; **변경 기록** shows `route.update` with the previous and new owner.
+- **Success:** the table shows the new names with their IDs; **변경 기록** shows `route.update` with the previous and new owner.
 - **Changing the channel** of a connected customer needs a **변경 사유** (requirement AD-05); owners and the switch do not.
 - **If it fails:** *정 담당과 다른 사람이어야 합니다*: main and backup are the same ID. A display name or e-mail was pasted: the field turns red; copy the member ID instead. The mention in Slack shows *@unknown* or a stranger: the ID is from another workspace or another person.
 - **Note:** a Jira assignee is chosen separately in the intake web, from the Jira group `opsflow-oci-msp-team` (*Add a person*).
@@ -174,6 +175,19 @@ For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` o
   5. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
 - **Success:** a test message from the settings page arrives.
 - **Source:** Reconstructed from the Slack token documentation; not run.
+
+### Add the Slack scopes for names
+
+Added 2026-12-20. The settings page shows `이름(ID)` for Slack members and channels by asking Slack. The bot needs three read scopes on top of `chat:write`. Without them the page shows only IDs and a yellow note naming the missing scope.
+
+- **Where:** `https://api.slack.com/apps` → the OpsFlow app → **OAuth & Permissions**.
+- **Do:**
+  1. **Scopes** → **Bot Token Scopes** → **Add an OAuth Scope**: `users:read`, `channels:read`, and `groups:read` (needed only when a customer channel is private).
+  2. The yellow bar *reinstall your app* → **Reinstall to Workspace** → **Allow**. A workspace admin may have to approve it.
+  3. Compare the first characters of **Bot User OAuth Token** with `OPSFLOW_SLACK_BOT_TOKEN` in `.env`. It normally stays the same.
+- **Success:** **Bot Token Scopes** lists `chat:write` and the new scopes; the settings page shows names next to IDs (refresh after a minute: a failed lookup is remembered for one minute, a name for ten).
+- **If it fails:** the token changed: follow *Replace the Slack bot token* steps 3 and 4. A private channel still shows only its ID: add `groups:read` and make sure the bot is in the channel. The yellow note stays: the app was not reinstalled.
+- **Source:** Reconstructed from the Slack `users.info` and `conversations.info` documentation; checked locally with a fake Slack server.
 
 ### Replace the OCI Generative AI key
 
@@ -345,15 +359,16 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### 정·부 담당 지정과 변경
 
-담당자는 14:00 업무 중 확인 답글에서 멘션됩니다. OpsFlow는 Slack 멤버 ID를 저장합니다. Jira 사용자와 Slack 사용자를 자동으로 잇지 않고 이름을 찾아 주지도 않습니다(2026-12-19 소유자 결정: Slack 권한 추가 없음). 테스트 메시지가 ID마다 이름을 보여 줍니다.
+담당자는 14:00 업무 중 확인 답글에서 멘션됩니다. OpsFlow는 Slack 멤버 ID를 저장하고, Jira 사용자와 Slack 사용자를 자동으로 잇지는 않습니다. 2026-12-20부터 설정 화면은 ID 옆에 Slack 이름을 함께 보여 줍니다. 예: `박가상(U…)`, `#a고객사-알림(C…)`. 봇에 읽기 권한이 있어야 하고(「Slack 이름 보기 권한 추가」), 권한이 없으면 ID만 보이므로 테스트 메시지로 이름을 확인합니다.
 
 - **화면:** Slack, 그다음 설정 화면.
 - **할 일:**
   1. Slack에서 사람 이름 클릭 → **전체 프로필 보기** → **⋮** → **멤버 ID 복사**(U로 시작, 가끔 W).
   2. 설정 화면 → 고객사 → **수정** → **정 담당 멤버 ID**나 **부 담당 멤버 ID**에 붙여 넣기. **변경 사유** 예: `담당자 교체: 휴직`.
-  3. **테스트 메시지** → Slack에서 이름 확인 → **저장**.
+  3. 입력을 멈추면 칸 아래에 Slack 이름이 나옵니다. 맞는 사람인지 확인합니다.
+  4. **테스트 메시지** → Slack에서 멘션 확인 → **저장**.
 - **`psql` 방법:** [Phase 5E의 5E.3](phases/phase-5e.md#5e3-고객사별-정부-담당-정하기).
-- **성공 시:** 표에 새 ID, **변경 기록**에 이전·새 담당자와 함께 `route.update`.
+- **성공 시:** 표에 새 이름과 ID, **변경 기록**에 이전·새 담당자와 함께 `route.update`.
 - 이미 연결된 고객사의 **채널을 바꿀 때는 변경 사유**가 필요합니다(요구사항 AD-05). 담당자와 켜기·끄기는 없어도 됩니다.
 - **실패 시 확인:** *정 담당과 다른 사람이어야 합니다*: 정·부 담당이 같은 ID입니다. 표시 이름이나 이메일을 넣음: 칸이 빨개집니다. 멤버 ID를 복사합니다. Slack 멘션이 *@unknown*이나 다른 사람: 다른 워크스페이스나 다른 사람의 ID입니다.
 - **참고:** Jira 담당자는 접수 웹에서 따로 고르며, Jira 그룹 `opsflow-oci-msp-team`에서 나옵니다(「사람 추가」).
@@ -438,6 +453,19 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   5. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
 - **성공 시:** 설정 화면 테스트 메시지가 도착합니다.
 - **근거:** Slack 토큰 문서로 재구성. 실행하지 않았습니다.
+
+#### Slack 이름 보기 권한 추가
+
+2026-12-20 추가. 설정 화면은 Slack에 물어서 멤버와 채널을 `이름(ID)`로 보여 줍니다. 봇에는 `chat:write` 외에 읽기 권한 세 개가 필요합니다. 없으면 ID만 보이고, 빠진 권한을 알려 주는 노란 안내가 나옵니다.
+
+- **화면:** `https://api.slack.com/apps` → OpsFlow 앱 → **OAuth & Permissions**.
+- **할 일:**
+  1. **Scopes** → **Bot Token Scopes** → **Add an OAuth Scope**: `users:read`, `channels:read`, `groups:read`(고객사 채널이 비공개일 때만 필요).
+  2. 노란 띠 *reinstall your app* → **Reinstall to Workspace** → **허용**. 워크스페이스 관리자 승인이 필요할 수 있습니다.
+  3. **Bot User OAuth Token** 앞 몇 글자를 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`과 비교합니다. 보통 그대로입니다.
+- **성공 시:** **Bot Token Scopes**에 `chat:write`와 새 권한이 보입니다. 설정 화면에서 ID 옆에 이름이 보입니다. 실패한 조회는 1분, 이름은 10분 동안 기억하므로 1분 뒤 새로 고칩니다.
+- **실패 시 확인:** 토큰이 바뀜: 「Slack 봇 토큰 교체」의 3, 4를 합니다. 비공개 채널만 ID로 보임: `groups:read`를 넣고 봇이 채널에 있는지 확인합니다. 노란 안내가 계속 보임: 앱을 다시 설치하지 않았습니다.
+- **근거:** Slack `users.info`, `conversations.info` 문서로 재구성. 가짜 Slack 서버로 로컬 확인.
 
 #### OCI Generative AI 키 교체
 

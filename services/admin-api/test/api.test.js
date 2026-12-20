@@ -40,7 +40,20 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   await db.query(`INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES ('10001', 'A고객사', 'C10000001')`);
 
   const slackCalls = [];
+  let slackScope = true;
+  const slackGets = [];
   const slack = await listen((req, res) => {
+    if (req.method === "GET") {
+      // users.info / conversations.info(이름 읽기). 0 여섯 개로 끝나면 없는 ID로 흉내 낸다.
+      const u = new URL(req.url, "http://x");
+      slackGets.push(u.pathname);
+      res.setHeader("Content-Type", "application/json");
+      const id = u.searchParams.get("user") || u.searchParams.get("channel") || "";
+      if (!slackScope) return res.end(JSON.stringify({ ok: false, error: "missing_scope", needed: u.pathname.includes("users") ? "users:read" : "channels:read" }));
+      if (/0{6}$/.test(id)) return res.end(JSON.stringify({ ok: false, error: u.pathname.includes("users") ? "user_not_found" : "channel_not_found" }));
+      if (u.pathname === "/users.info") return res.end(JSON.stringify({ ok: true, user: { name: "sample", profile: { display_name: "", real_name: "가상 담당" } } }));
+      return res.end(JSON.stringify({ ok: true, channel: { name: "a고객사-알림", is_archived: false } }));
+    }
     let b = ""; req.on("data", c => (b += c)); req.on("end", () => {
       const j = JSON.parse(b); slackCalls.push({ auth: req.headers.authorization, ...j });
       res.setHeader("Content-Type", "application/json");
@@ -95,6 +108,23 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.deepEqual(o.body.customers.map(c => [c.name, c.state]), [["B고객사", "no_channel"], ["A고객사", "connected"]]);
     assert.equal(o.body.members, null);
     assert.equal((await call("GET", "/v1/overview", "admin-sample")).body.members.length, 4);
+  });
+
+  await t.test("Slack 이름", async () => {
+    const r = await call("GET", "/v1/slack-names?ids=C10000001,U10000001,U10000000,bad,C10000001", "viewer-sample");
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.names, { C10000001: { name: "#a고객사-알림", note: "" }, U10000001: { name: "가상 담당", note: "" } });
+    assert.deepEqual(r.body.errors, { U10000000: "user_not_found" });
+    assert.deepEqual(r.body.missing_scope, []);
+    const n = slackGets.length;
+    await call("GET", "/v1/slack-names?ids=C10000001,U10000001", "viewer-sample");
+    assert.equal(slackGets.length, n, "두 번째는 기억해 둔 값");
+    slackScope = false;
+    const m = await call("GET", "/v1/slack-names?ids=U20000001,C20000001", "viewer-sample");
+    assert.deepEqual(m.body.names, {});
+    assert.deepEqual(m.body.missing_scope.sort(), ["channels:read", "users:read"]);
+    slackScope = true;
+    assert.equal((await call("GET", "/v1/slack-names?ids=U10000001", "nobody")).status, 403);
   });
 
   await t.test("고객사 연결", async () => {

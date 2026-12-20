@@ -2,7 +2,8 @@
 //   GET  /v1/me        로그인한 회원과 역할
 //   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 변경 기록)
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
-//   POST /v1/settings  스위치·Jira 주소·AI 판단 지우기·휴무일·회원(5F.5, 5G.4)
+//   POST /v1/settings  스위치·Jira 주소·휴무일·회원(5F.5, 5G.4)
+//   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
 // nginx는 X-OpsFlow-Admin-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
@@ -117,6 +118,56 @@ async function slackPost(channel, text) {
   }
 }
 
+// Slack ID → 이름. 성공은 10분, 실패는 1분 기억해 화면을 열 때마다 Slack을 부르지 않는다.
+const nameCache = new Map();
+async function slackLookup(id) {
+  const hit = nameCache.get(id);
+  if (hit && Date.now() < hit.until) return hit.value;
+  let value;
+  if (!SLACK_TOKEN) value = { error: "not_configured" };
+  else {
+    const kind = L.slackKind(id);
+    const method = kind === "user" ? "users.info" : "conversations.info";
+    const q = kind === "user" ? `user=${encodeURIComponent(id)}` : `channel=${encodeURIComponent(id)}`;
+    try {
+      const r = await fetch(`${SLACK_API}/${method}?${q}`, {
+        headers: { Authorization: `Bearer ${SLACK_TOKEN}` },
+        signal: AbortSignal.timeout(8000),
+      });
+      value = L.slackName(kind, await r.json().catch(() => ({ ok: false, error: `http_${r.status}` })));
+    } catch (e) {
+      value = { error: e.name === "TimeoutError" ? "timeout" : "unreachable" };
+    }
+  }
+  nameCache.set(id, { value, until: Date.now() + (value.name ? 600000 : 60000) });
+  if (nameCache.size > 2000) nameCache.delete(nameCache.keys().next().value);
+  return value;
+}
+
+async function slackNames(ids) {
+  const names = {};
+  const errors = {};
+  const missing = new Set();
+  // 한 번에 5개씩. Slack 요청 한도(분당 수십 건)를 넘지 않게 한다.
+  for (let i = 0; i < ids.length; i += 5) {
+    const part = ids.slice(i, i + 5);
+    const got = await Promise.all(part.map(slackLookup));
+    part.forEach((id, k) => {
+      const v = got[k];
+      if (v.name) names[id] = { name: v.name, note: v.note || "" };
+      else {
+        errors[id] = v.error;
+        if (v.error === "missing_scope") missing.add(v.needed || (L.slackKind(id) === "user" ? "users:read" : "channels:read"));
+      }
+    });
+    if (missing.size && part.every(id => errors[id] === "missing_scope")) {
+      // 권한이 없으면 남은 ID도 같은 결과다. 더 부르지 않는다.
+      for (const rest of ids.slice(i + 5)) if (!names[rest] && !errors[rest]) errors[rest] = "skipped";
+    }
+  }
+  return { names, errors, missing_scope: [...missing] };
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, "http://admin-api");
   const path = url.pathname;
@@ -139,6 +190,14 @@ async function handle(req, res) {
     if (!g.ok) return send(res, g.status, g.body);
     const j = await jiraOptions();
     return send(res, 200, L.overviewBody(g.role, row, j.options, j.error));
+  }
+
+  if (path === "/v1/slack-names" && req.method === "GET") {
+    const row = await one(Q.MEMBER, [login]);
+    const g = L.gate(login, row.member);
+    if (!g.ok) return send(res, g.status, g.body);
+    const ids = L.slackIds(url.searchParams.get("ids"));
+    return send(res, 200, { status: "ok", ...(await slackNames(ids)) });
   }
 
   if (path === "/v1/route" && req.method === "POST") {
