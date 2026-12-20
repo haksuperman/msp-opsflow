@@ -61,6 +61,8 @@ code { font: 500 13px/1.4 var(--font); font-variant-numeric: tabular-nums; lette
   color: #fff;
   padding: 0 32px 104px;
 }
+/* 긴 페이지(설정)와 짧은 페이지(접수)에서 스크롤바 때문에 상단이 옆으로 밀리지 않게 */
+html { scrollbar-gutter: stable; }
 .band-inner { max-width: 1240px; margin: 0 auto; }
 .bar { display: flex; align-items: center; gap: 16px; height: 68px; border-bottom: 1px solid var(--ink-line); }
 .brand { display: flex; align-items: center; gap: 10px; }

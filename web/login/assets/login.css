@@ -51,6 +51,8 @@ body {
 
 /* 상단 띠(접수 웹과 같음) */
 .band { background: var(--ink); color: #fff; padding: 0 32px 190px; }
+/* 긴 페이지(설정)와 짧은 페이지(접수)에서 스크롤바 때문에 상단이 옆으로 밀리지 않게 */
+html { scrollbar-gutter: stable; }
 .band-inner { max-width: 1240px; margin: 0 auto; }
 .bar { display: flex; align-items: center; gap: 16px; height: 68px; border-bottom: 1px solid var(--ink-line); }
 .brand { display: flex; align-items: center; gap: 10px; }

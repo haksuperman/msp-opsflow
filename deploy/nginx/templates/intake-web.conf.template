@@ -18,6 +18,12 @@ js_set $opsflow_user opsflow.user;
 # 로그인 시도는 IP마다 1분에 10번(잠깐 몰리는 5번 포함)까지만 받는다.
 limit_req_zone $binary_remote_addr zone=opsflow_login:1m rate=10r/m;
 
+# 가이드(/help/)에 로그인하지 않고 오면 로그인 뒤 같은 가이드로 돌아가게 한다(location 안의 if는 try_files를 깨뜨려 map으로 정한다).
+map $arg_doc $opsflow_help_next {
+    admin   /help/%3Fdoc%3Dadmin;
+    default /help/;
+}
+
 # 설정 API 컨테이너(admin-api, Phase 5F). Docker 내부 DNS로 찾고, 컨테이너를 다시 만들어도 새 주소를 따라가도록 변수로 둔다.
 resolver 127.0.0.11 valid=10s ipv6=off;
 
@@ -156,6 +162,28 @@ server {
         proxy_connect_timeout 5s;
         proxy_read_timeout 90s;
         proxy_send_timeout 30s;
+    }
+
+    # 가이드(사용자·관리자 매뉴얼, Phase 5F). 화면과 매뉴얼 파일은 접수 웹 폴더의 help/에 둔다.
+    location = /help {
+        return 301 /help/;
+    }
+
+    location = /help/ {
+        if ($opsflow_user = "") { return 302 /login/?next=$opsflow_help_next; }
+        try_files /help/index.html =404;
+        add_header Cache-Control "no-store" always;
+        add_header Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+    }
+
+    location ^~ /help/ {
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
+        types { text/markdown md; text/css css; application/javascript js; }
+        charset utf-8;
+        add_header Cache-Control "no-cache" always;
+        try_files $uri =404;
     }
 
     # 관리자 페이지(Phase 5F). 화면 파일은 /usr/share/nginx/admin에 따로 둔다(접수 웹 /assets/와 겹치지 않음).

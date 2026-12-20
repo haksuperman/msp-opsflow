@@ -16,7 +16,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 
 > **Placeholder** `<OPSFLOW_URL>`: the OpsFlow address your team uses. Ask the person who runs OpsFlow.
 
-The **gear** at the top right opens the settings page. Only people with a settings role use it ([admin manual](operations-runbook.md)). **로그아웃** is under your account name.
+**사용자 가이드** at the top right opens this manual inside OpsFlow. The **gear** opens the settings page. Only people with a settings role use it ([admin manual](operations-runbook.md)). **로그아웃** is under your account name.
 
 ## U2 Register a customer request in Jira
 
@@ -25,7 +25,7 @@ The **gear** at the top right opens the settings page. Only people with a settin
    - **메신저:** paste only the messages about this request into **상세 내용**.
    - **유선:** write a short note of the call into **상세 내용**.
 
-   Press **AI 초안 만들기** (wait up to about two minutes).
+   Press **초안 만들기** (wait up to about two minutes).
 2. **초안 확인** — AI fills **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자** and the **요약 항목**. Fix anything wrong. You can add, move or delete summary lines. **고객사** must be right: the morning briefing goes to that customer's channel.
 3. **Jira에 등록** — the page shows the new issue key. **키 복사** copies it; **Jira에서 열기** opens the issue. **새 요청 접수** starts the next one.
 
@@ -88,7 +88,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 
 > 참고 `<OPSFLOW_URL>`: 팀이 쓰는 OpsFlow 주소. OpsFlow 운영 담당에게 묻습니다.
 
-오른쪽 위 **톱니바퀴**는 설정 화면이에요. 설정 역할이 있는 사람만 씁니다([관리자 매뉴얼](operations-runbook.md#한국어)). **로그아웃**은 계정 이름을 누르면 있습니다.
+오른쪽 위 **사용자 가이드**를 누르면 OpsFlow 안에서 이 매뉴얼을 볼 수 있어요. **톱니바퀴**는 설정 화면이에요. 설정 역할이 있는 사람만 씁니다([관리자 매뉴얼](operations-runbook.md#한국어)). **로그아웃**은 계정 이름을 누르면 있습니다.
 
 ### U2 고객 요청을 Jira에 등록
 
@@ -97,7 +97,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
    - **메신저:** 이 요청과 관련된 대화만 **상세 내용**에 붙여 넣습니다.
    - **유선:** 통화 내용을 **상세 내용**에 짧게 적습니다.
 
-   **AI 초안 만들기**를 누릅니다(최대 2분쯤).
+   **초안 만들기**를 누릅니다(최대 2분쯤).
 2. **초안 확인** — AI가 **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자**, **요약 항목**을 채웁니다. 틀린 곳을 고칩니다. 요약 줄은 추가, 이동, 삭제할 수 있어요. **고객사**는 꼭 맞아야 합니다. 아침 브리핑이 그 고객사 채널로 갑니다.
 3. **Jira에 등록** — 새 이슈 키가 보입니다. **키 복사**로 복사하고, **Jira에서 열기**로 이슈를 엽니다. **새 요청 접수**로 다음 요청을 시작합니다.
 
