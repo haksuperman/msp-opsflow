@@ -18,7 +18,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); uploading the mail's files to the new issue written and checked locally (2026-12-18); candidates, GenAI, linking and mail fields not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
-| 3. Oracle SR archive | 6 | Next, after the request-side reminders; read-only access check continues |
+| 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): a separate app syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
 | 4. Pilot and expansion | 7–8 | Not started |
 | 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) read-only overview (5F.3) and customer and owner forms (5F.4) written and checked locally (2026-12-19), not on the pilot |
 | 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
@@ -58,14 +58,14 @@ Added 2026-12-15. The goal: register only the **first mail** of a conversation, 
 
 ### 2. Follow-up reminders
 
-- **FU-01** Customer-response due dates and SR next-action due dates are calculated separately.
+- **FU-01** Customer-response due dates and SR next-action due dates are calculated separately. *SR part withdrawn 2026-12-20: OpsFlow tracks only the request space; SR due dates belong to the separate SR application.*
 - **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side (2026-12-14): three business days with no Jira update, excluding weekends. Public holidays are not listed (owner decision, 2026-12-17), so only Saturdays and Sundays are skipped.
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
-- **FU-04** If both linked records need action, one internal notification shows the two actions. Unlinked records are tracked on their own.
+- **FU-04** *Withdrawn 2026-12-20:* OpsFlow does not read the SR space, so it no longer groups a request and its linked SR into one notification.
 - **FU-05** Repeated runs do not send duplicate reminders for the same open action. *Exception (2026-12-14): the request-side alert is a daily morning briefing that intentionally lists every matching issue on each weekday run; `alert_sent` keeps the history.*
 - **FU-06** *Withdrawn (2026-12-14).* Next check dates are not normally recorded in Jira, so the passed-check rule was dropped. Replaced by FU-09.
 - **FU-07** A dedicated Slack app (OpsFlow) posts with a bot token (`chat:write`) to each customer's internal Slack channel, looked up by channel ID. There is no shared fallback channel. The bot token is kept only in an n8n credential, and channel IDs only in the private database, never in the repository, Jira or execution exports. *(Revised 2026-12-14; previously one test channel by webhook.)*
-- **FU-08** The request side is built and verified first, without the SR space. SR next-action clocks and grouped notifications for linked records (FU-01, FU-04) follow once the SR Jira space exists.
+- **FU-08** The request side is built and verified first, without the SR space. *Revised 2026-12-20:* SR next-action clocks and grouped notifications (FU-01, FU-04) are not planned in OpsFlow.
 - **FU-09** The request side raises two rules: an open request with no assignee, and an open request with no Jira update for three business days.
 - **FU-10** Requests whose customer has no route, channels the bot cannot post to, and send failures are not posted to Slack. Each run records them in the private database and in n8n's execution list.
 - **FU-11** While n8n writes to Jira only when creating issues and alerts write only to Slack, Jira's `updated` value counts as the last update. If n8n starts writing to Jira (comments, sync), switch to the issue changelog and exclude writes that n8n recorded. A dedicated integration account is not available, so Jira calls use one person's API tokens and the account cannot tell people from automation.
@@ -104,6 +104,8 @@ The request space is an internal issue log: the assignee records progress as com
 - **AI-08** (planned work), **AI-11** (same symptom at several customers) and **AI-12** (missing information) stay planned and are not part of the daytime checks.
 
 ### 3. Oracle SR archive
+
+> **Out of OpsFlow scope (2026-12-20, owner decision).** A separate application, not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. The two Jira spaces only share Jira settings such as the `고객사` field. SR-01 to SR-14 are kept unchanged as reference for that application; OpsFlow does not build them.
 
 - **SR-01** Sync the SR list, detail and full conversation of one approved OCI tenancy, as seen in the OCI Console Support menu, one way into a separate internal Jira SR space.
 - **SR-02** The Jira SR space is an internal archive and a link target for customer request issues. Live checking, replies and status changes are done by operators directly in My Oracle Support (MOS). No writes from Jira to MOS and no status propagation to customer requests.
@@ -171,6 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to a separate application; OpsFlow covers only the request space. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
 | 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
 | 2026-12-20 | AD-03 and PR-05 at the owner's request: from Phase 7 OpsFlow runs on a new operations VM and is reached through an OCI API Gateway limited to company IP ranges instead of SSH forwarding; requests go to a new Jira space; JSM joins as an intake source by request key (owner choice, PX-04). |
 | 2026-12-20 | AD-08 at the owner's request: the bot gets `users:read`, `channels:read` and `groups:read` so the settings page shows Slack channels and owners as `name(ID)` (replaces the 2026-12-19 choice of no new scope). |
@@ -227,7 +230,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 메일 파일을 새 이슈에 첨부로 올리기 작성, 로컬 확인(2026-12-18). 후보·GenAI·연결·메일 필드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
-| 3. Oracle SR 아카이브 | 6 | 요청 쪽 알림 다음. 읽기 전용 접근 확인은 계속 |
+| 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱이 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 | 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2), 읽기 전용 현황(5F.3), 고객사·담당자 입력(5F.4) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
 | 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
@@ -267,14 +270,14 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 2. 지연 알림
 
-- **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다.
+- **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다. *SR 부분 폐기(2026-12-20): OpsFlow는 요청 스페이스만 추적하고, SR 기한은 별도 SR 앱이 맡습니다.*
 - **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽(2026-12-14): 주말을 뺀 3영업일 동안 Jira 업데이트가 없을 때. 공휴일은 따로 등록하지 않으므로(소유자 결정, 2026-12-17) 토·일만 뺍니다.
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
-- **FU-04** 연결된 두 건이 모두 조치가 필요하면 내부 알림 하나에 조치 두 개를 표시합니다. 연결되지 않은 건도 각각 추적합니다.
+- **FU-04** *폐기(2026-12-20):* OpsFlow는 SR 스페이스를 읽지 않으므로 요청과 연결된 SR을 한 알림으로 묶지 않습니다.
 - **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다. *예외(2026-12-14): 요청 쪽 알림은 평일 아침 브리핑으로, 실행마다 조건에 걸린 이슈 전체를 일부러 다시 보냅니다. `alert_sent`에 이력을 남깁니다.*
 - **FU-06** *폐기(2026-12-14).* Jira에 다음 확인일을 평소 기록하지 않아 확인일 경과 규칙을 뺐습니다. FU-09로 대체합니다.
 - **FU-07** 전용 Slack 앱(OpsFlow)이 봇 토큰(`chat:write`)으로 고객사별 내부 Slack 채널에 보내며, 채널은 채널 ID로 찾습니다. 공통 채널은 두지 않습니다. 봇 토큰은 n8n 자격 증명에만, 채널 ID는 비공개 DB에만 두고 저장소·Jira·실행 기록 내보내기에 넣지 않습니다. *(2026-12-14 수정, 이전에는 웹훅으로 테스트 채널 한 곳)*
-- **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 SR Jira 스페이스가 생긴 뒤 진행합니다.
+- **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. *2026-12-20 수정:* SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 OpsFlow에서 하지 않습니다.
 - **FU-09** 요청 쪽 규칙은 두 가지입니다. 담당자가 없는 미완료 요청, 3영업일 동안 Jira 업데이트가 없는 미완료 요청.
 - **FU-10** 경로가 등록되지 않은 고객사, 봇이 들어가 있지 않은 채널, 전송 실패는 Slack에 보내지 않고 실행마다 비공개 DB와 n8n 실행 목록에 기록합니다.
 - **FU-11** n8n이 Jira에 쓰는 것이 이슈 생성뿐이고 알림은 Slack에만 쓰는 동안에는 Jira의 `updated` 값을 마지막 업데이트로 봅니다. n8n이 Jira에 댓글·동기화 등을 쓰게 되면 변경 이력을 기준으로 바꾸고 n8n이 기록한 변경을 뺍니다. 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰을 쓰며, 계정으로는 사람과 자동화를 구분할 수 없습니다.
@@ -313,6 +316,8 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **AI-08**(예정 작업), **AI-11**(여러 고객사 같은 증상), **AI-12**(정보 부족)는 예정으로 두고 업무 중 확인에는 넣지 않습니다.
 
 #### 3. Oracle SR 아카이브
+
+> **OpsFlow 범위 밖(2026-12-20, 소유자 결정).** Oracle SR 모니터링과 Jira SR 스페이스 동기화는 OpsFlow가 아닌 별도 앱이 맡습니다. 두 Jira 스페이스는 `고객사` 필드 같은 Jira 설정만 같이 씁니다. SR-01~14는 그 앱의 참고로 그대로 남기고, OpsFlow에서는 만들지 않습니다.
 
 - **SR-01** 승인된 OCI 테넌시 한 곳의 Support 메뉴에서 보이는 SR 목록·상세·대화 전체를 별도 내부 Jira SR 스페이스로 단방향 동기화합니다.
 - **SR-02** Jira SR 스페이스는 팀 내부 아카이브이자 고객 요청 Jira에서 링크로 참고하는 곳입니다. 실시간 확인, 실제 답변, 상태 변경은 운영자가 MOS(My Oracle Support)에서 직접 합니다. Jira → MOS 쓰기와 고객 요청 상태 연동은 하지 않습니다.
@@ -380,6 +385,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱이 맡고 OpsFlow는 요청 스페이스만 다룸. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |
 | 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
 | 2026-12-20 | 소유자 요청으로 AD-03, PR-05 변경: Phase 7부터 새 운영 VM에서 SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속, 요청은 새 Jira 스페이스에 쌓음, JSM은 요청 번호로 가져오는 접수 경로로 추가(소유자 선택, PX-04). |
 | 2026-12-20 | 소유자 요청으로 AD-08 변경: 설정 화면이 Slack 채널과 담당자를 `이름(ID)`로 보여 주도록 봇에 `users:read`, `channels:read`, `groups:read` 추가(2026-12-19 "권한 추가 없음" 결정을 바꿈). |
