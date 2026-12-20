@@ -104,9 +104,12 @@
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
+  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
   ```
 
-- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`.
+  The last command creates the intake guard table `jira_submission_guard` ([Phase 5A, step 5A.1](phase-5a.md#5a1-create-the-intake-guard-table)). It is not a numbered migration, and without it every **등록** fails.
+- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`. The guard table prints `CREATE TABLE`.
 - **If it fails:** `role "opsflow_admin" does not exist` on 0007 or later: the role was skipped. Do 5F.2.1, then run the loop again from that file, for example `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. A file that stops halfway rolls back as a whole.
 - **Source:** Reconstructed.
 
@@ -396,9 +399,12 @@
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
+  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
   ```
 
-- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다.
+  마지막 명령은 등록 중복 방지 표 `jira_submission_guard`를 만듭니다([Phase 5A의 5A.1](phase-5a.md#한국어)). 번호 붙은 마이그레이션이 아니라서 따로 만들어야 하고, 없으면 **등록**이 모두 실패합니다.
+- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다. 중복 방지 표는 `CREATE TABLE`을 출력합니다.
 - **실패 시 확인:** 0007 이후에서 `role "opsflow_admin" does not exist`: 계정 만들기를 건너뛴 것입니다. 5F.2.1을 하고 그 파일부터 다시 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. 중간에 멈춘 파일은 통째로 되돌려집니다.
 - **근거:** 재구성.
 
