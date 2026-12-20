@@ -1,4 +1,4 @@
-// 읽기 쿼리. 모두 한 행을 돌려준다(없는 값은 null). 백엔드 계정 opsflow_admin으로 실행한다.
+// 읽기 쿼리. 모두 한 행을 돌려준다(없는 값은 null). 백엔드 계정 opsflow_backend로 실행한다.
 "use strict";
 
 // $1 로그인 ID

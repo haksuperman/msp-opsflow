@@ -8,7 +8,7 @@
 //   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
-// nginx는 X-OpsFlow-Admin-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
+// nginx는 X-OpsFlow-Backend-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
 "use strict";
 
 const http = require("node:http");
@@ -20,7 +20,7 @@ const W = require("./watch");
 
 const env = process.env;
 const PORT = Number(env.PORT || 8090);
-const KEY = env.OPSFLOW_ADMIN_API_KEY || "";
+const KEY = env.OPSFLOW_BACKEND_KEY || "";
 const SLACK_TOKEN = env.OPSFLOW_SLACK_BOT_TOKEN || "";
 const SLACK_API = (env.OPSFLOW_SLACK_API_BASE || "https://slack.com/api").replace(/\/+$/, "");
 const JIRA = {
@@ -36,7 +36,7 @@ const JSM_PROJECTS = L.jsmProjects(env.OPSFLOW_JSM_PROJECT_KEYS);
 const MAX_BODY = 8 * 1024;
 
 if (KEY.length < 32) {
-  console.error("OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다(32자 이상).");
+  console.error("OPSFLOW_BACKEND_KEY가 없거나 너무 짧습니다(32자 이상).");
   process.exit(1);
 }
 
@@ -219,7 +219,7 @@ async function handle(req, res) {
     try { await pool.query("SELECT 1"); return send(res, 200, { status: "ok" }); }
     catch { return send(res, 503, { status: "db_unavailable" }); }
   }
-  if (!keyOk(req.headers["x-opsflow-admin-key"])) return send(res, 403, { status: "forbidden", reason: "bad_key" });
+  if (!keyOk(req.headers["x-opsflow-backend-key"])) return send(res, 403, { status: "forbidden", reason: "bad_key" });
   const login = L.loginFrom(req.headers["x-opsflow-user"]);
 
   if (path === "/v1/me" && req.method === "GET") {

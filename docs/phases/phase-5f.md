@@ -27,7 +27,7 @@
 
 ## Workflow at a glance
 
-Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin key on `/api/backend/`) → since 5F.3: the container `backend` (`backend:8090` on the Docker network, no port on the VM) → PostgreSQL as `opsflow_admin`, Slack `chat.postMessage` for test messages, Jira create metadata for the Customer options.
+Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin key on `/api/backend/`) → since 5F.3: the container `backend` (`backend:8090` on the Docker network, no port on the VM) → PostgreSQL as `opsflow_backend`, Slack `chat.postMessage` for test messages, Jira create metadata for the Customer options.
 
 Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` built in 5F.2.4:
 
@@ -38,36 +38,36 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 ### 5F.2.1 Add the keys to `.env` and create the database role
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** add two new values to `.env` without printing them: the admin webhook key and the password of the new database role `opsflow_admin`. Then create the role as the database superuser. The password goes through standard input, so it does not appear in the process list.
+- **Do:** add two new values to `.env` without printing them: the admin webhook key and the password of the new database role `opsflow_backend`. Then create the role as the database superuser. The password goes through standard input, so it does not appear in the process list.
 - **Paste:**
 
   ```bash
   cd <PILOT_DIR>
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
-  sudo grep -q '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env || printf 'OPSFLOW_ADMIN_WEBHOOK_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
-  sudo grep -q '^OPSFLOW_ADMIN_DB_PASSWORD=' .env || printf 'OPSFLOW_ADMIN_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
-  sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=\|^OPSFLOW_ADMIN_DB_PASSWORD=' .env
-  pw=$(sudo grep '^OPSFLOW_ADMIN_DB_PASSWORD=' .env | cut -d= -f2-)
-  printf "CREATE ROLE opsflow_admin LOGIN PASSWORD '%s';\nGRANT CONNECT ON DATABASE opsflow TO opsflow_admin;\n" "$pw" \
+  sudo grep -q '^OPSFLOW_BACKEND_KEY=' .env || printf 'OPSFLOW_BACKEND_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -q '^OPSFLOW_BACKEND_DB_PASSWORD=' .env || printf 'OPSFLOW_BACKEND_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_BACKEND_KEY=\|^OPSFLOW_BACKEND_DB_PASSWORD=' .env
+  pw=$(sudo grep '^OPSFLOW_BACKEND_DB_PASSWORD=' .env | cut -d= -f2-)
+  printf "CREATE ROLE opsflow_backend LOGIN PASSWORD '%s';\nGRANT CONNECT ON DATABASE opsflow TO opsflow_backend;\n" "$pw" \
     | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1
   unset pw
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -c "SELECT rolname, rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'opsflow_admin';"
+  sudo docker compose exec -T postgres psql -U postgres -d postgres -c "SELECT rolname, rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'opsflow_backend';"
   ```
 
-- **Success:** the `grep -c` line prints `2`; `CREATE ROLE` and `GRANT`; the last query shows `opsflow_admin | t | f`.
-- **If it fails:** `role "opsflow_admin" already exists`: the role was made before; skip the `CREATE ROLE` line or set its password again with `ALTER ROLE opsflow_admin PASSWORD '…'` through the same `printf … |` pattern. `psql: … role "postgres" does not exist`: the superuser has another name; read `POSTGRES_USER` in `compose.yaml` (the pilot script uses the default `postgres`).
+- **Success:** the `grep -c` line prints `2`; `CREATE ROLE` and `GRANT`; the last query shows `opsflow_backend | t | f`.
+- **If it fails:** `role "opsflow_backend" already exists`: the role was made before; skip the `CREATE ROLE` line or set its password again with `ALTER ROLE opsflow_backend PASSWORD '…'` through the same `printf … |` pattern. `psql: … role "postgres" does not exist`: the superuser has another name; read `POSTGRES_USER` in `compose.yaml` (the pilot script uses the default `postgres`).
 - **Source:** Recorded on the pilot (2026-12-19); before that, the role commands were checked on a local PostgreSQL 16.
 
 ### 5F.2.2 Apply migration 0007 and register the first admin
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** pull the repository, apply [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) once as `opsflow_app`, then add yourself as the first admin member and record that in `admin_audit`. The first admin is the only member added with `psql`; later members come from the member screen of the admin page (5G.4).
+- **Do:** pull the repository, apply [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) once as `opsflow_n8n`, then add yourself as the first admin member and record that in `admin_audit`. The first admin is the only member added with `psql`; later members come from the member screen of the admin page (5G.4).
 - **Paste:**
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
   INSERT INTO opsflow_member (login, role, display_name) VALUES ('<ADMIN_LOGIN>', 'admin', '<ADMIN_DISPLAY_NAME>');
   INSERT INTO admin_audit (actor, action, target, after, reason)
     VALUES ('<ADMIN_LOGIN>', 'member.bootstrap', '<ADMIN_LOGIN>', '{"role": "admin"}', '첫 관리자 등록(psql)');
@@ -76,7 +76,7 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
   ```
 
 - **Success:** the migration prints `BEGIN`, `CREATE TABLE` twice, `CREATE INDEX`, several `GRANT` and `COMMIT`; the last query shows `<ADMIN_LOGIN> | admin | t`.
-- **If it fails:** `role "opsflow_admin" does not exist`: step 5F.2.1 did not run; the whole migration rolled back, so run 5F.2.1 and repeat. `relation "opsflow_member" already exists`: the migration already ran; do not run it again. `violates check constraint "opsflow_member_login_check"`: the login may use only letters, digits, `.`, `_`, `@` and `-`, 2 to 64 characters.
+- **If it fails:** `role "opsflow_backend" does not exist`: step 5F.2.1 did not run; the whole migration rolled back, so run 5F.2.1 and repeat. `relation "opsflow_member" already exists`: the migration already ran; do not run it again. `violates check constraint "opsflow_member_login_check"`: the login may use only letters, digits, `.`, `_`, `@` and `-`, 2 to 64 characters.
 - **Source:** Recorded on the pilot (2026-12-19); before that, migrations 0001 to 0007 and these inserts were checked on a local PostgreSQL 16.
 
 > **Placeholders**
@@ -90,16 +90,16 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 
   | Name | Type | Values |
   | --- | --- | --- |
-  | `opsflow-admin-webhook-key` | Header Auth | **Name** `X-OpsFlow-Admin-Key`, **Value** `<ADMIN_WEBHOOK_KEY>` |
-  | `opsflow-admin-postgres` | Postgres | **Host** `postgres`, **Database** `opsflow`, **User** `opsflow_admin`, **Password** `<ADMIN_DB_PASSWORD>`, **Port** `5432`, **SSL** *Disable* |
+  | `opsflow-admin-webhook-key` | Header Auth | **Name** `X-OpsFlow-Backend-Key`, **Value** `<BACKEND_KEY>` |
+  | `opsflow-admin-postgres` | Postgres | **Host** `postgres`, **Database** `opsflow`, **User** `opsflow_backend`, **Password** `<ADMIN_DB_PASSWORD>`, **Port** `5432`, **SSL** *Disable* |
 
 - **Success:** both save; the Postgres credential passes **Test**.
 - **If it fails:** Postgres *password authentication failed*: copy the value again from `.env` (no spaces or line break). *permission denied for database*: the `GRANT CONNECT` of 5F.2.1 did not run.
 - **Source:** Recorded on the pilot (2026-12-19); written from the existing credentials in [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials).
 
 > **Placeholders** (show each only on your own screen)
-> - `<ADMIN_WEBHOOK_KEY>`: `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`. It differs from the intake key, so an intake call cannot reach the admin API.
-> - `<ADMIN_DB_PASSWORD>`: `sudo grep '^OPSFLOW_ADMIN_DB_PASSWORD=' .env | cut -d= -f2-`.
+> - `<BACKEND_KEY>`: `sudo grep '^OPSFLOW_BACKEND_KEY=' .env | cut -d= -f2-`. It differs from the intake key, so an intake call cannot reach the admin API.
+> - `<ADMIN_DB_PASSWORD>`: `sudo grep '^OPSFLOW_BACKEND_DB_PASSWORD=' .env | cut -d= -f2-`.
 
 ### 5F.2.4 Build the workflow `opsflow-admin-api`
 
@@ -136,10 +136,10 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/me
   curl -sS -o /dev/null -w 'no key: HTTP %{http_code}\n' "$url"
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" "$url"
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url"
+  key=$(sudo grep '^OPSFLOW_BACKEND_KEY=' .env | cut -d= -f2-)
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" "$url"
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url"
   unset key
   ```
 
@@ -200,7 +200,7 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 
 - **Success:** both `ls -ld` lines start with `-` (files); `config --services` lists `postgres`, `n8n` and `frontend`; `frontend` is *running*; the only listener is `127.0.0.1:8080`.
 - **If it fails:**
-  - `OPSFLOW_SESSION_SECRET is required` or `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: step 5F.2.6 or 5F.2.1 did not add the value. Every `docker compose` command reads the whole override, so fix this first.
+  - `OPSFLOW_SESSION_SECRET is required` or `OPSFLOW_BACKEND_KEY is required`: step 5F.2.6 or 5F.2.1 did not add the value. Every `docker compose` command reads the whole override, so fix this first.
   - `frontend` restarts in a loop and `sudo docker compose logs --tail 20 frontend` shows `nginx.conf … Is a directory` or `pread() … failed (21: Is a directory)`: the container started before the file was copied, and Docker created an empty directory with that name. `sudo docker compose stop frontend`, `sudo rmdir` that path, copy the file again and run the `up -d` line again.
   - `dlopen() … ngx_http_js_module.so failed`: the image is not the official `nginx:stable-alpine`; keep the image of the override.
   - To go back: copy the two `.bak-…` files over the template and override and run the `up -d` line again.
@@ -254,7 +254,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 - **Where:** Slack app settings, Atlassian Administration, then VM shell in `<PILOT_DIR>`.
 - **Do:**
   1. Copy the Slack **Bot User OAuth Token** (`xoxb-…`) from the OpsFlow app's **OAuth & Permissions** page ([Phase 5B, step 5B.2](phase-5b.md)).
-  2. In Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**, create an API token named `opsflow-admin-api-read`, app Jira, classic scope `read:jira-work` only, expiry `2027-06-30` ([Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens)). Copy it once.
+  2. In Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**, create an API token named `opsflow-backend-read`, app Jira, classic scope `read:jira-work` only, expiry `2027-06-30` ([Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens)). Copy it once.
   3. Add the values to `.env` without showing them on screen. Each `read` asks for one value.
 - **Paste:**
 
@@ -285,12 +285,12 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 ### 5F.3.2 Apply migration 0008 and start `backend`
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** apply [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql) once (it lets `opsflow_admin` add and delete holidays and delete, not read, AI judgements), copy the server code, replace the Compose override with the repository version (it adds the `backend` service), and build and start the container.
+- **Do:** apply [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql) once (it lets `opsflow_backend` add and delete holidays and delete, not read, AI judgements), copy the server code, replace the Compose override with the repository version (it adds the `backend` service), and build and start the container.
 - **Paste:**
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
@@ -304,8 +304,8 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 - **Success:** the migration prints `BEGIN`, `GRANT`, `GRANT`, `COMMIT`; `config --services` lists `backend` with the others; `backend` is `Up` (later `healthy`); `healthz` prints `{"status":"ok"}`; the log shows `opsflow-backend listening on 8090`.
 - **If it fails:**
   - `npm error` during the build: the VM cannot reach `registry.npmjs.org`; check outbound HTTPS from the VM.
-  - `{"status":"db_unavailable"}` or `password authentication failed` in the log: `OPSFLOW_ADMIN_DB_PASSWORD` in `.env` differs from the `opsflow_admin` password of step 5F.2.1.
-  - `OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다`: `OPSFLOW_ADMIN_WEBHOOK_KEY` is missing from `.env`.
+  - `{"status":"db_unavailable"}` or `password authentication failed` in the log: `OPSFLOW_BACKEND_DB_PASSWORD` in `.env` differs from the `opsflow_backend` password of step 5F.2.1.
+  - `OPSFLOW_BACKEND_KEY가 없거나 너무 짧습니다`: `OPSFLOW_BACKEND_KEY` is missing from `.env`.
   - To go back: copy the `.bak-…` override back and run `sudo docker compose up -d --remove-orphans`.
 - **Source:** Reconstructed; the image was built from this folder and run locally (2026-12-20): `healthz` `200`, the process runs as `node`, not root.
 
@@ -344,7 +344,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 ### 5F.3.4 Retire the n8n workflow `opsflow-admin-api`
 
 - **Where:** n8n.
-- **Do:** open `opsflow-admin-api` (built in 5F.2.4, `v1.0.2`) → **Unpublish** (or turn it off). Then delete the credentials `opsflow-admin-webhook-key` and `opsflow-admin-postgres` (**Overview** → **Credentials**). Nothing calls them any more. Keep the `.env` keys `OPSFLOW_ADMIN_WEBHOOK_KEY` and `OPSFLOW_ADMIN_DB_PASSWORD`; `backend` uses them.
+- **Do:** open `opsflow-admin-api` (built in 5F.2.4, `v1.0.2`) → **Unpublish** (or turn it off). Then delete the credentials `opsflow-admin-webhook-key` and `opsflow-admin-postgres` (**Overview** → **Credentials**). Nothing calls them any more. Keep the `.env` keys `OPSFLOW_BACKEND_KEY` and `OPSFLOW_BACKEND_DB_PASSWORD`; `backend` uses them.
 - **Success:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me` on the VM prints `404`, and the settings page still opens.
 - **If it fails:** the settings page shows *확인하지 못함* after this step: step 5F.3.3 was not done, so nginx still sends to n8n.
 - **Source:** Reconstructed.
@@ -402,7 +402,7 @@ Every change writes one `admin_audit` row with the previous and new values in th
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo docker compose up -d --build backend
   sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
@@ -524,7 +524,7 @@ Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migratio
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
@@ -540,7 +540,7 @@ Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migratio
   echo "OPSFLOW_WATCH_CHECK_AT=$(TZ=Asia/Seoul date +%H:%M)" | sudo tee -a .env >/dev/null
   sudo docker compose up -d backend; sleep 45; sudo docker compose logs --tail 3 backend
   sudo sed -i '/^OPSFLOW_WATCH_CHECK_AT=/d' .env
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
   sudo docker compose up -d backend
   ```
 
@@ -550,7 +550,7 @@ Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migratio
   - `watch check missing: slack not_in_channel` in the log: run `/invite @OpsFlow` in the operations channel. `slack not_configured`: `OPSFLOW_SLACK_BOT_TOKEN` is missing (5F.3.1).
   - `permission denied for table ops_watch_alert`: the migration was not applied.
   - No alert in the optional check: the **알림** or **업무 중 확인** switch is off, today is a holiday, or a check already ran today.
-- **Source:** Reconstructed; the rules were checked by unit tests and, as `opsflow_admin`, on PostgreSQL 16 and 17 (2026-12-20): before the deadline, weekends and holidays stay quiet, switches off are not expected, yesterday's run does not count, briefing and check are told apart, failed customers are listed, a later successful run clears it, one alert a day, and a refused Slack post is retried.
+- **Source:** Reconstructed; the rules were checked by unit tests and, as `opsflow_backend`, on PostgreSQL 16 and 17 (2026-12-20): before the deadline, weekends and holidays stay quiet, switches off are not expected, yesterday's run does not count, briefing and check are told apart, failed customers are listed, a later successful run clears it, one alert a day, and a refused Slack post is retried.
 
 > **Placeholder:** the operations channel ID is read by the prompt *ops channel ID*. It is not a customer channel; keep it out of the repository.
 
@@ -580,7 +580,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **Why one entry (2026-12-19, owner decision):** with two nginx servers on two ports the browser keeps a separate Basic sign-in for each, so people signed in twice. Both pages now sit behind one server and one sign-in; what each person may do comes only from their role in `opsflow_member`. Both stay on the VM's loopback address and are reached through SSH forwarding, so a second port added no protection.
 - **Why a backend container (2026-12-20, owner decision):** the settings are not a fixed workflow; they change as customers are added. In n8n every change meant rebuilding nodes by hand, where one wrong node name or a trailing space in an If broke it (seen on the pilot in 5F.2.5). `backend` is plain code in the repository with automated tests (`npm test`, PostgreSQL 16 with stand-in Slack and Jira) and is updated with `git pull` and `docker compose up -d --build backend`. The cost is one more container and a second copy of the Slack bot token and a separate read-only Jira token in `.env` ([operations runbook, Credentials](../operations-runbook.md#credentials)). The briefing, the check and the intake APIs stay in n8n.
 - **Roles:** `admin` (everything, including members), `operator` (customer channels, owners, per-customer switches, intake), `engineer` (intake; admin page read only), `viewer` (admin page read only; no intake). The admin API returns `can_intake` and `can_write` for the screens; the intake APIs start checking them in step 5G.2.
-- **Why a separate database role:** `opsflow_admin` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. Since migration 0008 it can also add and delete holidays and delete, but not read, AI judgements. It cannot read mail records. `opsflow_app` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
+- **Why a separate database role:** `opsflow_backend` can write only `opsflow_member`, `admin_audit` (insert only), `alert_route` and `alert_setting`, and read `alert_run`, `alert_message` and `alert_holiday`. Since migration 0008 it can also add and delete holidays and delete, but not read, AI judgements. It cannot read mail records. `opsflow_n8n` still owns every table, so a person with the VM shell can change anything; the change record covers changes made through the admin page.
 - **Single sign-on later (5G.5):** only the entry changes. A proxy in front of `frontend` sets `X-OpsFlow-User` to the SSO user ID, and `opsflow_member.login` is updated to that ID.
 
 ---
@@ -612,7 +612,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 ### 워크플로 한눈에 보기
 
-브라우저 → `frontend` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/backend/`에 `X-OpsFlow-User`와 관리자 키를 붙임) → 5F.3부터 `backend` 컨테이너(Docker 내부망의 `backend:8090`, VM에 포트 없음) → `opsflow_admin`으로 PostgreSQL, 테스트 메시지는 Slack `chat.postMessage`, 고객사 선택지는 Jira 생성 메타데이터.
+브라우저 → `frontend` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/backend/`에 `X-OpsFlow-User`와 관리자 키를 붙임) → 5F.3부터 `backend` 컨테이너(Docker 내부망의 `backend:8090`, VM에 포트 없음) → `opsflow_backend`로 PostgreSQL, 테스트 메시지는 Slack `chat.postMessage`, 고객사 선택지는 Jira 생성 메타데이터.
 
 5F.3.3 전까지는 같은 경로가 5F.2.4에서 만든 n8n 워크플로 `opsflow-admin-api`로 갔습니다:
 
@@ -623,36 +623,36 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.2.1 `.env`에 키 추가와 DB 계정 만들기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 화면에 출력하지 않고 `.env`에 두 값을 추가합니다: 관리자 Webhook 키와 새 DB 계정 `opsflow_admin`의 비밀번호. 그다음 DB 슈퍼유저로 계정을 만듭니다. 비밀번호는 표준 입력으로 넘겨 프로세스 목록에 보이지 않게 합니다.
+- **할 일:** 화면에 출력하지 않고 `.env`에 두 값을 추가합니다: 관리자 Webhook 키와 새 DB 계정 `opsflow_backend`의 비밀번호. 그다음 DB 슈퍼유저로 계정을 만듭니다. 비밀번호는 표준 입력으로 넘겨 프로세스 목록에 보이지 않게 합니다.
 - **붙여 넣을 내용:**
 
   ```bash
   cd <PILOT_DIR>
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
-  sudo grep -q '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env || printf 'OPSFLOW_ADMIN_WEBHOOK_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
-  sudo grep -q '^OPSFLOW_ADMIN_DB_PASSWORD=' .env || printf 'OPSFLOW_ADMIN_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
-  sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=\|^OPSFLOW_ADMIN_DB_PASSWORD=' .env
-  pw=$(sudo grep '^OPSFLOW_ADMIN_DB_PASSWORD=' .env | cut -d= -f2-)
-  printf "CREATE ROLE opsflow_admin LOGIN PASSWORD '%s';\nGRANT CONNECT ON DATABASE opsflow TO opsflow_admin;\n" "$pw" \
+  sudo grep -q '^OPSFLOW_BACKEND_KEY=' .env || printf 'OPSFLOW_BACKEND_KEY=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -q '^OPSFLOW_BACKEND_DB_PASSWORD=' .env || printf 'OPSFLOW_BACKEND_DB_PASSWORD=%s\n' "$(openssl rand -hex 32)" | sudo tee -a .env >/dev/null
+  sudo grep -c '^OPSFLOW_BACKEND_KEY=\|^OPSFLOW_BACKEND_DB_PASSWORD=' .env
+  pw=$(sudo grep '^OPSFLOW_BACKEND_DB_PASSWORD=' .env | cut -d= -f2-)
+  printf "CREATE ROLE opsflow_backend LOGIN PASSWORD '%s';\nGRANT CONNECT ON DATABASE opsflow TO opsflow_backend;\n" "$pw" \
     | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1
   unset pw
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -c "SELECT rolname, rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'opsflow_admin';"
+  sudo docker compose exec -T postgres psql -U postgres -d postgres -c "SELECT rolname, rolcanlogin, rolsuper FROM pg_roles WHERE rolname = 'opsflow_backend';"
   ```
 
-- **성공 시:** `grep -c` 줄이 `2`를 출력하고, `CREATE ROLE`과 `GRANT`가 나오며, 마지막 조회가 `opsflow_admin | t | f`입니다.
-- **실패 시 확인:** `role "opsflow_admin" already exists`: 이미 만들었습니다. `CREATE ROLE` 줄을 빼거나, 같은 `printf … |` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '…'`를 실행해 비밀번호를 다시 맞춥니다. `role "postgres" does not exist`: 슈퍼유저 이름이 다릅니다. `compose.yaml`의 `POSTGRES_USER`를 확인합니다(파일럿 준비 스크립트는 기본값 `postgres`).
+- **성공 시:** `grep -c` 줄이 `2`를 출력하고, `CREATE ROLE`과 `GRANT`가 나오며, 마지막 조회가 `opsflow_backend | t | f`입니다.
+- **실패 시 확인:** `role "opsflow_backend" already exists`: 이미 만들었습니다. `CREATE ROLE` 줄을 빼거나, 같은 `printf … |` 방식으로 `ALTER ROLE opsflow_backend PASSWORD '…'`를 실행해 비밀번호를 다시 맞춥니다. `role "postgres" does not exist`: 슈퍼유저 이름이 다릅니다. `compose.yaml`의 `POSTGRES_USER`를 확인합니다(파일럿 준비 스크립트는 기본값 `postgres`).
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 계정 명령은 로컬 PostgreSQL 16에서 확인.
 
 #### 5F.2.2 마이그레이션 0007 적용과 첫 관리자 등록
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 저장소를 받고 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql)을 `opsflow_app`으로 한 번 적용한 뒤, 자신을 첫 관리자 회원으로 넣고 `admin_audit`에 기록합니다. `psql`로 넣는 회원은 첫 관리자 하나뿐이고, 이후 회원은 관리자 페이지의 회원 관리 화면(5G.4)에서 넣습니다.
+- **할 일:** 저장소를 받고 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql)을 `opsflow_n8n`으로 한 번 적용한 뒤, 자신을 첫 관리자 회원으로 넣고 `admin_audit`에 기록합니다. `psql`로 넣는 회원은 첫 관리자 하나뿐이고, 이후 회원은 관리자 페이지의 회원 관리 화면(5G.4)에서 넣습니다.
 - **붙여 넣을 내용:**
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0007_member_access.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 <<'SQL'
   INSERT INTO opsflow_member (login, role, display_name) VALUES ('<ADMIN_LOGIN>', 'admin', '<ADMIN_DISPLAY_NAME>');
   INSERT INTO admin_audit (actor, action, target, after, reason)
     VALUES ('<ADMIN_LOGIN>', 'member.bootstrap', '<ADMIN_LOGIN>', '{"role": "admin"}', '첫 관리자 등록(psql)');
@@ -661,7 +661,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   ```
 
 - **성공 시:** 마이그레이션이 `BEGIN`, `CREATE TABLE` 두 번, `CREATE INDEX`, 여러 `GRANT`, `COMMIT`을 출력하고, 마지막 조회가 `<ADMIN_LOGIN> | admin | t`입니다.
-- **실패 시 확인:** `role "opsflow_admin" does not exist`: 5F.2.1을 하지 않았습니다. 마이그레이션 전체가 되돌려졌으니 5F.2.1을 하고 다시 실행합니다. `relation "opsflow_member" already exists`: 이미 적용했습니다. 다시 실행하지 않습니다. `violates check constraint "opsflow_member_login_check"`: 로그인 ID는 영문, 숫자, `.`, `_`, `@`, `-`만 2~64자입니다.
+- **실패 시 확인:** `role "opsflow_backend" does not exist`: 5F.2.1을 하지 않았습니다. 마이그레이션 전체가 되돌려졌으니 5F.2.1을 하고 다시 실행합니다. `relation "opsflow_member" already exists`: 이미 적용했습니다. 다시 실행하지 않습니다. `violates check constraint "opsflow_member_login_check"`: 로그인 ID는 영문, 숫자, `.`, `_`, `@`, `-`만 2~64자입니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 마이그레이션 0001~0007과 이 입력은 로컬 PostgreSQL 16에서 확인.
 
 > **자리표시자**
@@ -675,16 +675,16 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
   | 이름 | 유형 | 값 |
   | --- | --- | --- |
-  | `opsflow-admin-webhook-key` | Header Auth | **Name** `X-OpsFlow-Admin-Key`, **Value** `<ADMIN_WEBHOOK_KEY>` |
-  | `opsflow-admin-postgres` | Postgres | **Host** `postgres`, **Database** `opsflow`, **User** `opsflow_admin`, **Password** `<ADMIN_DB_PASSWORD>`, **Port** `5432`, **SSL** *Disable* |
+  | `opsflow-admin-webhook-key` | Header Auth | **Name** `X-OpsFlow-Backend-Key`, **Value** `<BACKEND_KEY>` |
+  | `opsflow-admin-postgres` | Postgres | **Host** `postgres`, **Database** `opsflow`, **User** `opsflow_backend`, **Password** `<ADMIN_DB_PASSWORD>`, **Port** `5432`, **SSL** *Disable* |
 
 - **성공 시:** 둘 다 저장되고 Postgres는 **Test**를 통과합니다.
 - **실패 시 확인:** Postgres *password authentication failed*: `.env`에서 값을 다시 복사합니다(공백·줄바꿈 없이). *permission denied for database*: 5F.2.1의 `GRANT CONNECT`를 하지 않았습니다.
 - **근거:** 기록됨(파일럿, 2026-12-19). 그 전에 [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 기존 자격 증명을 바탕으로 씀.
 
 > **자리표시자**(각각 내 화면에서만 확인)
-> - `<ADMIN_WEBHOOK_KEY>`: `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`. 접수 웹 키와 달라서 접수 API 호출로는 관리자 API에 닿지 못합니다.
-> - `<ADMIN_DB_PASSWORD>`: `sudo grep '^OPSFLOW_ADMIN_DB_PASSWORD=' .env | cut -d= -f2-`.
+> - `<BACKEND_KEY>`: `sudo grep '^OPSFLOW_BACKEND_KEY=' .env | cut -d= -f2-`. 접수 웹 키와 달라서 접수 API 호출로는 관리자 API에 닿지 못합니다.
+> - `<ADMIN_DB_PASSWORD>`: `sudo grep '^OPSFLOW_BACKEND_DB_PASSWORD=' .env | cut -d= -f2-`.
 
 #### 5F.2.4 워크플로 `opsflow-admin-api` 만들기
 
@@ -721,10 +721,10 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   ```bash
   url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/me
   curl -sS -o /dev/null -w 'no key: HTTP %{http_code}\n' "$url"
-  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" "$url"
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
-  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Admin-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url"
+  key=$(sudo grep '^OPSFLOW_BACKEND_KEY=' .env | cut -d= -f2-)
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" "$url"
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" -H 'X-OpsFlow-User: not-registered' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' -H "X-OpsFlow-Backend-Key: $key" -H 'X-OpsFlow-User: <ADMIN_LOGIN>' "$url"
   unset key
   ```
 
@@ -785,7 +785,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 - **성공 시:** `ls -ld` 두 줄이 `-`로 시작(파일), `config --services`에 `postgres`, `n8n`, `frontend`, `frontend`가 *running*, 수신 주소는 `127.0.0.1:8080` 하나뿐.
 - **실패 시 확인:**
-  - `OPSFLOW_SESSION_SECRET is required`나 `OPSFLOW_ADMIN_WEBHOOK_KEY is required`: 5F.2.6이나 5F.2.1에서 값을 넣지 않았습니다. 모든 `docker compose` 명령이 override 전체를 읽으므로 이것부터 고칩니다.
+  - `OPSFLOW_SESSION_SECRET is required`나 `OPSFLOW_BACKEND_KEY is required`: 5F.2.6이나 5F.2.1에서 값을 넣지 않았습니다. 모든 `docker compose` 명령이 override 전체를 읽으므로 이것부터 고칩니다.
   - `frontend`가 계속 재시작하고 `sudo docker compose logs --tail 20 frontend`에 `nginx.conf … Is a directory`나 `pread() … failed (21: Is a directory)`: 파일을 복사하기 전에 컨테이너가 떠서 Docker가 같은 이름의 빈 폴더를 만들었습니다. `sudo docker compose stop frontend`, 그 경로를 `sudo rmdir`, 파일을 다시 복사하고 `up -d` 줄을 다시 실행합니다.
   - `dlopen() … ngx_http_js_module.so failed`: 공식 `nginx:stable-alpine` 이미지가 아닙니다. override의 이미지를 그대로 씁니다.
   - 되돌리기: `.bak-…` 파일 두 개를 템플릿과 override 자리에 복사하고 `up -d` 줄을 다시 실행합니다.
@@ -839,7 +839,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **화면:** Slack 앱 설정, Atlassian Administration, 그다음 `<PILOT_DIR>`의 VM 셸.
 - **할 일:**
   1. OpsFlow 앱의 **OAuth & Permissions** 화면에서 **Bot User OAuth Token**(`xoxb-…`)을 복사합니다([Phase 5B의 5B.2](phase-5b.md#한국어)).
-  2. Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**에서 API 토큰을 만듭니다. 이름 `opsflow-admin-api-read`, 앱 Jira, classic 스코프는 `read:jira-work` 하나만, 만료 `2027-06-30`([Phase 3의 3.7](phase-3.md#한국어)). 토큰은 한 번만 보이니 바로 복사합니다.
+  2. Atlassian Administration → **Directory** → **Service accounts** → `opsflow-bot` → **Create credentials**에서 API 토큰을 만듭니다. 이름 `opsflow-backend-read`, 앱 Jira, classic 스코프는 `read:jira-work` 하나만, 만료 `2027-06-30`([Phase 3의 3.7](phase-3.md#한국어)). 토큰은 한 번만 보이니 바로 복사합니다.
   3. 값을 화면에 보이지 않게 `.env`에 넣습니다. `read`마다 값 하나를 묻습니다.
 - **붙여 넣을 내용:**
 
@@ -870,12 +870,12 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.3.2 마이그레이션 0008 적용과 `backend` 띄우기
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql)을 한 번만 적용합니다(`opsflow_admin`이 휴무일을 추가·삭제하고, AI 판단을 읽지는 못하고 지우기만 할 수 있게 함). 서버 코드를 복사하고, Compose override를 저장소 버전으로 바꾸고(`backend` 서비스가 추가됨), 컨테이너를 빌드해 띄웁니다.
+- **할 일:** [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql)을 한 번만 적용합니다(`opsflow_backend`가 휴무일을 추가·삭제하고, AI 판단을 읽지는 못하고 지우기만 할 수 있게 함). 서버 코드를 복사하고, Compose override를 저장소 버전으로 바꾸고(`backend` 서비스가 추가됨), 컨테이너를 빌드해 띄웁니다.
 - **붙여 넣을 내용:**
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0008_settings_admin.sql
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
@@ -889,8 +889,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **성공 시:** 마이그레이션이 `BEGIN`, `GRANT`, `GRANT`, `COMMIT`을 출력합니다. `config --services`에 다른 서비스와 함께 `backend`가 있습니다. `backend`가 `Up`(잠시 뒤 `healthy`)이고, `healthz`가 `{"status":"ok"}`를 출력하고, 로그에 `opsflow-backend listening on 8090`이 보입니다.
 - **실패 시 확인:**
   - 빌드 중 `npm error`: VM이 `registry.npmjs.org`에 닿지 못합니다. VM의 바깥 HTTPS 연결을 확인합니다.
-  - `{"status":"db_unavailable"}`나 로그의 `password authentication failed`: `.env`의 `OPSFLOW_ADMIN_DB_PASSWORD`가 5F.2.1에서 만든 `opsflow_admin` 비밀번호와 다릅니다.
-  - `OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다`: `.env`에 `OPSFLOW_ADMIN_WEBHOOK_KEY`가 없습니다.
+  - `{"status":"db_unavailable"}`나 로그의 `password authentication failed`: `.env`의 `OPSFLOW_BACKEND_DB_PASSWORD`가 5F.2.1에서 만든 `opsflow_backend` 비밀번호와 다릅니다.
+  - `OPSFLOW_BACKEND_KEY가 없거나 너무 짧습니다`: `.env`에 `OPSFLOW_BACKEND_KEY`가 없습니다.
   - 되돌리기: `.bak-…` override를 원래 이름으로 복사하고 `sudo docker compose up -d --remove-orphans`를 실행합니다.
 - **근거:** 재구성. 이 폴더로 이미지를 빌드해 로컬에서 실행함(2026-12-20): `healthz` `200`, 프로세스는 root가 아닌 `node` 사용자.
 
@@ -929,7 +929,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.3.4 n8n 워크플로 `opsflow-admin-api` 정리
 
 - **화면:** n8n.
-- **할 일:** `opsflow-admin-api`(5F.2.4에서 만든 `v1.0.2`)를 열고 **Unpublish**(또는 끄기)합니다. 그다음 자격 증명 `opsflow-admin-webhook-key`와 `opsflow-admin-postgres`를 지웁니다(**Overview** → **Credentials**). 이제 이것들을 부르는 곳이 없습니다. `.env`의 `OPSFLOW_ADMIN_WEBHOOK_KEY`와 `OPSFLOW_ADMIN_DB_PASSWORD`는 `backend`가 쓰므로 그대로 둡니다.
+- **할 일:** `opsflow-admin-api`(5F.2.4에서 만든 `v1.0.2`)를 열고 **Unpublish**(또는 끄기)합니다. 그다음 자격 증명 `opsflow-admin-webhook-key`와 `opsflow-admin-postgres`를 지웁니다(**Overview** → **Credentials**). 이제 이것들을 부르는 곳이 없습니다. `.env`의 `OPSFLOW_BACKEND_KEY`와 `OPSFLOW_BACKEND_DB_PASSWORD`는 `backend`가 쓰므로 그대로 둡니다.
 - **성공 시:** VM에서 `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me`가 `404`를 출력하고, 설정 화면은 계속 열립니다.
 - **실패 시 확인:** 이 단계 뒤에 설정 화면이 *확인하지 못함*을 보이면 5F.3.3을 하지 않아 nginx가 아직 n8n으로 보내고 있는 것입니다.
 - **근거:** 재구성.
@@ -987,7 +987,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0010_drop_ai_reset.sql
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo docker compose up -d --build backend
   sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
@@ -1109,7 +1109,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0009_ops_watch.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'ops channel ID: ' v; sudo grep -q '^OPSFLOW_OPS_CHANNEL_ID=' .env || printf 'OPSFLOW_OPS_CHANNEL_ID=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v
   sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
@@ -1125,7 +1125,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   echo "OPSFLOW_WATCH_CHECK_AT=$(TZ=Asia/Seoul date +%H:%M)" | sudo tee -a .env >/dev/null
   sudo docker compose up -d backend; sleep 45; sudo docker compose logs --tail 3 backend
   sudo sed -i '/^OPSFLOW_WATCH_CHECK_AT=/d' .env
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM ops_watch_alert WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date AND kind = 'check';"
   sudo docker compose up -d backend
   ```
 
@@ -1135,7 +1135,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   - 로그에 `watch check missing: slack not_in_channel`: 운영 채널에서 `/invite @OpsFlow`. `slack not_configured`: `OPSFLOW_SLACK_BOT_TOKEN`이 없습니다(5F.3.1).
   - `permission denied for table ops_watch_alert`: 마이그레이션을 적용하지 않았습니다.
   - 선택 확인에서 알림이 없음: **알림**이나 **업무 중 확인** 스위치가 꺼졌거나, 오늘이 휴무일이거나, 오늘 확인이 이미 돌았습니다.
-- **근거:** 재구성. 단위 테스트와 `opsflow_admin`으로 PostgreSQL 16·17에서 규칙을 확인함(2026-12-20): 마감 전·주말·휴무일에는 조용함, 스위치가 꺼지면 기대하지 않음, 어제 실행은 치지 않음, 브리핑과 확인 구분, 보내지 못한 고객사 목록, 나중에 다시 성공하면 알리지 않음, 하루 한 번, Slack 거절 시 다시 보냄.
+- **근거:** 재구성. 단위 테스트와 `opsflow_backend`로 PostgreSQL 16·17에서 규칙을 확인함(2026-12-20): 마감 전·주말·휴무일에는 조용함, 스위치가 꺼지면 기대하지 않음, 어제 실행은 치지 않음, 브리핑과 확인 구분, 보내지 못한 고객사 목록, 나중에 다시 성공하면 알리지 않음, 하루 한 번, Slack 거절 시 다시 보냄.
 
 > **참고 자리표시자:** 운영 채널 ID는 *ops channel ID* 질문에 넣습니다. 고객사 채널이 아니며 저장소에 넣지 않습니다.
 
@@ -1165,7 +1165,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **입구를 하나로 둔 이유(2026-12-19, 소유자 결정):** nginx 서버 두 개를 다른 포트에 두면 브라우저가 Basic 로그인을 포트마다 따로 기억해서 두 번 로그인해야 했습니다. 이제 두 화면이 서버 하나, 로그인 하나 뒤에 있고, 사람마다 할 수 있는 일은 `opsflow_member`의 역할로만 정합니다. 둘 다 VM 루프백 주소에만 열리고 SSH 포워딩으로 접속하므로 포트를 따로 두어 얻는 보호는 없었습니다.
 - **백엔드 컨테이너로 한 이유(2026-12-20, 소유자 결정):** 설정은 고정된 워크플로가 아니라 고객사가 늘면서 계속 바뀝니다. n8n에서는 바꿀 때마다 노드를 손으로 다시 만들어야 했고, 노드 이름 한 글자나 If 값 끝의 공백 하나로 실패했습니다(파일럿 5F.2.5에서 겪음). `backend`는 저장소의 일반 코드이고 자동 테스트(`npm test`, PostgreSQL 16과 가짜 Slack·Jira)가 있으며, `git pull`과 `docker compose up -d --build backend`로 갱신합니다. 대신 컨테이너가 하나 늘고, `.env`에 Slack 봇 토큰 사본과 따로 만든 Jira 읽기 토큰이 들어갑니다([운영 매뉴얼의 인증 정보](../operations-runbook.md#한국어)). 브리핑, 업무 중 확인, 접수 API는 n8n에 그대로 둡니다.
 - **역할:** `admin`(회원 관리 포함 전부), `operator`(고객사 채널·담당자·고객사별 켜기와 끄기, 접수), `engineer`(접수, 관리자 페이지는 읽기만), `viewer`(관리자 페이지 읽기만, 접수 안 됨). 관리자 API는 화면용으로 `can_intake`, `can_write`를 돌려주고, 접수 API는 5G.2부터 이를 확인합니다.
-- **DB 계정을 따로 둔 이유:** `opsflow_admin`은 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 마이그레이션 0008부터 휴무일 추가·삭제와 AI 판단 삭제(읽기는 안 됨)도 할 수 있습니다. 메일 기록은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_app`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.
+- **DB 계정을 따로 둔 이유:** `opsflow_backend`는 `opsflow_member`, `admin_audit`(추가만), `alert_route`, `alert_setting`만 쓰고 `alert_run`, `alert_message`, `alert_holiday`는 읽기만 합니다. 마이그레이션 0008부터 휴무일 추가·삭제와 AI 판단 삭제(읽기는 안 됨)도 할 수 있습니다. 메일 기록은 읽지 못합니다. 모든 테이블의 소유자는 여전히 `opsflow_n8n`이라 VM 셸 권한이 있는 사람은 무엇이든 바꿀 수 있고, 변경 기록은 관리자 페이지로 한 변경을 남깁니다.
 - **나중의 SSO(5G.5):** 입구만 바뀝니다. `frontend` 앞의 프록시가 `X-OpsFlow-User`에 SSO 사용자 ID를 넣고, `opsflow_member.login`을 그 ID로 바꿉니다.
 
 ---

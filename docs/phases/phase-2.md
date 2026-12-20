@@ -58,7 +58,7 @@
   sudo docker compose exec -T postgres psql -U postgres -Atc "select datname, pg_get_userbyid(datdba) from pg_database where datname in ('n8n','opsflow') order by 1"
   ```
 
-- **Success:** two lines, `n8n|n8n_app` and `opsflow|opsflow_app`.
+- **Success:** two lines, `n8n|n8n_app` and `opsflow|opsflow_n8n`.
 - **If it fails:** a missing line means `10-init.sh` did not run; see 2.2.
 - **Source:** Reconstructed from the script.
 
@@ -147,7 +147,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
   sudo docker compose exec -T postgres psql -U postgres -Atc "select datname, pg_get_userbyid(datdba) from pg_database where datname in ('n8n','opsflow') order by 1"
   ```
 
-- **성공 시:** `n8n|n8n_app`, `opsflow|opsflow_app` 두 줄이 나옵니다.
+- **성공 시:** `n8n|n8n_app`, `opsflow|opsflow_n8n` 두 줄이 나옵니다.
 - **실패 시 확인:** 줄이 빠졌으면 `10-init.sh`가 실행되지 않은 것입니다. 2.2를 참고하세요.
 - **근거:** 스크립트를 바탕으로 재구성.
 

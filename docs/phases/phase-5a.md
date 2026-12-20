@@ -33,14 +33,14 @@
 - **Paste (compare):**
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d jira_submission_guard'
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
   ```
 
 - **Paste (new build only):**
 
   ```bash
   sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
   ```
 
 - **Success:** `\d` lists `submission_id` as the primary key, plus `status`, `jira_key`, `created_at` and `updated_at`.
@@ -109,7 +109,7 @@
 - **Success:** the first run of an intake ID outputs `should_create: true`; a second run with the same ID outputs `false` and returns 409.
 - **Source:** Recorded (node names, parameters, response); the query text is reconstructed.
 
-> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_n8n` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 5A.7 Create the issue and store the key
 
@@ -199,7 +199,7 @@
   - A listener on `0.0.0.0:8080`: the page is exposed beyond the VM; fix `ports` before continuing.
   - 404 on the API paths with an empty request: the workflows are not published. 502: nginx cannot reach `n8n` on the Compose network.
 - **Updates later:** `git -C ~/opsflow-repo pull --ff-only`, repeat the two `cp` lines, `sudo docker compose restart frontend`, then reload the browser with Ctrl+Shift+R. The pilot also has `deploy-frontend.sh` for this; its content was not recorded.
-- **Changed later (2026-12-19, Phase 5F and 5G):** the repository template and override now put the intake web and the admin page behind one sign-in, and need `OPSFLOW_ADMIN_WEBHOOK_KEY` and `OPSFLOW_SESSION_SECRET` in `.env` and the sign-in file `frontend/auth/users`. Before copying them (on a new build or an update), do [Phase 5F guide](phase-5f.md) steps 5F.2.1, 5F.2.2 and 5F.2.6; step 5F.2.7 then replaces this step's copy and restart. Without sign-in `/` then goes to the sign-in page `/login/`; check with the signed-in curl of step 5F.2.8.
+- **Changed later (2026-12-19, Phase 5F and 5G):** the repository template and override now put the intake web and the admin page behind one sign-in, and need `OPSFLOW_BACKEND_KEY` and `OPSFLOW_SESSION_SECRET` in `.env` and the sign-in file `frontend/auth/users`. Before copying them (on a new build or an update), do [Phase 5F guide](phase-5f.md) steps 5F.2.1, 5F.2.2 and 5F.2.6; step 5F.2.7 then replaces this step's copy and restart. Without sign-in `/` then goes to the sign-in page `/login/`; check with the signed-in curl of step 5F.2.8.
 - **Source:** Recorded (commands, override and results).
 
 > **Placeholder** `<JIRA_SITE>`: the Jira host from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), for example `<name>.atlassian.net`.
@@ -258,14 +258,14 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **붙여 넣을 내용(비교):**
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d jira_submission_guard'
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
   ```
 
 - **붙여 넣을 내용(새로 구축할 때만):**
 
   ```bash
   sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
   ```
 
 - **성공 시:** `\d`에 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
@@ -334,7 +334,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **성공 시:** 접수 ID의 첫 실행은 `should_create: true`, 같은 ID로 다시 실행하면 `false`와 409가 나옵니다.
 - **근거:** 기록됨(노드 이름, 파라미터, 응답). 쿼리 본문은 재구성.
 
-> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_n8n`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 5A.7 이슈 만들고 키 저장
 
@@ -424,7 +424,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
   - `0.0.0.0:8080`에서 수신: VM 밖으로 페이지가 열립니다. 계속하기 전에 `ports`를 고칩니다.
   - 빈 요청에 API 경로 404: 워크플로를 Publish하지 않았습니다. 502: nginx가 Compose 네트워크의 `n8n`에 닿지 못합니다.
 - **나중에 갱신:** `git -C ~/opsflow-repo pull --ff-only`, 위의 `cp` 두 줄 반복, `sudo docker compose restart frontend`, 브라우저에서 Ctrl+Shift+R. 파일럿에는 이를 묶은 `deploy-frontend.sh`도 있지만 내용은 기록하지 않았습니다.
-- **이후 바뀐 점(2026-12-19, Phase 5F·5G):** 저장소의 템플릿과 override는 이제 접수 웹과 관리자 페이지를 로그인 하나 뒤에 두고, `.env`의 `OPSFLOW_ADMIN_WEBHOOK_KEY`, `OPSFLOW_SESSION_SECRET`과 로그인 파일 `frontend/auth/users`가 필요합니다. 새로 구축하거나 갱신할 때 복사하기 전에 [Phase 5F 가이드](phase-5f.md#한국어)의 5F.2.1, 5F.2.2, 5F.2.6을 먼저 하고, 이 단계의 복사와 재시작은 5F.2.7로 대신합니다. 이후 로그인 없이 `/`를 열면 로그인 페이지 `/login/`으로 가므로, 5F.2.8의 로그인한 curl로 확인합니다.
+- **이후 바뀐 점(2026-12-19, Phase 5F·5G):** 저장소의 템플릿과 override는 이제 접수 웹과 관리자 페이지를 로그인 하나 뒤에 두고, `.env`의 `OPSFLOW_BACKEND_KEY`, `OPSFLOW_SESSION_SECRET`과 로그인 파일 `frontend/auth/users`가 필요합니다. 새로 구축하거나 갱신할 때 복사하기 전에 [Phase 5F 가이드](phase-5f.md#한국어)의 5F.2.1, 5F.2.2, 5F.2.6을 먼저 하고, 이 단계의 복사와 재시작은 5F.2.7로 대신합니다. 이후 로그인 없이 `/`를 열면 로그인 페이지 `/login/`으로 가므로, 5F.2.8의 로그인한 curl로 확인합니다.
 - **근거:** 기록됨(명령, override, 결과).
 
 > **자리표시자** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<name>.atlassian.net`.

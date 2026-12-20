@@ -15,7 +15,7 @@
   - Whether the deployment path prefix can be `/`. Step 7.10 shows a fallback if it cannot.
   - Every OCI screen below is *Reconstructed*.
 - **Gate:** real customer requests and conversations are used only after requirement PR-04 is approved: customer and company approval of processing region, storage, retention and access. This guide builds the system. It is not that approval.
-- **Containers (names from 2026-12-20):** `frontend` (nginx) passes calls to `backend` (Node.js: member roles, settings, Slack names, JSM requests) and to `n8n` (automation: AI drafts, Jira registration, alerts); `backend` and `n8n` both use `postgres`. Before 2026-12-20 `frontend` was `intake-web` and `backend` was `admin-api`. A VM set up before that: [Rename the containers](../operations-runbook.md#rename-the-containers-on-a-vm-set-up-before-the-rename).
+- **Containers (names from 2026-12-20):** `frontend` (nginx) passes calls to `backend` (Node.js: member roles, settings, Slack names, JSM requests) and to `n8n` (automation: AI drafts, Jira registration, alerts); `backend` and `n8n` both use `postgres`. Before 2026-12-20 `frontend` was `intake-web` and `backend` was `admin-api`; the keys and database accounts were renamed too (`opsflow_backend`, `opsflow_n8n`). A VM set up before that: [Rename everything](../operations-runbook.md#rename-everything-on-a-vm-set-up-before-2026-12-21).
 - **Not in this phase:**
   - JSM as an intake source: built separately in [Phase 5H](phase-5h.md) (pick from the list of recent JSM requests). Apply it after 7.13.
   - Oracle SR sync (rollout plan Phase 6).
@@ -97,21 +97,21 @@
 ### 7.5 Apply every migration
 
 - **Where:** VM shell in `<OPS_DIR>`.
-- **Do:** first create the settings role `opsflow_admin` with the block of [Phase 5F, step 5F.2.1](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) (run it in `<OPS_DIR>`); migration 0007 needs it. Then apply the migrations in number order.
+- **Do:** first create the settings role `opsflow_backend` with the block of [Phase 5F, step 5F.2.1](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) (run it in `<OPS_DIR>`); migration 0007 needs it. Then apply the migrations in number order.
 - **Paste:**
 
   ```bash
   for f in ~/opsflow-repo/db/migrations/*.sql; do
     echo "== $f"
-    sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
+    sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
   sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
   ```
 
   The last command creates the intake guard table `jira_submission_guard` ([Phase 5A, step 5A.1](phase-5a.md#5a1-create-the-intake-guard-table)). It is not a numbered migration, and without it every **등록** fails.
 - **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`. The guard table prints `CREATE TABLE`.
-- **If it fails:** `role "opsflow_admin" does not exist` on 0007 or later: the role was skipped. Do 5F.2.1, then run the loop again from that file, for example `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. A file that stops halfway rolls back as a whole.
+- **If it fails:** `role "opsflow_backend" does not exist` on 0007 or later: the role was skipped. Do 5F.2.1, then run the loop again from that file, for example `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. A file that stops halfway rolls back as a whole.
 - **Source:** Reconstructed.
 
 ### 7.6 Create the new Jira space and note its IDs
@@ -143,7 +143,7 @@
   1. Pilot: `sudo docker compose exec -T n8n n8n export:credentials --all --decrypted --output=/tmp/cp.json`, then `sudo docker compose cp n8n:/tmp/cp.json ~/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json`, `sudo chown opc: ~/cp.json; chmod 600 ~/cp.json`.
   2. Copy it to the new VM (for example with Tabby SFTP), then `shred -u ~/cp.json` on the pilot and delete the copy on the PC.
   3. New VM: `chmod 600 ~/cp.json`, `sudo docker compose cp ~/cp.json n8n:/tmp/cp.json`, `sudo docker compose exec -T n8n n8n import:credentials --input=/tmp/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json; shred -u ~/cp.json`.
-  4. Open the Postgres credential and set **Password** to this VM's `OPSFLOW_DB_PASSWORD` (Host `postgres`, Database `opsflow`, User `opsflow_app`). Open the others and **Save**. Workflows can be moved the same way with `export:workflow --all` and `import:workflow`; they arrive inactive.
+  4. Open the Postgres credential and set **Password** to this VM's `OPSFLOW_N8N_DB_PASSWORD` (Host `postgres`, Database `opsflow`, User `opsflow_n8n`). Open the others and **Save**. Workflows can be moved the same way with `export:workflow --all` and `import:workflow`; they arrive inactive.
   5. If the intake webhook key moves with them, put the pilot's `OPSFLOW_INTAKE_WEBHOOK_KEY` in this VM's `.env` so nginx sends the same key.
 - **Success:** each credential's test says *Connection tested successfully* where n8n offers a test.
 - **If it fails:** an imported credential opens with empty fields: it came from an encrypted export. Import the decrypted one over it.
@@ -312,7 +312,7 @@
   - 배포 경로 접두사를 `/`로 둘 수 있는지. 안 되면 7.10의 대안을 씁니다.
   - 아래 OCI 화면은 모두 *재구성*입니다.
 - **조건:** 실제 고객 요청과 대화는 요구사항 PR-04 승인 뒤에만 씁니다. 처리 리전, 저장, 보존, 열람 권한에 대한 고객·회사 승인입니다. 이 가이드는 시스템을 만드는 순서이고, 그 승인이 아닙니다.
-- **컨테이너(2026-12-20부터 이름):** `frontend`(nginx, 프론트엔드)가 `backend`(Node.js 백엔드: 회원 권한, 설정, Slack 이름, JSM 요청)와 `n8n`(자동화: AI 초안, Jira 등록, 알림)으로 요청을 넘기고, `backend`와 `n8n`은 둘 다 `postgres`를 씁니다. 2026-12-20 전에는 `frontend`가 `intake-web`, `backend`가 `admin-api`였습니다. 그 전에 구축한 VM: [컨테이너 이름 바꾸기](../operations-runbook.md#이름-바꾸기-전에-구축한-vm에서-컨테이너-이름-바꾸기).
+- **컨테이너(2026-12-20부터 이름):** `frontend`(nginx, 프론트엔드)가 `backend`(Node.js 백엔드: 회원 권한, 설정, Slack 이름, JSM 요청)와 `n8n`(자동화: AI 초안, Jira 등록, 알림)으로 요청을 넘기고, `backend`와 `n8n`은 둘 다 `postgres`를 씁니다. 2026-12-20 전에는 `frontend`가 `intake-web`, `backend`가 `admin-api`였고, 키와 DB 계정 이름도 함께 바꿨습니다(`opsflow_backend`, `opsflow_n8n`). 그 전에 구축한 VM: [이름 모두 바꾸기](../operations-runbook.md#2026-12-21-전에-구축한-vm에서-이름-모두-바꾸기).
 - **이 Phase에 없는 것:**
   - JSM 접수 경로: [Phase 5H](phase-5h.md#한국어)에서 따로 만들었습니다(최근 JSM 요청 목록에서 고르기). 7.13 뒤에 적용합니다.
   - Oracle SR 동기화(구축 계획 Phase 6).
@@ -394,21 +394,21 @@
 #### 7.5 마이그레이션 모두 적용
 
 - **화면:** `<OPS_DIR>`의 VM 셸.
-- **할 일:** 먼저 [Phase 5F의 5F.2.1](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기) 블록으로 설정용 DB 계정 `opsflow_admin`을 만듭니다(`<OPS_DIR>`에서 실행). 마이그레이션 0007이 이 계정을 씁니다. 그다음 마이그레이션을 번호 순서대로 적용합니다.
+- **할 일:** 먼저 [Phase 5F의 5F.2.1](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기) 블록으로 설정용 DB 계정 `opsflow_backend`를 만듭니다(`<OPS_DIR>`에서 실행). 마이그레이션 0007이 이 계정을 씁니다. 그다음 마이그레이션을 번호 순서대로 적용합니다.
 - **붙여 넣을 내용:**
 
   ```bash
   for f in ~/opsflow-repo/db/migrations/*.sql; do
     echo "== $f"
-    sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
+    sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
   sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
+    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
   ```
 
   마지막 명령은 등록 중복 방지 표 `jira_submission_guard`를 만듭니다([Phase 5A의 5A.1](phase-5a.md#한국어)). 번호 붙은 마이그레이션이 아니라서 따로 만들어야 하고, 없으면 **등록**이 모두 실패합니다.
 - **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다. 중복 방지 표는 `CREATE TABLE`을 출력합니다.
-- **실패 시 확인:** 0007 이후에서 `role "opsflow_admin" does not exist`: 계정 만들기를 건너뛴 것입니다. 5F.2.1을 하고 그 파일부터 다시 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. 중간에 멈춘 파일은 통째로 되돌려집니다.
+- **실패 시 확인:** 0007 이후에서 `role "opsflow_backend" does not exist`: 계정 만들기를 건너뛴 것입니다. 5F.2.1을 하고 그 파일부터 다시 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. 중간에 멈춘 파일은 통째로 되돌려집니다.
 - **근거:** 재구성.
 
 #### 7.6 새 Jira 스페이스를 만들고 ID 적기
@@ -440,7 +440,7 @@
   1. 파일럿: `sudo docker compose exec -T n8n n8n export:credentials --all --decrypted --output=/tmp/cp.json`, 이어서 `sudo docker compose cp n8n:/tmp/cp.json ~/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json`, `sudo chown opc: ~/cp.json; chmod 600 ~/cp.json`.
   2. 새 VM으로 옮기고(예: Tabby SFTP), 파일럿에서 `shred -u ~/cp.json`, PC의 사본도 지웁니다.
   3. 새 VM: `chmod 600 ~/cp.json`, `sudo docker compose cp ~/cp.json n8n:/tmp/cp.json`, `sudo docker compose exec -T n8n n8n import:credentials --input=/tmp/cp.json`, `sudo docker compose exec -T n8n rm /tmp/cp.json; shred -u ~/cp.json`.
-  4. Postgres 자격 증명을 열어 **Password**를 이 VM의 `OPSFLOW_DB_PASSWORD`로 바꿉니다(Host `postgres`, Database `opsflow`, User `opsflow_app`). 나머지는 열어서 **Save**합니다. 워크플로도 `export:workflow --all`과 `import:workflow`로 같은 방법으로 옮길 수 있고, 꺼진 상태로 들어옵니다.
+  4. Postgres 자격 증명을 열어 **Password**를 이 VM의 `OPSFLOW_N8N_DB_PASSWORD`로 바꿉니다(Host `postgres`, Database `opsflow`, User `opsflow_n8n`). 나머지는 열어서 **Save**합니다. 워크플로도 `export:workflow --all`과 `import:workflow`로 같은 방법으로 옮길 수 있고, 꺼진 상태로 들어옵니다.
   5. 접수 Webhook 키를 그대로 옮겼다면 파일럿의 `OPSFLOW_INTAKE_WEBHOOK_KEY`를 이 VM의 `.env`에 넣어 nginx가 같은 키를 보내게 합니다.
 - **성공 시:** 테스트가 있는 자격 증명은 *Connection tested successfully*.
 - **실패 시 확인:** 가져온 자격 증명의 칸이 비어 있음: 암호화된 내보내기에서 온 것입니다. 풀린 파일을 그 위에 다시 가져옵니다.

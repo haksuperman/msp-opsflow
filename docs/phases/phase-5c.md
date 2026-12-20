@@ -163,9 +163,9 @@
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d mail_message'
   ```
 
 - **Success:** for 0005 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` twice, `COMMIT`; for 0006 `BEGIN`, `ALTER TABLE` three times, `COMMIT`. `\d` lists the column `customer` (`text`, `not null`, default `''`), the primary key `mail_message_pkey` on `(message_key, customer)` and the indexes `mail_message_subject_idx` and `mail_message_intake_idx`.
@@ -237,13 +237,13 @@
 - **If a mail stays *pending*:** when `Jira - 이슈 생성` fails after the claim, the mail row keeps an empty Jira key and the page refuses that mail with *결과가 확인되지 않았습니다* (IN-08). First search Jira for the intake ID shown on the page. If an issue exists, store its key:
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   If no issue exists, release the mail so it can be registered again (the guard row of the intake ID stays, so that ID is never reused):
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   Each command prints `UPDATE 1` or `DELETE 1`; `0` means the intake ID was typed wrong or the row already has a key.
@@ -283,7 +283,7 @@
   5. Check the table:
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **Success:**
@@ -515,9 +515,9 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c '\d mail_message'
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0005_mail_intake.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0006_mail_customer.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d mail_message'
   ```
 
 - **성공 시:** 0005는 `BEGIN`, `CREATE TABLE`, `CREATE INDEX` 두 번, `COMMIT`. 0006은 `BEGIN`, `ALTER TABLE` 세 번, `COMMIT`. `\d`에 열 `customer`(`text`, `not null`, 기본값 `''`), `(message_key, customer)`의 기본 키 `mail_message_pkey`, 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
@@ -589,13 +589,13 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **메일이 *결과 미확정*으로 남으면:** 선점 뒤 `Jira - 이슈 생성`이 실패하면 메일 행의 Jira 키가 빈 채로 남고, 페이지는 *결과가 확인되지 않았습니다*로 그 메일을 막습니다(IN-08). 먼저 페이지에 보이는 접수 ID로 Jira를 검색합니다. 이슈가 있으면 그 키를 넣습니다.
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE mail_message SET jira_key = '<JIRA_ISSUE_KEY>', updated_at = now() WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   이슈가 없으면 다시 등록할 수 있게 메일을 풀어 줍니다(그 접수 ID의 선점 행은 남으므로 같은 ID는 다시 쓰이지 않습니다).
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM mail_message WHERE intake_id = '<INTAKE_ID>' AND jira_key IS NULL;"
   ```
 
   각각 `UPDATE 1`이나 `DELETE 1`이 나옵니다. `0`이면 접수 ID를 잘못 적었거나 이미 키가 들어간 행입니다.
@@ -635,7 +635,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   5. 테이블을 확인합니다.
 
      ```bash
-     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT message_key, customer, intake_id, jira_key, role, sent_at FROM mail_message ORDER BY created_at DESC LIMIT 3;"
      ```
 
 - **성공 시:**

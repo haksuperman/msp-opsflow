@@ -47,7 +47,7 @@
   ```bash
   cd <OPS_DIR>
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
@@ -117,7 +117,7 @@
 
 - The text from JSM goes to the AI draft like any pasted text. Remove passwords, keys and personal data before **초안 만들기**.
 - If an issue create fails after the claim, the JSM row stays without a Jira key the list shows it as `등록 시도됨`, and loading that key says the result is unconfirmed. Search Jira for the JSM key (it is on the first line of the description); if there is no issue, free the key:
-  `sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: the request key, for example `HELP-123`).
+  `sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: the request key, for example `HELP-123`).
 
 ## 한국어
 
@@ -166,7 +166,7 @@
   ```bash
   cd <OPS_DIR>
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0011_jsm_intake.sql
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
@@ -236,7 +236,7 @@
 
 - JSM에서 가져온 내용도 붙여넣은 원문처럼 AI 초안에 들어갑니다. **초안 만들기** 전에 비밀번호, 키, 개인정보를 지웁니다.
 - 선점 뒤 이슈 생성이 실패하면 JSM 행이 Jira 키 없이 남고, 목록에는 `등록 시도됨`으로 보이고 그 번호를 불러오면 *결과가 확인되지 않았습니다*가 나옵니다. 먼저 Jira에서 JSM 요청 번호(설명 첫 줄에 있음)로 찾고, 이슈가 없으면 번호를 풀어 줍니다:
-  `sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: 요청 번호, 예: `HELP-123`).
+  `sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: 요청 번호, 예: `HELP-123`).
 
 ---
 

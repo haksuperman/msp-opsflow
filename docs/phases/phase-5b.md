@@ -76,9 +76,9 @@
 
   ```bash
   for f in 0001_followup_alert.sql 0002_followup_alert_history.sql; do
-    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/$f || break
+    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/$f || break
   done
-  sudo docker compose exec postgres psql -n -U opsflow_app -d opsflow
+  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
   ```
 
   Then, inside `psql`:
@@ -135,7 +135,7 @@
 - **If it fails:** `not_in_channel`: the bot was not invited. `channel_not_found`: wrong channel ID.
 - **Source:** Recorded (the check used an earlier query that read `channel_id` directly).
 
-> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_app` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_n8n` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 5B.7 Find candidates and build messages
 
@@ -276,9 +276,9 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
   ```bash
   for f in 0001_followup_alert.sql 0002_followup_alert_history.sql; do
-    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/$f || break
+    sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/$f || break
   done
-  sudo docker compose exec postgres psql -n -U opsflow_app -d opsflow
+  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
   ```
 
   이어서 `psql` 안에서:
@@ -335,7 +335,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **실패 시 확인:** `not_in_channel`: 봇을 초대하지 않았습니다. `channel_not_found`: 채널 ID가 틀렸습니다.
 - **근거:** 기록됨(확인 당시에는 `channel_id`를 직접 읽는 이전 쿼리를 썼습니다).
 
-> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_app`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_n8n`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 5B.7 후보 찾기와 메시지 만들기
 

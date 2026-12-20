@@ -1,4 +1,4 @@
--- OpsFlow Phase 5C: mail-file intake (opsflow database, owner opsflow_app)
+-- OpsFlow Phase 5C: mail-file intake (opsflow database, owner opsflow_n8n)
 -- 메일 파일 접수. 등록한 메일을 기록해서 같은 메일의 재등록을 막고(ML-07),
 -- 회신·전달 메일이 어느 이슈의 메일인지 헤더와 본문 인용으로 찾습니다(ML-03).
 -- 본문과 첨부는 저장하지 않습니다(ML-10).

@@ -40,7 +40,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
   ```
 
 - **Success:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled` is `false`, so the briefing does not change yet.
@@ -176,7 +176,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   2. Turn AI on:
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
      ```
 
   3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
@@ -284,7 +284,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
   ```bash
   git -C ~/opsflow-repo pull --ff-only
-  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_app -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0003_ai_briefing.sql
   ```
 
 - **성공 시:** `BEGIN`, `ALTER TABLE`, `CREATE TABLE`, `COMMIT`. `ai_enabled`가 `false`라 브리핑은 아직 그대로입니다.
@@ -420,7 +420,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   2. AI를 켭니다.
 
      ```bash
-     sudo docker compose exec postgres psql -U opsflow_app -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
      ```
 
   3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
