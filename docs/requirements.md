@@ -171,7 +171,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
-| 2026-12-20 | PX-04 at the owner's request: JSM requests become a fourth intake route, loaded by request key (owner chose this over automatic copying); Phase 5H. |
+| 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
 | 2026-12-20 | AD-03 and PR-05 at the owner's request: from Phase 7 OpsFlow runs on a new operations VM and is reached through an OCI API Gateway limited to company IP ranges instead of SSH forwarding; requests go to a new Jira space; JSM joins as an intake source by request key (owner choice, PX-04). |
 | 2026-12-20 | AD-08 at the owner's request: the bot gets `users:read`, `channels:read` and `groups:read` so the settings page shows Slack channels and owners as `name(ID)` (replaces the 2026-12-19 choice of no new scope). |
 | 2026-12-20 | Owner decisions: AI-04 the AI judges every open issue each morning (no reuse, up to 60), so clearing AI judgements is removed; AD-04 and AD-05 the global switches are on by default and not turned off from the page, special cases use the per-customer switch; the run list leaves the settings page; AD-10 optional and off. Added the [user manual](user-manual.md). |
@@ -380,7 +380,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
-| 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 네 번째 접수 경로로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
+| 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
 | 2026-12-20 | 소유자 요청으로 AD-03, PR-05 변경: Phase 7부터 새 운영 VM에서 SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속, 요청은 새 Jira 스페이스에 쌓음, JSM은 요청 번호로 가져오는 접수 경로로 추가(소유자 선택, PX-04). |
 | 2026-12-20 | 소유자 요청으로 AD-08 변경: 설정 화면이 Slack 채널과 담당자를 `이름(ID)`로 보여 주도록 봇에 `users:read`, `channels:read`, `groups:read` 추가(2026-12-19 "권한 추가 없음" 결정을 바꿈). |
 | 2026-12-20 | 소유자 결정: AI-04 AI가 매일 아침 열린 이슈를 모두 판단(재사용 없음, 최대 60건)하므로 AI 판단 지우기 삭제. AD-04·AD-05 전체 스위치는 기본 적용이고 화면에서 끄지 않으며 특수한 경우는 고객사별 스위치. 설정 화면에서 실행 목록 제외. AD-10 선택·꺼 둠. [사용자 매뉴얼](user-manual.md) 추가. |

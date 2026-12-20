@@ -22,9 +22,9 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 
 1. **원문** — pick how the request came in:
    - **메일:** drag the `.eml` (groupware 「원문 받기」) or `.msg` (from Outlook) onto the box, or click to pick the file.
+   - **JSM:** type the helpdesk request key (for example `HELP-123`) and press **불러오기**. The request and the comments the customer can see fill **상세 내용**; internal notes are left out. You can edit the text. A request that already has an internal issue is refused with that issue's key.
    - **메신저:** paste only the messages about this request into **상세 내용**.
    - **유선:** write a short note of the call into **상세 내용**.
-   - **JSM:** type the helpdesk request key (for example `HELP-123`) and press **불러오기**. The request and the comments the customer can see fill **상세 내용**; internal notes are left out. You can edit the text. A request that already has an internal issue is refused with that issue's key.
 
    Press **초안 만들기** (wait up to about two minutes).
 2. **초안 확인** — AI fills **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자** and the **요약 항목**. Fix anything wrong. You can add, move or delete summary lines. **고객사** must be right: the morning briefing goes to that customer's channel.
@@ -95,9 +95,9 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 
 1. **원문** — 요청이 들어온 경로를 고릅니다.
    - **메일:** `.eml`(그룹웨어 「원문 받기」)이나 `.msg`(Outlook에서 끌어낸 파일)를 상자에 끌어다 놓거나, 눌러서 고릅니다.
+   - **JSM:** 헬프데스크 요청 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다. 요청 내용과 고객에게 보이는 댓글이 **상세 내용**에 채워지고, 내부 메모는 빠집니다. 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 그 이슈 키와 함께 거절됩니다.
    - **메신저:** 이 요청과 관련된 대화만 **상세 내용**에 붙여 넣습니다.
    - **유선:** 통화 내용을 **상세 내용**에 짧게 적습니다.
-   - **JSM:** 헬프데스크 요청 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다. 요청 내용과 고객에게 보이는 댓글이 **상세 내용**에 채워지고, 내부 메모는 빠집니다. 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 그 이슈 키와 함께 거절됩니다.
 
    **초안 만들기**를 누릅니다(최대 2분쯤).
 2. **초안 확인** — AI가 **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자**, **요약 항목**을 채웁니다. 틀린 곳을 고칩니다. 요약 줄은 추가, 이동, 삭제할 수 있어요. **고객사**는 꼭 맞아야 합니다. 아침 브리핑이 그 고객사 채널로 갑니다.

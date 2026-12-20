@@ -348,7 +348,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 ## Phase 5H: JSM intake
 
-Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a fourth intake route. The owner chose *load by request key*: an engineer types the JSM key in the intake web, OpsFlow reads the request on the same Jira site (summary, reporter, description and comments the customer can see, no internal notes), the usual AI draft and review follow, and the internal issue links back to the request. A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
+Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a new intake route (second on the page, after mail). The owner chose *load by request key*: an engineer types the JSM key in the intake web, OpsFlow reads the request on the same Jira site (summary, reporter, description and comments the customer can see, no internal notes), the usual AI draft and review follow, and the internal issue links back to the request. A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
 
 | Step | Scope | Status |
 | --- | --- | --- |
@@ -718,7 +718,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5H: JSM 접수
 
-2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 네 번째 접수 경로로 넣습니다. 소유자는 *요청 번호로 가져오기*를 골랐습니다: 엔지니어가 접수 웹에 JSM 요청 번호를 넣으면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만듭니다. JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
+2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로 넣습니다. 소유자는 *요청 번호로 가져오기*를 골랐습니다: 엔지니어가 접수 웹에 JSM 요청 번호를 넣으면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만듭니다. JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
 
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |

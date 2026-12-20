@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Built and checked locally (2026-12-20):** the settings API reads a JSM request on the same Jira site; the intake page has a fourth route **JSM** (enter the request key, press **불러오기**); the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
+- **Built and checked locally (2026-12-20):** the settings API reads a JSM request on the same Jira site; the intake page has a new route **JSM**, second after **메일** (enter the request key, press **불러오기**); the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
 - **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
 - **Decided (owner, 2026-12-20):** an engineer enters the JSM key; nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
@@ -121,7 +121,7 @@
 
 ### 상태와 범위
 
-- **로컬 구축·확인(2026-12-20):** 설정 API가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 네 번째 경로 **JSM**이 생겼습니다(요청 번호 입력 → **불러오기**). 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
+- **로컬 구축·확인(2026-12-20):** 설정 API가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **JSM**이 메일 다음 두 번째에 생겼습니다(요청 번호 입력 → **불러오기**). 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
 - **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
 - **결정(소유자, 2026-12-20):** 엔지니어가 JSM 요청 번호를 넣어 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
