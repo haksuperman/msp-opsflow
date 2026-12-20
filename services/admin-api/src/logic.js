@@ -371,8 +371,111 @@ SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS aud
   return { ok: true, action, sql, params: [JSON.stringify(p)] };
 }
 
+// ---- JSM 요청 불러오기(Phase 5H) ----
+// 요청 번호(예: HELP-123)를 대문자로 맞추고, 허용한 JSM 프로젝트인지 본다.
+const JSM_KEY_RE = /^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/;
+const JSM_MAX_TEXT = 20000;
+const JSM_MAX_COMMENTS = 30;
+
+function jsmProjects(raw) {
+  return String(raw || "").split(",").map(v => v.trim().toUpperCase()).filter(v => /^[A-Z][A-Z0-9_]{0,9}$/.test(v));
+}
+
+function jsmKey(raw, projects) {
+  const key = str(raw).toUpperCase();
+  if (!JSM_KEY_RE.test(key)) return { error: "bad_key" };
+  if (!projects.includes(key.split("-")[0])) return { error: "not_allowed_project" };
+  return { key };
+}
+
+// Atlassian 문서 형식(ADF)을 사람이 읽는 글로 바꾼다. 첨부는 [첨부] 표시만 남긴다.
+function adfText(node) {
+  const out = [];
+  const walk = (n, prefix) => {
+    if (!n || typeof n !== "object") return;
+    switch (n.type) {
+      case "text": out.push(String(n.text || "")); return;
+      case "hardBreak": out.push("\n"); return;
+      case "mention": out.push(String(n.attrs?.text || "@사용자")); return;
+      case "emoji": out.push(String(n.attrs?.text || n.attrs?.shortName || "")); return;
+      case "inlineCard": case "blockCard": case "embedCard": out.push(String(n.attrs?.url || "")); return;
+      case "date": {
+        const ts = Number(n.attrs?.timestamp);
+        out.push(Number.isFinite(ts) ? new Date(ts).toISOString().slice(0, 10) : "");
+        return;
+      }
+      case "status": out.push(`[${String(n.attrs?.text || "")}]`); return;
+      case "media": case "mediaInline": out.push("[첨부]"); return;
+      case "rule": out.push("\n---\n"); return;
+      default: break;
+    }
+    const kids = Array.isArray(n.content) ? n.content : [];
+    if (n.type === "bulletList" || n.type === "orderedList") {
+      kids.forEach((k, i) => walk(k, n.type === "orderedList" ? `${i + 1}. ` : "- "));
+      return;
+    }
+    if (n.type === "listItem") out.push(prefix || "- ");
+    if (n.type === "tableRow") out.push("| ");
+    kids.forEach(k => walk(k, ""));
+    if (n.type === "tableCell" || n.type === "tableHeader") out.push(" | ");
+    if (["paragraph", "heading", "codeBlock", "blockquote", "tableRow", "mediaSingle", "mediaGroup"].includes(n.type)) out.push("\n");
+  };
+  walk(node, "");
+  return out.join("").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+
+function kst(iso) {
+  const t = Date.parse(iso || "");
+  if (Number.isNaN(t)) return "";
+  return new Date(t + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ");
+}
+
+// Jira 이슈 응답 → 접수 웹에 넣을 원문. 고객에게 보이는 댓글(jsdPublic이 false가 아닌 것)만 넣는다.
+function jsmSource(key, issue, siteUrl) {
+  const f = issue?.fields ?? {};
+  const summary = clean(f.summary, 255);
+  const reporter = clean(f.reporter?.displayName, 100);
+  const created = kst(f.created);
+  const status = clean(f.status?.name, 60);
+  const desc = typeof f.description === "string" ? f.description.trim() : adfText(f.description);
+  const all = Array.isArray(f.comment?.comments) ? f.comment.comments : [];
+  const pub = all.filter(c => c && c.jsdPublic !== false);
+  const comments = pub.slice(-JSM_MAX_COMMENTS).map(c => {
+    const body = typeof c.body === "string" ? c.body.trim() : adfText(c.body);
+    return `- ${kst(c.created)} ${clean(c.author?.displayName, 100) || "(이름 없음)"}: ${body.replace(/\n/g, "\n  ")}`;
+  });
+  const lines = [
+    `[JSM 요청] ${key}`,
+    `제목: ${summary}`,
+    reporter ? `요청자: ${reporter}` : "",
+    created ? `요청 시각(KST): ${created}` : "",
+    status ? `JSM 상태: ${status}` : "",
+    "",
+    "요청 내용:",
+    desc || "(내용 없음)",
+  ].filter((v, i) => v !== "" || i === 5);
+  if (comments.length) {
+    lines.push("", `고객과 주고받은 댓글${pub.length > comments.length ? `(최근 ${comments.length}개)` : ""}:`, ...comments);
+  }
+  let text = lines.join("\n");
+  const truncated = text.length > JSM_MAX_TEXT;
+  if (truncated) text = text.slice(0, JSM_MAX_TEXT) + "\n…(길어서 뒷부분을 잘랐습니다. 필요한 부분은 JSM에서 확인하세요.)";
+  const site = JIRA_RE.test(String(siteUrl || "")) ? siteUrl : "";
+  return {
+    key,
+    summary,
+    reporter,
+    jsm_status: status,
+    url: site ? `${site}/browse/${key}` : "",
+    text,
+    truncated,
+    comments: { shown: comments.length, internal_skipped: all.length - pub.length },
+  };
+}
+
 module.exports = {
   ROLES, loginFrom, gate, meBody, customerOptions, overviewBody,
   routeRequest, routeTestAudit, slackResult, settingsRequest,
   slackIds, slackKind, slackName, MAX_NAME_IDS,
+  jsmProjects, jsmKey, adfText, jsmSource,
 };

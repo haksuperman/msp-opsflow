@@ -5,7 +5,7 @@
 const body = $("Webhook - 등록 요청 수신").first().json.body ?? {};
 const str = v => typeof v === "string" ? v.trim() : "";
 const errors = {};
-const channels = { email: "메일", messaging: "메신저", phone: "유선" };
+const channels = { email: "메일", messaging: "메신저", phone: "유선", jsm: "OCI-HelpCenter (JSM)" };
 
 const intake_id = str(body.intake_id);
 if (!/^opsflow-\d+$/.test(intake_id)) errors.intake_id = "접수 ID 형식이 올바르지 않습니다.";
@@ -82,6 +82,29 @@ if (body.mail != null) {
   }
 }
 
+// JSM 요청 번호로 접수한 경우(Phase 5H)만 jsm이 온다. 접수 경로가 JSM이면 반드시 있어야 한다.
+// key는 JSM 요청 번호(예: HELP-123), url은 그 요청의 Jira 주소(설정 화면의 Jira 주소가 없으면 빈 값).
+let jsm = null;
+const isJsm = str(body.source_channel) === "jsm";
+if (body.jsm != null || isJsm) {
+  const j = body.jsm && typeof body.jsm === "object" ? body.jsm : {};
+  const key = str(j.key).toUpperCase();
+  const url = str(j.url);
+  if (!isJsm) {
+    errors.jsm = "JSM 요청은 접수 경로를 OCI-HelpCenter (JSM)으로 골라야 합니다.";
+  } else if (!/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(key)) {
+    errors.jsm = "JSM 요청 번호가 없습니다. 요청 번호를 넣고 「불러오기」를 다시 누르세요.";
+  } else if (url && !/^https:\/\/[a-z0-9-]+\.atlassian\.net\/browse\/[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(url)) {
+    errors.jsm = "JSM 요청 주소가 올바르지 않습니다. 「불러오기」를 다시 누르세요.";
+  } else if (url && !url.endsWith("/browse/" + key)) {
+    errors.jsm = "JSM 요청 번호와 주소가 맞지 않습니다. 「불러오기」를 다시 누르세요.";
+  } else if (mail) {
+    errors.jsm = "메일 파일과 JSM 요청을 함께 등록할 수 없습니다.";
+  } else {
+    jsm = { key, url };
+  }
+}
+
 const labelRule = /^[가-힣A-Za-z0-9][가-힣A-Za-z0-9 ·/()\-]{0,23}$/;
 const reserved = new Set(["제목", "고객사", "고객담당자", "시작일", "발생경로", "본문"]);
 const seen = new Set();
@@ -109,11 +132,14 @@ return [{ json: {
   intake_id, source_label, source_text, title, contact, customer, origin, start_date, bullets,
   assignee_account_id, assignee_name,
   mail,
+  jsm,
   // Postgres - 접수 ID 선점의 Query Parameters에 그대로 쓴다. 메일이 없으면 빈 값.
   mail_message_key: mail?.message_key ?? "",
   mail_sender: mail?.sender ?? "",
   mail_sent_at: mail?.sent_at ?? "",
   mail_subject_norm: mail?.subject_norm ?? "",
   mail_references_json: JSON.stringify(mail?.references ?? []),
-  mail_quotes_json: JSON.stringify(mail?.quotes ?? [])
+  mail_quotes_json: JSON.stringify(mail?.quotes ?? []),
+  // Phase 5H 접수 ID 선점(2J)의 9번째 값. JSM이 아니면 빈 값.
+  jsm_key: jsm?.key ?? ""
 } }];

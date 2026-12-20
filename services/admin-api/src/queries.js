@@ -42,4 +42,11 @@ const SETTINGS_REQUEST = `SELECT
   (SELECT count(*) FROM opsflow_member WHERE role = 'admin' AND enabled) AS admin_count,
   (SELECT json_build_object('date', holiday::text, 'name', name) FROM alert_holiday WHERE holiday::text = $3) AS holiday`;
 
-module.exports = { MEMBER, OVERVIEW, ROUTE_REQUEST, SETTINGS_REQUEST };
+// $1 로그인 ID, $2 JSM 요청 번호. 회원, Jira 사이트 주소, 이미 등록한 JSM 요청인지.
+const JSM_REQUEST = `SELECT
+  (SELECT json_build_object('login', login, 'role', role, 'display_name', display_name, 'enabled', enabled)
+     FROM opsflow_member WHERE login = $1) AS member,
+  (SELECT jira_site_url FROM alert_setting WHERE id = 1) AS site,
+  (SELECT json_build_object('jira_key', jira_key, 'intake_id', intake_id) FROM jsm_request WHERE jsm_key = $2) AS seen`;
+
+module.exports = { MEMBER, OVERVIEW, ROUTE_REQUEST, SETTINGS_REQUEST, JSM_REQUEST };

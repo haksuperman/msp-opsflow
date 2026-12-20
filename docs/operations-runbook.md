@@ -6,7 +6,7 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ## Before you use this page
 
-- **Status (2026-12-19):** written from the phase guides; no task here has been run from this page yet. The settings page can connect customers and owners only after [stage 5F.4](phases/phase-5f.md) is on the pilot. Until then, use the `psql` way given under each task. Holidays and members on the settings page need [5F.5](phases/phase-5f.md) on the pilot.
+- **Status (2026-12-20):** written from the phase guides. The settings page (customers, owners, holidays, members) is on the pilot since 2026-12-20 (stages 5F.3 to 5F.5); connecting a customer from it (5F.4.1) has not been tried yet. The `psql` way under each task is kept for when the settings page is down.
 - **Synthetic data only.** Real customer data needs the approval in requirement PR-04 (region, retention, access, deletion) first. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
@@ -21,21 +21,23 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ### Open OpsFlow
 
-- **Where:** workstation terminal, then the browser.
-- **Do:** open a bastion session and connect with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)). Then open `http://localhost:<INTAKE_LOCAL_PORT>/` (intake web) or `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (settings) and sign in.
-- **Success:** the page shows your name and role at the top right.
-- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
+- **Where:** the browser on the company network.
+- **Do:** open `https://<OPSFLOW_HOST>/` (intake web) or `https://<OPSFLOW_HOST>/admin/` (settings) and sign in. On the pilot VM, before [Phase 7](phases/phase-7.md), open a bastion session with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)) and use `http://localhost:<INTAKE_LOCAL_PORT>/` instead.
+- **Success:** the page shows your account name at the top right.
+- **If it fails:** no answer at all: you are outside the company ranges allowed on the API Gateway, or the gateway is down (OCI Console → API Gateway → the deployment's logs). On the pilot, *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
 
-> **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
+> **Placeholders**
+> - `<OPSFLOW_HOST>`: the host name of the API Gateway ([Phase 7, step 7.10](phases/phase-7.md#710-create-the-api-gateway)).
+> - `<INTAKE_LOCAL_PORT>`: pilot only; the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
 
-For the `psql` way in the tasks below, open the database shell on the VM:
+For the `psql` way in the tasks below, open the database shell on the VM through the bastion (the database is never reachable through the gateway):
 
 ```bash
 cd <PILOT_DIR>
 sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ```
 
-> **Placeholder** `<PILOT_DIR>`: the folder of the pilot Compose project ([Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project)).
+> **Placeholder** `<PILOT_DIR>`: the folder of the Compose project: on the pilot [Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project), on the operations VM `<OPS_DIR>` of [Phase 7, step 7.4](phases/phase-7.md#74-create-the-compose-project-and-the-databases).
 
 ## Customers
 
@@ -50,7 +52,7 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
   3. Copy the channel ID: the channel name → **About** → **Channel ID** (starts with `C`). Copy the main and backup owners' member IDs (*Set or change the main and backup owner*).
   4. **Settings page:** **고객사 연결** → the new customer shows *채널 없음* → **연결하기**. Fill in **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → check in Slack that the right people are mentioned → **저장**.
-- **`psql` way (before 5F.4):** get the option ID from the overview or from `editmeta` ([Phase 5B, step 5B.5](phases/phase-5b.md)), then:
+- **`psql` way (when the settings page is down):** get the option ID from the overview or from `editmeta` ([Phase 5B, step 5B.5](phases/phase-5b.md)), then:
 
   ```sql
   \prompt 'Customer option ID: ' oid
@@ -120,6 +122,15 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 - **If it fails:** `duplicate key`: the day is already there.
 
 > **Placeholders** `<YYYY-MM-DD>`: the date, for example `2027-02-17`. `<HOLIDAY_NAME>`: a label such as `설날`.
+
+### Allow another JSM project on the intake page
+
+Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-HelpCenter (JSM)** on the intake page ([Phase 5H](phases/phase-5h.md)).
+
+- **Where:** Jira admin, then the VM shell in `<PILOT_DIR>`.
+- **Do:** ask the Jira admin to give the account of the `OPSFLOW_JIRA_API_TOKEN` token **Browse projects** in the new JSM project (5H.1). Then run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, and `sudo docker compose up -d admin-api`. Type the old keys and the new one together.
+- **Success:** a request of the new project loads with **불러오기**.
+- **If it fails:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: the key is missing from the list. *볼 수 없습니다* or *찾지 못했습니다*: the permission is missing.
 
 ## People
 
@@ -265,9 +276,8 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
 - **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
 - **If it fails:** no row today: see *No morning briefing* step 3. `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
-## Known gaps (review 2026-12-19)
+## Known gaps (review 2026-12-20)
 
-- The settings page edits customers only after 5F.4 is on the pilot, and holidays and members only after 5F.5; until then they need `psql`.
 - Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
 - The OCI Generative AI key's origin and expiry are not recorded (*Replace the OCI Generative AI key*).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
@@ -284,7 +294,7 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-19):** Phase 가이드를 바탕으로 작성. 이 문서로 실제 실행한 작업은 아직 없습니다. 설정 화면에서 고객사와 담당자를 연결하는 것은 [5F.4 단계](phases/phase-5f.md#한국어)를 파일럿에 반영한 뒤부터 됩니다. 그 전에는 작업마다 적힌 `psql` 방법을 씁니다. 휴무일과 회원은 [5F.5](phases/phase-5f.md#한국어)를 파일럿에 반영해야 설정 화면에서 됩니다.
+- **상태(2026-12-20):** Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 파일럿에 반영되어 있습니다(5F.3~5F.5). 설정 화면에서 고객사를 연결하는 것(5F.4.1)은 아직 해 보지 않았습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
 - **가상 데이터만.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제)이 먼저입니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
@@ -299,21 +309,23 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 #### OpsFlow 열기
 
-- **화면:** 작업 PC 터미널, 그다음 브라우저.
-- **할 일:** Bastion 세션을 열고 포트 포워딩과 함께 접속합니다([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)). 그다음 `http://localhost:<INTAKE_LOCAL_PORT>/`(접수 웹)나 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(설정)을 열고 로그인합니다.
-- **성공 시:** 오른쪽 위에 내 이름과 역할이 보입니다.
-- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
+- **화면:** 회사 네트워크의 브라우저.
+- **할 일:** `https://<OPSFLOW_HOST>/`(접수 웹)나 `https://<OPSFLOW_HOST>/admin/`(설정)을 열고 로그인합니다. [Phase 7](phases/phase-7.md#한국어) 전의 파일럿 VM은 Bastion 세션을 포트 포워딩과 함께 열고([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)) `http://localhost:<INTAKE_LOCAL_PORT>/`를 씁니다.
+- **성공 시:** 오른쪽 위에 계정 이름이 보입니다.
+- **실패 시 확인:** 아무 답이 없음: API Gateway가 허용한 회사 대역 밖이거나 Gateway가 멈췄습니다(OCI 콘솔 → API Gateway → 배포 기록). 파일럿에서 *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
 
-> **참고** `<INTAKE_LOCAL_PORT>`: `-L …:127.0.0.1:8080` 포워딩의 로컬 포트. 보통 `8080`.
+> **참고**
+> - `<OPSFLOW_HOST>`: API Gateway의 호스트 이름([Phase 7의 7.10](phases/phase-7.md#710-api-gateway-만들기)).
+> - `<INTAKE_LOCAL_PORT>`: 파일럿만. `-L …:127.0.0.1:8080` 포워딩의 로컬 포트, 보통 `8080`.
 
-아래 작업의 `psql` 방법은 VM에서 DB 셸을 열고 합니다.
+아래 작업의 `psql` 방법은 Bastion으로 VM에 들어가 DB 셸을 열고 합니다(DB는 Gateway로 열리지 않습니다).
 
 ```bash
 cd <PILOT_DIR>
 sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ```
 
-> **참고** `<PILOT_DIR>`: 파일럿 Compose 프로젝트 폴더([Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인)).
+> **참고** `<PILOT_DIR>`: Compose 프로젝트 폴더. 파일럿은 [Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인), 운영 VM은 [Phase 7의 7.4](phases/phase-7.md#74-compose-프로젝트와-db-만들기)의 `<OPS_DIR>`.
 
 ### 고객사
 
@@ -328,7 +340,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   3. 채널 ID 복사: 채널 이름 → **정보** → **채널 ID**(C로 시작). 정·부 담당 멤버 ID도 복사합니다(「정·부 담당 지정과 변경」).
   4. **설정 화면:** **고객사 연결** → 새 고객사가 *채널 없음* → **연결하기**. **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → Slack에서 맞는 사람이 멘션됐는지 확인 → **저장**.
-- **`psql` 방법(5F.4 전):** 선택지 ID는 현황 화면이나 `editmeta`에서 확인합니다([Phase 5B의 5B.5](phases/phase-5b.md#한국어)).
+- **`psql` 방법(설정 화면이 멈췄을 때):** 선택지 ID는 현황 화면이나 `editmeta`에서 확인합니다([Phase 5B의 5B.5](phases/phase-5b.md#한국어)).
 
   ```sql
   \prompt 'Customer option ID: ' oid
@@ -398,6 +410,15 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **실패 시 확인:** `duplicate key`: 이미 있는 날입니다.
 
 > **참고** `<YYYY-MM-DD>`: 날짜(예: `2027-02-17`). `<HOLIDAY_NAME>`: `설날` 같은 이름.
+
+#### 접수 웹에서 JSM 프로젝트 하나 더 허용
+
+접수 웹의 **OCI-HelpCenter (JSM)**으로 불러올 수 있는 것은 `OPSFLOW_JSM_PROJECT_KEYS`에 적은 JSM 프로젝트뿐입니다([Phase 5H](phases/phase-5h.md#한국어)).
+
+- **화면:** Jira 관리자, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **할 일:** Jira 관리자에게 `OPSFLOW_JIRA_API_TOKEN` 토큰의 계정에 새 JSM 프로젝트의 **프로젝트 찾아보기** 권한을 요청합니다(5H.1). 그다음 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, `sudo docker compose up -d admin-api`를 실행합니다. 기존 키와 새 키를 함께 입력합니다.
+- **성공 시:** 새 프로젝트의 요청이 **불러오기**로 불러와집니다.
+- **실패 시 확인:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: 목록에 키가 없습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 권한이 없습니다.
 
 ### 사람
 
@@ -543,9 +564,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
 - **실패 시 확인:** 오늘 줄이 없으면 「아침 브리핑이 오지 않음」의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
-### 알려진 빈틈(2026-12-19 검토)
+### 알려진 빈틈(2026-12-20 검토)
 
-- 설정 화면의 고객사 수정은 5F.4, 휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
 - 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(「OCI Generative AI 키 교체」).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.

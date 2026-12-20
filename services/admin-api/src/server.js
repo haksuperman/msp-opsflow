@@ -4,6 +4,7 @@
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
 //   POST /v1/settings  스위치·Jira 주소·휴무일·회원(5F.5, 5G.4)
 //   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
+//   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
 // nginx는 X-OpsFlow-Admin-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
@@ -29,6 +30,8 @@ const JIRA = {
   issueType: env.OPSFLOW_JIRA_ISSUE_TYPE_ID || "",
   field: env.OPSFLOW_JIRA_CUSTOMER_FIELD || "",
 };
+// JSM 요청을 불러올 수 있는 JSM 프로젝트 키(쉼표로 구분). 비어 있으면 JSM 불러오기를 끈다.
+const JSM_PROJECTS = L.jsmProjects(env.OPSFLOW_JSM_PROJECT_KEYS);
 const MAX_BODY = 8 * 1024;
 
 if (KEY.length < 32) {
@@ -98,6 +101,24 @@ async function jiraOptions() {
     return { options, error: "" };
   } catch (e) {
     return { options: null, error: String(e.message || e).slice(0, 200) };
+  }
+}
+
+// JSM 요청 하나를 같은 Jira 사이트에서 읽는다(서비스 계정이 그 JSM 프로젝트를 볼 수 있어야 함).
+async function jsmIssue(key) {
+  if (!JIRA.base || !JIRA.email || !JIRA.token) return { error: "jira_not_configured" };
+  const url = `${JIRA.base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,reporter,created,status,comment,project`;
+  const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
+  try {
+    const r = await fetch(url, { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+    if (r.status === 404) return { error: "not_found" };
+    if (r.status === 401 || r.status === 403) return { error: "jira_denied" };
+    if (!r.ok) return { error: `jira_http_${r.status}` };
+    const issue = await r.json();
+    if (String(issue?.key || "").toUpperCase() !== key) return { error: "moved", moved_to: String(issue?.key || "").slice(0, 30) };
+    return { issue };
+  } catch (e) {
+    return { error: e.name === "TimeoutError" ? "jira_timeout" : "jira_unreachable" };
   }
 }
 
@@ -198,6 +219,23 @@ async function handle(req, res) {
     if (!g.ok) return send(res, g.status, g.body);
     const ids = L.slackIds(url.searchParams.get("ids"));
     return send(res, 200, { status: "ok", ...(await slackNames(ids)) });
+  }
+
+  if (path === "/v1/jsm-request" && req.method === "GET") {
+    const k = L.jsmKey(url.searchParams.get("key"), JSM_PROJECTS);
+    const row = await one(Q.JSM_REQUEST, [login, k.key || ""]);
+    const g = L.gate(login, row.member);
+    if (!g.ok) return send(res, g.status, g.body);
+    if (!L.ROLES[g.role].can_intake) return send(res, 403, { status: "forbidden", reason: "no_intake" });
+    if (!JSM_PROJECTS.length) return send(res, 503, { status: "not_configured", reason: "jsm_off" });
+    if (k.error) return send(res, 400, { status: "invalid", reason: k.error, projects: JSM_PROJECTS });
+    if (row.seen) return send(res, 409, { status: "duplicate", key: k.key, jira_key: row.seen.jira_key ?? null, intake_id: row.seen.intake_id });
+    const got = await jsmIssue(k.key);
+    if (got.error) {
+      const status = got.error === "not_found" || got.error === "moved" ? 404 : 502;
+      return send(res, status, { status: "jira_error", reason: got.error, ...(got.moved_to ? { moved_to: got.moved_to } : {}) });
+    }
+    return send(res, 200, { status: "ok", ...L.jsmSource(k.key, got.issue, row.site) });
   }
 
   if (path === "/v1/route" && req.method === "POST") {

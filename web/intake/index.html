@@ -32,6 +32,7 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
     <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z"/><path d="M14 3.5V8h4.5"/></symbol>
     <symbol id="i-clip" viewBox="0 0 24 24"><path d="m19 11.5-7.1 7.1a4.6 4.6 0 0 1-6.5-6.5l7.4-7.4a3 3 0 0 1 4.3 4.3l-7.4 7.4a1.5 1.5 0 0 1-2.1-2.1l6.8-6.8"/></symbol>
+    <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7.5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2V10a2 2 0 0 0 0 4v2.5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V14a2 2 0 0 0 0-4Z"/><path d="M14.5 5.5v13" stroke-dasharray="2 2"/></symbol>
     <symbol id="i-drop" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 15.5v2a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-2"/></symbol>
   </svg>
 
@@ -83,6 +84,14 @@
                 <svg class="ico"><use href="#i-mail"/></svg>
                 <span class="channel-name">메일</span>
                 <span class="channel-desc">.eml 혹은 .msg 파일 올리기</span>
+              </span>
+            </label>
+            <label class="channel" id="channel-jsm">
+              <input type="radio" name="source_channel" value="jsm">
+              <span class="channel-body">
+                <svg class="ico"><use href="#i-ticket"/></svg>
+                <span class="channel-name">OCI&#8209;HelpCenter <span class="nowrap">(JSM)</span></span>
+                <span class="channel-desc">헬프데스크 요청 번호로 불러오기</span>
               </span>
             </label>
             <label class="channel">
@@ -156,6 +165,21 @@
             </div>
           </div>
           <p class="error" data-error-for="mail_file"></p>
+        </div>
+
+        <div class="field" id="jsm-field" hidden>
+          <label class="label" for="jsm-key">OCI-HelpCenter (JSM) 요청 번호</label>
+          <div class="jsm-row">
+            <input id="jsm-key" type="text" maxlength="25" autocomplete="off" spellcheck="false" placeholder="예: HELP-123" aria-describedby="jsm-hint">
+            <button type="button" class="btn" id="btn-jsm-load"><span>불러오기</span></button>
+          </div>
+          <p class="hint" id="jsm-hint">요청 번호를 넣고 「불러오기」를 누르면 요청 내용과 고객에게 보이는 댓글을 아래 상세 내용에 채웁니다. 내부 메모는 넣지 않습니다.</p>
+          <div id="jsm-card" class="jsm-card" hidden role="status">
+            <span class="jsm-card-key"><svg class="ico"><use href="#i-ticket"/></svg><a id="jsm-card-link" target="_blank" rel="noopener noreferrer"></a><span id="jsm-card-plain"></span></span>
+            <span class="jsm-card-title" id="jsm-card-title"></span>
+            <span class="jsm-card-note" id="jsm-card-note"></span>
+          </div>
+          <p class="error" data-error-for="jsm"></p>
         </div>
 
         <div class="field" id="text-field" hidden>

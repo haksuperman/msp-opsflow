@@ -125,7 +125,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-01** Run a limited pilot with one approved customer before expanding.
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
-- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID.
+- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer loads a JSM request by its key on the intake page; OpsFlow reads only the summary, reporter, description and customer-visible comments, never writes to JSM, and registers one JSM key once.
 
 ### 5. Admin page
 
@@ -133,7 +133,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 
 - **AD-01** Settings that operators now change with `psql` are added, changed and removed with forms and buttons in an internal admin page: connecting a customer to a Slack channel, changing the channel, the main and backup owner, the per-customer switch, disconnecting a customer, the alert, AI and check switches, the Jira site address, re-analysing every AI judgement, and admin accounts. `psql` remains only for migrations, the first admin account and recovery when the admin page is down.
 - **AD-02** The customer list comes from Jira's current Customer options (IN-04). The admin page attaches a channel and owners to an option and never creates customer names. Customers that exist in Jira without a route are shown as not connected, so a new customer is not silently left out of alerts (FU-10).
-- **AD-03** *Access* (revised 2026-12-19): the admin page is served at `/admin/` by the intake web's nginx, behind the same OpsFlow sign-in (MB-01, MB-02), bound to localhost and reached the same way (OCI Bastion and SSH forwarding in the pilot); it is never public (PR-05). nginx always overwrites the user header sent to n8n, and the admin API has its own webhook key, separate from the intake key.
+- **AD-03** *Access* (revised 2026-12-19): the admin page is served at `/admin/` by the intake web's nginx, behind the same OpsFlow sign-in (MB-01, MB-02), reached the same way as the intake web: OCI Bastion and SSH forwarding on the pilot, and from Phase 7 an OCI API Gateway that accepts only company IP ranges over HTTPS and forwards to the VM's private address (owner decision 2026-12-20); it is never open to the internet at large (PR-05). nginx always overwrites the user header sent to n8n, and the admin API has its own webhook key, separate from the intake key.
 - **AD-04** *Roles* (revised 2026-12-19): the member roles of MB-03. In the admin page, admin may change everything including members, operator may change customer channels, owners, per-customer switches and holidays and send test messages (holidays added 2026-12-20), and engineer and viewer read only. The global switches apply to every customer and are not turned off from the page (owner decision 2026-12-20; a special case uses the per-customer switch); turning one back on, the Jira link address and members are admin only, and the last enabled admin cannot be demoted or turned off. The admin API checks the role in `opsflow_member` on every request; an unknown or disabled member gets `403` even after a successful sign-in. Limiting an operator to some customers is left for later.
 - **AD-05** *Change record:* every write is stored together with an `admin_audit` row (who, when, what, previous and new value, reason) in one transaction. A reason is required for channel changes. Audit rows are only added, never changed or deleted.
 - **AD-06** *Checks before saving:* channel and member ID formats follow the database constraints and are shown as field errors. A test message button posts one message to the channel with the existing `chat:write` token and shows Slack's error (for example `not_in_channel`) as it is.
@@ -159,7 +159,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PR-02** Engineers own customer and vendor communication, status changes and closure. AI proposes; it does not act.
 - **PR-03** The public repository holds only synthetic data and publishable documents. See [SECURITY.md](../SECURITY.md).
 - **PR-04** Real data is used only after customer and company approval covers processing region, storage, retention and access.
-- **PR-05** The n8n editor, forms and database are not exposed publicly.
+- **PR-05** The n8n editor, forms and database are not exposed publicly. Only the OpsFlow entry (intake web, settings, guides and their APIs, behind the sign-in) is reachable, and from Phase 7 only through an API Gateway limited to company IP ranges; n8n and PostgreSQL stay on the VM's loopback and the bastion.
 
 ## Out of scope
 
@@ -171,6 +171,8 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
+| 2026-12-20 | AD-03 and PR-05 at the owner's request: from Phase 7 OpsFlow runs on a new operations VM and is reached through an OCI API Gateway limited to company IP ranges instead of SSH forwarding; requests go to a new Jira space; JSM joins as an intake source by request key (owner choice, PX-04). |
 | 2026-12-20 | AD-08 at the owner's request: the bot gets `users:read`, `channels:read` and `groups:read` so the settings page shows Slack channels and owners as `name(ID)` (replaces the 2026-12-19 choice of no new scope). |
 | 2026-12-20 | Owner decisions: AI-04 the AI judges every open issue each morning (no reuse, up to 60), so clearing AI judgements is removed; AD-04 and AD-05 the global switches are on by default and not turned off from the page, special cases use the per-customer switch; the run list leaves the settings page; AD-10 optional and off. Added the [user manual](user-manual.md). |
 | 2026-12-20 | AD-10 at the owner's request: an operations channel is told when the morning briefing or the daytime check did not run or could not post (stage 5F.8). |
@@ -332,7 +334,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
-- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다.
+- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹에서 요청 번호로 JSM 요청을 불러옵니다. OpsFlow는 제목, 요청자, 내용, 고객에게 보이는 댓글만 읽고 JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다.
 
 #### 5. 관리자 페이지
 
@@ -340,7 +342,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 - **AD-01** 지금 운영자가 `psql`로 바꾸는 설정을 내부 관리자 페이지의 입력 폼과 버튼으로 추가·수정·삭제합니다: 고객사와 Slack 채널 연결, 채널 변경, 정·부 담당, 고객사별 켜기·끄기, 연결 해제, 알림·AI·업무 중 확인 스위치, Jira 사이트 주소, AI 판단 전체 다시 하기, 관리자 계정. `psql`은 마이그레이션, 첫 관리자 계정, 관리자 페이지 장애 시 복구에만 씁니다.
 - **AD-02** 고객사 목록은 Jira의 현재 고객사 옵션에서 읽습니다(IN-04). 관리자 페이지는 옵션에 채널과 담당자를 붙이기만 하고 고객사 이름을 새로 만들지 않습니다. Jira에는 있는데 경로가 없는 고객사는 미연결로 보여 줘서, 새 고객사가 알림에서 조용히 빠지지 않게 합니다(FU-10).
-- **AD-03** *접근*(2026-12-19 수정): 관리자 페이지는 접수 웹 nginx가 같은 OpsFlow 로그인(MB-01, MB-02) 뒤에서 `/admin/`으로 제공합니다. localhost에만 열고 같은 방법(파일럿은 OCI Bastion과 SSH 포워딩)으로 접속하며 외부에 공개하지 않습니다(PR-05). nginx는 n8n으로 보내는 사용자 헤더를 항상 덮어쓰고, 관리자 API는 접수 웹과 다른 Webhook 키를 씁니다.
+- **AD-03** *접근*(2026-12-19 수정): 관리자 페이지는 접수 웹 nginx가 같은 OpsFlow 로그인(MB-01, MB-02) 뒤에서 `/admin/`으로 제공합니다. 접수 웹과 같은 방법으로 접속합니다. 파일럿은 OCI Bastion과 SSH 포워딩, Phase 7부터는 회사 IP 대역만 HTTPS로 받아 VM 사설 주소로 넘기는 OCI API Gateway입니다(2026-12-20 소유자 결정). 인터넷 전체에는 열지 않습니다(PR-05). nginx는 n8n으로 보내는 사용자 헤더를 항상 덮어쓰고, 관리자 API는 접수 웹과 다른 Webhook 키를 씁니다.
 - **AD-04** *역할*(2026-12-19 수정): MB-03의 회원 역할을 씁니다. 관리자 페이지에서 관리자는 회원을 포함해 전부, 운영자는 고객사 채널·담당자·고객사별 켜기와 끄기·휴무일·테스트 메시지를 바꾸고(휴무일은 2026-12-20 추가), 엔지니어와 조회는 읽기만 합니다. 전체 스위치는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다(2026-12-20 소유자 결정. 특수한 경우는 고객사별 스위치). 다시 켜기, Jira 링크 주소, 회원은 관리자만 바꾸고, 켜진 마지막 관리자는 역할을 내리거나 끌 수 없습니다. 관리자 API가 요청마다 `opsflow_member`에서 역할을 확인하고, 등록되지 않았거나 꺼진 회원은 로그인에 성공해도 `403`입니다. 운영자를 일부 고객사로 제한하는 것은 나중에 정합니다.
 - **AD-05** *변경 기록:* 모든 쓰기는 `admin_audit` 기록(누가, 언제, 무엇을, 이전 값과 새 값, 사유)과 한 트랜잭션으로 저장합니다. 채널 변경은 사유가 필수입니다. 기록은 추가만 하고 고치거나 지우지 않습니다.
 - **AD-06** *저장 전 확인:* 채널 ID와 멤버 ID 형식은 DB 제약과 같은 규칙으로 검사해 입력 칸 오류로 보여 줍니다. 테스트 메시지 버튼은 기존 `chat:write` 토큰으로 그 채널에 메시지 한 건을 보내고 Slack 오류(예: `not_in_channel`)를 그대로 보여 줍니다.
@@ -366,7 +368,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PR-02** 고객·벤더 응대, 상태 변경, 종료는 엔지니어가 합니다. AI는 제안만 하고 실행하지 않습니다.
 - **PR-03** 공개 저장소에는 가상 데이터와 공개 가능한 문서만 둡니다. [SECURITY.md](../SECURITY.md#한국어)를 따릅니다.
 - **PR-04** 실데이터는 고객·회사 승인과 처리 리전·저장·보존·열람 권한 확인 후에만 사용합니다.
-- **PR-05** n8n 편집기, 폼, DB를 외부에 공개하지 않습니다.
+- **PR-05** n8n 편집기, 폼, DB를 외부에 공개하지 않습니다. 로그인 뒤의 OpsFlow 입구(접수 웹, 설정, 가이드와 그 API)만 열고, Phase 7부터는 회사 IP 대역만 허용한 API Gateway로만 엽니다. n8n과 PostgreSQL은 VM 루프백과 Bastion에만 둡니다.
 
 ### 범위 밖
 
@@ -378,6 +380,8 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
+| 2026-12-20 | 소유자 요청으로 AD-03, PR-05 변경: Phase 7부터 새 운영 VM에서 SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속, 요청은 새 Jira 스페이스에 쌓음, JSM은 요청 번호로 가져오는 접수 경로로 추가(소유자 선택, PX-04). |
 | 2026-12-20 | 소유자 요청으로 AD-08 변경: 설정 화면이 Slack 채널과 담당자를 `이름(ID)`로 보여 주도록 봇에 `users:read`, `channels:read`, `groups:read` 추가(2026-12-19 "권한 추가 없음" 결정을 바꿈). |
 | 2026-12-20 | 소유자 결정: AI-04 AI가 매일 아침 열린 이슈를 모두 판단(재사용 없음, 최대 60건)하므로 AI 판단 지우기 삭제. AD-04·AD-05 전체 스위치는 기본 적용이고 화면에서 끄지 않으며 특수한 경우는 고객사별 스위치. 설정 화면에서 실행 목록 제외. AD-10 선택·꺼 둠. [사용자 매뉴얼](user-manual.md) 추가. |
 | 2026-12-20 | 소유자 요청으로 AD-10 추가: 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8 단계). |

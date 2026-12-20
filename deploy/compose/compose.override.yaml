@@ -11,13 +11,18 @@ services:
     depends_on:
       - n8n
       - admin-api
+    # 파일럿: 127.0.0.1(SSH 포워딩). 운영(Phase 7): OPSFLOW_WEB_BIND=<VM 사설 IP>로 API Gateway만 받게 열고, VM NSG로 Gateway 서브넷만 허용한다.
     ports:
-      - "127.0.0.1:8080:8080"
+      - "${OPSFLOW_WEB_BIND:-127.0.0.1}:8080:8080"
     environment:
       OPSFLOW_INTAKE_WEBHOOK_KEY: ${OPSFLOW_INTAKE_WEBHOOK_KEY:?OPSFLOW_INTAKE_WEBHOOK_KEY is required}
       OPSFLOW_ADMIN_WEBHOOK_KEY: ${OPSFLOW_ADMIN_WEBHOOK_KEY:?OPSFLOW_ADMIN_WEBHOOK_KEY is required}
       OPSFLOW_SESSION_SECRET: ${OPSFLOW_SESSION_SECRET:?OPSFLOW_SESSION_SECRET is required}
       OPSFLOW_JIRA_BROWSE_BASE: ${OPSFLOW_JIRA_BROWSE_BASE:-}
+      # 운영(Phase 7): API Gateway 서브넷 CIDR. 이 주소에서 온 요청만 X-Forwarded-For의 접속자 IP를 믿는다.
+      OPSFLOW_TRUSTED_PROXY: ${OPSFLOW_TRUSTED_PROXY:-127.0.0.1/32}
+      # 운영(Phase 7): on. HTTPS는 Gateway에서 끝나고 nginx는 HTTP로 받으므로 로그인 쿠키에 Secure를 직접 붙인다.
+      OPSFLOW_COOKIE_SECURE: ${OPSFLOW_COOKIE_SECURE:-off}
       NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
     volumes:
       - ./intake-web/html:/usr/share/nginx/html:ro
@@ -49,6 +54,8 @@ services:
       OPSFLOW_JIRA_PROJECT_KEY: ${OPSFLOW_JIRA_PROJECT_KEY:-}
       OPSFLOW_JIRA_ISSUE_TYPE_ID: ${OPSFLOW_JIRA_ISSUE_TYPE_ID:-}
       OPSFLOW_JIRA_CUSTOMER_FIELD: ${OPSFLOW_JIRA_CUSTOMER_FIELD:-}
+      # JSM 요청을 불러올 JSM 프로젝트 키(쉼표로 구분, Phase 5H). 비어 있으면 접수 웹의 JSM 불러오기가 꺼집니다.
+      OPSFLOW_JSM_PROJECT_KEYS: ${OPSFLOW_JSM_PROJECT_KEYS:-}
       # 조용한 실패 감시(5F.8). 비워 두면 감시를 끕니다.
       OPSFLOW_OPS_CHANNEL_ID: ${OPSFLOW_OPS_CHANNEL_ID:-}
       OPSFLOW_WATCH_BRIEFING_AT: ${OPSFLOW_WATCH_BRIEFING_AT:-09:30}

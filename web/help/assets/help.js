@@ -38,6 +38,7 @@
 
   let SHIFT = 0; // 가장 큰 제목이 <h2>가 되도록 단계를 당긴다(한국어 부분은 ###부터 시작).
   let HEADS = [];
+  let N2 = 0, N3 = 0; // 본문 제목 번호(목차와 같은 1., 1.1)
 
   function render(md) {
     const lines = md.replace(/\r/g, "").split("\n");
@@ -61,8 +62,11 @@
       if (h) {
         const lv = Math.max(2, Math.min(h[1].length - SHIFT, 4));
         const id = `s${HEADS.length + 1}`;
-        HEADS.push({ lv, id, text: h[2] });
-        out.push(`<h${lv} id="${id}">${inline(h[2])}</h${lv}>`);
+        let num = "";
+        if (lv === 2) { N2++; N3 = 0; num = `${N2}.`; }
+        else if (lv === 3) { N3++; num = N2 ? `${N2}.${N3}` : `${N3}.`; }
+        HEADS.push({ lv, id, text: h[2], num });
+        out.push(`<h${lv} id="${id}">${num ? `<span class="hnum">${num}</span>` : ""}${inline(h[2])}</h${lv}>`);
         i++;
         continue;
       }
@@ -124,7 +128,7 @@
       else if (h.lv === 3 && groups.length) groups[groups.length - 1].kids.push(h);
     }
     if (groups.length < 2) return "";
-    const link = h => `<a href="#${h.id}">${inline(h.text).replace(/<a [^>]*>|<\/a>/g, "")}</a>`;
+    const link = h => `<a href="#${h.id}"><span class="hnum">${h.num}</span>${inline(h.text).replace(/<a [^>]*>|<\/a>/g, "")}</a>`;
     return `<nav class="help-toc" aria-label="목차"><p class="help-toc-title">목차</p><ol>${groups.map(g =>
       `<li>${link(g.h)}${g.kids.length ? `<ul>${g.kids.map(k => `<li>${link(k)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol></nav>`;
   }
@@ -152,6 +156,7 @@
       const levels = [...md.matchAll(/^(#{2,4})\s/gm)].map(m => m[1].length);
       SHIFT = levels.length ? Math.min(...levels) - 2 : 0;
       HEADS = [];
+      N2 = 0; N3 = 0;
       const body = render(md);
       box.innerHTML = toc() + body;
     } catch (e) {

@@ -437,6 +437,7 @@ Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자
   sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -451,7 +452,7 @@ Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자
 
 ### 5F.5.3 Stop the top bar flicker and make the guides easier to read
 
-Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking **사용자 가이드**, **관리자 가이드** or the gear used to flash the top bar: the menu was drawn by a script after the page appeared, and the account name pushed the menu sideways when it arrived. Now the menu is part of each page, the account name from the last page is shown at once, and the name has a fixed minimum width. The guides lose their R1 and U1 codes: each section is named by the task (for example 「신규 고객사 등록」), headings are larger, and a table of contents sits at the top.
+Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking **사용자 가이드**, **관리자 가이드** or the gear used to flash the top bar: the menu was drawn by a script after the page appeared, and the account name pushed the menu sideways when it arrived. Now the menu is part of each page, the account name from the last page is shown at once, and the name has a fixed minimum width. The guides lose their R1 and U1 codes: each section is named by the task (for example 「신규 고객사 등록」), headings are larger and numbered like the table of contents at the top (1., 1.1; added later the same day).
 
 - **Where:** VM shell in `<PILOT_DIR>`, then the browser.
 - **Do:** paste the block below. It copies only page files and the two manuals; nginx is not restarted.
@@ -480,7 +481,7 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
 - **Where:** Slack app settings, then the VM shell in `<PILOT_DIR>`, then the browser.
 - **Do:**
   1. Add the scopes: admin manual *Add the Slack scopes for names* (`users:read`, `channels:read`, `groups:read`) and reinstall the app.
-  2. Paste the block below. It rebuilds `admin-api`, copies the settings page, the guide and the nginx template, then recreates `intake-web`.
+  2. Paste the block below. It rebuilds `admin-api`, copies the settings page, the guide, the nginx template and the Compose override (the template since 2026-12-20 needs the gateway variables of the override; on the pilot they keep their defaults), then recreates `intake-web`.
 - **Paste:**
 
   ```bash
@@ -491,6 +492,8 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
   sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
@@ -1019,6 +1022,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -1033,7 +1037,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 #### 5F.5.3 상단 깜빡임 없애기와 가이드 읽기 쉽게
 
-2026-12-20 소유자 요청으로 추가(5F.5.2 파일럿 반영 뒤). **사용자 가이드**, **관리자 가이드**, 톱니바퀴를 누를 때마다 상단이 깜빡였습니다. 화면이 뜬 뒤에 스크립트가 메뉴를 그렸고, 계정 이름이 늦게 들어오면서 메뉴를 옆으로 밀었기 때문입니다. 이제 메뉴는 화면에 처음부터 있고, 이전 화면의 계정 이름을 바로 보여 주며, 이름 자리 폭을 고정했습니다. 가이드에서는 R1, U1 같은 번호를 빼고 하는 일 제목(예: 「신규 고객사 등록」)으로 바꿨고, 제목을 크게 하고 맨 위에 목차를 넣었습니다.
+2026-12-20 소유자 요청으로 추가(5F.5.2 파일럿 반영 뒤). **사용자 가이드**, **관리자 가이드**, 톱니바퀴를 누를 때마다 상단이 깜빡였습니다. 화면이 뜬 뒤에 스크립트가 메뉴를 그렸고, 계정 이름이 늦게 들어오면서 메뉴를 옆으로 밀었기 때문입니다. 이제 메뉴는 화면에 처음부터 있고, 이전 화면의 계정 이름을 바로 보여 주며, 이름 자리 폭을 고정했습니다. 가이드에서는 R1, U1 같은 번호를 빼고 하는 일 제목(예: 「신규 고객사 등록」)으로 바꿨고, 제목을 크게 하고 맨 위 목차와 같은 번호(1., 1.1)를 본문 제목에도 붙였습니다(같은 날 추가).
 
 - **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
 - **할 일:** 아래 블록을 붙여 넣습니다. 화면 파일과 매뉴얼 두 개만 복사하고 nginx는 재시작하지 않습니다.
@@ -1062,7 +1066,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **화면:** Slack 앱 설정, 그다음 `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
 - **할 일:**
   1. 권한 추가: 관리자 매뉴얼 「Slack 이름 보기 권한 추가」(`users:read`, `channels:read`, `groups:read`)를 하고 앱을 다시 설치합니다.
-  2. 아래 블록을 붙여 넣습니다. `admin-api`를 다시 빌드하고, 설정 화면·가이드·nginx 템플릿을 복사한 뒤 `intake-web`을 다시 만듭니다.
+  2. 아래 블록을 붙여 넣습니다. `admin-api`를 다시 빌드하고, 설정 화면·가이드·nginx 템플릿·Compose override를 복사한 뒤 `intake-web`을 다시 만듭니다(2026-12-20 이후 템플릿은 override의 Gateway 변수가 필요합니다. 파일럿에서는 기본값 그대로입니다).
 - **붙여 넣을 내용:**
 
   ```bash
@@ -1073,6 +1077,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
