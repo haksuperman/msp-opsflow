@@ -36,6 +36,9 @@
     return t.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${esc(codes[Number(i)])}</code>`);
   }
 
+  let SHIFT = 0; // 가장 큰 제목이 <h2>가 되도록 단계를 당긴다(한국어 부분은 ###부터 시작).
+  let HEADS = [];
+
   function render(md) {
     const lines = md.replace(/\r/g, "").split("\n");
     const out = [];
@@ -56,8 +59,10 @@
       if (!line.trim()) { i++; continue; }
       const h = line.match(/^(#{2,4})\s+(.*)$/);
       if (h) {
-        const lv = Math.min(h[1].length, 4);
-        out.push(`<h${lv}>${inline(h[2])}</h${lv}>`);
+        const lv = Math.max(2, Math.min(h[1].length - SHIFT, 4));
+        const id = `s${HEADS.length + 1}`;
+        HEADS.push({ lv, id, text: h[2] });
+        out.push(`<h${lv} id="${id}">${inline(h[2])}</h${lv}>`);
         i++;
         continue;
       }
@@ -111,6 +116,19 @@
     return ordered ? `<ol>${html}</ol>` : `<ul>${html}</ul>`;
   }
 
+  // 목차: 큰 제목(<h2>)과 그 아래 작업 제목(<h3>)을 링크로 모은다.
+  function toc() {
+    const groups = [];
+    for (const h of HEADS) {
+      if (h.lv === 2) groups.push({ h, kids: [] });
+      else if (h.lv === 3 && groups.length) groups[groups.length - 1].kids.push(h);
+    }
+    if (groups.length < 2) return "";
+    const link = h => `<a href="#${h.id}">${inline(h.text).replace(/<a [^>]*>|<\/a>/g, "")}</a>`;
+    return `<nav class="help-toc" aria-label="목차"><p class="help-toc-title">목차</p><ol>${groups.map(g =>
+      `<li>${link(g.h)}${g.kids.length ? `<ul>${g.kids.map(k => `<li>${link(k)}</li>`).join("")}</ul>` : ""}</li>`).join("")}</ol></nav>`;
+  }
+
   // 한국어 부분: "## 한국어" 다음부터 끝의 '---'(참고 링크) 앞까지. 첫 줄 제목은 화면 제목과 겹쳐서 뺀다.
   function korean(md) {
     const lines = md.replace(/\r/g, "").split("\n");
@@ -124,14 +142,18 @@
     const key = new URLSearchParams(location.search).get("doc") === "admin" ? "admin" : "user";
     const d = DOCS[key];
     document.title = `OpsFlow ${d.title}`;
-    document.getElementById("brand-sub").textContent = d.title;
     document.getElementById("page-title").textContent = d.title;
     document.getElementById("page-lead").textContent = d.lead;
     const box = document.getElementById("doc");
     try {
       const res = await fetch(d.file, { cache: "no-store" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      box.innerHTML = render(korean(await res.text()));
+      const md = korean(await res.text());
+      const levels = [...md.matchAll(/^(#{2,4})\s/gm)].map(m => m[1].length);
+      SHIFT = levels.length ? Math.min(...levels) - 2 : 0;
+      HEADS = [];
+      const body = render(md);
+      box.innerHTML = toc() + body;
     } catch (e) {
       box.innerHTML = `<p>가이드를 불러오지 못했습니다(${esc(String(e.message || e))}). 서버의 <code>intake-web/html/help/</code>에 매뉴얼 파일이 있는지 확인하세요.</p>`;
     }

@@ -294,3 +294,14 @@ td.act { text-align: right; white-space: nowrap; }
 }
 .load-error .btn { margin-top: 14px; }
 .panel.pad .load-error p.tech { margin-top: 14px; color: var(--text-3); font-size: 13px; }
+
+/* Slack ID 옆 이름(2026-12-20): "이름(ID)" */
+.sid { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 4px; }
+.sid-name { color: var(--text); font-weight: 600; }
+.sid-id { color: var(--text-3); font-size: 12px; }
+.sid-note { margin-left: 4px; color: var(--text-3); font-size: 12px; font-weight: 400; }
+.sid-note.bad { color: var(--danger); }
+.sid-hint { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; color: var(--accent); font-size: 13px; font-weight: 600; }
+.sid-hint:empty { display: none; }
+.sid-hint .ico { width: 14px; height: 14px; }
+.sid-hint.bad { color: var(--danger); font-weight: 500; }

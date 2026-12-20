@@ -235,6 +235,20 @@ server {
         proxy_send_timeout 10s;
     }
 
+    # Slack 멤버·채널 ID의 이름(2026-12-20). 조회만 한다. 변수 proxy_pass라 쿼리는 $is_args$args로 넘긴다.
+    location = /api/admin/v1/slack-names {
+        limit_except GET { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
+        proxy_pass $opsflow_admin_api/v1/slack-names$is_args$args;
+        proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $opsflow_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 40s;
+        proxy_send_timeout 10s;
+    }
+
     # 고객사 연결 저장·테스트 메시지·연결 해제(5F.4). 역할 확인과 입력 검사는 관리자 API가 한다.
     # 로그인 쿠키는 SameSite=Strict라 다른 사이트 요청에 붙지 않는다. 한 겹 더 막으려고 JSON과 X-OpsFlow-Request: 1 헤더를 요구한다.
     # 이 헤더가 붙은 다른 출처 요청은 브라우저가 사전 확인(preflight)을 보내는데, 여기는 그 요청을 허용하지 않는다.

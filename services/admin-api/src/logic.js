@@ -206,6 +206,46 @@ function routeTestAudit(login, target, test, slackError) {
   };
 }
 
+// ---------- Slack ID → 이름(2026-12-20 소유자 요청) ----------
+// 화면에 "박학수(U…)", "#a고객사(C…)"처럼 보이려고 Slack에서 이름을 읽는다.
+// users:read(멤버), channels:read(공개 채널), groups:read(비공개 채널) 권한이 필요하다. 없으면 ID만 보인다.
+const MAX_NAME_IDS = 40;
+
+// ?ids=U…,C… 를 검사해 중복 없이 돌려준다. 형식이 틀린 값은 버린다.
+function slackIds(raw) {
+  const out = [];
+  for (const v of String(raw || "").split(",")) {
+    const id = v.trim();
+    if ((CHANNEL_RE.test(id) || MEMBER_RE.test(id)) && !out.includes(id)) out.push(id);
+    if (out.length >= MAX_NAME_IDS) break;
+  }
+  return out;
+}
+
+const slackKind = id => (CHANNEL_RE.test(id) ? "channel" : "user");
+
+// users.info / conversations.info 응답을 화면용 이름으로 바꾼다.
+// 결과: { name, note } 또는 { error }. error가 missing_scope면 needed에 필요한 권한이 온다.
+function slackName(kind, body) {
+  if (!body || body.ok !== true) {
+    const error = String((body && body.error) || "unreachable").slice(0, 60);
+    const out = { error };
+    if (error === "missing_scope") out.needed = String(body.needed || "").slice(0, 60);
+    return out;
+  }
+  if (kind === "user") {
+    const u = body.user || {};
+    const p = u.profile || {};
+    const name = clean(p.display_name || p.real_name || u.real_name || u.name || "", 80);
+    if (!name) return { error: "no_name" };
+    return { name, note: u.deleted ? "비활성 사용자" : "" };
+  }
+  const c = body.channel || {};
+  const name = clean(c.name || "", 80);
+  if (!name) return { error: "no_name" };
+  return { name: `#${name}`, note: c.is_archived ? "보관된 채널" : "" };
+}
+
 const SLACK_HINTS = {
   not_in_channel: "봇이 채널에 없습니다. 그 채널에서 /invite @OpsFlow 를 실행한 뒤 다시 보내세요.",
   channel_not_found: "채널을 찾지 못했습니다. 채널 ID(C로 시작)를 다시 복사하세요. 비공개 채널이면 봇을 먼저 초대해야 합니다.",
@@ -334,4 +374,5 @@ SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS aud
 module.exports = {
   ROLES, loginFrom, gate, meBody, customerOptions, overviewBody,
   routeRequest, routeTestAudit, slackResult, settingsRequest,
+  slackIds, slackKind, slackName, MAX_NAME_IDS,
 };

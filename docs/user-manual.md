@@ -7,7 +7,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 - **Status (2026-12-20):** written from the phase guides and the pilot screens. Data on the pilot is synthetic. Real customer mail and issues need the approval in requirement PR-04 first.
 - **AI proposes only.** The draft and the briefing are written by AI from Jira and the request you paste. Nothing goes into Jira until you press **Jira에 등록**, and the briefing never changes Jira. Check what AI wrote before you rely on it.
 
-## U1 Sign in
+## Sign in
 
 - **Where:** browser, inside the company network.
 - **Do:** open `<OPSFLOW_URL>` and sign in with the team account.
@@ -18,7 +18,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 
 **사용자 가이드** at the top right opens this manual inside OpsFlow. The **gear** opens the settings page. Only people with a settings role use it ([admin manual](operations-runbook.md)). **로그아웃** is under your account name.
 
-## U2 Register a customer request in Jira
+## Register a customer request in Jira
 
 1. **원문** — pick how the request came in:
    - **메일:** drag the `.eml` (groupware 「원문 받기」) or `.msg` (from Outlook) onto the box, or click to pick the file.
@@ -32,7 +32,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 - **If it fails:** a red message under a field: fix that field and press again. *이미 등록된 접수입니다*: this request was already registered; use the key shown. The draft takes long or fails: try again once; if it still fails, register in Jira by hand and tell the person who runs OpsFlow.
 - Do not paste passwords, keys or personal data that the request does not need.
 
-## U3 Read the morning briefing (09:00)
+## Read the morning briefing (09:00)
 
 On business days at 09:00, each connected customer channel gets one message with that customer's open issues, grouped by whose turn it is:
 
@@ -49,7 +49,7 @@ On business days at 09:00, each connected customer channel gets one message with
 - AI reads every open issue again each morning; yesterday's judgement is not reused.
 - No message on weekends and on the team's holidays.
 
-## U4 Act on the 14:00 check
+## Act on the 14:00 check
 
 At 14:00 on business days OpsFlow replies **in the thread of the morning briefing** when an issue is still left behind, and mentions the main and backup owner of the customer. Each line says why:
 
@@ -64,10 +64,10 @@ At 14:00 on business days OpsFlow replies **in the thread of the morning briefin
 - OpsFlow reads only Jira. **The fix is always a comment, an assignment or a status change in Jira**, not a Slack reply.
 - Each reason is sent once. After a new comment or assignment, the same issue is checked again from that point.
 
-## U5 When something looks wrong
+## When something looks wrong
 
 - An issue is in the wrong customer's channel: fix **고객사** on the Jira issue.
-- A customer's channel got no briefing on a business day, or the wrong people are tagged: tell the person who runs OpsFlow (admin manual R3, R15).
+- A customer's channel got no briefing on a business day, or the wrong people are tagged: tell the person who runs OpsFlow (admin manual *Set or change the main and backup owner*, *No morning briefing*).
 - The AI summary is wrong: the Jira record is what counts. Leave a clear comment in Jira; the next morning's briefing reads it.
 
 ---
@@ -79,7 +79,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 - **상태(2026-12-20):** Phase 가이드와 파일럿 화면을 바탕으로 작성. 파일럿 데이터는 가상입니다. 실제 고객 메일과 이슈는 요구사항 PR-04 승인이 먼저입니다.
 - **AI는 제안만 합니다.** 초안과 브리핑은 AI가 Jira와 붙여 넣은 요청을 읽고 씁니다. **Jira에 등록**을 누르기 전에는 Jira에 아무것도 들어가지 않고, 브리핑은 Jira를 바꾸지 않습니다. AI가 쓴 내용은 확인하고 씁니다.
 
-### U1 로그인
+### 로그인
 
 - **화면:** 사내망의 브라우저.
 - **할 일:** `<OPSFLOW_URL>`을 열고 팀 공용 계정으로 로그인합니다.
@@ -90,7 +90,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 
 오른쪽 위 **사용자 가이드**를 누르면 OpsFlow 안에서 이 매뉴얼을 볼 수 있어요. **톱니바퀴**는 설정 화면이에요. 설정 역할이 있는 사람만 씁니다([관리자 매뉴얼](operations-runbook.md#한국어)). **로그아웃**은 계정 이름을 누르면 있습니다.
 
-### U2 고객 요청을 Jira에 등록
+### 고객 요청을 Jira에 등록
 
 1. **원문** — 요청이 들어온 경로를 고릅니다.
    - **메일:** `.eml`(그룹웨어 「원문 받기」)이나 `.msg`(Outlook에서 끌어낸 파일)를 상자에 끌어다 놓거나, 눌러서 고릅니다.
@@ -104,7 +104,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 - **실패 시 확인:** 칸 아래 빨간 글씨: 그 칸을 고치고 다시 누릅니다. *이미 등록된 접수입니다*: 이미 등록된 요청이에요. 보이는 키를 씁니다. 초안이 오래 걸리거나 실패: 한 번 더 해 보고, 그래도 안 되면 Jira에 직접 등록하고 OpsFlow 운영 담당에게 알립니다.
 - 요청에 필요 없는 비밀번호, 키, 개인정보는 붙여 넣지 않습니다.
 
-### U3 아침 브리핑 읽기(09:00)
+### 아침 브리핑 읽기(09:00)
 
 영업일 09:00에 연결된 고객사 채널마다 메시지가 하나 옵니다. 그 고객사의 열린 이슈를 누구 차례인지로 묶어 보여 줘요.
 
@@ -121,7 +121,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 - AI는 매일 아침 열린 이슈를 모두 새로 판단합니다. 어제 판단을 그대로 쓰지 않아요.
 - 주말과 팀 휴무일에는 오지 않습니다.
 
-### U4 14:00 업무 중 확인에 대응
+### 14:00 업무 중 확인에 대응
 
 영업일 14:00에 아직 남은 이슈가 있으면 OpsFlow가 **아침 브리핑의 스레드에** 답글을 달고, 그 고객사의 정·부 담당을 멘션합니다. 줄마다 이유가 적혀 있어요.
 
@@ -136,10 +136,10 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 - OpsFlow는 Jira만 읽습니다. **대응은 항상 Jira의 댓글, 담당자 지정, 상태 변경**이에요. Slack 답글로는 풀리지 않습니다.
 - 같은 이유는 한 번만 옵니다. 새 댓글이나 담당자 지정이 있으면 그 시점부터 다시 봅니다.
 
-### U5 이상해 보일 때
+### 이상해 보일 때
 
 - 이슈가 다른 고객사 채널에 나옴: Jira 이슈의 **고객사**를 고칩니다.
-- 영업일인데 고객사 채널에 브리핑이 없음, 또는 멘션된 사람이 틀림: OpsFlow 운영 담당에게 알립니다(관리자 매뉴얼 R3, R15).
+- 영업일인데 고객사 채널에 브리핑이 없음, 또는 멘션된 사람이 틀림: OpsFlow 운영 담당에게 알립니다(관리자 매뉴얼 「정·부 담당 지정과 변경」, 「아침 브리핑이 오지 않음」).
 - AI 요약이 틀림: 기준은 Jira 기록이에요. Jira에 분명한 댓글을 남기면 다음 날 아침 브리핑이 그걸 읽습니다.
 
 ---

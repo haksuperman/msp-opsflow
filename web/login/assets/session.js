@@ -3,13 +3,13 @@
 // 2) 상단 띠 오른쪽에 사용자 가이드·관리자 가이드 메뉴, 설정(톱니바퀴) 아이콘과 계정 이름을 단다.
 //    좁은 화면에서는 두 가이드를 계정 메뉴 안으로 옮긴다(topbar.css). 이름을 누르면 로그인 ID·역할·로그아웃이 나온다.
 //    접수 화면으로는 왼쪽 로고(OpsFlow)와 설정 화면의 '접수 화면으로' 링크로 돌아간다.
-// 화면 스크립트보다 먼저 불러야 한다(<script defer> 순서).
+// 헤더 바로 뒤에서 defer 없이 불러야 한다(화면 스크립트보다 먼저, 첫 그림 전에 메뉴를 붙임).
 "use strict";
 (() => {
   const here = location.pathname.startsWith("/admin/") ? "/admin/"
     : location.pathname.startsWith("/help/") ? `/help/${location.search.includes("doc=admin") ? "?doc=admin" : ""}` : "/";
   const mock = Boolean(new URLSearchParams(location.search).get("mock"));
-  const toLogin = (reason) => location.replace(`/login/?reason=${reason}&next=${encodeURIComponent(here)}`);
+  const toLogin = (reason) => { try { sessionStorage.removeItem("opsflow.me"); } catch { /* 없음 */ } location.replace(`/login/?reason=${reason}&next=${encodeURIComponent(here)}`); };
 
   const original = window.fetch.bind(window);
   window.fetch = async (...args) => {
@@ -72,7 +72,13 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", async () => {
+  // 화면을 옮길 때마다 상단이 깜빡이지 않게: (1) 문서를 다 읽은 즉시(첫 그림 전) 메뉴를 붙이고,
+  // (2) 계정 이름은 이 탭에서 마지막으로 받은 값을 먼저 보여 준 뒤 /me 응답으로 고친다(이름 폭이 바뀌어 메뉴가 밀리지 않음).
+  const CACHE = "opsflow.me";
+  const cached = () => { try { return JSON.parse(sessionStorage.getItem(CACHE) || "null"); } catch { return null; } };
+  const remember = (me) => { try { if (mock) return; if (me) sessionStorage.setItem(CACHE, JSON.stringify(me)); else sessionStorage.removeItem(CACHE); } catch { /* 저장 못 해도 동작에는 지장 없음 */ } };
+
+  async function mount() {
     const bar = document.querySelector(".bar");
     if (!bar) return;
 
@@ -101,7 +107,7 @@
       logout,
     ]);
     const account = el("div", { class: "of-account" }, [btn, menu]);
-    bar.appendChild(el("div", { class: "of-top" }, [guides, gear, account]));
+    const top = el("div", { class: "of-top" }, [guides, gear, account]);
 
     const open = (on) => {
       menu.hidden = !on;
@@ -118,17 +124,31 @@
       } catch {
         // 연결이 끊겨도 로그인 페이지로 보낸다. 쿠키는 12시간 뒤 저절로 만료된다.
       }
+      remember(null);
       location.replace("/login/?reason=logout");
     });
 
+    const show = (me) => {
+      name.textContent = me.name;
+      btn.setAttribute("title", me.login ? `${me.name} (${me.login})` : me.name);
+      headName.textContent = me.name;
+      headLogin.textContent = me.login;
+      headLogin.hidden = !me.login || me.login === me.name;
+      headRole.textContent = me.role;
+      headRole.hidden = !me.role;
+    };
+    const first = cached();
+    if (first && first.name) show(first);
+    // 화면 HTML에 미리 그려 둔 같은 모양의 자리(.of-top)를 한 번에 바꿔 끼운다. 자리가 없으면(예전 화면) 붙인다.
+    const placeholder = bar.querySelector(".of-top");
+    if (placeholder) placeholder.replaceWith(top); else bar.appendChild(top);
     const me = await whoAmI();
-    if (!me) return;
-    name.textContent = me.name;
-    btn.setAttribute("title", me.login ? `${me.name} (${me.login})` : me.name);
-    headName.textContent = me.name;
-    headLogin.textContent = me.login;
-    headLogin.hidden = !me.login || me.login === me.name;
-    headRole.textContent = me.role;
-    headRole.hidden = !me.role;
-  });
+    if (!me) { remember(null); return; }
+    if (me.name !== "로그인됨") remember(me);
+    if (!first || JSON.stringify(first) !== JSON.stringify(me)) show(me);
+  }
+
+  // 헤더 바로 뒤에서 defer 없이 읽으므로 상단 띠는 이미 있다. 없으면(예전 화면) 문서를 다 읽은 뒤 붙인다.
+  if (document.querySelector(".bar")) mount();
+  else document.addEventListener("DOMContentLoaded", mount);
 })();

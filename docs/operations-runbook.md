@@ -19,12 +19,12 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 - Every change on the settings page is in **변경 기록** with who, when, previous and new values. A change made with `psql` is not recorded there; add a reason to the team log yourself.
 
-### R0 Open OpsFlow
+### Open OpsFlow
 
 - **Where:** workstation terminal, then the browser.
 - **Do:** open a bastion session and connect with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)). Then open `http://localhost:<INTAKE_LOCAL_PORT>/` (intake web) or `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (settings) and sign in.
 - **Success:** the page shows your name and role at the top right.
-- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (R6). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (R6).
+- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
 
 > **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
 
@@ -39,7 +39,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ## Customers
 
-### R1 Add a new customer
+### Add a new customer
 
 A customer exists in OpsFlow once it is an option of the Jira field `고객사`. The intake web offers it at once; alerts reach Slack only after it has a channel.
 
@@ -47,7 +47,7 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
 - **Do:**
   1. **Jira:** **⚙ Settings** → **Work items** → **Fields** → `고객사` → **⋯** → **Contexts and default value** → **Edit options** → add the customer name exactly as the team writes it → **Add**. (Needs Jira admin rights.)
   2. **Slack:** create the customer's internal alert channel (no customer members; private is fine). In the channel run `/invite @OpsFlow`.
-  3. Copy the channel ID: the channel name → **About** → **Channel ID** (starts with `C`). Copy the main and backup owners' member IDs (R3).
+  3. Copy the channel ID: the channel name → **About** → **Channel ID** (starts with `C`). Copy the main and backup owners' member IDs (*Set or change the main and backup owner*).
   4. **Settings page:** **고객사 연결** → the new customer shows *채널 없음* → **연결하기**. Fill in **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → check in Slack that the right people are mentioned → **저장**.
 - **`psql` way (before 5F.4):** get the option ID from the overview or from `editmeta` ([Phase 5B, step 5B.5](phases/phase-5b.md)), then:
@@ -65,7 +65,7 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
 - **Success:** the customer is *연결됨*; **변경 기록** shows `route.create`; the next business-day 09:00 briefing posts in the new channel (or says nothing if the customer has no open issue); the intake web lists the customer in its dropdown.
 - **If it fails:** the customer does not appear on the settings page: the Jira option is in another field context or is disabled; reload after a minute. *not_in_channel* on the test: step 2 was skipped. `violates check constraint` in `psql`: a channel name instead of an ID.
 
-### R2 Retire a customer
+### Retire a customer
 
 - **Where:** settings page, then Jira.
 - **Do:**
@@ -79,22 +79,23 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
 
 > **Placeholder** `<CUSTOMER_OPTION_ID>`: the customer's Jira option ID, shown in the settings page panel (*Jira 고객사 선택지 ID …*).
 
-### R3 Set or change the main and backup owner
+### Set or change the main and backup owner
 
-The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs; it does not link Jira users to Slack users and cannot look up names (owner decision 2026-12-19: no new Slack scope). The test message shows the name for each ID.
+The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs; it does not link Jira users to Slack users. Since 2026-12-20 the settings page shows the Slack name next to each ID, for example `박가상(U…)` and `#a고객사-알림(C…)`, once the bot has the read scopes (*Add the Slack scopes for names*). Without them only the IDs show, and the test message is the way to check names.
 
 - **Where:** Slack, then the settings page.
 - **Do:**
   1. In Slack, click the person → **View full profile** → **⋮** → **Copy member ID** (starts with `U`, sometimes `W`).
   2. Settings page → the customer → **수정** → paste into **정 담당 멤버 ID** or **부 담당 멤버 ID**; **변경 사유** for example `담당자 교체: 휴직`.
-  3. **테스트 메시지** → check the names in Slack → **저장**.
+  3. Under each field the Slack name appears after you stop typing. Check that it is the right person.
+  4. **테스트 메시지** → check the mentions in Slack → **저장**.
 - **`psql` way:** [Phase 5E, step 5E.3](phases/phase-5e.md#5e3-set-each-customers-owners).
-- **Success:** the table shows the new IDs; **변경 기록** shows `route.update` with the previous and new owner.
+- **Success:** the table shows the new names with their IDs; **변경 기록** shows `route.update` with the previous and new owner.
 - **Changing the channel** of a connected customer needs a **변경 사유** (requirement AD-05); owners and the switch do not.
 - **If it fails:** *정 담당과 다른 사람이어야 합니다*: main and backup are the same ID. A display name or e-mail was pasted: the field turns red; copy the member ID instead. The mention in Slack shows *@unknown* or a stranger: the ID is from another workspace or another person.
-- **Note:** a Jira assignee is chosen separately in the intake web, from the Jira group `opsflow-oci-msp-team` (R6).
+- **Note:** a Jira assignee is chosen separately in the intake web, from the Jira group `opsflow-oci-msp-team` (*Add a person*).
 
-### R4 Pause alerts for one customer
+### Pause alerts for one customer
 
 The morning briefing, the AI analysis and the 14:00 check apply to every customer by default and stay on (owner decision 2026-12-20). The settings page has no button to turn them off. Turn alerts off **only for one customer, and only in a special case** such as a paused contract or the customer's request.
 
@@ -103,7 +104,7 @@ The morning briefing, the AI analysis and the 14:00 check apply to every custome
 - **Success:** the customer shows *꺼짐*; the channel and owners stay; the next 09:00 briefing and 14:00 check skip it. **변경 기록** has `route.update` with the reason.
 - **If a global switch shows 꺼짐** (only if someone turned it off with `psql` earlier): an `admin` presses **켜기** next to it.
 
-### R5 Add a holiday
+### Add a holiday
 
 Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17); add a day here to skip it.
 
@@ -122,22 +123,22 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 
 ## People
 
-### R6 Add a person
+### Add a person
 
 - **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
   1. Sign-in account: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
   2. Member: settings page → **회원** → **회원 추가** (`admin` only, after 5F.5), with the same login ID as in step 1. Before 5F.5, in `psql`: `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `opsflow-oci-msp-team` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
-  4. Give them R0 and the bastion access they need (OCI policy, their SSH key).
+  4. Give them *Open OpsFlow* and the bastion access they need (OCI policy, their SSH key).
 - **Success:** they sign in and see their role at the top right; they appear in the assignee dropdown.
 - **If it fails:** *접근 권한 없음*: the login in the sign-in file and in `opsflow_member` differ (case counts).
 
 > **Placeholders** `<LOGIN>`: letters, digits, `.`, `_`, `@`, `-`, the same as in the sign-in file. `<ROLE>`: `admin`, `operator`, `engineer` or `viewer`. `<DISPLAY_NAME>`: the name shown at the top right.
 
-### R7 Remove a person or reset a password
+### Remove a person or reset a password
 
-- **Remove:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `opsflow-oci-msp-team` and from the customer owners (R3).
+- **Remove:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, then `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';` (rows are never deleted, so the change record keeps their name). Remove them from `opsflow-oci-msp-team` and from the customer owners (*Set or change the main and backup owner*).
 - **Reset a password:** run `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` with the same login. Everyone signed in with that account is signed out at once, which is also how to end a shared account's sessions when someone leaves the team.
 - nginx reads the sign-in file on each request; no restart is needed.
 
@@ -147,22 +148,22 @@ Keep the expiry dates in the team calendar, owned by a role, not a person.
 
 | Credential | Where it is used | Expires | How to replace |
 | --- | --- | --- | --- |
-| Jira tokens `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | every Jira call | **2027-06-30** | R8 |
-| Slack bot token: n8n credential `opsflow-followup-slack-bot` and `OPSFLOW_SLACK_BOT_TOKEN` in `.env` (same token, two copies) | briefing and check (n8n); settings page test message (`admin-api`) | No expiry (token rotation off) | R9, when leaked or the app is reinstalled |
-| Jira read token `opsflow-admin-api-read` (`OPSFLOW_JIRA_API_TOKEN` in `.env`) | settings page Customer options (`admin-api`) | **2027-06-30** | R8 |
-| OCI Generative AI key `opsflow-genai-api-key` | draft, AI briefing | **Not recorded** | R10 |
-| Keys `OPSFLOW_INTAKE_WEBHOOK_KEY` (nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY` (nginx → `admin-api`) | intake and settings APIs | No expiry | R11, when leaked |
-| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api` (role `opsflow_admin`) | No expiry | R12, when leaked |
-| Sign-in passwords | `intake-web/auth/users` | No expiry; change a shared one when someone leaves | R7 |
-| Session key `OPSFLOW_SESSION_SECRET` | sign-in cookie | No expiry | R11 (same steps, no n8n credential); everyone signs in again |
+| Jira tokens `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | every Jira call | **2027-06-30** | *Rotate the Jira tokens* |
+| Slack bot token: n8n credential `opsflow-followup-slack-bot` and `OPSFLOW_SLACK_BOT_TOKEN` in `.env` (same token, two copies) | briefing and check (n8n); settings page test message (`admin-api`) | No expiry (token rotation off) | *Replace the Slack bot token*, when leaked or the app is reinstalled |
+| Jira read token `opsflow-admin-api-read` (`OPSFLOW_JIRA_API_TOKEN` in `.env`) | settings page Customer options (`admin-api`) | **2027-06-30** | *Rotate the Jira tokens* |
+| OCI Generative AI key `opsflow-genai-api-key` | draft, AI briefing | **Not recorded** | *Replace the OCI Generative AI key* |
+| Keys `OPSFLOW_INTAKE_WEBHOOK_KEY` (nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY` (nginx → `admin-api`) | intake and settings APIs | No expiry | *Replace a webhook key*, when leaked |
+| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api` (role `opsflow_admin`) | No expiry | *Change the admin database password*, when leaked |
+| Sign-in passwords | `intake-web/auth/users` | No expiry; change a shared one when someone leaves | *Remove a person or reset a password* |
+| Session key `OPSFLOW_SESSION_SECRET` | sign-in cookie | No expiry | *Replace a webhook key* (same steps, no n8n credential); everyone signs in again |
 
-### R8 Rotate the Jira tokens
+### Rotate the Jira tokens
 
 Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tokens): create the new token with the same scopes, replace **Password** in the n8n credential, check a draft and a registration, then delete the old token. Start two weeks before 2027-06-30 and update the date in the table above.
 
 For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` only): create the new token the same way, then on the VM in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, and `sudo docker compose up -d admin-api`. **Success:** the settings page shows the Customer options with no yellow Jira note. Then delete the old token.
 
-### R9 Replace the Slack bot token
+### Replace the Slack bot token
 
 - **When:** the token may have leaked, or Slack shows `invalid_auth` / `token_revoked` in **Executions**.
 - **Where:** `https://api.slack.com/apps` → the OpsFlow app, then n8n.
@@ -175,13 +176,26 @@ For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` o
 - **Success:** a test message from the settings page arrives.
 - **Source:** Reconstructed from the Slack token documentation; not run.
 
-### R10 Replace the OCI Generative AI key
+### Add the Slack scopes for names
+
+Added 2026-12-20. The settings page shows `이름(ID)` for Slack members and channels by asking Slack. The bot needs three read scopes on top of `chat:write`. Without them the page shows only IDs and a yellow note naming the missing scope.
+
+- **Where:** `https://api.slack.com/apps` → the OpsFlow app → **OAuth & Permissions**.
+- **Do:**
+  1. **Scopes** → **Bot Token Scopes** → **Add an OAuth Scope**: `users:read`, `channels:read`, and `groups:read` (needed only when a customer channel is private).
+  2. The yellow bar *reinstall your app* → **Reinstall to Workspace** → **Allow**. A workspace admin may have to approve it.
+  3. Compare the first characters of **Bot User OAuth Token** with `OPSFLOW_SLACK_BOT_TOKEN` in `.env`. It normally stays the same.
+- **Success:** **Bot Token Scopes** lists `chat:write` and the new scopes; the settings page shows names next to IDs (refresh after a minute: a failed lookup is remembered for one minute, a name for ten).
+- **If it fails:** the token changed: follow *Replace the Slack bot token* steps 3 and 4. A private channel still shows only its ID: add `groups:read` and make sure the bot is in the channel. The yellow note stays: the app was not reinstalled.
+- **Source:** Reconstructed from the Slack `users.info` and `conversations.info` documentation; checked locally with a fake Slack server.
+
+### Replace the OCI Generative AI key
 
 - **Gap:** where the key was issued and when it expires are not recorded ([Phase 3](phases/phase-3.md#38-create-the-n8n-credentials)). Record both the next time the key is issued.
 - **Do:** issue the new key in the OCI console where the old one came from; n8n → **Credentials** → `opsflow-genai-api-key` (*Bearer Auth*) → replace **Token** → **Save**; request a synthetic draft in the intake web.
 - **Success:** the draft appears; no 401 in `OCI GenAI - 초안 생성`.
 
-### R11 Replace a webhook key
+### Replace a webhook key
 
 - **Where:** VM shell in `<PILOT_DIR>` (and n8n for the intake key).
 - **Do (admin key, used only by nginx and `admin-api` since 5F.3; for the intake key use `INTAKE`, then also replace **Value** in the n8n credential `opsflow-intake-webhook-key`):**
@@ -196,18 +210,18 @@ For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` o
 - **Success:** the settings page loads.
 - **If it fails:** the settings page says *확인하지 못함 (HTTP 403)*: one of the two containers was restarted instead of recreated.
 
-### R12 Change the admin database password
+### Change the admin database password
 
 Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_admin PASSWORD '%s';`, after writing the new value to `.env`; then run `sudo docker compose up -d admin-api` and reload the settings page.
 
 ## Routine checks
 
-### R13 Every business day
+### Check every business day
 
 - **Where:** Slack, then the settings page.
-- **Check:** the morning briefing arrived in the customer channels at 09:00 and the 14:00 check replied under it. **고객사 연결** has no *채널 없음* or *Jira에 없음* that nobody expects (if one should have a channel, R1). If a briefing did not arrive, R15.
+- **Check:** the morning briefing arrived in the customer channels at 09:00 and the 14:00 check replied under it. **고객사 연결** has no *채널 없음* or *Jira에 없음* that nobody expects (if one should have a channel, *Add a new customer*). If a briefing did not arrive, *No morning briefing*.
 
-### R14 Every month
+### Check every month
 
 - Take a backup and check it ([restore drill](phase-2-restore-drill.md) section 1); keep it only in an approved place. An encrypted copy off the VM is not set up yet.
 - Check the credential table above against the calendar.
@@ -215,30 +229,30 @@ Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-
 
 ## When something goes wrong
 
-### R15 No morning briefing
+### No morning briefing
 
 Check in this order:
 
-1. Weekend or a day in **휴무일** (R5)? Then nothing is expected.
-2. The customer is *연결됨* (not *꺼짐* or *채널 없음*) and its test message works (R1 step 5).
-3. Look at today's runs (R17). No 09:00 run: n8n → `opsflow-followup-alert` is not published or n8n was down (`sudo docker compose ps`). `failed` above `0`: `detail` names the customer and the Slack error.
+1. Weekend or a day in **휴무일** (*Add a holiday*)? Then nothing is expected.
+2. The customer is *연결됨* (not *꺼짐* or *채널 없음*) and its test message works (*Add a new customer* step 5).
+3. Look at today's runs (*Look at run history*). No 09:00 run: n8n → `opsflow-followup-alert` is not published or n8n was down (`sudo docker compose ps`). `failed` above `0`: `detail` names the customer and the Slack error.
 4. A run with no failure and nothing posted: the customer had no open issue that matched the rules.
 
-### R16 Test message errors
+### When a test message fails
 
 | Error | Meaning | Fix |
 | --- | --- | --- |
 | `not_in_channel` | The bot is not in the channel | `/invite @OpsFlow` in the channel |
 | `channel_not_found` | Wrong ID, or a private channel without the bot | Copy the ID again; invite the bot |
 | `is_archived` | The channel is archived | Use another channel |
-| `invalid_auth` | The Slack token is wrong or revoked | R9 |
+| `invalid_auth` | The Slack token is wrong or revoked | *Replace the Slack bot token* |
 
-### R17 Look at run history
+### Look at run history
 
 The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 briefing and 14:00 check is still recorded in the database table `alert_run` and in n8n.
 
 - **n8n:** browser `http://localhost:5678` → **Overview** → `opsflow-followup-alert` (09:00) or `opsflow-followup-checkpoint` (14:00) → **Executions**. A red run shows the node that failed and its error.
-- **Database (`psql`, R0):**
+- **Database (`psql`, *Open OpsFlow*):**
 
   ```sql
   SELECT started_at AT TIME ZONE 'Asia/Seoul' AS kst, candidates, sent, unmapped, failed,
@@ -249,13 +263,13 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
   ```
 
 - **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
-- **If it fails:** no row today: see R15 step 3. `unmapped` above `0`: a customer with open issues has no channel (R1).
+- **If it fails:** no row today: see *No morning briefing* step 3. `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
 ## Known gaps (review 2026-12-19)
 
 - The settings page edits customers only after 5F.4 is on the pilot, and holidays and members only after 5F.5; until then they need `psql`.
-- Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; R13 and R17 cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
-- The OCI Generative AI key's origin and expiry are not recorded (R10).
+- Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
+- The OCI Generative AI key's origin and expiry are not recorded (*Replace the OCI Generative AI key*).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
 - A second engineer's access is not verified ([Phase 3, step 3.9](phases/phase-3.md#39-check-a-second-engineers-access-not-verified)).
@@ -283,12 +297,12 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 - 설정 화면에서 바꾼 것은 모두 **변경 기록**에 누가, 언제, 이전·새 값으로 남습니다. `psql`로 바꾼 것은 남지 않으니 팀 기록에 사유를 따로 적습니다.
 
-#### R0 OpsFlow 열기
+#### OpsFlow 열기
 
 - **화면:** 작업 PC 터미널, 그다음 브라우저.
 - **할 일:** Bastion 세션을 열고 포트 포워딩과 함께 접속합니다([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)). 그다음 `http://localhost:<INTAKE_LOCAL_PORT>/`(접수 웹)나 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(설정)을 열고 로그인합니다.
 - **성공 시:** 오른쪽 위에 내 이름과 역할이 보입니다.
-- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(R6). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(R6).
+- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
 
 > **참고** `<INTAKE_LOCAL_PORT>`: `-L …:127.0.0.1:8080` 포워딩의 로컬 포트. 보통 `8080`.
 
@@ -303,7 +317,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ### 고객사
 
-#### R1 신규 고객사 등록
+#### 신규 고객사 등록
 
 고객사는 Jira `고객사` 필드의 선택지가 되는 순간 OpsFlow에 생깁니다. 접수 웹에는 바로 나오고, 알림은 채널을 연결한 뒤부터 Slack으로 갑니다.
 
@@ -311,7 +325,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **할 일:**
   1. **Jira:** **⚙ 설정** → **Work items** → **Fields** → `고객사` → **⋯** → **Contexts and default value** → **Edit options** → 팀이 쓰는 그대로 고객사 이름 입력 → **Add**. (Jira 관리자 권한 필요)
   2. **Slack:** 고객사 내부 알림 채널을 만듭니다(고객은 초대하지 않음. 비공개도 됨). 채널에서 `/invite @OpsFlow`.
-  3. 채널 ID 복사: 채널 이름 → **정보** → **채널 ID**(C로 시작). 정·부 담당 멤버 ID도 복사합니다(R3).
+  3. 채널 ID 복사: 채널 이름 → **정보** → **채널 ID**(C로 시작). 정·부 담당 멤버 ID도 복사합니다(「정·부 담당 지정과 변경」).
   4. **설정 화면:** **고객사 연결** → 새 고객사가 *채널 없음* → **연결하기**. **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → Slack에서 맞는 사람이 멘션됐는지 확인 → **저장**.
 - **`psql` 방법(5F.4 전):** 선택지 ID는 현황 화면이나 `editmeta`에서 확인합니다([Phase 5B의 5B.5](phases/phase-5b.md#한국어)).
@@ -329,7 +343,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 고객사가 *연결됨*, **변경 기록**에 `route.create`. 다음 영업일 09:00 브리핑이 새 채널에 올라옵니다(열린 이슈가 없으면 아무것도 오지 않음). 접수 웹 고객사 목록에도 나옵니다.
 - **실패 시 확인:** 설정 화면에 고객사가 안 보임: Jira 선택지가 다른 필드 컨텍스트에 있거나 비활성입니다. 1분 뒤 새로 고칩니다. 테스트에서 *not_in_channel*: 2를 건너뛰었습니다. `psql`에서 `violates check constraint`: ID 대신 채널 이름을 넣었습니다.
 
-#### R2 고객사 종료
+#### 고객사 종료
 
 - **화면:** 설정 화면, 그다음 Jira.
 - **할 일:**
@@ -343,22 +357,23 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 > **참고** `<CUSTOMER_OPTION_ID>`: 고객사의 Jira 선택지 ID. 설정 화면 패널의 *Jira 고객사 선택지 ID …*에 보입니다.
 
-#### R3 정·부 담당 지정과 변경
+#### 정·부 담당 지정과 변경
 
-담당자는 14:00 업무 중 확인 답글에서 멘션됩니다. OpsFlow는 Slack 멤버 ID를 저장합니다. Jira 사용자와 Slack 사용자를 자동으로 잇지 않고 이름을 찾아 주지도 않습니다(2026-12-19 소유자 결정: Slack 권한 추가 없음). 테스트 메시지가 ID마다 이름을 보여 줍니다.
+담당자는 14:00 업무 중 확인 답글에서 멘션됩니다. OpsFlow는 Slack 멤버 ID를 저장하고, Jira 사용자와 Slack 사용자를 자동으로 잇지는 않습니다. 2026-12-20부터 설정 화면은 ID 옆에 Slack 이름을 함께 보여 줍니다. 예: `박가상(U…)`, `#a고객사-알림(C…)`. 봇에 읽기 권한이 있어야 하고(「Slack 이름 보기 권한 추가」), 권한이 없으면 ID만 보이므로 테스트 메시지로 이름을 확인합니다.
 
 - **화면:** Slack, 그다음 설정 화면.
 - **할 일:**
   1. Slack에서 사람 이름 클릭 → **전체 프로필 보기** → **⋮** → **멤버 ID 복사**(U로 시작, 가끔 W).
   2. 설정 화면 → 고객사 → **수정** → **정 담당 멤버 ID**나 **부 담당 멤버 ID**에 붙여 넣기. **변경 사유** 예: `담당자 교체: 휴직`.
-  3. **테스트 메시지** → Slack에서 이름 확인 → **저장**.
+  3. 입력을 멈추면 칸 아래에 Slack 이름이 나옵니다. 맞는 사람인지 확인합니다.
+  4. **테스트 메시지** → Slack에서 멘션 확인 → **저장**.
 - **`psql` 방법:** [Phase 5E의 5E.3](phases/phase-5e.md#5e3-고객사별-정부-담당-정하기).
-- **성공 시:** 표에 새 ID, **변경 기록**에 이전·새 담당자와 함께 `route.update`.
+- **성공 시:** 표에 새 이름과 ID, **변경 기록**에 이전·새 담당자와 함께 `route.update`.
 - 이미 연결된 고객사의 **채널을 바꿀 때는 변경 사유**가 필요합니다(요구사항 AD-05). 담당자와 켜기·끄기는 없어도 됩니다.
 - **실패 시 확인:** *정 담당과 다른 사람이어야 합니다*: 정·부 담당이 같은 ID입니다. 표시 이름이나 이메일을 넣음: 칸이 빨개집니다. 멤버 ID를 복사합니다. Slack 멘션이 *@unknown*이나 다른 사람: 다른 워크스페이스나 다른 사람의 ID입니다.
-- **참고:** Jira 담당자는 접수 웹에서 따로 고르며, Jira 그룹 `opsflow-oci-msp-team`에서 나옵니다(R6).
+- **참고:** Jira 담당자는 접수 웹에서 따로 고르며, Jira 그룹 `opsflow-oci-msp-team`에서 나옵니다(「사람 추가」).
 
-#### R4 고객사 하나만 알림 끄기
+#### 고객사 하나만 알림 끄기
 
 아침 브리핑, AI 분석, 14:00 업무 중 확인은 모든 고객사에 기본으로 적용되고 끄지 않습니다(2026-12-20 소유자 결정). 설정 화면에는 이 셋을 끄는 버튼이 없습니다. 알림은 **고객사 하나만, 특수한 경우에만** 끕니다. 예: 계약 일시 중지, 고객 요청.
 
@@ -367,7 +382,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 그 고객사가 *꺼짐*. 채널과 담당은 그대로 남고, 다음 09:00 브리핑과 14:00 확인에서 빠집니다. **변경 기록**에 사유와 함께 `route.update`.
 - **전체 스위치가 꺼짐으로 보이면**(예전에 `psql`로 끈 경우뿐): `admin`이 옆의 **켜기**를 누릅니다.
 
-#### R5 휴무일 추가
+#### 휴무일 추가
 
 주말은 건너뜁니다. 공휴일은 등록하지 않았습니다(2026-12-17 소유자 결정). 건너뛸 날을 여기에 넣습니다.
 
@@ -386,22 +401,22 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ### 사람
 
-#### R6 사람 추가
+#### 사람 추가
 
 - **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
   1. 로그인 계정: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
   2. 회원: 설정 화면 → **회원** → **회원 추가**(`admin`만, 5F.5 후). 1의 로그인 ID와 똑같이 넣습니다. 5F.5 전에는 `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `opsflow-oci-msp-team`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
-  4. R0과 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
+  4. 「OpsFlow 열기」와 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
 - **성공 시:** 로그인하면 오른쪽 위에 역할이 보이고, 담당자 목록에 나옵니다.
 - **실패 시 확인:** *접근 권한 없음*: 로그인 파일과 `opsflow_member`의 로그인이 다릅니다(대소문자 구분).
 
 > **참고** `<LOGIN>`: 영문자, 숫자, `.`, `_`, `@`, `-`. 로그인 파일과 같아야 합니다. `<ROLE>`: `admin`, `operator`, `engineer`, `viewer` 중 하나. `<DISPLAY_NAME>`: 오른쪽 위에 보일 이름.
 
-#### R7 사람 제거, 비밀번호 재설정
+#### 사람 제거, 비밀번호 재설정
 
-- **제거:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `opsflow-oci-msp-team`과 고객사 담당자(R3)에서도 뺍니다.
+- **제거:** `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py delete intake-web/auth/users <LOGIN>`, `UPDATE opsflow_member SET enabled = false, updated_at = now() WHERE login = '<LOGIN>';`(행은 지우지 않아 변경 기록에 이름이 남음). `opsflow-oci-msp-team`과 고객사 담당자(「정·부 담당 지정과 변경」)에서도 뺍니다.
 - **비밀번호 재설정:** 같은 로그인으로 `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`를 실행합니다. 그 계정으로 로그인한 모든 사람이 바로 로그아웃됩니다. 공용 계정을 쓰다 팀원이 나갈 때도 이렇게 바꿉니다.
 - nginx는 요청마다 로그인 파일을 읽으므로 다시 시작할 필요가 없습니다.
 
@@ -411,22 +426,22 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 | 인증 정보 | 쓰는 곳 | 만료 | 교체 방법 |
 | --- | --- | --- | --- |
-| Jira 토큰 `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | 모든 Jira 호출 | **2027-06-30** | R8 |
-| Slack 봇 토큰: n8n 자격 증명 `opsflow-followup-slack-bot`과 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`(같은 토큰, 사본 두 개) | 브리핑과 확인(n8n), 설정 화면 테스트 메시지(`admin-api`) | 없음(토큰 순환 꺼짐) | R9. 유출되거나 앱을 다시 설치했을 때 |
-| Jira 읽기 토큰 `opsflow-admin-api-read`(`.env`의 `OPSFLOW_JIRA_API_TOKEN`) | 설정 화면 고객사 선택지(`admin-api`) | **2027-06-30** | R8 |
-| OCI Generative AI 키 `opsflow-genai-api-key` | 초안, AI 브리핑 | **기록 없음** | R10 |
-| 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`(nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY`(nginx → `admin-api`) | 접수·설정 API | 없음 | R11. 유출 시 |
-| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api`(계정 `opsflow_admin`) | 없음 | R12. 유출 시 |
-| 로그인 비밀번호 | `intake-web/auth/users` | 없음. 공용 계정은 팀원이 나갈 때 바꿈 | R7 |
-| 세션 키 `OPSFLOW_SESSION_SECRET` | 로그인 쿠키 | 없음 | R11(같은 순서, n8n 자격 증명 없음). 모두 다시 로그인 |
+| Jira 토큰 `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | 모든 Jira 호출 | **2027-06-30** | 「Jira 토큰 교체」 |
+| Slack 봇 토큰: n8n 자격 증명 `opsflow-followup-slack-bot`과 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`(같은 토큰, 사본 두 개) | 브리핑과 확인(n8n), 설정 화면 테스트 메시지(`admin-api`) | 없음(토큰 순환 꺼짐) | 「Slack 봇 토큰 교체」. 유출되거나 앱을 다시 설치했을 때 |
+| Jira 읽기 토큰 `opsflow-admin-api-read`(`.env`의 `OPSFLOW_JIRA_API_TOKEN`) | 설정 화면 고객사 선택지(`admin-api`) | **2027-06-30** | 「Jira 토큰 교체」 |
+| OCI Generative AI 키 `opsflow-genai-api-key` | 초안, AI 브리핑 | **기록 없음** | 「OCI Generative AI 키 교체」 |
+| 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`(nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY`(nginx → `admin-api`) | 접수·설정 API | 없음 | 「Webhook 키 교체」. 유출 시 |
+| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api`(계정 `opsflow_admin`) | 없음 | 「관리자 DB 비밀번호 변경」. 유출 시 |
+| 로그인 비밀번호 | `intake-web/auth/users` | 없음. 공용 계정은 팀원이 나갈 때 바꿈 | 「사람 제거, 비밀번호 재설정」 |
+| 세션 키 `OPSFLOW_SESSION_SECRET` | 로그인 쿠키 | 없음 | 「Webhook 키 교체」(같은 순서, n8n 자격 증명 없음). 모두 다시 로그인 |
 
-#### R8 Jira 토큰 교체
+#### Jira 토큰 교체
 
 [Phase 3의 3.11](phases/phase-3.md#311-서비스-계정-토큰-교체)을 따릅니다. 같은 범위로 새 토큰을 만들고, n8n 자격 증명의 **Password**를 바꾸고, 초안과 등록을 확인한 뒤 옛 토큰을 지웁니다. 2027-06-30 두 주 전에 시작하고 위 표의 날짜를 고칩니다.
 
 설정 화면용 토큰 `opsflow-admin-api-read`(classic `read:jira-work`만): 같은 방법으로 새 토큰을 만들고, VM의 `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, `sudo docker compose up -d admin-api`를 실행합니다. **성공 시:** 설정 화면에 고객사 선택지가 보이고 노란 Jira 안내가 없습니다. 그다음 옛 토큰을 지웁니다.
 
-#### R9 Slack 봇 토큰 교체
+#### Slack 봇 토큰 교체
 
 - **언제:** 토큰이 유출됐을 수 있거나, **Executions**에 Slack `invalid_auth`·`token_revoked`가 보일 때.
 - **화면:** `https://api.slack.com/apps` → OpsFlow 앱, 그다음 n8n.
@@ -439,13 +454,26 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 설정 화면 테스트 메시지가 도착합니다.
 - **근거:** Slack 토큰 문서로 재구성. 실행하지 않았습니다.
 
-#### R10 OCI Generative AI 키 교체
+#### Slack 이름 보기 권한 추가
+
+2026-12-20 추가. 설정 화면은 Slack에 물어서 멤버와 채널을 `이름(ID)`로 보여 줍니다. 봇에는 `chat:write` 외에 읽기 권한 세 개가 필요합니다. 없으면 ID만 보이고, 빠진 권한을 알려 주는 노란 안내가 나옵니다.
+
+- **화면:** `https://api.slack.com/apps` → OpsFlow 앱 → **OAuth & Permissions**.
+- **할 일:**
+  1. **Scopes** → **Bot Token Scopes** → **Add an OAuth Scope**: `users:read`, `channels:read`, `groups:read`(고객사 채널이 비공개일 때만 필요).
+  2. 노란 띠 *reinstall your app* → **Reinstall to Workspace** → **허용**. 워크스페이스 관리자 승인이 필요할 수 있습니다.
+  3. **Bot User OAuth Token** 앞 몇 글자를 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`과 비교합니다. 보통 그대로입니다.
+- **성공 시:** **Bot Token Scopes**에 `chat:write`와 새 권한이 보입니다. 설정 화면에서 ID 옆에 이름이 보입니다. 실패한 조회는 1분, 이름은 10분 동안 기억하므로 1분 뒤 새로 고칩니다.
+- **실패 시 확인:** 토큰이 바뀜: 「Slack 봇 토큰 교체」의 3, 4를 합니다. 비공개 채널만 ID로 보임: `groups:read`를 넣고 봇이 채널에 있는지 확인합니다. 노란 안내가 계속 보임: 앱을 다시 설치하지 않았습니다.
+- **근거:** Slack `users.info`, `conversations.info` 문서로 재구성. 가짜 Slack 서버로 로컬 확인.
+
+#### OCI Generative AI 키 교체
 
 - **빈틈:** 키를 어디서 발급했는지와 만료일이 기록되어 있지 않습니다([Phase 3](phases/phase-3.md#38-n8n-자격-증명-만들기)). 다음 발급 때 둘 다 적습니다.
 - **할 일:** 옛 키를 발급한 OCI 콘솔에서 새 키를 발급 → n8n → **Credentials** → `opsflow-genai-api-key`(*Bearer Auth*) → **Token** 교체 → **Save** → 접수 웹에서 가상 초안을 요청합니다.
 - **성공 시:** 초안이 나오고 `OCI GenAI - 초안 생성`에 401이 없습니다.
 
-#### R11 Webhook 키 교체
+#### Webhook 키 교체
 
 - **화면:** `<PILOT_DIR>`의 VM 셸(접수 키는 n8n도).
 - **할 일(관리자 키. 5F.3부터 nginx와 `admin-api`만 씀. 접수 키는 `INTAKE`로 바꾸고 n8n 자격 증명 `opsflow-intake-webhook-key`의 **Value**도 바꿈):**
@@ -460,18 +488,18 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 설정 화면이 열립니다.
 - **실패 시 확인:** 설정 화면이 *확인하지 못함 (HTTP 403)*: 두 컨테이너 중 하나를 다시 만들지 않고 restart만 했습니다.
 
-#### R12 관리자 DB 비밀번호 변경
+#### 관리자 DB 비밀번호 변경
 
 새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '%s';`를 실행합니다. 그다음 `sudo docker compose up -d admin-api`를 실행하고 설정 화면을 새로 고칩니다.
 
 ### 정기 확인
 
-#### R13 영업일마다
+#### 영업일마다 확인할 것
 
 - **화면:** Slack, 그다음 설정 화면.
-- **확인:** 09:00에 고객사 채널마다 아침 브리핑이 왔고, 14:00에 그 아래 업무 중 확인 답글이 달렸습니다. **고객사 연결**에 예상하지 못한 *채널 없음*·*Jira에 없음*이 없습니다(채널이 있어야 할 고객사면 R1). 브리핑이 안 왔으면 R15.
+- **확인:** 09:00에 고객사 채널마다 아침 브리핑이 왔고, 14:00에 그 아래 업무 중 확인 답글이 달렸습니다. **고객사 연결**에 예상하지 못한 *채널 없음*·*Jira에 없음*이 없습니다(채널이 있어야 할 고객사면 「신규 고객사 등록」). 브리핑이 안 왔으면 「아침 브리핑이 오지 않음」.
 
-#### R14 매달
+#### 매달 확인할 것
 
 - 백업을 만들고 확인합니다([복원 시험](phase-2-restore-drill.md#한국어) 1절). 승인된 곳에만 둡니다. VM 밖의 암호화 사본은 아직 없습니다.
 - 위 인증 정보 표를 달력과 맞춰 봅니다.
@@ -479,30 +507,30 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ### 문제가 생겼을 때
 
-#### R15 아침 브리핑이 오지 않음
+#### 아침 브리핑이 오지 않음
 
 이 순서로 확인합니다.
 
-1. 주말이거나 **휴무일**(R5)? 그러면 오지 않는 게 맞습니다.
-2. 고객사가 *연결됨*(꺼짐·채널 없음이 아님)이고 테스트 메시지가 되나(R1의 5)?
-3. 오늘 실행 기록을 봅니다(R17). 09:00 실행이 없으면 n8n `opsflow-followup-alert`가 Publish되지 않았거나 n8n이 멈췄습니다(`sudo docker compose ps`). `failed`가 `0`보다 크면 `detail`에 고객사와 Slack 오류가 나옵니다.
+1. 주말이거나 **휴무일**(「휴무일 추가」)? 그러면 오지 않는 게 맞습니다.
+2. 고객사가 *연결됨*(꺼짐·채널 없음이 아님)이고 테스트 메시지가 되나(「신규 고객사 등록」의 5)?
+3. 오늘 실행 기록을 봅니다(「실행 기록 보기」). 09:00 실행이 없으면 n8n `opsflow-followup-alert`가 Publish되지 않았거나 n8n이 멈췄습니다(`sudo docker compose ps`). `failed`가 `0`보다 크면 `detail`에 고객사와 Slack 오류가 나옵니다.
 4. 실패 없이 아무것도 안 올라왔다면 규칙에 맞는 열린 이슈가 없었습니다.
 
-#### R16 테스트 메시지 오류
+#### 테스트 메시지가 실패할 때
 
 | 오류 | 뜻 | 조치 |
 | --- | --- | --- |
 | `not_in_channel` | 봇이 채널에 없음 | 채널에서 `/invite @OpsFlow` |
 | `channel_not_found` | ID가 틀렸거나 봇 없는 비공개 채널 | ID를 다시 복사, 봇 초대 |
 | `is_archived` | 보관된 채널 | 다른 채널 사용 |
-| `invalid_auth` | Slack 토큰이 틀렸거나 폐기됨 | R9 |
+| `invalid_auth` | Slack 토큰이 틀렸거나 폐기됨 | 「Slack 봇 토큰 교체」 |
 
-#### R17 실행 기록 보기
+#### 실행 기록 보기
 
 설정 화면에는 더 이상 실행 기록을 보이지 않습니다(2026-12-20 소유자 결정). 09:00 브리핑과 14:00 확인은 계속 DB 표 `alert_run`과 n8n에 남습니다.
 
 - **n8n:** 브라우저 `http://localhost:5678` → **Overview** → `opsflow-followup-alert`(09:00) 또는 `opsflow-followup-checkpoint`(14:00) → **Executions**. 빨간 실행을 열면 실패한 노드와 오류가 보입니다.
-- **DB(`psql`, R0):**
+- **DB(`psql`, 「OpsFlow 열기」):**
 
   ```sql
   SELECT started_at AT TIME ZONE 'Asia/Seoul' AS kst, candidates, sent, unmapped, failed,
@@ -513,13 +541,13 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   ```
 
 - **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
-- **실패 시 확인:** 오늘 줄이 없으면 R15의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(R1).
+- **실패 시 확인:** 오늘 줄이 없으면 「아침 브리핑이 오지 않음」의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
 ### 알려진 빈틈(2026-12-19 검토)
 
 - 설정 화면의 고객사 수정은 5F.4, 휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
-- 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. R13과 R17로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
-- OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(R10).
+- 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
+- OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(「OCI Generative AI 키 교체」).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).
 - 두 번째 엔지니어 접근 미검증([Phase 3의 3.9](phases/phase-3.md#39-두-번째-엔지니어-접근-확인-미검증)).
