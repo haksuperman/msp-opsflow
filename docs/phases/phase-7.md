@@ -196,12 +196,14 @@
 - **Do:**
   1. **Create gateway**: Name `<GATEWAY_NAME>`; Type **Public**; the gateway subnet of 7.2; **Network security groups** `<GATEWAY_NSG>`; certificate `<TLS_CERTIFICATE>` (or the default for a first test).
   2. The gateway → **Deployments** → **Create deployment** → **From scratch**: Name `opsflow`; **Path prefix** `/`.
-  3. **Logging policies**: turn on **Access log** and **Execution log** (level *Information*).
-  4. **Routes** → one route: **Path** `/{path*}`; **Methods** `ANY`; **Backend type** *HTTP*; **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`; **Connection establishment timeout** `10`; **Request transmit timeout** `60`; **Reading response timeout** `150`.
+  3. **API logging policies**: **Execution log level** *Information*. **Authentication**: **No Authentication** (OpsFlow signs people in itself; the gateway NSG limits who can reach it).
+  4. **Routes** → one route: **Path** `/{path*}`; **Methods** `ANY` only; **Add a single backend**; **Backend type** *HTTP*; **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`; **Connection establishment timeout** `10`; **Request transmit timeout** `60`; **Reading response timeout** `150`.
   5. **Create**.
-- **Success:** the deployment is *Active* and shows an endpoint `https://<GATEWAY_HOST>/`.
+  6. After the deployment is *Active*: **Observability & Management** → **Logging** → **Logs** → **Enable service log**: Service **API Gateway**, Resource the deployment `opsflow`, Log category **Access**, a log group such as `opsflow-logs`. Repeat with Log category **Execution**. The deployment screen only sets the level; the logs are kept only once they are enabled here.
+- **Success:** the deployment is *Active* and shows an endpoint `https://<GATEWAY_HOST>/`; **Logs** lists the Access and Execution logs as *Active*.
 - **If it fails:**
   - The console refuses the prefix `/`: use `/opsflow` as the prefix and tell people `https://<GATEWAY_HOST>/opsflow/`. That needs a later change to OpsFlow's absolute paths (`/login/`, `/admin/`, `/api/…`), so prefer a host name of its own.
+  - The browser shows `504` (timeout): the gateway could not connect to port 8080 on the VM. Check the VM NSG ingress (TCP 8080 from `<GATEWAY_SUBNET_CIDR>`), the gateway NSG egress (TCP 8080 to `<VM_SUBNET_CIDR>`), that the VM NSG is attached to the VM's VNIC, and whether `firewalld` on the VM blocks 8080.
   - The AI draft stops at about 10 seconds: the reading timeout was left at its default of 10 seconds. The draft can take up to 130 seconds.
 - **Source:** Reconstructed from the API Gateway HTTP backend and route documentation. The gateway allows a 20 MB request body, more than the 16 MB attachment limit of the intake web.
 
@@ -254,7 +256,8 @@
   2. Settings → **알림 설정** → **Jira 링크 주소** → the site address.
   3. For each customer: create its Slack channel and invite the bot, then **연결하기** with the channel and owners, **테스트 메시지**, **저장** ([admin manual, *Add a new customer*](../operations-runbook.md#add-a-new-customer)).
   4. **휴무일** → add the year's public holidays.
-- **Success:** every customer shows *연결됨* with names next to the IDs, and **변경 기록** lists each change.
+  5. **알림 설정** → **켜기** on **아침 브리핑·알림**, **AI 분석** and **업무 중 확인(14:00)**. A new database starts with all three off, so nothing is posted before customers are connected. Once on, there is no button to turn them off (applied by default, owner decision 2026-12-20). Only admins see the button.
+- **Success:** every customer shows *연결됨* with names next to the IDs, and **변경 기록** lists each change. All three switches show *기본 적용*.
 - **Source:** Reconstructed.
 
 ### 7.14 Switch over from the pilot
@@ -485,11 +488,13 @@
 - **할 일:**
   1. **Create gateway**: Name `<GATEWAY_NAME>`, Type **Public**, 7.2의 Gateway 서브넷, **Network security groups** `<GATEWAY_NSG>`, 인증서 `<TLS_CERTIFICATE>`(처음 시험은 기본값).
   2. Gateway → **Deployments** → **Create deployment** → **From scratch**: Name `opsflow`, **Path prefix** `/`.
-  3. **Logging policies**: **Access log**와 **Execution log**(수준 *Information*)를 켭니다.
-  4. **Routes** → 경로 하나: **Path** `/{path*}`, **Methods** `ANY`, **Backend type** *HTTP*, **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`, **Connection establishment timeout** `10`, **Request transmit timeout** `60`, **Reading response timeout** `150`.
+  3. **API logging policies**: **Execution log level** *Information*. **Authentication**: **No Authentication**(로그인은 OpsFlow가 직접 하고, 누가 들어올 수 있는지는 Gateway NSG가 막습니다).
+  4. **Routes** → 경로 하나: **Path** `/{path*}`, **Methods** `ANY` 하나만, **Add a single backend**, **Backend type** *HTTP*, **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`, **Connection establishment timeout** `10`, **Request transmit timeout** `60`, **Reading response timeout** `150`.
   5. **Create**.
-- **성공 시:** 배포가 *Active*이고 엔드포인트 `https://<GATEWAY_HOST>/`가 보입니다.
+  6. 배포가 *Active*가 된 뒤: **Observability & Management** → **Logging** → **Logs** → **Enable service log**: Service **API Gateway**, Resource는 배포 `opsflow`, Log category **Access**, 로그 그룹(예: `opsflow-logs`). Log category **Execution**으로 한 번 더 합니다. 배포 화면에서는 수준만 고르고, 로그는 여기서 켜야 남습니다.
+- **성공 시:** 배포가 *Active*이고 엔드포인트 `https://<GATEWAY_HOST>/`가 보입니다. **Logs**에 Access와 Execution 로그가 *Active*로 보입니다.
 - **실패 시 확인:**
+  - 브라우저에 `504`(시간 초과): Gateway가 VM 8080에 연결하지 못했습니다. VM NSG 수신(`<GATEWAY_SUBNET_CIDR>`에서 TCP 8080), Gateway NSG 송신(`<VM_SUBNET_CIDR>`로 TCP 8080), VM VNIC에 VM NSG가 붙었는지, VM의 `firewalld`가 8080을 막는지 봅니다.
   - 콘솔이 접두사 `/`를 받지 않음: 접두사를 `/opsflow`로 두고 `https://<GATEWAY_HOST>/opsflow/`로 안내합니다. 이 경우 OpsFlow의 절대 경로(`/login/`, `/admin/`, `/api/…`)를 나중에 고쳐야 하므로, 전용 호스트 이름을 쓰는 편이 낫습니다.
   - AI 초안이 10초쯤에서 끊김: 응답 읽기 시간 제한이 기본값 10초로 남았습니다. 초안은 최대 130초 걸릴 수 있습니다.
 - **근거:** API Gateway HTTP 백엔드·경로 문서로 재구성. Gateway 요청 본문 한도는 20MB로, 접수 웹 첨부 한도 16MB보다 큽니다.
@@ -543,7 +548,8 @@
   2. 설정 → **알림 설정** → **Jira 링크 주소** → 사이트 주소.
   3. 고객사마다: Slack 채널을 만들고 봇을 초대한 뒤, **연결하기**에서 채널과 담당자를 넣고 **테스트 메시지**, **저장**([관리자 매뉴얼 「신규 고객사 등록」](../operations-runbook.md#한국어)).
   4. **휴무일**에 그해 공휴일을 넣습니다.
-- **성공 시:** 모든 고객사가 *연결됨*이고 ID 옆에 이름이 보이며, **변경 기록**에 변경마다 줄이 있습니다.
+  5. **알림 설정**에서 **아침 브리핑·알림**, **AI 분석**, **업무 중 확인(14:00)**을 차례로 **켜기**. 새 DB는 셋 다 꺼진 채로 시작해 고객사를 연결하기 전에 브리핑이 나가지 않습니다. 한 번 켜면 끄는 버튼은 없습니다(기본 적용, 2026-12-20 소유자 결정). 버튼은 관리자에게만 보입니다.
+- **성공 시:** 모든 고객사가 *연결됨*이고 ID 옆에 이름이 보이며, **변경 기록**에 변경마다 줄이 있습니다. 세 스위치가 *기본 적용*입니다.
 - **근거:** 재구성.
 
 #### 7.14 파일럿에서 넘어가기
