@@ -62,10 +62,22 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   });
   let jiraFail = false;
   const jiraIssueGets = [];
+  const jiraSearches = [];
   const jira = await listen((req, res) => {
     if (jiraFail || req.headers.authorization !== `Basic ${Buffer.from("bot@example.com:jira-token").toString("base64")}`) { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("Content-Type", "application/json");
     const iu = new URL(req.url, "http://x");
+    if (iu.pathname === "/rest/api/3/search/jql" && req.method === "POST") {
+      let b = ""; req.on("data", c => (b += c)); req.on("end", () => {
+        jiraSearches.push(JSON.parse(b));
+        res.end(JSON.stringify({ issues: [
+          { key: "HELP-31", fields: { summary: "가상 새 요청", created: "2026-12-20T02:00:00.000+0000", status: { name: "대기 중", statusCategory: { key: "new" } }, reporter: { displayName: "가상 고객 B" } } },
+          { key: "HELP-30", fields: { summary: "가상 등록한 요청", created: "2026-12-19T02:00:00.000+0000", status: { name: "진행 중", statusCategory: { key: "indeterminate" } }, reporter: { displayName: "가상 고객" } } },
+          { key: "bad key", fields: {} },
+        ] }));
+      });
+      return;
+    }
     if (iu.pathname.startsWith("/rest/api/3/issue/") && !iu.pathname.includes("createmeta")) {
       // 가상 JSM 요청. HELP-404는 없는 요청, HELP-7은 다른 번호로 옮겨진 요청으로 흉내 낸다.
       const key = decodeURIComponent(iu.pathname.split("/").pop());
@@ -170,6 +182,24 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.equal(d.status, 409);
     assert.equal(d.body.jira_key, "OPS-9");
     assert.equal(jiraIssueGets.length, n, "이미 등록한 요청은 Jira를 부르지 않는다");
+  });
+
+  await t.test("JSM 최근 요청 목록", async () => {
+    assert.equal((await call("GET", "/v1/jsm-requests", "viewer-sample")).body.reason, "no_intake");
+    const r = await call("GET", "/v1/jsm-requests", "op-sample");
+    assert.equal(r.status, 200);
+    assert.deepEqual(r.body.projects, ["HELP"]);
+    assert.equal(jiraSearches.at(-1).jql, 'project in ("HELP") AND created >= -30d ORDER BY created DESC');
+    assert.equal(jiraSearches.at(-1).maxResults, 50);
+    assert.deepEqual(r.body.items, [
+      { key: "HELP-31", summary: "가상 새 요청", reporter: "가상 고객 B", created: "2026-12-20 11:00", status: "대기 중", status_category: "new", registered: false, jira_key: null },
+      { key: "HELP-30", summary: "가상 등록한 요청", reporter: "가상 고객", created: "2026-12-19 11:00", status: "진행 중", status_category: "indeterminate", registered: true, jira_key: "OPS-9" },
+    ]);
+    jiraFail = true;
+    const f = await call("GET", "/v1/jsm-requests", "op-sample");
+    jiraFail = false;
+    assert.equal(f.status, 502);
+    assert.equal(f.body.reason, "jira_denied");
   });
 
   await t.test("고객사 연결", async () => {

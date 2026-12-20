@@ -49,4 +49,8 @@ const JSM_REQUEST = `SELECT
   (SELECT jira_site_url FROM alert_setting WHERE id = 1) AS site,
   (SELECT json_build_object('jira_key', jira_key, 'intake_id', intake_id) FROM jsm_request WHERE jsm_key = $2) AS seen`;
 
-module.exports = { MEMBER, OVERVIEW, ROUTE_REQUEST, SETTINGS_REQUEST, JSM_REQUEST };
+// 목록에 나온 JSM 요청 중 이미 등록한 것
+const JSM_SEEN = `SELECT COALESCE(json_agg(json_build_object('jsm_key', jsm_key, 'jira_key', jira_key)), '[]'::json) AS seen
+  FROM jsm_request WHERE jsm_key = ANY($1::text[])`;
+
+module.exports = { MEMBER, OVERVIEW, ROUTE_REQUEST, SETTINGS_REQUEST, JSM_REQUEST, JSM_SEEN };

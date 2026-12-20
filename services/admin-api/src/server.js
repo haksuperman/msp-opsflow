@@ -4,6 +4,7 @@
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
 //   POST /v1/settings  스위치·Jira 주소·휴무일·회원(5F.5, 5G.4)
 //   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
+//   GET  /v1/jsm-requests           최근 30일 JSM 요청 목록(최대 50건, 등록 여부 표시). 접수 권한 필요
 //   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
@@ -122,6 +123,28 @@ async function jsmIssue(key) {
   }
 }
 
+// 정해 둔 JSM 프로젝트의 최근 요청을 최신순으로 읽는다.
+async function jsmSearch() {
+  if (!JIRA.base || !JIRA.email || !JIRA.token) return { error: "jira_not_configured" };
+  const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
+  const jql = `project in (${JSM_PROJECTS.map(p => `"${p}"`).join(",")}) AND created >= -30d ORDER BY created DESC`;
+  try {
+    const r = await fetch(`${JIRA.base}/rest/api/3/search/jql`, {
+      method: "POST",
+      headers: { Authorization: `Basic ${auth}`, Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ jql, fields: ["summary", "reporter", "created", "status"], maxResults: L.JSM_LIST_MAX }),
+      signal: AbortSignal.timeout(20000),
+    });
+    if (r.status === 401 || r.status === 403) return { error: "jira_denied" };
+    if (r.status === 400) return { error: "jira_bad_query" };
+    if (!r.ok) return { error: `jira_http_${r.status}` };
+    const b = await r.json();
+    return { issues: Array.isArray(b?.issues) ? b.issues : [] };
+  } catch (e) {
+    return { error: e.name === "TimeoutError" ? "jira_timeout" : "jira_unreachable" };
+  }
+}
+
 async function slackPost(channel, text) {
   if (!SLACK_TOKEN) return "not_configured";
   try {
@@ -219,6 +242,19 @@ async function handle(req, res) {
     if (!g.ok) return send(res, g.status, g.body);
     const ids = L.slackIds(url.searchParams.get("ids"));
     return send(res, 200, { status: "ok", ...(await slackNames(ids)) });
+  }
+
+  if (path === "/v1/jsm-requests" && req.method === "GET") {
+    const row = await one(Q.MEMBER, [login]);
+    const g = L.gate(login, row.member);
+    if (!g.ok) return send(res, g.status, g.body);
+    if (!L.ROLES[g.role].can_intake) return send(res, 403, { status: "forbidden", reason: "no_intake" });
+    if (!JSM_PROJECTS.length) return send(res, 503, { status: "not_configured", reason: "jsm_off" });
+    const got = await jsmSearch();
+    if (got.error) return send(res, 502, { status: "jira_error", reason: got.error });
+    const keys = got.issues.map(i => String(i?.key || "").toUpperCase());
+    const seen = keys.length ? (await one(Q.JSM_SEEN, [keys])).seen : [];
+    return send(res, 200, { status: "ok", projects: JSM_PROJECTS, items: L.jsmList(got.issues, seen) });
   }
 
   if (path === "/v1/jsm-request" && req.method === "GET") {

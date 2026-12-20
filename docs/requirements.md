@@ -127,7 +127,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-01** Run a limited pilot with one approved customer before expanding.
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
-- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer loads a JSM request by its key on the intake page; OpsFlow reads only the summary, reporter, description and customer-visible comments, never writes to JSM, and registers one JSM key once.
+- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter, description and customer-visible comments, never writes to JSM, and registers one JSM key once.
 
 ### 5. Admin page
 
@@ -173,6 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | PX-04 at the owner's request: the JSM route shows the recent requests of the JSM project (last 30 days, up to 50) and the engineer ticks the one to register; registered requests are greyed out with the internal issue key; typing a key stays for older requests (Phase 5H). |
 | 2026-12-20 | IN-07 and IN-08 at the owner's request: the intake ID stays only as an internal tag against double registration. The intake web makes it at random instead of from the n8n run number, no longer shows it, and checks an unclear result again by itself once; the `OpsFlow 접수 ID` Jira field is dropped; people use the Jira issue key. |
 | 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to SRFlow, a separate application; OpsFlow manages only the issues it registers. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
 | 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
@@ -340,7 +341,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
-- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹에서 요청 번호로 JSM 요청을 불러옵니다. OpsFlow는 제목, 요청자, 내용, 고객에게 보이는 댓글만 읽고 JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다.
+- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용, 고객에게 보이는 댓글만 읽고 JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다.
 
 #### 5. 관리자 페이지
 
@@ -386,6 +387,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 요청으로 PX-04 수정: JSM 경로에서 JSM 프로젝트의 최근 요청(30일, 최대 50건)을 목록으로 보여 주고 엔지니어가 등록할 요청을 체크합니다. 등록된 요청은 흐리게 내부 이슈 키와 함께 보이고, 오래된 요청은 번호 입력으로 불러옵니다(Phase 5H). |
 | 2026-12-20 | 소유자 요청으로 IN-07·IN-08 수정: 접수 ID는 중복 등록을 막는 내부 꼬리표로만 남김. n8n 실행 번호 대신 접수 웹이 무작위로 만들고, 화면에 보이지 않으며, 결과가 불명확하면 한 번 저절로 다시 확인. Jira의 `OpsFlow 접수 ID` 필드도 없앰. 사람은 Jira 이슈 키를 씀. |
 | 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱 SRFlow가 맡고 OpsFlow는 자신이 등록한 이슈만 관리. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |
 | 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |

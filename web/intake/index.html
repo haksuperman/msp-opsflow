@@ -91,7 +91,7 @@
               <span class="channel-body">
                 <svg class="ico"><use href="#i-ticket"/></svg>
                 <span class="channel-name">OCI&#8209;HelpCenter <span class="nowrap">(JSM)</span></span>
-                <span class="channel-desc">헬프데스크 요청 번호로 불러오기</span>
+                <span class="channel-desc">헬프데스크 요청 목록에서 고르기</span>
               </span>
             </label>
             <label class="channel">
@@ -168,12 +168,21 @@
         </div>
 
         <div class="field" id="jsm-field" hidden>
-          <label class="label" for="jsm-key">OCI-HelpCenter (JSM) 요청 번호</label>
+          <div class="jsm-list-head">
+            <span class="label" id="jsm-list-label">OCI-HelpCenter (JSM) 최근 요청</span>
+            <button type="button" class="btn ghost sm" id="btn-jsm-refresh"><span>목록 새로 고침</span></button>
+          </div>
+          <p class="hint" id="jsm-list-hint">최근 30일 요청입니다(최신순, 최대 50건). 등록할 요청을 하나 고르면 요청 내용과 고객에게 보이는 댓글을 아래 상세 내용에 채웁니다. 내부 메모는 넣지 않습니다.</p>
+          <div class="jsm-list" id="jsm-list" role="radiogroup" aria-labelledby="jsm-list-label" aria-busy="false"></div>
+          <p class="jsm-list-msg" id="jsm-list-msg" hidden></p>
+          <details class="jsm-manual" id="jsm-manual">
+            <summary>목록에 없으면 요청 번호로 불러오기</summary>
           <div class="jsm-row">
-            <input id="jsm-key" type="text" maxlength="25" autocomplete="off" spellcheck="false" placeholder="예: HELP-123" aria-describedby="jsm-hint">
+            <input id="jsm-key" type="text" maxlength="25" autocomplete="off" spellcheck="false" placeholder="예: HELP-123" aria-label="JSM 요청 번호" aria-describedby="jsm-hint">
             <button type="button" class="btn" id="btn-jsm-load"><span>불러오기</span></button>
           </div>
-          <p class="hint" id="jsm-hint">요청 번호를 넣고 「불러오기」를 누르면 요청 내용과 고객에게 보이는 댓글을 아래 상세 내용에 채웁니다. 내부 메모는 넣지 않습니다.</p>
+          <p class="hint" id="jsm-hint">30일보다 오래된 요청은 번호(예: HELP-123)를 넣고 「불러오기」를 누르세요.</p>
+          </details>
           <div id="jsm-card" class="jsm-card" hidden role="status">
             <span class="jsm-card-key"><svg class="ico"><use href="#i-ticket"/></svg><a id="jsm-card-link" target="_blank" rel="noopener noreferrer"></a><span id="jsm-card-plain"></span></span>
             <span class="jsm-card-title" id="jsm-card-title"></span>

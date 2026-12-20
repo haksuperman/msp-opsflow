@@ -259,6 +259,20 @@ server {
     }
 
     # JSM 요청 불러오기(Phase 5H). 조회만 한다. 접수 권한과 허용 프로젝트는 관리자 API가 확인한다.
+    # 접수 화면의 JSM 최근 요청 목록(5H). 읽기 전용이고 접수 권한은 관리자 API가 확인한다.
+    location = /api/admin/v1/jsm-requests {
+        limit_except GET { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
+        proxy_pass $opsflow_admin_api/v1/jsm-requests;
+        proxy_set_header X-OpsFlow-Admin-Key "${OPSFLOW_ADMIN_WEBHOOK_KEY}";
+        proxy_set_header X-OpsFlow-User $opsflow_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 40s;
+        proxy_send_timeout 10s;
+    }
+
     location = /api/admin/v1/jsm-request {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
