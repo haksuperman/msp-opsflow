@@ -88,7 +88,7 @@
 - **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
 - **Source:** Recorded (code, with IDs replaced by placeholders).
 
-> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
+> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
 
 ### 5A.6 Claim the intake ID
 
@@ -216,7 +216,7 @@
 
 ### 5A.11 Recover after an uncertain create (on hold)
 
-- **Do (when resumed):** keep the original intake ID; search Jira by the `OpsFlow 접수 ID` field; attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
+- **Do (when resumed):** keep the original intake ID; search Jira by the title and creation time (the `OpsFlow 접수 ID` field was dropped on 2026-12-20); attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
 - **Source:** Design only; see the [rollout plan](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 
 ## Exit check
@@ -313,7 +313,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
 - **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).
 
-> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
+> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
 
 #### 5A.6 접수 ID 선점
 
@@ -441,7 +441,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 #### 5A.11 생성 결과 미확정 시 복구 (보류)
 
-- **할 일(재개할 때):** 원래 접수 ID를 유지하고, `OpsFlow 접수 ID` 필드로 Jira를 검색해 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
+- **할 일(재개할 때):** 원래 접수 ID를 유지하고, Jira를 제목과 만든 시각으로 검색해(`OpsFlow 접수 ID` 필드는 2026-12-20에 없앰) 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
 - **근거:** 설계만 있음. [구축 계획](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)을 참고하세요.
 
 ### 완료 확인

@@ -394,7 +394,7 @@
     if (res.http === 409 && d.status === "duplicate") {
       msg = d.jira_key
         ? "이미 등록한 요청입니다. 내부 이슈 " + d.jira_key + "에 이어서 기록하세요."
-        : "이 요청으로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다. Jira에서 접수 ID(" + (d.intake_id || "") + ")로 먼저 찾아보세요.";
+        : "이 요청으로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다. Jira에서 요청 번호나 제목으로 먼저 찾아보세요.";
     } else if (d.reason === "moved" && d.moved_to) {
       msg = JSM_ERRORS.moved + " 새 번호 " + d.moved_to + "로 다시 불러오세요.";
     } else {
@@ -480,8 +480,7 @@
     }
     if (c.verdict === "pending") {
       return { block: true, override: false, cls: "danger",
-        message: "이 메일로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다(접수 ID " + (c.same_mail.intake_id || "-") +
-          "). Jira에서 이 접수 ID로 먼저 검색하고, 없으면 OpsFlow 담당자에게 알리세요." };
+        message: "이 메일로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다. Jira에서 메일 제목으로 먼저 검색하고, 없으면 OpsFlow 담당자에게 알리세요." };
     }
     if (c.verdict === "linked") {
       const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
@@ -762,7 +761,6 @@
     const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모", jsm: "OCI-HelpCenter (JSM) 요청" };
     $("#review-channel").textContent = SOURCE_KIND[state.input.source_channel] || "원문";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
-    $("#review-intake-id").textContent = d.intake_id;
     $("#review-source").textContent = state.input.source_text;
     const reviewMail = $("#review-mail");
     reviewMail.replaceChildren();
@@ -1182,7 +1180,7 @@
 
   // 서버(n8n) 검증 오류는 화면 용어에 맞춘 문구로 보여 준다. 모르는 키는 서버 문구를 그대로 쓴다.
   const MSG = {
-    intake_id: "접수 ID가 올바르지 않습니다. 「이전」을 눌러 초안을 다시 만드세요.",
+    intake_id: "요청 정보가 올바르지 않습니다. 「이전」을 눌러 초안을 다시 만드세요.",
     source_channel: "접수 경로가 없습니다. 「이전」을 눌러 초안을 다시 만드세요.",
     source_text: "상세 내용이 비었거나 30,000자를 넘습니다. 「이전」을 눌러 초안을 다시 만드세요.",
     title: "제목을 입력하세요. 255자까지 쓸 수 있습니다.",
@@ -1272,12 +1270,19 @@
     }
     // 여기부터는 Jira 생성이 시도됐을 수 있으므로 같은 화면에서 다시 보내지 않는다.
     state.locked = true;
+    showSubmitResult(res, payload);
+  });
+
+  // 등록 결과 화면. 「결과 다시 확인」은 같은 내용을 같은 내부 꼬리표(intake_id)로 다시 보낸다.
+  // 이미 등록됐으면 서버가 중복으로 막고, 등록 전에 멈췄으면 그때 한 번만 등록된다.
+  function showSubmitResult(res, payload) {
+    const data = res.data || {};
     if (res.http === 200 && data.status === "created") {
       renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
       if (payload.mail && data.jira_key) uploadAttachments(payload.intake_id, data.jira_key);
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
-        "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 접수 ID와 Jira 이슈 키를 전달하세요.", data);
+        "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 Jira 이슈 키를 전달하세요.", data);
     } else if (res.http === 409 && data.status === "duplicate" && data.mail_linked) {
       renderResult("info", "i", "등록된 이슈의 회신·전달 메일입니다",
         "같은 고객사에 이 메일의 원래 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 그 이슈에 댓글로 이어서 기록하세요.", data);
@@ -1293,13 +1298,29 @@
           : "같은 메일로 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 메일 제목으로 기존 이슈를 먼저 찾아보세요.", data);
     } else if (res.http === 409 && data.status === "duplicate") {
       renderResult("info", "i", "이미 접수된 요청입니다",
-        "이 접수 ID로 등록한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 접수 ID(" + (data.intake_id || payload.intake_id) + ")로 검색해 기존 이슈를 확인하세요.", data);
+        data.jira_key
+          ? "이 화면에서 이미 등록한 요청이라 새 이슈를 만들지 않았습니다. 아래 이슈에 이어서 기록하세요."
+          : "이 화면에서 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 제목으로 찾아보고, 없으면 OpsFlow 담당자에게 알리세요.", data);
     } else {
       renderResult("danger", "?", "등록 결과를 확인하지 못했습니다",
-        "Jira 이슈가 만들어졌을 수 있습니다. 다시 등록하지 말고, Jira에서 접수 ID(" + payload.intake_id + ")로 검색해 이미 등록됐는지 먼저 확인하세요." +
+        "Jira 이슈가 만들어졌을 수 있습니다. 「결과 다시 확인」을 누르세요. 이미 등록됐으면 새로 만들지 않고, 등록 전에 멈췄으면 그때 한 번만 등록합니다." +
         (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (응답 시간 초과)" : " (연결 실패)"),
-        { intake_id: payload.intake_id });
+        {});
     }
+  }
+
+  $("#btn-recheck").addEventListener("click", async () => {
+    const payload = state.lastPayload;
+    if (!payload || state.submitting) return;
+    const btn = $("#btn-recheck");
+    state.submitting = true;
+    btn.disabled = true;
+    btn.classList.add("is-busy");
+    const res = await post(API.submit, payload, TIMEOUT_MS.submit);
+    state.submitting = false;
+    btn.disabled = false;
+    btn.classList.remove("is-busy");
+    showSubmitResult(res, payload);
   });
 
   // 「이전」: 검토 화면에서 고친 내용은 버리고, 접수 경로와 원문은 그대로 둔 채 1단계로 돌아갑니다.
@@ -1329,10 +1350,9 @@
     $("#status-chip-text").textContent = label;
     chip.hidden = false;
 
-    const intakeId = data.intake_id || (state.draft && state.draft.intake_id) || "";
     const key = data.jira_key || "";
-    // Jira 키가 없으면(중복·결과 불명확) 접수 ID를 대신 크게 보여 준다.
-    $("#result-key-label").textContent = key ? "Jira 이슈 키" : "접수 ID";
+    // 접수 ID는 내부 꼬리표라 보여 주지 않는다. Jira 키가 없으면(중복·결과 불명확) 「확인 필요」로 둔다.
+    $("#result-key-label").textContent = "Jira 이슈 키";
     const keyEl = $("#result-key");
     keyEl.textContent = "";
     const browseUrl = key && /^https:\/\//.test(config.jiraBrowseBase)
@@ -1348,9 +1368,10 @@
       link.title = "Jira에서 열기";
       keyEl.appendChild(link);
     } else {
-      keyEl.textContent = key || intakeId;
+      keyEl.textContent = key || "확인 필요";
     }
-    $("#btn-copy-text").textContent = key ? "키 복사" : "접수 ID 복사";
+    $("#btn-copy-text").textContent = "키 복사";
+    $("#btn-copy-key").hidden = !key;
     $("#btn-copy-key").classList.remove("done");
     const open = $("#btn-open-jira");
     const newBtn = $("#btn-new");
@@ -1365,11 +1386,12 @@
       newBtn.className = "btn primary";
     }
 
-    renderSummary(state.lastPayload, key ? intakeId : "");
+    $("#btn-recheck").hidden = kind !== "danger";
+    renderSummary(state.lastPayload);
     show("result", [title, body]);
   }
 
-  function renderSummary(p, intakeId) {
+  function renderSummary(p) {
     const dl = $("#result-summary");
     dl.replaceChildren();
     if (!p) { dl.hidden = true; return; }
@@ -1392,7 +1414,6 @@
     add("발생 경로", p.origin);
     add("담당자", p.assignee_name || "미배정");
     add("소통 채널", CHANNEL_LABEL[p.source_channel] || "");
-    if (intakeId) add("접수 ID", intakeId);
     const ul = document.createElement("ul");
     for (const b of p.bullets) {
       const li = document.createElement("li");

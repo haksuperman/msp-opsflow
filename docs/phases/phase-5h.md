@@ -86,7 +86,7 @@
   5. `Respond - 중복 접수`: **Response Body** (Expression):
 
      ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? null }) }}
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? $json.guard_jira_key ?? null }) }}
      ```
 
   6. **Publish**: check the last version in the Publish timeline and raise the minor number, for example **Version name** `v1.4.0 - JSM 요청 접수 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2J·Jira 키 저장 3J, 중복 응답에 jsm_duplicate 추가`.
@@ -203,7 +203,7 @@
   5. `Respond - 중복 접수`: **Response Body**(Expression):
 
      ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? null }) }}
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? $json.guard_jira_key ?? null }) }}
      ```
 
   6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.4.0 - JSM 요청 접수 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2J·Jira 키 저장 3J, 중복 응답에 jsm_duplicate 추가`.

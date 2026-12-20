@@ -1,9 +1,9 @@
 // Code - Jira 등록 데이터 구성 (opsflow-intake-submit-api)
 // Mode: Run Once for All Items, Language: JavaScript
 // <JIRA_PROJECT_KEY>, <ISSUE_TYPE_ID>, <CF_*>: 테스트 Jira 값으로 바꾼다. 확인 위치는 docs/phases/phase-3.md 3.2~3.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
+// 접수 ID(req.intake_id)는 중복 등록 방지용 내부 꼬리표라 Jira 필드에 넣지 않는다(2026-12-20 소유자 결정).
 // 업무 유형은 「작업」 하나만 쓴다. 보고자는 이 요청을 보내는 API 토큰의 계정으로 남는다.
 const FIELD = {
-  intakeId: "<CF_INTAKE_ID>",   // OpsFlow 접수 ID
   startDate: "<CF_START_DATE>", // 시작일
   contact: "<CF_CONTACT>",      // 고객담당자
   customer: "<CF_CUSTOMER>",    // 고객사
@@ -70,7 +70,6 @@ const payload = {
       ]
     }]
   },
-  [FIELD.intakeId]: req.intake_id,
   [FIELD.startDate]: req.start_date,
   [FIELD.contact]: req.contact,
   ...select(FIELD.customer, [req.customer]),

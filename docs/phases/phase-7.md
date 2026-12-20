@@ -120,7 +120,7 @@
   1. Create the space and the intake fields as in [Phase 3, steps 3.2 to 3.4](phase-3.md#32-create-the-request-test-space), and the mail fields as in [Phase 5C, steps 5C.4 and 5C.5](phase-5c.md#5c4-create-the-mail-fields).
   2. Add every customer as an option of the `고객사` field ([admin manual, *Add a new customer*](../operations-runbook.md#add-a-new-customer), step 1).
   3. Give the service account `opsflow-bot` and the team group `<JIRA_TEAM_GROUP>` access to the new space ([Phase 3, steps 3.6 and 3.7](phase-3.md#36-create-the-team-group)). If the site is the same, the service account and its tokens stay.
-  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
 - **Success:** the create metadata of [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids) lists every field with its new `customfield_…` ID, and the `고객사` options include every customer.
 - **If it fails:** a field is missing from create metadata: it is not on the space's create screen.
 - **Source:** Reconstructed.
@@ -165,6 +165,7 @@
      | `opsflow-followup-alert` | the Jira search node | `project = <JIRA_PROJECT_KEY>` in the JQL |
      | `opsflow-followup-checkpoint` | the Jira search node | the same JQL |
 
+     Workflows moved from a pilot older than 2026-12-20 still write the intake ID to Jira. In `Code - Jira 등록 데이터 구성` delete the line `intakeId: …` in `const FIELD` and the line `[FIELD.intakeId]: req.intake_id,`, then leave the `OpsFlow 접수 ID` field out of the new space.
   4. Publish each workflow with the version name `vX.Y.Z - 운영 Jira 스페이스로 전환`, raising Z from the pilot's last version.
   5. Keep the two scheduled workflows (`opsflow-followup-alert`, `opsflow-followup-checkpoint`) unpublished until 7.14.
 - **Success:** no node shows a credential warning, and a search for the old project key in each workflow finds nothing.
@@ -415,7 +416,7 @@
   1. [Phase 3의 3.2~3.4](phase-3.md#32-요청-테스트-스페이스-만들기)처럼 스페이스와 접수 필드를, [Phase 5C의 5C.4·5C.5](phase-5c.md#한국어)처럼 메일 필드를 만듭니다.
   2. 모든 고객사를 `고객사` 필드 선택지로 넣습니다([관리자 매뉴얼 「신규 고객사 등록」](../operations-runbook.md#한국어)의 1).
   3. 서비스 계정 `opsflow-bot`과 팀 그룹 `<JIRA_TEAM_GROUP>`에 새 스페이스 권한을 줍니다([Phase 3의 3.6·3.7](phase-3.md#한국어)). 같은 사이트면 서비스 계정과 토큰은 그대로 씁니다.
-  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
 - **성공 시:** [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기) 생성 메타데이터에 모든 필드가 새 `customfield_…` ID로 나오고, `고객사` 선택지에 모든 고객사가 있습니다.
 - **실패 시 확인:** 생성 메타데이터에 필드가 없음: 그 스페이스의 만들기 화면에 필드가 없습니다.
 - **근거:** 재구성.
@@ -460,6 +461,7 @@
      | `opsflow-followup-alert` | Jira 검색 노드 | JQL의 `project = <JIRA_PROJECT_KEY>` |
      | `opsflow-followup-checkpoint` | Jira 검색 노드 | 같은 JQL |
 
+     2026-12-20 이전 파일럿에서 옮긴 워크플로는 접수 ID를 Jira에 넣습니다. `Code - Jira 등록 데이터 구성`에서 `const FIELD` 안의 `intakeId: …` 줄과 `[FIELD.intakeId]: req.intake_id,` 줄을 지우고, 새 스페이스에는 `OpsFlow 접수 ID` 필드를 만들지 않습니다.
   4. 워크플로마다 Version name `vX.Y.Z - 운영 Jira 스페이스로 전환`으로 Publish합니다. Z는 파일럿의 마지막 버전에서 올립니다.
   5. 예약 워크플로 두 개(`opsflow-followup-alert`, `opsflow-followup-checkpoint`)는 7.14까지 Publish하지 않습니다.
 - **성공 시:** 자격 증명 경고가 있는 노드가 없고, 각 워크플로에서 옛 프로젝트 키를 찾아도 나오지 않습니다.
