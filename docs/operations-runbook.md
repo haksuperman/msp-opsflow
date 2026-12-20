@@ -39,6 +39,24 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 > **Placeholder** `<PILOT_DIR>`: the folder of the Compose project: on the pilot [Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project), on the operations VM `<OPS_DIR>` of [Phase 7, step 7.4](phases/phase-7.md#74-create-the-compose-project-and-the-databases).
 
+## Workflows (n8n)
+
+OpsFlow runs six n8n workflows. Publish all six; archive `opsflow-admin-api`. The settings page is not an n8n workflow: it is served by the `admin-api` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
+
+| Workflow | What it does | Runs when |
+| --- | --- | --- |
+| `opsflow-intake-draft-api` | Reads the pasted text and drafts the title, summary, customer and origin with AI; returns the team members for the assignee list | **AI 초안** on the intake web (`/api/intake/v1/draft`) |
+| `opsflow-intake-submit-api` | Creates the Jira issue in the operations space; stops a second issue for the same mail or JSM request | **등록** on the intake web (`/api/intake/v1/submit`) |
+| `opsflow-intake-attach-api` | Uploads the attached files to the issue it just created; refuses issues OpsFlow did not create | After **등록**, when files are attached (`/api/intake/v1/attach`) |
+| `opsflow-intake-mail-check-api` | Says whether an uploaded mail file is already registered; reads only | When a mail file is dropped on the intake web (`/api/intake/v1/mail-check`) |
+| `opsflow-followup-alert` | Morning briefing: AI judges every open issue again each day and posts to each customer's Slack channel, mentioning the main and backup owner (no assignee, no update for 3 business days, and so on) | 09:00 KST on business days |
+| `opsflow-followup-checkpoint` | Daytime check: replies under the morning briefing for its issues that still have not moved | 14:00 KST on business days |
+| `opsflow-admin-api` | Old settings API, replaced by the `admin-api` container | Never. Archive it; do not publish |
+
+- **Where:** n8n → **Overview**. An archived workflow shows only after **filter → Show archived workflows**; open it to **Unarchive** or **Delete**. An archived workflow never runs.
+- **Publish:** version name `vX.Y.Z - <change summary>` ([workflow rules](../workflows/README.md#publish-versions)). The first publish on a new VM is `v1.0.0`.
+- **If one stops:** the intake web shows an error for the four intake APIs; for the two follow-up workflows see *No morning briefing* below.
+
 ## Customers
 
 ### Add a new customer
@@ -326,6 +344,24 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ```
 
 > **참고** `<PILOT_DIR>`: Compose 프로젝트 폴더. 파일럿은 [Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인), 운영 VM은 [Phase 7의 7.4](phases/phase-7.md#74-compose-프로젝트와-db-만들기)의 `<OPS_DIR>`.
+
+### 워크플로(n8n)
+
+OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish하고 `opsflow-admin-api`는 아카이브합니다. 설정 화면은 n8n 워크플로가 아니라 `admin-api` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
+
+| 워크플로 | 하는 일 | 언제 돎 |
+| --- | --- | --- |
+| `opsflow-intake-draft-api` | 붙여 넣은 내용을 읽고 AI가 제목, 요약, 고객사, 발생 경로 초안을 만듭니다. 담당자 목록(팀원)도 돌려줍니다 | 접수 웹의 **AI 초안**(`/api/intake/v1/draft`) |
+| `opsflow-intake-submit-api` | 운영 Jira 스페이스에 이슈를 만듭니다. 같은 메일이나 JSM 요청이 두 번 등록되지 않게 막습니다 | 접수 웹의 **등록**(`/api/intake/v1/submit`) |
+| `opsflow-intake-attach-api` | 방금 만든 이슈에 첨부 파일을 올립니다. OpsFlow가 만들지 않은 이슈에는 올리지 않습니다 | **등록** 뒤 첨부가 있을 때(`/api/intake/v1/attach`) |
+| `opsflow-intake-mail-check-api` | 올린 메일 파일이 이미 등록된 메일인지 알려 줍니다. 읽기만 합니다 | 접수 웹에 메일 파일을 올릴 때(`/api/intake/v1/mail-check`) |
+| `opsflow-followup-alert` | 아침 브리핑. 열린 이슈를 AI가 매일 새로 판단해 고객사별 Slack 채널에 올리고 정·부 담당자를 멘션합니다(담당자 없음, 3영업일 업데이트 없음 등) | 영업일 09:00(KST) |
+| `opsflow-followup-checkpoint` | 업무 중 확인. 아침 브리핑의 이슈 중 아직 움직임이 없는 것을 그 브리핑 아래 답글로 알립니다 | 영업일 14:00(KST) |
+| `opsflow-admin-api` | 예전 설정 API. `admin-api` 컨테이너로 바뀌었습니다 | 돌지 않음. 아카이브하고 Publish하지 않습니다 |
+
+- **화면:** n8n → **Overview**. 아카이브한 워크플로는 **필터 → Show archived workflows**를 켜야 보입니다. 열어서 **Unarchive**(되돌리기)나 **Delete**(삭제)를 합니다. 아카이브된 워크플로는 돌지 않습니다.
+- **Publish:** 버전 이름은 `vX.Y.Z - 변경 요약`([워크플로 규칙](../workflows/README.md#publish-버전)). 새 VM의 첫 Publish는 `v1.0.0`입니다.
+- **멈췄을 때:** 접수 API 4개가 멈추면 접수 웹에 오류가 보입니다. 후속 알림 2개는 아래 「아침 브리핑이 오지 않음」을 봅니다.
 
 ### 고객사
 
