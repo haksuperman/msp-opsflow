@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **In use:** the original Compose project is separate from the restore drill; an internal Jira request test space with the intake fields is used by Phases 4 and 5A; the `opsflow-oci-msp-team` Jira group exists; every Jira call uses the Atlassian service account `opsflow-bot` (verified 2026-12-19).
+- **In use:** the original Compose project is separate from the restore drill; an internal Jira request test space with the intake fields is used by Phases 4 and 5A; the `<JIRA_TEAM_GROUP>` Jira group exists; every Jira call uses the Atlassian service account `opsflow-bot` (verified 2026-12-19).
 - **Decisions this phase follows:** one work type, `작업` (2026-12-14). Jira calls use the service account `opsflow-bot`, not a person's account (2026-12-19, replacing the 2026-12-14 decision to use one person's tokens). A service account belongs to the organization, has no password login, does not use a Jira license and is managed by organization admins, so it survives a transfer or departure. It is the reporter of every created issue and the uploader of every attachment. All Jira calls go through `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, the only address its scoped tokens accept. The group lookup uses its own token with granular scopes.
 - **Token expiry:** both service account tokens expire on 2027-06-30 and must be replaced before then ([3.11](#311-rotate-the-service-account-tokens)).
 - **Not verified:** a second engineer's access; approved egress for the model endpoint; what reaches execution history, logs, database and backups.
@@ -102,10 +102,12 @@
 ### 3.6 Create the team group
 
 - **Where:** Atlassian Administration (`admin.atlassian.com`) → **Directory** → **Groups** → **Create group**.
-- **Do:** name `opsflow-oci-msp-team`; description `OpsFlow 접수 웹 담당자 드롭다운에 보이는 팀원`; **Add group members** with the engineers who may be assigned. Make sure members can be assigned in the test space.
+- **Do:** name `<JIRA_TEAM_GROUP>`; description `OpsFlow 접수 웹 담당자 드롭다운에 보이는 팀원`; **Add group members** with the engineers who may be assigned. Make sure members can be assigned in the test space.
 - **Success:** the group lists only team members.
 - **If it fails:** without organization admin rights the menu is missing; ask an admin to do this step. A member who appears in the dropdown but cannot be assigned lacks *Assignable user* permission in the space.
 - **Source:** Recorded.
+
+> **Note** `<JIRA_TEAM_GROUP>`: the Jira group whose members fill the intake page's assignee dropdown. Any name works, but the same name must be in the URL of the n8n node `Jira - 담당자 그룹 조회` ([Phase 4, step 4.7](phase-4.md#47-read-the-team-group)). If you rename the group, change that URL and publish the workflow, or the dropdown shows only *미배정*. See it in Atlassian Administration → **Directory** → **Groups**.
 
 ### 3.7 Create the service account and its API tokens
 
@@ -188,7 +190,7 @@ The original pilot is identified, the `작업` type and six fields are readable 
 
 ### 상태와 범위
 
-- **사용 중:** 원본 Compose 프로젝트와 복원 시험 환경이 분리되어 있습니다. 접수 필드를 갖춘 내부 Jira 요청 테스트 스페이스를 Phase 4·5A에서 씁니다. `opsflow-oci-msp-team` Jira 그룹이 있습니다. 모든 Jira 호출은 Atlassian 서비스 계정 `opsflow-bot`으로 합니다(2026-12-19 검증).
+- **사용 중:** 원본 Compose 프로젝트와 복원 시험 환경이 분리되어 있습니다. 접수 필드를 갖춘 내부 Jira 요청 테스트 스페이스를 Phase 4·5A에서 씁니다. `<JIRA_TEAM_GROUP>` Jira 그룹이 있습니다. 모든 Jira 호출은 Atlassian 서비스 계정 `opsflow-bot`으로 합니다(2026-12-19 검증).
 - **이 단계가 따르는 결정:** 업무 유형은 `작업` 하나입니다(2026-12-14). Jira 호출은 사람 계정이 아니라 서비스 계정 `opsflow-bot`으로 합니다(2026-12-19. 한 사람의 토큰을 쓰던 2026-12-14 결정을 대체). 서비스 계정은 조직에 속하고, 비밀번호 로그인이 없으며, Jira 라이선스를 쓰지 않고, 조직 관리자가 관리합니다. 그래서 담당자가 인사이동하거나 퇴사해도 연동이 유지됩니다. 만들어지는 이슈의 보고자와 첨부를 올린 사람은 모두 `opsflow-bot`입니다. 모든 Jira 호출은 `https://api.atlassian.com/ex/jira/<CLOUD_ID>`를 거칩니다. 서비스 계정의 범위 지정 토큰은 이 주소만 받습니다. 그룹 조회는 Granular 범위를 가진 별도 토큰을 씁니다.
 - **토큰 만료:** 서비스 계정 토큰 두 개는 2027-06-30에 만료되므로 그 전에 교체해야 합니다([3.11](#311-서비스-계정-토큰-교체)).
 - **미검증:** 두 번째 엔지니어 접근, 모델 엔드포인트로 나가는 경로 승인, 실행 기록·로그·DB·백업에 남는 데이터.
@@ -286,10 +288,12 @@ The original pilot is identified, the `작업` type and six fields are readable 
 #### 3.6 팀 그룹 만들기
 
 - **화면:** Atlassian Administration(`admin.atlassian.com`) → **Directory** → **Groups** → **Create group**.
-- **할 일:** 이름 `opsflow-oci-msp-team`, 설명 `OpsFlow 접수 웹 담당자 드롭다운에 보이는 팀원`. **Add group members**로 배정할 엔지니어를 넣습니다. 멤버가 테스트 스페이스에서 배정 가능한지 확인합니다.
+- **할 일:** 이름 `<JIRA_TEAM_GROUP>`, 설명 `OpsFlow 접수 웹 담당자 드롭다운에 보이는 팀원`. **Add group members**로 배정할 엔지니어를 넣습니다. 멤버가 테스트 스페이스에서 배정 가능한지 확인합니다.
 - **성공 시:** 그룹에 팀원만 보입니다.
 - **실패 시 확인:** 조직 관리자 권한이 없으면 메뉴가 보이지 않습니다. 관리자에게 이 단계를 부탁합니다. 드롭다운에는 보이는데 배정이 안 되는 멤버는 스페이스의 *할당 가능한 사용자* 권한이 없는 것입니다.
 - **근거:** 기록됨.
+
+> **참고** `<JIRA_TEAM_GROUP>`: 접수 웹 담당자 드롭다운을 채우는 Jira 그룹 이름. 이름은 자유지만 n8n 노드 `Jira - 담당자 그룹 조회`의 URL([Phase 4의 4.7](phase-4.md#47-팀-그룹-조회))에 같은 이름이 들어가야 합니다. 그룹 이름을 바꾸면 그 URL도 바꾸고 워크플로를 Publish합니다. 안 바꾸면 드롭다운에 *미배정*만 나옵니다. Atlassian Administration → **Directory** → **Groups**에서 봅니다.
 
 #### 3.7 서비스 계정과 API 토큰 만들기
 
