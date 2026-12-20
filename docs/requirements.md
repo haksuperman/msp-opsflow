@@ -173,7 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
-| 2026-12-20 | Owner request: containers renamed by role, `intake-web` → `frontend` (nginx) and `admin-api` → `backend`; `n8n` stays beside `backend` for automation. `.env` names and the browser paths `/api/admin/v1/…` are unchanged. |
+| 2026-12-20 | Owner request: containers renamed by role, `intake-web` → `frontend` (nginx) and `admin-api` → `backend`; `n8n` stays beside `backend` for automation. `.env` names and the browser paths `/api/backend/v1/…` are unchanged. |
 | 2026-12-20 | PX-04 at the owner's request: the JSM route shows the recent requests of the JSM project (last 30 days, up to 50) and the engineer ticks the one to register; registered requests are greyed out with the internal issue key; typing a key stays for older requests (Phase 5H). |
 | 2026-12-20 | IN-07 and IN-08 at the owner's request: the intake ID stays only as an internal tag against double registration. The intake web makes it at random instead of from the n8n run number, no longer shows it, and checks an unclear result again by itself once; the `OpsFlow 접수 ID` Jira field is dropped; people use the Jira issue key. |
 | 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to SRFlow, a separate application; OpsFlow manages only the issues it registers. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
@@ -388,7 +388,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
-| 2026-12-20 | 소유자 요청으로 컨테이너 이름을 역할대로 변경: `intake-web` → `frontend`(nginx), `admin-api` → `backend`. `n8n`은 `backend` 옆에서 자동화를 맡습니다. `.env` 변수 이름과 브라우저 경로 `/api/admin/v1/…`는 그대로입니다. |
+| 2026-12-20 | 소유자 요청으로 컨테이너 이름을 역할대로 변경: `intake-web` → `frontend`(nginx), `admin-api` → `backend`. `n8n`은 `backend` 옆에서 자동화를 맡습니다. `.env` 변수 이름과 브라우저 경로 `/api/backend/v1/…`는 그대로입니다. |
 | 2026-12-20 | 소유자 요청으로 PX-04 수정: JSM 경로에서 JSM 프로젝트의 최근 요청(30일, 최대 50건)을 목록으로 보여 주고 엔지니어가 등록할 요청을 체크합니다. 등록된 요청은 흐리게 내부 이슈 키와 함께 보이고, 오래된 요청은 번호 입력으로 불러옵니다(Phase 5H). |
 | 2026-12-20 | 소유자 요청으로 IN-07·IN-08 수정: 접수 ID는 중복 등록을 막는 내부 꼬리표로만 남김. n8n 실행 번호 대신 접수 웹이 무작위로 만들고, 화면에 보이지 않으며, 결과가 불명확하면 한 번 저절로 다시 확인. Jira의 `OpsFlow 접수 ID` 필드도 없앰. 사람은 Jira 이슈 키를 씀. |
 | 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱 SRFlow가 맡고 OpsFlow는 자신이 등록한 이슈만 관리. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |

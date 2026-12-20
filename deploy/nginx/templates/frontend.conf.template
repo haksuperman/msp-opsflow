@@ -217,7 +217,7 @@ server {
     }
 
     # 로그인한 사용자와 역할(5F.2). 조회만 한다.
-    location = /api/admin/v1/me {
+    location = /api/backend/v1/me {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass $opsflow_backend/v1/me;
@@ -231,7 +231,7 @@ server {
     }
 
     # 관리자 페이지 현황(5F.3): 고객사 연결 상태, 설정, 최근 실행, 변경 기록. 조회만 한다.
-    location = /api/admin/v1/overview {
+    location = /api/backend/v1/overview {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass $opsflow_backend/v1/overview;
@@ -245,7 +245,7 @@ server {
     }
 
     # Slack 멤버·채널 ID의 이름(2026-12-20). 조회만 한다. 변수 proxy_pass라 쿼리는 $is_args$args로 넘긴다.
-    location = /api/admin/v1/slack-names {
+    location = /api/backend/v1/slack-names {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass $opsflow_backend/v1/slack-names$is_args$args;
@@ -258,9 +258,9 @@ server {
         proxy_send_timeout 10s;
     }
 
-    # JSM 요청 불러오기(Phase 5H). 조회만 한다. 접수 권한과 허용 프로젝트는 관리자 API가 확인한다.
-    # 접수 화면의 JSM 최근 요청 목록(5H). 읽기 전용이고 접수 권한은 관리자 API가 확인한다.
-    location = /api/admin/v1/jsm-requests {
+    # JSM 요청 불러오기(Phase 5H). 조회만 한다. 접수 권한과 허용 프로젝트는 백엔드가 확인한다.
+    # 접수 화면의 JSM 최근 요청 목록(5H). 읽기 전용이고 접수 권한은 백엔드가 확인한다.
+    location = /api/backend/v1/jsm-requests {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass $opsflow_backend/v1/jsm-requests;
@@ -273,7 +273,7 @@ server {
         proxy_send_timeout 10s;
     }
 
-    location = /api/admin/v1/jsm-request {
+    location = /api/backend/v1/jsm-request {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
         proxy_pass $opsflow_backend/v1/jsm-request$is_args$args;
@@ -286,10 +286,10 @@ server {
         proxy_send_timeout 10s;
     }
 
-    # 고객사 연결 저장·테스트 메시지·연결 해제(5F.4). 역할 확인과 입력 검사는 관리자 API가 한다.
+    # 고객사 연결 저장·테스트 메시지·연결 해제(5F.4). 역할 확인과 입력 검사는 백엔드가 한다.
     # 로그인 쿠키는 SameSite=Strict라 다른 사이트 요청에 붙지 않는다. 한 겹 더 막으려고 JSON과 X-OpsFlow-Request: 1 헤더를 요구한다.
     # 이 헤더가 붙은 다른 출처 요청은 브라우저가 사전 확인(preflight)을 보내는데, 여기는 그 요청을 허용하지 않는다.
-    location = /api/admin/v1/route {
+    location = /api/backend/v1/route {
         limit_except POST { deny all; }
         if ($http_x_opsflow_request != "1") { return 403; }
         if ($content_type !~* "^application/json") { return 415; }
@@ -307,7 +307,7 @@ server {
     }
 
     # 설정 화면의 알림 스위치·Jira 주소·AI 판단 다시 하기·휴무일·회원(5F.5·5G.4). 고객사 연결과 같은 규칙.
-    location = /api/admin/v1/settings {
+    location = /api/backend/v1/settings {
         limit_except POST { deny all; }
         if ($http_x_opsflow_request != "1") { return 403; }
         if ($content_type !~* "^application/json") { return 415; }

@@ -186,7 +186,7 @@ Until 2026-12-20 `frontend` was called `intake-web` and `backend` was called `ad
   sudo docker compose up -d --build backend
   sudo docker compose up -d frontend
   sleep 5; sudo docker compose ps
-  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/admin/v1/me"
+  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
   sudo docker image rm opsflow-admin-api:local
   ```
 
@@ -537,7 +537,7 @@ OpsFlow는 Compose 프로젝트 `<OPS_DIR>`에서 컨테이너 네 개로 돕니
   sudo docker compose up -d --build backend
   sudo docker compose up -d frontend
   sleep 5; sudo docker compose ps
-  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/admin/v1/me"
+  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
   sudo docker image rm opsflow-admin-api:local
   ```
 

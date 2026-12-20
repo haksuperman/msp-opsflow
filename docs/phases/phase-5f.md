@@ -5,7 +5,7 @@
 ## Status and scope
 
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [frontend nginx template](../../deploy/nginx/templates/frontend.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
-- **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `backend` in [`services/backend/`](../../services/backend/) instead of n8n: `GET /api/admin/v1/me` and `/overview`, `POST /api/admin/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
+- **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `backend` in [`services/backend/`](../../services/backend/) instead of n8n: `GET /api/backend/v1/me` and `/overview`, `POST /api/backend/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
 - **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, *Look at run history*](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
 - **Guide menus (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.2):** **사용자 가이드** and **관리자 가이드** left of the gear open the manuals inside OpsFlow at `/help/`; the top bar of the intake page and the settings page no longer shift.
 - **Top bar flicker and guide readability (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.3):** the top bar no longer flashes between pages; the guides use task titles instead of R1/U1 codes and open with a table of contents.
@@ -27,7 +27,7 @@
 
 ## Workflow at a glance
 
-Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin key on `/api/admin/`) → since 5F.3: the container `backend` (`backend:8090` on the Docker network, no port on the VM) → PostgreSQL as `opsflow_admin`, Slack `chat.postMessage` for test messages, Jira create metadata for the Customer options.
+Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and session cookie for `/` and `/admin/`, sets `X-OpsFlow-User` and the admin key on `/api/backend/`) → since 5F.3: the container `backend` (`backend:8090` on the Docker network, no port on the VM) → PostgreSQL as `opsflow_admin`, Slack `chat.postMessage` for test messages, Jira create metadata for the Customer options.
 
 Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` built in 5F.2.4:
 
@@ -216,22 +216,22 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 
   ```bash
   h=http://127.0.0.1:8080; j=$(mktemp)
-  for x in / /admin/ /assets/app.js /api/admin/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
+  for x in / /admin/ /assets/app.js /api/backend/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
   printf 'wrong password '; curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d "{\"login\":\"$u\",\"password\":\"not-the-password\"}" "$h/auth/login"
   printf 'sign in '; printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
   for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/admin/v1/me"
-  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/admin/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/backend/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/backend/v1/me"
+  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/backend/v1/me"
   for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
   printf 'sign out '; curl -s -o /dev/null -b "$j" -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' "$h/auth/logout"
-  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/admin/v1/me"
+  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/backend/v1/me"
   rm -f "$j"; unset u j
   ```
 
-- **Success:** without sign-in `/` is `302 …/login/`, `/admin/` is `302 …/login/?next=/admin/`, `/assets/app.js` and `/api/admin/v1/me` are `401`, `/login/` is `200`; `wrong password 401`; `sign in 200`; the three pages `200`; both `/me` calls return your own `"status":"ok"` body with `HTTP 200` (the header sent by curl is replaced by nginx); `POST: 403`; the three other paths `404`; `sign out 200`; `after sign out 401`. The redirect lines show no password.
+- **Success:** without sign-in `/` is `302 …/login/`, `/admin/` is `302 …/login/?next=/admin/`, `/assets/app.js` and `/api/backend/v1/me` are `401`, `/login/` is `200`; `wrong password 401`; `sign in 200`; the three pages `200`; both `/me` calls return your own `"status":"ok"` body with `HTTP 200` (the header sent by curl is replaced by nginx); `POST: 403`; the three other paths `404`; `sign out 200`; `after sign out 401`. The redirect lines show no password.
 - **If it fails:** `sign in 500`: `sudo docker compose logs --tail 20 frontend` names the cause (`OPSFLOW_SESSION_SECRET is missing…` or `cannot read /etc/nginx/opsflow/users`). `sign in 401` with the right password: the login differs from the line in `users` (case counts). `429`: more than ten attempts in a minute; wait a minute. `sign in 400`: the password contains `"` or `\`, which this curl line does not escape; check in the browser instead (step 5F.2.9). The second `/me` call shows `not-registered`: the template in `frontend/templates/` is not the repository version. `502`: nginx cannot reach `n8n` on the Compose network. `/me` returns `403` with `not_registered`: the login in `users` and `opsflow_member.login` differ.
 - **Source:** Reconstructed; the same checks passed locally in the `nginx:stable-alpine` image with a stand-in for n8n (2026-12-19), including a changed cookie (401), a cookie moved to another login (401), a password change that ends the old sign-in, and the attempt limit (429).
 
@@ -312,7 +312,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 ### 5F.3.3 Point nginx at `backend` and update the pages
 
 - **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** copy the template (its four `/api/admin/v1/` locations now go to `backend:8090` instead of n8n), the settings page and the shared top bar, restart `frontend`, and check through nginx.
+- **Do:** copy the template (its four `/api/backend/v1/` locations now go to `backend:8090` instead of n8n), the settings page and the shared top bar, restart `frontend`, and check through nginx.
 - **Paste:**
 
   ```bash
@@ -327,10 +327,10 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
   printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w 'sign in %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
-  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/admin/v1/overview"
-  curl -s -b "$j" "$h/api/admin/v1/overview" | grep -o '"jira_error":"[^"]*"'
-  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/admin/v1/settings"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/backend/v1/me"
+  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/backend/v1/overview"
+  curl -s -b "$j" "$h/api/backend/v1/overview" | grep -o '"jira_error":"[^"]*"'
+  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/backend/v1/settings"
   rm -f "$j"; unset u j
   ```
 
@@ -359,7 +359,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 
 ### 5F.4.1 Connect a customer from the settings page
 
-Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack channel, change the channel, the per-customer switch and the main and backup owner, send a test message, and disconnect a customer. The API `POST /api/admin/v1/route` is already in `backend`; this step only checks it. Owners are Slack member IDs, checked by the mention in the test message (owner decision 2026-12-19: no new Slack scope).
+Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack channel, change the channel, the per-customer switch and the main and backup owner, send a test message, and disconnect a customer. The API `POST /api/backend/v1/route` is already in `backend`; this step only checks it. Owners are Slack member IDs, checked by the mention in the test message (owner decision 2026-12-19: no new Slack scope).
 
 - **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
 - **Do:**
@@ -476,7 +476,7 @@ Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking
 
 ### 5F.5.4 Show Slack names next to IDs
 
-Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` for each Slack channel and owner, for example `박가상(U…)` and `#a고객사-알림(C…)`, and shows the name under each ID field of the edit panel as you type. `backend` asks Slack (`users.info`, `conversations.info`) through a new read-only `GET /api/admin/v1/slack-names` and remembers names for ten minutes. This reverses the 2026-12-19 choice of IDs only, and needs three Slack read scopes.
+Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` for each Slack channel and owner, for example `박가상(U…)` and `#a고객사-알림(C…)`, and shows the name under each ID field of the edit panel as you type. `backend` asks Slack (`users.info`, `conversations.info`) through a new read-only `GET /api/backend/v1/slack-names` and remembers names for ten minutes. This reverses the 2026-12-19 choice of IDs only, and needs three Slack read scopes.
 
 - **Where:** Slack app settings, then the VM shell in `<PILOT_DIR>`, then the browser.
 - **Do:**
@@ -496,7 +496,7 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate frontend
   sleep 5; sudo docker compose ps backend frontend
-  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
+  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/backend/v1/slack-names?ids=U00000000'
   ```
 
 - **Success:** both containers are `Up`; `names without sign-in 401`. In the browser (Ctrl+Shift+R) **고객사 연결** shows names with IDs in brackets; in **수정** a check mark and the name appear under each ID.
@@ -590,7 +590,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 ### 상태와 범위
 
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [frontend nginx 템플릿](../../deploy/nginx/templates/frontend.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
-- **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/backend/`](../../services/backend/)의 `backend` 컨테이너가 맡습니다: `GET /api/admin/v1/me`, `/overview`, `POST /api/admin/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
+- **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/backend/`](../../services/backend/)의 `backend` 컨테이너가 맡습니다: `GET /api/backend/v1/me`, `/overview`, `POST /api/backend/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
 - **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 「실행 기록 보기」](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
 - **가이드 메뉴(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.2):** 톱니바퀴 왼쪽 **사용자 가이드**, **관리자 가이드**가 OpsFlow 안의 `/help/`에서 매뉴얼을 엽니다. 접수 화면과 설정 화면의 상단이 더 이상 밀리지 않습니다.
 - **상단 깜빡임과 가이드 가독성(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.3):** 화면을 옮겨도 상단이 깜빡이지 않습니다. 가이드는 R1/U1 번호 대신 하는 일 제목을 쓰고 맨 위에 목차가 있습니다.
@@ -612,7 +612,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 ### 워크플로 한눈에 보기
 
-브라우저 → `frontend` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/admin/`에 `X-OpsFlow-User`와 관리자 키를 붙임) → 5F.3부터 `backend` 컨테이너(Docker 내부망의 `backend:8090`, VM에 포트 없음) → `opsflow_admin`으로 PostgreSQL, 테스트 메시지는 Slack `chat.postMessage`, 고객사 선택지는 Jira 생성 메타데이터.
+브라우저 → `frontend` nginx(`127.0.0.1:8080`, `/`와 `/admin/`에 로그인 페이지 `/login/`과 세션 쿠키 하나, `/api/backend/`에 `X-OpsFlow-User`와 관리자 키를 붙임) → 5F.3부터 `backend` 컨테이너(Docker 내부망의 `backend:8090`, VM에 포트 없음) → `opsflow_admin`으로 PostgreSQL, 테스트 메시지는 Slack `chat.postMessage`, 고객사 선택지는 Jira 생성 메타데이터.
 
 5F.3.3 전까지는 같은 경로가 5F.2.4에서 만든 n8n 워크플로 `opsflow-admin-api`로 갔습니다:
 
@@ -801,22 +801,22 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
   ```bash
   h=http://127.0.0.1:8080; j=$(mktemp)
-  for x in / /admin/ /assets/app.js /api/admin/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
+  for x in / /admin/ /assets/app.js /api/backend/v1/me /login/; do printf 'no login %s ' "$x"; curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' "$h$x"; done
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
   printf 'wrong password '; curl -s -o /dev/null -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d "{\"login\":\"$u\",\"password\":\"not-the-password\"}" "$h/auth/login"
   printf 'sign in '; printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
   for x in / /admin/ /admin/assets/app.js; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/admin/v1/me"
-  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/admin/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/backend/v1/me"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' -H 'X-OpsFlow-User: not-registered' "$h/api/backend/v1/me"
+  curl -s -o /dev/null -b "$j" -w 'POST: %{http_code}\n' -X POST "$h/api/backend/v1/me"
   for x in /rest/login /webhook-test/x /admin/x; do printf '%s ' "$x"; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h$x"; done
   printf 'sign out '; curl -s -o /dev/null -b "$j" -c "$j" -w '%{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' "$h/auth/logout"
-  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/admin/v1/me"
+  printf 'after sign out '; curl -s -o /dev/null -b "$j" -w '%{http_code}\n' "$h/api/backend/v1/me"
   rm -f "$j"; unset u j
   ```
 
-- **성공 시:** 로그인 없이 `/`는 `302 …/login/`, `/admin/`은 `302 …/login/?next=/admin/`, `/assets/app.js`와 `/api/admin/v1/me`는 `401`, `/login/`은 `200`. `wrong password 401`, `sign in 200`, 세 화면 `200`, 두 `/me` 호출 모두 내 `"status":"ok"` 응답과 `HTTP 200`(curl이 보낸 헤더는 nginx가 바꿈), `POST: 403`, 나머지 세 경로 `404`, `sign out 200`, `after sign out 401`. 이동 주소 줄에 비밀번호가 보이지 않습니다.
+- **성공 시:** 로그인 없이 `/`는 `302 …/login/`, `/admin/`은 `302 …/login/?next=/admin/`, `/assets/app.js`와 `/api/backend/v1/me`는 `401`, `/login/`은 `200`. `wrong password 401`, `sign in 200`, 세 화면 `200`, 두 `/me` 호출 모두 내 `"status":"ok"` 응답과 `HTTP 200`(curl이 보낸 헤더는 nginx가 바꿈), `POST: 403`, 나머지 세 경로 `404`, `sign out 200`, `after sign out 401`. 이동 주소 줄에 비밀번호가 보이지 않습니다.
 - **실패 시 확인:** `sign in 500`: `sudo docker compose logs --tail 20 frontend`에 원인이 나옵니다(`OPSFLOW_SESSION_SECRET is missing…`이나 `cannot read /etc/nginx/opsflow/users`). 맞는 비밀번호인데 `sign in 401`: 로그인 ID가 `users`의 줄과 다릅니다(대소문자 구분). `429`: 1분에 10번 넘게 시도했습니다. 1분 기다립니다. `sign in 400`: 비밀번호에 `"`나 `\`가 있으면 이 curl 줄이 처리하지 못합니다. 브라우저(5F.2.9)로 확인합니다. 두 번째 `/me`가 `not-registered`: `frontend/templates/`의 템플릿이 저장소 버전이 아닙니다. `502`: nginx가 Compose 네트워크에서 `n8n`에 닿지 못합니다. `/me`가 `403`과 `not_registered`: `users`의 로그인과 `opsflow_member.login`이 다릅니다.
 - **근거:** 재구성. 같은 확인을 로컬에서 `nginx:stable-alpine` 이미지와 n8n 대용 서버로 통과(2026-12-19). 쿠키를 고친 경우(401), 다른 로그인으로 바꾼 경우(401), 비밀번호를 바꾸면 기존 로그인이 풀리는 것, 시도 횟수 제한(429)도 확인.
 
@@ -897,7 +897,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.3.3 nginx를 `backend`로 돌리고 화면 갱신
 
 - **화면:** `<PILOT_DIR>`의 VM 셸.
-- **할 일:** 템플릿(`/api/admin/v1/` 경로 네 개가 이제 n8n 대신 `backend:8090`으로 감), 설정 화면, 공통 상단 띠를 복사하고 `frontend`를 다시 띄운 뒤 nginx를 거쳐 확인합니다.
+- **할 일:** 템플릿(`/api/backend/v1/` 경로 네 개가 이제 n8n 대신 `backend:8090`으로 감), 설정 화면, 공통 상단 띠를 복사하고 `frontend`를 다시 띄운 뒤 nginx를 거쳐 확인합니다.
 - **붙여 넣을 내용:**
 
   ```bash
@@ -912,10 +912,10 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   read -r -p 'login: ' u; read -r -s -p 'password: ' p; echo
   printf '{"login":"%s","password":"%s"}' "$u" "$p" | curl -s -o /dev/null -c "$j" -w 'sign in %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' --data-binary @- "$h/auth/login"
   unset p
-  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/admin/v1/me"
-  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/admin/v1/overview"
-  curl -s -b "$j" "$h/api/admin/v1/overview" | grep -o '"jira_error":"[^"]*"'
-  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/admin/v1/settings"
+  curl -s -b "$j" -w ' HTTP %{http_code}\n' "$h/api/backend/v1/me"
+  curl -s -b "$j" -o /dev/null -w 'overview %{http_code}\n' "$h/api/backend/v1/overview"
+  curl -s -b "$j" "$h/api/backend/v1/overview" | grep -o '"jira_error":"[^"]*"'
+  curl -s -b "$j" -o /dev/null -w 'settings without header %{http_code}\n' -X POST -H 'Content-Type: application/json' -d '{}' "$h/api/backend/v1/settings"
   rm -f "$j"; unset u j
   ```
 
@@ -944,7 +944,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 #### 5F.4.1 설정 화면에서 고객사 연결
 
-5F.4 단계에서는 `admin`과 `operator` 회원이 고객사를 Slack 채널에 연결하고, 채널·고객사별 켜기와 끄기·정·부 담당을 바꾸고, 테스트 메시지를 보내고, 연결을 해제합니다. API `POST /api/admin/v1/route`는 이미 `backend`에 있으므로 이 단계는 확인만 합니다. 담당자는 Slack 멤버 ID로 넣고 테스트 메시지의 멘션으로 확인합니다(2026-12-19 소유자 결정: Slack 권한을 늘리지 않음).
+5F.4 단계에서는 `admin`과 `operator` 회원이 고객사를 Slack 채널에 연결하고, 채널·고객사별 켜기와 끄기·정·부 담당을 바꾸고, 테스트 메시지를 보내고, 연결을 해제합니다. API `POST /api/backend/v1/route`는 이미 `backend`에 있으므로 이 단계는 확인만 합니다. 담당자는 Slack 멤버 ID로 넣고 테스트 메시지의 멘션으로 확인합니다(2026-12-19 소유자 결정: Slack 권한을 늘리지 않음).
 
 - **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
 - **할 일:**
@@ -1061,7 +1061,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 #### 5F.5.4 Slack ID 옆에 이름 보이기
 
-2026-12-20 소유자 요청으로 추가. 설정 화면이 Slack 채널과 정·부 담당을 `이름(ID)`로 보여 줍니다. 예: `박가상(U…)`, `#a고객사-알림(C…)`. 수정 패널에서는 ID를 입력하면 칸 아래에 이름이 나옵니다. `backend`가 새 조회 전용 `GET /api/admin/v1/slack-names`로 Slack(`users.info`, `conversations.info`)에 묻고, 이름을 10분 동안 기억합니다. 2026-12-19의 "ID만" 결정을 바꾸는 것이라 Slack 읽기 권한 세 개가 필요합니다.
+2026-12-20 소유자 요청으로 추가. 설정 화면이 Slack 채널과 정·부 담당을 `이름(ID)`로 보여 줍니다. 예: `박가상(U…)`, `#a고객사-알림(C…)`. 수정 패널에서는 ID를 입력하면 칸 아래에 이름이 나옵니다. `backend`가 새 조회 전용 `GET /api/backend/v1/slack-names`로 Slack(`users.info`, `conversations.info`)에 묻고, 이름을 10분 동안 기억합니다. 2026-12-19의 "ID만" 결정을 바꾸는 것이라 Slack 읽기 권한 세 개가 필요합니다.
 
 - **화면:** Slack 앱 설정, 그다음 `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
 - **할 일:**
@@ -1081,7 +1081,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate frontend
   sleep 5; sudo docker compose ps backend frontend
-  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
+  curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/backend/v1/slack-names?ids=U00000000'
   ```
 
 - **성공 시:** 두 컨테이너가 `Up`, `names without sign-in 401`. 브라우저(Ctrl+Shift+R) **고객사 연결**에 이름과 괄호 안 ID가 보이고, **수정**에서 ID 칸 아래에 체크 표시와 이름이 나옵니다.

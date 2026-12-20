@@ -10,8 +10,8 @@
     mailCheck: "/api/intake/v1/mail-check",
     attach: "/api/intake/v1/attach",
     // JSM 요청 불러오기(Phase 5H). 백엔드가 같은 Jira 사이트에서 읽는다.
-    jsm: "/api/admin/v1/jsm-request",
-    jsmList: "/api/admin/v1/jsm-requests"
+    jsm: "/api/backend/v1/jsm-request",
+    jsmList: "/api/backend/v1/jsm-requests"
   };
   // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
   const ATTACH_MAX = 15 * 1024 * 1024;

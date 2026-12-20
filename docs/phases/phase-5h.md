@@ -18,7 +18,7 @@
 
 ## How it works
 
-`intake web: JSM` → `GET /api/admin/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/admin/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter, description, comments the customer can see; internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
+`intake web: JSM` → `GET /api/backend/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/backend/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter, description, comments the customer can see; internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
 
 ## Steps
 
@@ -63,8 +63,8 @@
   sudo docker compose up -d --no-deps --force-recreate frontend
   sleep 5; sudo docker compose ps backend frontend
   sudo docker compose exec -T backend printenv OPSFLOW_JSM_PROJECT_KEYS
-  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
-  curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-requests'
+  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
+  curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-requests'
   ```
 
 - **Success:** the migration prints `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT` (on a database that already has 0011 it stops at `already exists`, which is fine); both containers are `Up`; `printenv` shows the keys you typed; the last two lines are `jsm without sign-in 401` and `jsm list without sign-in 401`.
@@ -137,7 +137,7 @@
 
 ### 동작 흐름
 
-`접수 웹: JSM` → `GET /api/admin/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/admin/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
+`접수 웹: JSM` → `GET /api/backend/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/backend/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
 
 ### 단계
 
@@ -182,8 +182,8 @@
   sudo docker compose up -d --no-deps --force-recreate frontend
   sleep 5; sudo docker compose ps backend frontend
   sudo docker compose exec -T backend printenv OPSFLOW_JSM_PROJECT_KEYS
-  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
-  curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-requests'
+  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
+  curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-requests'
   ```
 
 - **성공 시:** 마이그레이션이 `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT`을 출력합니다(이미 0011을 적용한 DB면 `already exists`에서 멈추는데 괜찮습니다). 두 컨테이너가 `Up`이고, `printenv`에 입력한 키가 보이고, 마지막 두 줄이 `jsm without sign-in 401`, `jsm list without sign-in 401`입니다.

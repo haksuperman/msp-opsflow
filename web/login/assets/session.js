@@ -61,7 +61,7 @@
   async function whoAmI() {
     if (mock) return { name: "미리보기", login: "가상 응답", role: "" };
     try {
-      const res = await original("/api/admin/v1/me", { headers: { Accept: "application/json" }, cache: "no-store" });
+      const res = await original("/api/backend/v1/me", { headers: { Accept: "application/json" }, cache: "no-store" });
       if (res.status === 401) { toLogin("expired"); return null; }
       const body = await res.json().catch(() => null);
       if (!body || !body.login) return { name: "로그인됨", login: "", role: "" };

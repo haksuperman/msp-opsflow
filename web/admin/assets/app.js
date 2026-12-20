@@ -97,7 +97,7 @@ async function load() {
     status = body.status === "ok" ? 200 : 403;
   } else {
     try {
-      const res = await fetch("/api/admin/v1/me", { headers: { Accept: "application/json" }, cache: "no-store" });
+      const res = await fetch("/api/backend/v1/me", { headers: { Accept: "application/json" }, cache: "no-store" });
       status = res.status;
       body = await res.json().catch(() => null);
     } catch {
@@ -122,8 +122,8 @@ async function load() {
     show(`<h2>설정 화면을 열 수 없습니다</h2><p>${text(reason)}</p>${login}`);
     return;
   }
-  headline("확인하지 못함", "관리자 API가 응답하지 않았습니다.", { kind: "warn", icon: "#i-alert", text: `HTTP ${status || "연결 실패"}` });
-  show(`<h2>관리자 API가 응답하지 않았습니다</h2><p>HTTP ${status || "연결 실패"}. VM에서 <code>sudo docker compose ps backend</code>로 backend 컨테이너가 실행 중인지 확인하세요.</p>`);
+  headline("확인하지 못함", "백엔드가 응답하지 않았습니다.", { kind: "warn", icon: "#i-alert", text: `HTTP ${status || "연결 실패"}` });
+  show(`<h2>백엔드가 응답하지 않았습니다</h2><p>HTTP ${status || "연결 실패"}. VM에서 <code>sudo docker compose ps backend</code>로 backend 컨테이너가 실행 중인지 확인하세요.</p>`);
 }
 
 // 시각은 한국 시간으로 보여 준다.
@@ -167,7 +167,7 @@ async function lookupSlack(ids) {
     for (const v of want) SLACK_NAMES.set(v, MOCK_SLACK[v] || (/0{6}$/.test(v) ? { error: "not_found" } : { name: /^[CG]/.test(v) ? "#가상-채널" : "가상 사용자", note: "" }));
   } else if (want.length) {
     try {
-      const res = await fetch(`/api/admin/v1/slack-names?ids=${encodeURIComponent(want.join(","))}`, { headers: { Accept: "application/json" }, cache: "no-store" });
+      const res = await fetch(`/api/backend/v1/slack-names?ids=${encodeURIComponent(want.join(","))}`, { headers: { Accept: "application/json" }, cache: "no-store" });
       const b = await res.json().catch(() => null);
       if (res.ok && b && b.status === "ok") {
         for (const v of want) {
@@ -215,7 +215,7 @@ async function loadOverview(useMock) {
     o = MOCK_OVERVIEW;
   } else {
     try {
-      const res = await fetch("/api/admin/v1/overview", { headers: { Accept: "application/json" }, cache: "no-store" });
+      const res = await fetch("/api/backend/v1/overview", { headers: { Accept: "application/json" }, cache: "no-store" });
       status = res.status;
       o = await res.json().catch(() => null);
     } catch {
@@ -411,7 +411,7 @@ function unmark(root) {
 async function callSettings(p) {
   if (USE_MOCK) return mockSettings(p);
   try {
-    const res = await fetch("/api/admin/v1/settings", {
+    const res = await fetch("/api/backend/v1/settings", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", "X-OpsFlow-Request": "1" },
       body: JSON.stringify(p),
@@ -427,8 +427,8 @@ function failText(r) {
   const b = r.body || {};
   if (b.errors && b.errors.form) return b.errors.form;
   if (b.errors && b.errors.switches) return b.errors.switches;
-  return DENY[b.reason] || (r.status === 404 ? "관리자 API에 설정 변경(/settings)이 없습니다. nginx 템플릿과 backend가 최신인지 확인하세요."
-    : r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "관리자 API에 연결하지 못했습니다.");
+  return DENY[b.reason] || (r.status === 404 ? "백엔드에 설정 변경(/settings)이 없습니다. nginx 템플릿과 backend가 최신인지 확인하세요."
+    : r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "백엔드에 연결하지 못했습니다.");
 }
 
 $id("modal-form").addEventListener("submit", async e => {
@@ -694,7 +694,7 @@ function payload(action) {
   };
 }
 
-// 서버와 같은 형식 검사(빠른 안내용). 최종 판단은 관리자 API가 한다.
+// 서버와 같은 형식 검사(빠른 안내용). 최종 판단은 백엔드가 한다.
 function localErrors(p) {
   const e = {};
   if (p.action === "disconnect") {
@@ -713,7 +713,7 @@ function localErrors(p) {
 async function callRoute(p) {
   if (USE_MOCK) return mockRoute(p);
   try {
-    const res = await fetch("/api/admin/v1/route", {
+    const res = await fetch("/api/backend/v1/route", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json", "X-OpsFlow-Request": "1" },
       body: JSON.stringify(p),
@@ -759,7 +759,7 @@ async function submit(action, button) {
     return;
   }
   if (r.status === 400 && b.errors && showErrors(b.errors)) return;
-  const reason = DENY[b.reason] || (r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "관리자 API에 연결하지 못했습니다.");
+  const reason = DENY[b.reason] || (r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "백엔드에 연결하지 못했습니다.");
   setAlert(reason, "danger");
 }
 
