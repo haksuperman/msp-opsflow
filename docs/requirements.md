@@ -33,8 +33,8 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
 - **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
 - **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables and original formatting are later requirements. For mail files, attachments and inline images are kept as Jira attachments (ML-06).
-- **IN-07** Each submission has an intake ID. The ID is reserved in PostgreSQL before the Jira create call, stored in a dedicated Jira field, and linked to the returned Jira key. A repeated ID never creates another issue.
-- **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue whose intake ID matches exactly and link it before any retry. A single empty search does not prove that no issue was created.
+- **IN-07** Each submission has an intake ID, an internal tag the intake web makes at random for each draft (not a running number). The ID is reserved in PostgreSQL before the Jira create call and linked to the returned Jira key. A repeated ID never creates another issue. It is not shown to people and not stored in Jira; people use the Jira issue key (owner decision 2026-12-20).
+- **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue with the same title created at that time and link it before any retry. A single empty search does not prove that no issue was created.
 - **IN-09** The existing customer-facing JSM and portal stay unchanged.
 
 ### 1A. Mail-file intake
@@ -173,6 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | IN-07 and IN-08 at the owner's request: the intake ID stays only as an internal tag against double registration. The intake web makes it at random instead of from the n8n run number, no longer shows it, and checks an unclear result again by itself once; the `OpsFlow 접수 ID` Jira field is dropped; people use the Jira issue key. |
 | 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to SRFlow, a separate application; OpsFlow manages only the issues it registers. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
 | 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
 | 2026-12-20 | AD-03 and PR-05 at the owner's request: from Phase 7 OpsFlow runs on a new operations VM and is reached through an OCI API Gateway limited to company IP ranges instead of SSH forwarding; requests go to a new Jira space; JSM joins as an intake source by request key (owner choice, PX-04). |
@@ -245,8 +246,8 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
 - **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
 - **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 본문 이미지를 Jira 첨부로 보존합니다(ML-06).
-- **IN-07** 제출마다 접수 ID를 둡니다. Jira 생성 호출 전에 PostgreSQL에서 선점하고, Jira의 별도 필드에도 저장하며, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다.
-- **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 접수 ID가 정확히 일치하는 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
+- **IN-07** 제출마다 접수 ID를 둡니다. 접수 웹이 초안마다 무작위로 만드는 내부 꼬리표입니다(순번 아님). Jira 생성 호출 전에 PostgreSQL에서 선점하고, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다. 사람에게 보여 주지 않고 Jira에도 저장하지 않으며, 사람은 Jira 이슈 키를 씁니다(2026-12-20 소유자 결정).
+- **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 같은 시각에 같은 제목으로 만든 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
 - **IN-09** 기존 고객용 JSM과 포털은 그대로 유지합니다.
 
 #### 1A. 메일 파일 접수
@@ -385,6 +386,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 요청으로 IN-07·IN-08 수정: 접수 ID는 중복 등록을 막는 내부 꼬리표로만 남김. n8n 실행 번호 대신 접수 웹이 무작위로 만들고, 화면에 보이지 않으며, 결과가 불명확하면 한 번 저절로 다시 확인. Jira의 `OpsFlow 접수 ID` 필드도 없앰. 사람은 Jira 이슈 키를 씀. |
 | 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱 SRFlow가 맡고 OpsFlow는 자신이 등록한 이슈만 관리. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |
 | 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
 | 2026-12-20 | 소유자 요청으로 AD-03, PR-05 변경: Phase 7부터 새 운영 VM에서 SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속, 요청은 새 Jira 스페이스에 쌓음, JSM은 요청 번호로 가져오는 접수 경로로 추가(소유자 선택, PX-04). |

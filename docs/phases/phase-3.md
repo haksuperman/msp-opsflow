@@ -56,10 +56,9 @@
   | `소통 채널` (previously `요청접수채널`) | Select list (single) | `메일`, `메신저`, `유선` | Workflow, from the first screen |
   | `시작일` | Date | | Reviewer (date only) |
   | `고객담당자` | Short text | | Reviewer, prefilled with the sender |
-  | `OpsFlow 접수 ID` | Short text | | Workflow |
 
-  The built-in **Assignee** field is used for the assignee; the reporter is the service account `opsflow-bot` (3.7).
-- **Success:** a manual `작업` item shows all six fields on the create screen.
+  An `OpsFlow 접수 ID` field is no longer created (owner decision 2026-12-20): the intake ID is only an internal tag against double registration and is not shown to people. The built-in **Assignee** field is used for the assignee; the reporter is the service account `opsflow-bot` (3.7).
+- **Success:** a manual `작업` item shows all five fields on the create screen.
 - **If it fails:** a field missing from the create screen is also missing from create metadata in 3.4, and the workflows stop with "Jira 필드를 찾지 못했습니다".
 - **Source:** Partly recorded: names come from the requirements and the workflows; the types follow from the create payload (select fields are sent as `{ "id": ... }`, the others as text or a date). Option values beyond the examples are not recorded.
 
@@ -74,14 +73,14 @@
   https://<JIRA_SITE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>
   ```
 
-- **Success:** the second page lists each field with `fieldId`, `name`, `required`, and `allowedValues` for the three select fields. Write the six `fieldId` values in your private notes.
+- **Success:** the second page lists each field with `fieldId`, `name`, `required`, and `allowedValues` for the three select fields. Write the five `fieldId` values in your private notes.
 - **If it fails:** an empty list means the key or type ID is wrong, or your account cannot create items in the space.
 - **Source:** Reconstructed.
 
 > **Placeholders**
 > - `<JIRA_SITE>`: the Jira host in the browser address bar, for example `<name>.atlassian.net`.
 > - `<ISSUE_TYPE_ID>`: the `id` of the entry whose `name` is `작업` on the first page.
-> - `<CF_CUSTOMER>`, `<CF_ORIGIN>`, `<CF_CHANNEL>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_INTAKE_ID>`: the `fieldId` (`customfield_<number>`) of `고객사`, `발생 경로`, `소통 채널`, `시작일`, `고객담당자` and `OpsFlow 접수 ID` on the second page.
+> - `<CF_CUSTOMER>`, `<CF_ORIGIN>`, `<CF_CHANNEL>`, `<CF_START_DATE>`, `<CF_CONTACT>`: the `fieldId` (`customfield_<number>`) of `고객사`, `발생 경로`, `소통 채널`, `시작일` and `고객담당자` on the second page.
 
 ### 3.5 Find the Cloud ID
 
@@ -182,7 +181,7 @@
 
 ## Exit check
 
-The original pilot is identified, the `작업` type and six fields are readable in create metadata, the group, the service account and the credentials exist, the token expiry is in the team calendar, and no production write or live alert is enabled.
+The original pilot is identified, the `작업` type and five fields are readable in create metadata, the group, the service account and the credentials exist, the token expiry is in the team calendar, and no production write or live alert is enabled.
 
 ---
 
@@ -242,10 +241,9 @@ The original pilot is identified, the `작업` type and six fields are readable 
   | `소통 채널`(이전 이름 `요청접수채널`) | 선택 목록(단일) | `메일`, `메신저`, `유선` | 워크플로(첫 화면 선택) |
   | `시작일` | 날짜 | | 검토자(날짜만) |
   | `고객담당자` | 짧은 텍스트 | | 검토자. 발신자로 미리 채움 |
-  | `OpsFlow 접수 ID` | 짧은 텍스트 | | 워크플로 |
 
-  담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 서비스 계정 `opsflow-bot`입니다(3.7).
-- **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 여섯 필드가 모두 보입니다.
+  `OpsFlow 접수 ID` 필드는 더 만들지 않습니다(2026-12-20 소유자 결정). 접수 ID는 중복 등록을 막는 내부 꼬리표일 뿐 사람에게 보이지 않습니다. 담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 서비스 계정 `opsflow-bot`입니다(3.7).
+- **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 다섯 필드가 모두 보입니다.
 - **실패 시 확인:** 생성 화면에 없는 필드는 3.4의 생성 메타데이터에도 없고, 워크플로가 "Jira 필드를 찾지 못했습니다"로 멈춥니다.
 - **근거:** 일부 기록됨. 이름은 요구사항과 워크플로에서, 유형은 생성 요청 본문(선택 필드는 `{ "id": ... }`, 나머지는 텍스트·날짜)에서 가져왔습니다. 예시 외 선택지 값은 기록하지 않았습니다.
 
@@ -260,14 +258,14 @@ The original pilot is identified, the `작업` type and six fields are readable 
   https://<JIRA_SITE>/rest/api/3/issue/createmeta/<JIRA_PROJECT_KEY>/issuetypes/<ISSUE_TYPE_ID>
   ```
 
-- **성공 시:** 두 번째 페이지에 필드마다 `fieldId`, `name`, `required`가 나오고, 선택 필드 세 개에는 `allowedValues`가 있습니다. 여섯 `fieldId`를 비공개 메모에 적습니다.
+- **성공 시:** 두 번째 페이지에 필드마다 `fieldId`, `name`, `required`가 나오고, 선택 필드 세 개에는 `allowedValues`가 있습니다. 다섯 `fieldId`를 비공개 메모에 적습니다.
 - **실패 시 확인:** 목록이 비면 키나 유형 ID가 틀렸거나, 내 계정이 그 스페이스에 항목을 만들 수 없는 것입니다.
 - **근거:** 재구성.
 
 > **자리표시자**
 > - `<JIRA_SITE>`: 브라우저 주소창의 Jira 호스트. 예: `<이름>.atlassian.net`.
 > - `<ISSUE_TYPE_ID>`: 첫 페이지에서 `name`이 `작업`인 항목의 `id`.
-> - `<CF_CUSTOMER>`, `<CF_ORIGIN>`, `<CF_CHANNEL>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_INTAKE_ID>`: 두 번째 페이지에서 `고객사`, `발생 경로`, `소통 채널`, `시작일`, `고객담당자`, `OpsFlow 접수 ID`의 `fieldId`(`customfield_<번호>`).
+> - `<CF_CUSTOMER>`, `<CF_ORIGIN>`, `<CF_CHANNEL>`, `<CF_START_DATE>`, `<CF_CONTACT>`: 두 번째 페이지에서 `고객사`, `발생 경로`, `소통 채널`, `시작일`, `고객담당자`의 `fieldId`(`customfield_<번호>`).
 
 #### 3.5 Cloud ID 찾기
 
@@ -368,7 +366,7 @@ The original pilot is identified, the `작업` type and six fields are readable 
 
 ### 완료 확인
 
-원본 파일럿이 식별되고, `작업` 유형과 여섯 필드가 생성 메타데이터에서 읽히며, 그룹·서비스 계정·자격 증명이 있고, 토큰 만료일이 팀 캘린더에 있으며, 운영 쓰기나 실제 알림은 켜져 있지 않습니다.
+원본 파일럿이 식별되고, `작업` 유형과 다섯 필드가 생성 메타데이터에서 읽히며, 그룹·서비스 계정·자격 증명이 있고, 토큰 만료일이 팀 캘린더에 있으며, 운영 쓰기나 실제 알림은 켜져 있지 않습니다.
 
 ---
 

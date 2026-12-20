@@ -65,7 +65,8 @@ SELECT EXISTS (SELECT 1 FROM claimed) AS should_create,
          OR ($2 <> '' AND NOT EXISTS (SELECT 1 FROM hits) AND NOT EXISTS (SELECT 1 FROM mail)) AS mail_duplicate,
        EXISTS (SELECT 1 FROM hits WHERE match = 'linked')
          AND NOT EXISTS (SELECT 1 FROM hits WHERE match = 'same_mail') AS mail_linked,
-       (SELECT jira_key FROM hits ORDER BY (match = 'same_mail') DESC, (jira_key IS NULL) LIMIT 1) AS mail_jira_key;
+       (SELECT jira_key FROM hits ORDER BY (match = 'same_mail') DESC, (jira_key IS NULL) LIMIT 1) AS mail_jira_key,
+       (SELECT g.jira_key FROM jira_submission_guard g WHERE g.submission_id = $1) AS guard_jira_key;
 
 -- 3) Postgres - Jira 키 저장 (Query Parameters: {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }})
 --    성공하면 status = 'succeeded' 한 행을 돌려준다. Settings → Always Output Data 켜기.
@@ -93,6 +94,7 @@ SELECT status FROM g;
 --     Query Parameters (Expression): 2C)의 목록 끝에 $('Code - 등록 요청 검증').first().json.jsm_key 를 더한다.
 --     JSM이 아니면($9 = '') 2C)와 같다. JSM이면 같은 요청 번호가 이미 있는지 보고, 없을 때만 JSM 행과 접수 ID를 함께 선점한다.
 --       jsm_duplicate  같은 JSM 요청이 이미 기록됨(동시에 들어온 같은 요청 포함). jsm_jira_key는 없으면 null(결과 미확정).
+--       guard_jira_key 같은 접수 ID(같은 화면의 「결과 다시 확인」)로 이미 만든 이슈의 키. 없으면 null(2026-12-20 추가).
 WITH refs AS (
   SELECT jsonb_array_elements_text($7::jsonb) AS k
 ), q AS (
@@ -136,7 +138,8 @@ SELECT EXISTS (SELECT 1 FROM claimed) AS should_create,
          AND NOT EXISTS (SELECT 1 FROM hits WHERE match = 'same_mail') AS mail_linked,
        (SELECT jira_key FROM hits ORDER BY (match = 'same_mail') DESC, (jira_key IS NULL) LIMIT 1) AS mail_jira_key,
        ($9 <> '' AND NOT EXISTS (SELECT 1 FROM jsm)) AS jsm_duplicate,
-       (SELECT jira_key FROM jsm_hit LIMIT 1) AS jsm_jira_key;
+       (SELECT jira_key FROM jsm_hit LIMIT 1) AS jsm_jira_key,
+       (SELECT g.jira_key FROM jira_submission_guard g WHERE g.submission_id = $1) AS guard_jira_key;
 
 -- 3J) Postgres - Jira 키 저장, Phase 5H 이후 (Query Parameters는 3)과 같다)
 --     3C)에 더해 같은 접수 ID로 기록한 JSM 행에도 Jira 키를 넣는다.

@@ -104,9 +104,12 @@
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
+  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
   ```
 
-- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`.
+  The last command creates the intake guard table `jira_submission_guard` ([Phase 5A, step 5A.1](phase-5a.md#5a1-create-the-intake-guard-table)). It is not a numbered migration, and without it every **등록** fails.
+- **Success:** each file prints its statements and ends with `COMMIT`; the last file is `0011_jsm_intake.sql`. The guard table prints `CREATE TABLE`.
 - **If it fails:** `role "opsflow_admin" does not exist` on 0007 or later: the role was skipped. Do 5F.2.1, then run the loop again from that file, for example `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. A file that stops halfway rolls back as a whole.
 - **Source:** Reconstructed.
 
@@ -117,7 +120,7 @@
   1. Create the space and the intake fields as in [Phase 3, steps 3.2 to 3.4](phase-3.md#32-create-the-request-test-space), and the mail fields as in [Phase 5C, steps 5C.4 and 5C.5](phase-5c.md#5c4-create-the-mail-fields).
   2. Add every customer as an option of the `고객사` field ([admin manual, *Add a new customer*](../operations-runbook.md#add-a-new-customer), step 1).
   3. Give the service account `opsflow-bot` and the team group `<JIRA_TEAM_GROUP>` access to the new space ([Phase 3, steps 3.6 and 3.7](phase-3.md#36-create-the-team-group)). If the site is the same, the service account and its tokens stay.
-  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
 - **Success:** the create metadata of [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids) lists every field with its new `customfield_…` ID, and the `고객사` options include every customer.
 - **If it fails:** a field is missing from create metadata: it is not on the space's create screen.
 - **Source:** Reconstructed.
@@ -162,6 +165,7 @@
      | `opsflow-followup-alert` | the Jira search node | `project = <JIRA_PROJECT_KEY>` in the JQL |
      | `opsflow-followup-checkpoint` | the Jira search node | the same JQL |
 
+     Workflows moved from a pilot older than 2026-12-20 still write the intake ID to Jira. In `Code - Jira 등록 데이터 구성` delete the line `intakeId: …` in `const FIELD` and the line `[FIELD.intakeId]: req.intake_id,`, then leave the `OpsFlow 접수 ID` field out of the new space.
   4. Publish each workflow with the version name `vX.Y.Z - 운영 Jira 스페이스로 전환`, raising Z from the pilot's last version.
   5. Keep the two scheduled workflows (`opsflow-followup-alert`, `opsflow-followup-checkpoint`) unpublished until 7.14.
 - **Success:** no node shows a credential warning, and a search for the old project key in each workflow finds nothing.
@@ -196,12 +200,14 @@
 - **Do:**
   1. **Create gateway**: Name `<GATEWAY_NAME>`; Type **Public**; the gateway subnet of 7.2; **Network security groups** `<GATEWAY_NSG>`; certificate `<TLS_CERTIFICATE>` (or the default for a first test).
   2. The gateway → **Deployments** → **Create deployment** → **From scratch**: Name `opsflow`; **Path prefix** `/`.
-  3. **Logging policies**: turn on **Access log** and **Execution log** (level *Information*).
-  4. **Routes** → one route: **Path** `/{path*}`; **Methods** `ANY`; **Backend type** *HTTP*; **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`; **Connection establishment timeout** `10`; **Request transmit timeout** `60`; **Reading response timeout** `150`.
+  3. **API logging policies**: **Execution log level** *Information*. **Authentication**: **No Authentication** (OpsFlow signs people in itself; the gateway NSG limits who can reach it).
+  4. **Routes** → one route: **Path** `/{path*}`; **Methods** `ANY` only; **Add a single backend**; **Backend type** *HTTP*; **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`; **Connection establishment timeout** `10`; **Request transmit timeout** `60`; **Reading response timeout** `150`.
   5. **Create**.
-- **Success:** the deployment is *Active* and shows an endpoint `https://<GATEWAY_HOST>/`.
+  6. After the deployment is *Active*: **Observability & Management** → **Logging** → **Logs** → **Enable service log**: Service **API Gateway**, Resource the deployment `opsflow`, Log category **Access**, a log group such as `opsflow-logs`. Repeat with Log category **Execution**. The deployment screen only sets the level; the logs are kept only once they are enabled here.
+- **Success:** the deployment is *Active* and shows an endpoint `https://<GATEWAY_HOST>/`; **Logs** lists the Access and Execution logs as *Active*.
 - **If it fails:**
   - The console refuses the prefix `/`: use `/opsflow` as the prefix and tell people `https://<GATEWAY_HOST>/opsflow/`. That needs a later change to OpsFlow's absolute paths (`/login/`, `/admin/`, `/api/…`), so prefer a host name of its own.
+  - The browser shows `504` (timeout): the gateway could not connect to port 8080 on the VM. Check the VM NSG ingress (TCP 8080 from `<GATEWAY_SUBNET_CIDR>`), the gateway NSG egress (TCP 8080 to `<VM_SUBNET_CIDR>`), that the VM NSG is attached to the VM's VNIC, and whether `firewalld` on the VM blocks 8080.
   - The AI draft stops at about 10 seconds: the reading timeout was left at its default of 10 seconds. The draft can take up to 130 seconds.
 - **Source:** Reconstructed from the API Gateway HTTP backend and route documentation. The gateway allows a 20 MB request body, more than the 16 MB attachment limit of the intake web.
 
@@ -254,7 +260,8 @@
   2. Settings → **알림 설정** → **Jira 링크 주소** → the site address.
   3. For each customer: create its Slack channel and invite the bot, then **연결하기** with the channel and owners, **테스트 메시지**, **저장** ([admin manual, *Add a new customer*](../operations-runbook.md#add-a-new-customer)).
   4. **휴무일** → add the year's public holidays.
-- **Success:** every customer shows *연결됨* with names next to the IDs, and **변경 기록** lists each change.
+  5. **알림 설정** → **켜기** on **아침 브리핑·알림**, **AI 분석** and **업무 중 확인(14:00)**. A new database starts with all three off, so nothing is posted before customers are connected. Once on, there is no button to turn them off (applied by default, owner decision 2026-12-20). Only admins see the button.
+- **Success:** every customer shows *연결됨* with names next to the IDs, and **변경 기록** lists each change. All three switches show *기본 적용*.
 - **Source:** Reconstructed.
 
 ### 7.14 Switch over from the pilot
@@ -393,9 +400,12 @@
     echo "== $f"
     sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < "$f" || break
   done
+  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
+    | sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1
   ```
 
-- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다.
+  마지막 명령은 등록 중복 방지 표 `jira_submission_guard`를 만듭니다([Phase 5A의 5A.1](phase-5a.md#한국어)). 번호 붙은 마이그레이션이 아니라서 따로 만들어야 하고, 없으면 **등록**이 모두 실패합니다.
+- **성공 시:** 파일마다 문장을 출력하고 `COMMIT`으로 끝납니다. 마지막 파일은 `0011_jsm_intake.sql`입니다. 중복 방지 표는 `CREATE TABLE`을 출력합니다.
 - **실패 시 확인:** 0007 이후에서 `role "opsflow_admin" does not exist`: 계정 만들기를 건너뛴 것입니다. 5F.2.1을 하고 그 파일부터 다시 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/00{07,08,09,10,11}_*.sql; do …`. 중간에 멈춘 파일은 통째로 되돌려집니다.
 - **근거:** 재구성.
 
@@ -406,7 +416,7 @@
   1. [Phase 3의 3.2~3.4](phase-3.md#32-요청-테스트-스페이스-만들기)처럼 스페이스와 접수 필드를, [Phase 5C의 5C.4·5C.5](phase-5c.md#한국어)처럼 메일 필드를 만듭니다.
   2. 모든 고객사를 `고객사` 필드 선택지로 넣습니다([관리자 매뉴얼 「신규 고객사 등록」](../operations-runbook.md#한국어)의 1).
   3. 서비스 계정 `opsflow-bot`과 팀 그룹 `<JIRA_TEAM_GROUP>`에 새 스페이스 권한을 줍니다([Phase 3의 3.6·3.7](phase-3.md#한국어)). 같은 사이트면 서비스 계정과 토큰은 그대로 씁니다.
-  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_INTAKE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
 - **성공 시:** [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기) 생성 메타데이터에 모든 필드가 새 `customfield_…` ID로 나오고, `고객사` 선택지에 모든 고객사가 있습니다.
 - **실패 시 확인:** 생성 메타데이터에 필드가 없음: 그 스페이스의 만들기 화면에 필드가 없습니다.
 - **근거:** 재구성.
@@ -451,6 +461,7 @@
      | `opsflow-followup-alert` | Jira 검색 노드 | JQL의 `project = <JIRA_PROJECT_KEY>` |
      | `opsflow-followup-checkpoint` | Jira 검색 노드 | 같은 JQL |
 
+     2026-12-20 이전 파일럿에서 옮긴 워크플로는 접수 ID를 Jira에 넣습니다. `Code - Jira 등록 데이터 구성`에서 `const FIELD` 안의 `intakeId: …` 줄과 `[FIELD.intakeId]: req.intake_id,` 줄을 지우고, 새 스페이스에는 `OpsFlow 접수 ID` 필드를 만들지 않습니다.
   4. 워크플로마다 Version name `vX.Y.Z - 운영 Jira 스페이스로 전환`으로 Publish합니다. Z는 파일럿의 마지막 버전에서 올립니다.
   5. 예약 워크플로 두 개(`opsflow-followup-alert`, `opsflow-followup-checkpoint`)는 7.14까지 Publish하지 않습니다.
 - **성공 시:** 자격 증명 경고가 있는 노드가 없고, 각 워크플로에서 옛 프로젝트 키를 찾아도 나오지 않습니다.
@@ -485,11 +496,13 @@
 - **할 일:**
   1. **Create gateway**: Name `<GATEWAY_NAME>`, Type **Public**, 7.2의 Gateway 서브넷, **Network security groups** `<GATEWAY_NSG>`, 인증서 `<TLS_CERTIFICATE>`(처음 시험은 기본값).
   2. Gateway → **Deployments** → **Create deployment** → **From scratch**: Name `opsflow`, **Path prefix** `/`.
-  3. **Logging policies**: **Access log**와 **Execution log**(수준 *Information*)를 켭니다.
-  4. **Routes** → 경로 하나: **Path** `/{path*}`, **Methods** `ANY`, **Backend type** *HTTP*, **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`, **Connection establishment timeout** `10`, **Request transmit timeout** `60`, **Reading response timeout** `150`.
+  3. **API logging policies**: **Execution log level** *Information*. **Authentication**: **No Authentication**(로그인은 OpsFlow가 직접 하고, 누가 들어올 수 있는지는 Gateway NSG가 막습니다).
+  4. **Routes** → 경로 하나: **Path** `/{path*}`, **Methods** `ANY` 하나만, **Add a single backend**, **Backend type** *HTTP*, **URL** `http://<VM_PRIVATE_IP>:8080/${request.path[path]}`, **Connection establishment timeout** `10`, **Request transmit timeout** `60`, **Reading response timeout** `150`.
   5. **Create**.
-- **성공 시:** 배포가 *Active*이고 엔드포인트 `https://<GATEWAY_HOST>/`가 보입니다.
+  6. 배포가 *Active*가 된 뒤: **Observability & Management** → **Logging** → **Logs** → **Enable service log**: Service **API Gateway**, Resource는 배포 `opsflow`, Log category **Access**, 로그 그룹(예: `opsflow-logs`). Log category **Execution**으로 한 번 더 합니다. 배포 화면에서는 수준만 고르고, 로그는 여기서 켜야 남습니다.
+- **성공 시:** 배포가 *Active*이고 엔드포인트 `https://<GATEWAY_HOST>/`가 보입니다. **Logs**에 Access와 Execution 로그가 *Active*로 보입니다.
 - **실패 시 확인:**
+  - 브라우저에 `504`(시간 초과): Gateway가 VM 8080에 연결하지 못했습니다. VM NSG 수신(`<GATEWAY_SUBNET_CIDR>`에서 TCP 8080), Gateway NSG 송신(`<VM_SUBNET_CIDR>`로 TCP 8080), VM VNIC에 VM NSG가 붙었는지, VM의 `firewalld`가 8080을 막는지 봅니다.
   - 콘솔이 접두사 `/`를 받지 않음: 접두사를 `/opsflow`로 두고 `https://<GATEWAY_HOST>/opsflow/`로 안내합니다. 이 경우 OpsFlow의 절대 경로(`/login/`, `/admin/`, `/api/…`)를 나중에 고쳐야 하므로, 전용 호스트 이름을 쓰는 편이 낫습니다.
   - AI 초안이 10초쯤에서 끊김: 응답 읽기 시간 제한이 기본값 10초로 남았습니다. 초안은 최대 130초 걸릴 수 있습니다.
 - **근거:** API Gateway HTTP 백엔드·경로 문서로 재구성. Gateway 요청 본문 한도는 20MB로, 접수 웹 첨부 한도 16MB보다 큽니다.
@@ -543,7 +556,8 @@
   2. 설정 → **알림 설정** → **Jira 링크 주소** → 사이트 주소.
   3. 고객사마다: Slack 채널을 만들고 봇을 초대한 뒤, **연결하기**에서 채널과 담당자를 넣고 **테스트 메시지**, **저장**([관리자 매뉴얼 「신규 고객사 등록」](../operations-runbook.md#한국어)).
   4. **휴무일**에 그해 공휴일을 넣습니다.
-- **성공 시:** 모든 고객사가 *연결됨*이고 ID 옆에 이름이 보이며, **변경 기록**에 변경마다 줄이 있습니다.
+  5. **알림 설정**에서 **아침 브리핑·알림**, **AI 분석**, **업무 중 확인(14:00)**을 차례로 **켜기**. 새 DB는 셋 다 꺼진 채로 시작해 고객사를 연결하기 전에 브리핑이 나가지 않습니다. 한 번 켜면 끄는 버튼은 없습니다(기본 적용, 2026-12-20 소유자 결정). 버튼은 관리자에게만 보입니다.
+- **성공 시:** 모든 고객사가 *연결됨*이고 ID 옆에 이름이 보이며, **변경 기록**에 변경마다 줄이 있습니다. 세 스위치가 *기본 적용*입니다.
 - **근거:** 재구성.
 
 #### 7.14 파일럿에서 넘어가기
