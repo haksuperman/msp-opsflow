@@ -6,7 +6,7 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ## Before you use this page
 
-- **Status (2026-12-19):** written from the phase guides; no task here has been run from this page yet. The settings page can connect customers and owners only after [stage 5F.4](phases/phase-5f.md) is on the pilot. Until then, use the `psql` way given under each task. Holidays and members on the settings page need [5F.5](phases/phase-5f.md) on the pilot.
+- **Status (2026-12-20):** written from the phase guides. The settings page (customers, owners, holidays, members) is on the pilot since 2026-12-20 (stages 5F.3 to 5F.5); connecting a customer from it (5F.4.1) has not been tried yet. The `psql` way under each task is kept for when the settings page is down.
 - **Synthetic data only.** Real customer data needs the approval in requirement PR-04 (region, retention, access, deletion) first. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
@@ -50,7 +50,7 @@ A customer exists in OpsFlow once it is an option of the Jira field `고객사`.
   3. Copy the channel ID: the channel name → **About** → **Channel ID** (starts with `C`). Copy the main and backup owners' member IDs (*Set or change the main and backup owner*).
   4. **Settings page:** **고객사 연결** → the new customer shows *채널 없음* → **연결하기**. Fill in **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → check in Slack that the right people are mentioned → **저장**.
-- **`psql` way (before 5F.4):** get the option ID from the overview or from `editmeta` ([Phase 5B, step 5B.5](phases/phase-5b.md)), then:
+- **`psql` way (when the settings page is down):** get the option ID from the overview or from `editmeta` ([Phase 5B, step 5B.5](phases/phase-5b.md)), then:
 
   ```sql
   \prompt 'Customer option ID: ' oid
@@ -265,9 +265,8 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
 - **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
 - **If it fails:** no row today: see *No morning briefing* step 3. `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
-## Known gaps (review 2026-12-19)
+## Known gaps (review 2026-12-20)
 
-- The settings page edits customers only after 5F.4 is on the pilot, and holidays and members only after 5F.5; until then they need `psql`.
 - Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
 - The OCI Generative AI key's origin and expiry are not recorded (*Replace the OCI Generative AI key*).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
@@ -284,7 +283,7 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-19):** Phase 가이드를 바탕으로 작성. 이 문서로 실제 실행한 작업은 아직 없습니다. 설정 화면에서 고객사와 담당자를 연결하는 것은 [5F.4 단계](phases/phase-5f.md#한국어)를 파일럿에 반영한 뒤부터 됩니다. 그 전에는 작업마다 적힌 `psql` 방법을 씁니다. 휴무일과 회원은 [5F.5](phases/phase-5f.md#한국어)를 파일럿에 반영해야 설정 화면에서 됩니다.
+- **상태(2026-12-20):** Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 파일럿에 반영되어 있습니다(5F.3~5F.5). 설정 화면에서 고객사를 연결하는 것(5F.4.1)은 아직 해 보지 않았습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
 - **가상 데이터만.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제)이 먼저입니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
@@ -328,7 +327,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   3. 채널 ID 복사: 채널 이름 → **정보** → **채널 ID**(C로 시작). 정·부 담당 멤버 ID도 복사합니다(「정·부 담당 지정과 변경」).
   4. **설정 화면:** **고객사 연결** → 새 고객사가 *채널 없음* → **연결하기**. **Slack 채널 ID**, **정 담당 멤버 ID**, **부 담당 멤버 ID**, **변경 사유** `신규 고객사 연결`.
   5. **테스트 메시지** → Slack에서 맞는 사람이 멘션됐는지 확인 → **저장**.
-- **`psql` 방법(5F.4 전):** 선택지 ID는 현황 화면이나 `editmeta`에서 확인합니다([Phase 5B의 5B.5](phases/phase-5b.md#한국어)).
+- **`psql` 방법(설정 화면이 멈췄을 때):** 선택지 ID는 현황 화면이나 `editmeta`에서 확인합니다([Phase 5B의 5B.5](phases/phase-5b.md#한국어)).
 
   ```sql
   \prompt 'Customer option ID: ' oid
@@ -543,9 +542,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
 - **실패 시 확인:** 오늘 줄이 없으면 「아침 브리핑이 오지 않음」의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
-### 알려진 빈틈(2026-12-19 검토)
+### 알려진 빈틈(2026-12-20 검토)
 
-- 설정 화면의 고객사 수정은 5F.4, 휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
 - 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(「OCI Generative AI 키 교체」).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
