@@ -24,7 +24,7 @@ function options(id) {
   return names;
 }
 
-// 담당자: Jira 그룹(opsflow-oci-msp-team) 멤버. 조회가 실패하면 null로 두고 웹이 「미배정」을 안내한다.
+// 담당자: Jira 그룹(<JIRA_TEAM_GROUP>) 멤버. 조회가 실패하면 null로 두고 웹이 「미배정」을 안내한다.
 function assignees() {
   let items;
   try { items = $("Jira - 담당자 그룹 조회").all(); } catch { return null; }

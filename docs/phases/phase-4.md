@@ -87,7 +87,7 @@
 
 ### 4.7 Read the team group
 
-- **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`; credential `Atlassian-read:group`. **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
+- **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`; credential `Atlassian-read:group`. **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
 - **Success:** **Execute step** shows a `values` list with each member's `accountId` and `displayName`.
 - **If it fails:** 401 "scope does not match": the token needs the granular scopes in [Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens). 404: the group name is wrong. A failure here does not stop the draft; the page then offers only 「미배정」.
 - **Source:** Recorded.
@@ -219,7 +219,7 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.7 팀 그룹 조회
 
-- **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=opsflow-oci-msp-team&includeInactiveUsers=false&maxResults=50`, 자격 증명 `Atlassian-read:group`. **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
+- **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`, 자격 증명 `Atlassian-read:group`. **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
 - **성공 시:** **Execute step**을 누르면 `values` 목록에 멤버마다 `accountId`, `displayName`이 보입니다.
 - **실패 시 확인:** 401 "scope does not match": [Phase 3의 3.7](phase-3.md#37-서비스-계정과-api-토큰-만들기)의 Granular 범위가 필요합니다. 404: 그룹 이름이 틀렸습니다. 여기서 실패해도 초안은 만들어지고, 화면에는 「미배정」만 보입니다.
 - **근거:** 기록됨.

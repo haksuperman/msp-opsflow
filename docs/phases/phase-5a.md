@@ -66,7 +66,7 @@
 ### 5A.4 Validate the request
 
 - **Do:**
-  1. Add **Code**, named `Code - 등록 요청 검증`, *Run Once for All Items*, JavaScript. Paste [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It checks every field again and checks that a chosen assignee is an active member of `opsflow-oci-msp-team`; an empty assignee means 「미배정」.
+  1. Add **Code**, named `Code - 등록 요청 검증`, *Run Once for All Items*, JavaScript. Paste [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It checks every field again and checks that a chosen assignee is an active member of `<JIRA_TEAM_GROUP>`; an empty assignee means 「미배정」.
   2. Add **If**, named `If - 요청 검증 통과`. Condition: **Boolean** → value `{{ $json.ok }}` (Expression) → *is true*.
   3. On the **false** output add **Respond to Webhook**, named `Respond - 검증 실패`: **Respond With** *JSON*; **Response Body** switched to **Expression**:
 
@@ -291,7 +291,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 #### 5A.4 요청 검증
 
 - **할 일:**
-  1. **Code**를 추가하고 이름을 `Code - 등록 요청 검증`으로 합니다. *Run Once for All Items*, JavaScript. [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)를 붙여 넣습니다. 모든 필드를 다시 검사하고, 고른 담당자가 `opsflow-oci-msp-team`의 활성 멤버인지 확인합니다. 빈 담당자는 「미배정」입니다.
+  1. **Code**를 추가하고 이름을 `Code - 등록 요청 검증`으로 합니다. *Run Once for All Items*, JavaScript. [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)를 붙여 넣습니다. 모든 필드를 다시 검사하고, 고른 담당자가 `<JIRA_TEAM_GROUP>`의 활성 멤버인지 확인합니다. 빈 담당자는 「미배정」입니다.
   2. **If**를 추가하고 이름을 `If - 요청 검증 통과`로 합니다. 조건: **Boolean** → 값 `{{ $json.ok }}`(Expression) → *is true*.
   3. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 검증 실패`로 합니다. **Respond With** *JSON*, **Response Body**는 **Expression**으로 바꿔 붙여 넣습니다.
 

@@ -710,7 +710,7 @@
   const tplBullet = $("#tpl-bullet");
   bindCounter($("#f-title"), $("#title_count"), LIMITS.title);
 
-  // 담당자: Jira 그룹 opsflow-oci-msp-team의 활성 멤버 목록. 값은 Jira 계정 ID, 「미배정」은 UNASSIGNED.
+  // 담당자: Jira 그룹 <JIRA_TEAM_GROUP>의 활성 멤버 목록. 값은 Jira 계정 ID, 「미배정」은 UNASSIGNED.
   const UNASSIGNED = "__unassigned__";
   function fillAssignees(list) {
     const select = $("#f-assignee");

@@ -14,7 +14,7 @@ Only sanitized, inactive n8n exports belong here. No importable workflows are sh
 | Web API path (nginx) | `/api/<area>/v<major>/<action>` | `/api/intake/v1/submit` |
 | Credential | `opsflow-<area>-<purpose>` | `opsflow-intake-webhook-key` |
 | Environment variable | `OPSFLOW_<AREA>_<PURPOSE>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
-| Jira group | `opsflow-<scope>-team` | `opsflow-oci-msp-team` (assignee dropdown members) |
+| Jira group | Free; must match the n8n group lookup URL | `<JIRA_TEAM_GROUP>` (assignee dropdown members) |
 | New database objects | snake_case | `jira_submission_guard` |
 
 Existing workflows and database objects created before these rules keep their names.
@@ -54,7 +54,7 @@ Every n8n **Publish** gets a version name and a change description.
 | 웹 API 경로(nginx) | `/api/<영역>/v<주 버전>/<동작>` | `/api/intake/v1/submit` |
 | 자격 증명 | `opsflow-<영역>-<용도>` | `opsflow-intake-webhook-key` |
 | 환경 변수 | `OPSFLOW_<영역>_<용도>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
-| Jira 그룹 | `opsflow-<범위>-team` | `opsflow-oci-msp-team` (담당자 드롭다운 멤버) |
+| Jira 그룹 | 자유. n8n 그룹 조회 URL과 같아야 함 | `<JIRA_TEAM_GROUP>` (담당자 드롭다운 멤버) |
 | 새 DB 객체 | snake_case | `jira_submission_guard` |
 
 이 규칙 전에 만든 워크플로와 DB 객체는 이름을 바꾸지 않습니다.
