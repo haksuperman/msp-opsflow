@@ -26,12 +26,14 @@
   <header class="band">
     <div class="band-inner">
       <div class="bar">
-        <a class="brand" href="/" title="접수 화면으로">
-          <span class="brand-mark" aria-hidden="true">OF</span>
-          <span class="brand-name">OpsFlow</span>
+        <div class="brand">
+          <a class="brand-home" href="/" title="접수 화면으로">
+            <span class="brand-mark" aria-hidden="true">OF</span>
+            <span class="brand-name">OpsFlow</span>
+          </a>
           <span class="brand-sep" aria-hidden="true"></span>
           <span class="brand-sub">설정</span>
-        </a>
+        </div>
         <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
       </div>
 
@@ -58,7 +60,7 @@
     <section id="settings" class="panel" hidden>
       <div class="panel-head">
         <h2 class="panel-title">알림 설정</h2>
-        <p class="panel-sub">전체 스위치는 모든 고객사에 걸립니다. 한 고객사만 멈추려면 고객사 연결에서 <em>알림 받기</em>를 끄세요.</p>
+        <p class="panel-sub">세 기능은 모든 고객사에 기본으로 적용되고 끄지 않습니다. 계약 일시 중지나 고객 요청 같은 특수한 경우에는 고객사 연결에서 그 고객사만 <em>알림 받기</em>를 끄세요.</p>
       </div>
       <div id="settings-body" class="panel-body"></div>
     </section>
@@ -81,23 +83,13 @@
       </section>
     </div>
 
-    <div class="cols">
-      <section id="runs" class="panel" hidden>
-        <div class="panel-head">
-          <h2 class="panel-title">최근 실행</h2>
-          <p class="panel-sub">최근 10회. 후보·보냄은 이슈 줄 수입니다.</p>
-        </div>
-        <div id="runs-body" class="panel-body"></div>
-      </section>
-
-      <section id="audit" class="panel" hidden>
-        <div class="panel-head">
-          <h2 class="panel-title">변경 기록</h2>
-          <p class="panel-sub">최근 30건.</p>
-        </div>
-        <div id="audit-body" class="panel-body"></div>
-      </section>
-    </div>
+    <section id="audit" class="panel" hidden>
+      <div class="panel-head">
+        <h2 class="panel-title">변경 기록</h2>
+        <p class="panel-sub">최근 30건.</p>
+      </div>
+      <div id="audit-body" class="panel-body"></div>
+    </section>
 
     <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   </main>
@@ -139,7 +131,7 @@
       </div>
       <label class="check switch-row">
         <input type="checkbox" id="enabled" name="enabled" checked>
-        <span>이 고객사 알림 받기<small>끄면 채널 연결은 남기고 아침 브리핑과 업무 중 확인만 멈춥니다.</small></span>
+        <span>이 고객사 알림 받기<small>기본은 켜짐입니다. 계약 일시 중지나 고객 요청 같은 특수한 경우에만 끕니다. 끄면 채널 연결은 남기고 아침 브리핑과 업무 중 확인만 멈춥니다.</small></span>
       </label>
       <div class="row">
         <div class="field" id="f-owner">

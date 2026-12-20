@@ -22,10 +22,6 @@ const MOCK_OVERVIEW = {
     { option_id: "10003", name: "C고객사", state: "off", channel_id: "<SAMPLE_CHANNEL_3>", owner: "", backup: "", briefed_today: false },
     { option_id: "10001", name: "A고객사", state: "connected", channel_id: "<SAMPLE_CHANNEL_1>", owner: "<SAMPLE_USER_1>", backup: "<SAMPLE_USER_2>", briefed_today: true },
   ],
-  runs: [
-    { run_id: 12, started_at: "2026-12-18T05:00:00Z", kind: "check", candidates: 4, sent: 2, unmapped: 0, failed: 0, failed_customers: [], unmapped_customers: [], skip_reason: "" },
-    { run_id: 11, started_at: "2026-12-18T00:00:00Z", kind: "briefing", candidates: 9, sent: 7, unmapped: 2, failed: 0, failed_customers: [], unmapped_customers: ["B고객사"], skip_reason: "" },
-  ],
   audit: [
     { at: "2026-12-19T03:00:00Z", actor: "admin-sample", action: "member.bootstrap", target: "admin-sample", reason: "첫 관리자 등록(psql)" },
   ],
@@ -173,7 +169,7 @@ async function loadOverview(useMock) {
     }
   }
   if (status !== 200 || !o || o.status !== "ok") {
-    for (const id of ["customers", "settings", "holidays", "members", "runs", "audit"]) {
+    for (const id of ["customers", "settings", "holidays", "members", "audit"]) {
       const el = document.getElementById(id);
       if (el) el.hidden = true;
     }
@@ -200,8 +196,9 @@ async function loadOverview(useMock) {
   const canAdmin = Boolean(ME && ME.role === "admin");
   const s = o.settings || {};
   SETTINGS = s;
-  const sw = (key, label) => `<li><span>${label}</span><span class="sw-state">${onOff(s[key])}${canAdmin
-    ? `<button type="button" class="btn ghost small" data-switch="${key}">${s[key] ? "끄기" : "켜기"}</button>` : ""}</span></li>`;
+  // 전체 스위치는 기본 적용(2026-12-20 소유자 결정). 끄는 버튼은 없고, 꺼져 있을 때만 켜기를 보인다.
+  const sw = (key, label) => `<li><span>${label}</span><span class="sw-state">${s[key] ? '<span class="pill ok">기본 적용</span>' : onOff(false)}${canAdmin && !s[key]
+    ? `<button type="button" class="btn ghost small" data-switch="${key}">켜기</button>` : ""}</span></li>`;
   section("settings", `<ul class="switches">
       ${sw("enabled", "아침 브리핑·알림")}
       ${sw("ai_enabled", "AI 분석")}
@@ -209,9 +206,9 @@ async function loadOverview(useMock) {
     </ul>
     <div class="settings-rows">
       <div><span class="k">Jira 링크 주소</span><span class="v">${s.jira_site_url ? `<code>${text(s.jira_site_url)}</code>` : '<span class="muted">없음</span>'}</span>${canAdmin ? '<button type="button" class="btn ghost small" data-act="jira">바꾸기</button>' : ""}</div>
-      <div><span class="k">AI 판단</span><span class="v">저장된 판단을 지우면 다음 아침 브리핑에서 모든 이슈를 다시 분석합니다.</span>${canAdmin ? '<button type="button" class="btn ghost small danger-text" data-act="ai_reset">다시 하기</button>' : ""}</div>
+      <div><span class="k">AI 판단</span><span class="v">AI 분석이 켜져 있으면 매일 아침 브리핑에서 열린 이슈를 모두 새로 판단합니다(최대 60건).</span></div>
     </div>
-    ${s.updated_at ? `<p class="settings-meta">마지막 변경 ${text(kst(s.updated_at))}${canAdmin ? "" : " · 전체 스위치와 Jira 주소는 관리자만 바꿉니다."}</p>` : ""}`);
+    ${s.updated_at ? `<p class="settings-meta">마지막 변경 ${text(kst(s.updated_at))}</p>` : ""}`);
 
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const hs = Array.isArray(o.holidays) ? o.holidays : [];
@@ -264,25 +261,6 @@ async function loadOverview(useMock) {
     ? table(`<th>고객사</th><th>상태</th><th>Slack 채널</th><th>정 담당 / 부 담당</th><th>오늘 브리핑</th>${canWrite ? '<th><span class="sr">작업</span></th>' : ""}`, rows)
     : '<p class="empty">고객사가 없습니다.</p>'}`);
 
-  const runs = Array.isArray(o.runs) ? o.runs : [];
-  const runRows = runs.map(r => {
-    const notes = [];
-    if (r.unmapped_customers && r.unmapped_customers.length) notes.push(`채널 없음: ${r.unmapped_customers.map(text).join(", ")}`);
-    if (r.failed_customers && r.failed_customers.length) notes.push(`실패: ${r.failed_customers.map(text).join(", ")}`);
-    if (r.skip_reason) notes.push(`건너뜀: ${text(r.skip_reason)}`);
-    return `<tr>
-      <td>${text(kst(r.started_at))}<p class="note">${r.kind === "check" ? "업무 중 확인" : "아침 브리핑"}</p></td>
-      <td class="num">${text(r.candidates)}</td>
-      <td class="num">${text(r.sent)}</td>
-      <td class="num">${text(r.unmapped)}</td>
-      <td class="num">${r.failed ? `<span class="pill danger">${text(r.failed)}</span>` : "0"}</td>
-      <td>${notes.join("<br>") || DASH}</td>
-    </tr>`;
-  }).join("");
-  section("runs", runs.length
-    ? table('<th>시작(KST)</th><th class="num">후보</th><th class="num">보냄</th><th class="num">채널 없음</th><th class="num">실패</th><th>메모</th>', runRows)
-    : '<p class="empty">실행 기록이 없습니다.</p>');
-
   const audit = Array.isArray(o.audit) ? o.audit : [];
   const auditRows = audit.map(a => `<tr>
       <td>${text(kst(a.at))}<p class="note">${text(a.actor)}</p></td>
@@ -303,11 +281,6 @@ let modalSpec = null;
 let modalFocus = null;
 
 const SWITCH_LABEL = { enabled: "아침 브리핑·알림", ai_enabled: "AI 분석", check_enabled: "업무 중 확인(14:00)" };
-const SWITCH_OFF = {
-  enabled: "내일 아침부터 모든 고객사의 브리핑과 알림이 멈춥니다. 업무 중 확인도 이 스위치를 따릅니다.",
-  ai_enabled: "아침 브리핑이 AI 요약 없이 규칙만으로 나갑니다.",
-  check_enabled: "평일 14:00 업무 중 확인 답글이 멈춥니다.",
-};
 
 function field(f) {
   const idf = `m_${f.name}`;
@@ -431,16 +404,14 @@ $id("modal-cancel").addEventListener("click", closeModal);
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$id("modal").hidden) closeModal(); });
 
 function openSwitch(key) {
-  const on = !SETTINGS[key];
+  // 켜기만 있다. 꺼져 있는 건 예전에 psql로 끈 경우뿐이다.
   openModal({
-    title: `${SWITCH_LABEL[key]}을(를) ${on ? "켤까요?" : "끌까요?"}`,
-    lead: on ? "다음 예약 실행부터 다시 동작합니다." : SWITCH_OFF[key],
-    fields: [{ name: "reason", label: "사유", optional: on ? "선택 · 변경 기록에 남음" : "변경 기록에 남음", placeholder: on ? "" : "예: 연휴 동안 멈춤" }],
-    ok: on ? "켜기" : "끄기",
-    danger: !on,
-    check: v => (!on && !v.reason ? { reason: "끄는 이유를 적어 주세요." } : {}),
-    payload: v => ({ action: "switches", [key]: on, reason: v.reason }),
-    done: `${SWITCH_LABEL[key]}을(를) ${on ? "켰습니다" : "껐습니다"}.`,
+    title: `${SWITCH_LABEL[key]}을(를) 다시 켤까요?`,
+    lead: "기본 적용 상태로 돌아가고, 다음 예약 실행부터 다시 동작합니다.",
+    fields: [{ name: "reason", label: "사유", optional: "선택 · 변경 기록에 남음" }],
+    ok: "켜기",
+    payload: v => ({ action: "switches", [key]: true, reason: v.reason }),
+    done: `${SWITCH_LABEL[key]}을(를) 켰습니다.`,
   });
 }
 
@@ -456,19 +427,6 @@ function openJira() {
     check: v => (v.jira_site_url && !/^https:\/\/[a-z0-9-]+\.atlassian\.net\/?$/i.test(v.jira_site_url) ? { jira_site_url: "https://<사이트>.atlassian.net 형식이어야 합니다." } : {}),
     payload: v => ({ action: "jira_url", jira_site_url: v.jira_site_url, reason: v.reason }),
     done: "Jira 링크 주소를 저장했습니다.",
-  });
-}
-
-function openAiReset() {
-  openModal({
-    title: "AI 판단을 모두 지울까요?",
-    lead: "저장된 이슈별 AI 판단을 지웁니다. 다음 아침 브리핑에서 모든 열린 이슈를 다시 분석하므로 그날은 AI 호출이 늘어납니다. 프롬프트나 모델을 바꾼 뒤에 씁니다.",
-    fields: [{ name: "reason", label: "사유", optional: "변경 기록에 남음", placeholder: "예: 프롬프트 v2 반영" }],
-    ok: "지우기",
-    danger: true,
-    check: v => (!v.reason ? { reason: "AI 판단을 지우는 이유를 적어 주세요." } : {}),
-    payload: v => ({ action: "ai_reset", reason: v.reason }),
-    done: b => `AI 판단 ${b.data && b.data.deleted != null ? `${b.data.deleted}건을` : "을"} 지웠습니다.`,
   });
 }
 
@@ -509,7 +467,6 @@ $id("settings-body").addEventListener("click", e => {
   if (s) return openSwitch(s.dataset.switch);
   const a = e.target.closest("[data-act]");
   if (a && a.dataset.act === "jira") return openJira();
-  if (a && a.dataset.act === "ai_reset") return openAiReset();
 });
 $id("holidays-body").addEventListener("click", e => {
   const b = e.target.closest("[data-holiday]");
@@ -550,7 +507,7 @@ $id("members-body").addEventListener("click", e => {
 function mockSettings(p) {
   const o = MOCK_OVERVIEW;
   const role = ME && ME.role;
-  const adminOnly = ["switches", "jira_url", "ai_reset", "member_save"].includes(p.action);
+  const adminOnly = ["switches", "jira_url", "member_save"].includes(p.action);
   if (!["admin", "operator"].includes(role)) return { status: 403, body: { status: "forbidden", reason: "read_only" } };
   if (adminOnly && role !== "admin") return { status: 403, body: { status: "forbidden", reason: "admin_only" } };
   const audit = (action, target) => o.audit.unshift({ at: new Date().toISOString(), actor: ME.login, action, target, reason: p.reason || "" });
@@ -562,9 +519,6 @@ function mockSettings(p) {
   } else if (p.action === "jira_url") {
     o.settings.jira_site_url = p.jira_site_url.replace(/\/+$/, "").toLowerCase();
     audit("setting.jira_url", "jira_site_url");
-  } else if (p.action === "ai_reset") {
-    data = { deleted: 12 };
-    audit("ai.reset", "ai_issue_insight");
   } else if (p.action === "holiday_add") {
     o.holidays = o.holidays.filter(h => h.date !== p.date).concat([{ date: p.date, name: p.name }]).sort((a, b) => a.date.localeCompare(b.date));
     audit("holiday.add", p.date);

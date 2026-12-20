@@ -99,25 +99,6 @@ function overviewBody(role, data, jiraOptions, jiraError) {
   const order = { no_channel: 0, not_in_jira: 1, off: 2, connected: 3 };
   customers.sort((a, b) => order[a.state] - order[b.state] || a.name.localeCompare(b.name, "ko"));
 
-  // 아침 브리핑(5B·5D)과 업무 중 확인(5E)이 같은 alert_run에 남는다. detail의 키로 구분한다.
-  const names = v => [...new Set((Array.isArray(v) ? v : [])
-    .map(x => typeof x === "string" ? x : x && typeof x === "object" ? (x.customer ?? "고객사 미지정") : "")
-    .filter(Boolean).map(String))];
-  const runs = (Array.isArray(data.runs) ? data.runs : []).map(r => {
-    const d = r.detail && typeof r.detail === "object" ? r.detail : {};
-    return {
-      run_id: r.run_id,
-      started_at: r.started_at,
-      kind: "replies" in d || "skip_reason" in d ? "check" : "briefing",
-      candidates: r.candidates,
-      sent: r.sent,
-      unmapped: r.unmapped,
-      failed: r.failed,
-      failed_customers: names(d.failed),
-      unmapped_customers: names(d.unmapped),
-      skip_reason: typeof d.skip_reason === "string" ? d.skip_reason : "",
-    };
-  });
   const s = data.settings ?? {};
   return {
     status: "ok",
@@ -131,7 +112,6 @@ function overviewBody(role, data, jiraOptions, jiraError) {
       updated_at: s.updated_at || null,
     },
     customers,
-    runs,
     audit: Array.isArray(data.audit) ? data.audit : [],
     holidays: Array.isArray(data.holidays) ? data.holidays : [],
     // 회원 목록은 관리자에게만 보낸다(5G.4).
@@ -243,7 +223,8 @@ function slackResult(error) {
 }
 
 // 설정 변경(5F.5·5G.4). row: { member, settings, target, admin_count, holiday }
-const ADMIN_ONLY = ["switches", "jira_url", "ai_reset", "member_save"];
+// ai_reset은 2026-12-20에 뺐다: AI 판단은 매일 아침 새로 하므로 지울 필요가 없다.
+const ADMIN_ONLY = ["switches", "jira_url", "member_save"];
 const SETTINGS_ACTIONS = [...ADMIN_ONLY, "holiday_add", "holiday_delete"];
 
 function settingsRequest(login, body, row) {
@@ -264,15 +245,15 @@ function settingsRequest(login, body, row) {
     const next = {};
     for (const k of ["enabled", "ai_enabled", "check_enabled"]) next[k] = typeof body[k] === "boolean" ? body[k] : s[k] === true;
     const changed = Object.keys(next).filter(k => next[k] !== (s[k] === true));
+    // 2026-12-20 소유자 결정: 전체 스위치는 기본 적용이라 화면에서 끄지 않는다. 꺼져 있으면 켜기만 한다.
+    // 특수한 경우는 고객사별로 끈다(alert_route.enabled).
+    if (changed.some(k => next[k] === false)) return fail(400, "invalid_input", { errors: { switches: "전체 스위치는 기본 적용이라 끌 수 없습니다. 특수한 경우에는 고객사별로 알림을 끄세요." } });
     if (!changed.length) return fail(400, "invalid_input", { errors: { switches: "바뀐 스위치가 없습니다." } });
     p = { actor: login, ...next, reason, target: changed.join(",") };
   } else if (action === "jira_url") {
     const url = str(body.jira_site_url).replace(/\/+$/, "").toLowerCase();
     if (url && !JIRA_RE.test(url)) errors.jira_site_url = "https://<사이트>.atlassian.net 형식이어야 합니다.";
     p = { actor: login, url, reason, target: "jira_site_url" };
-  } else if (action === "ai_reset") {
-    if (!reason) errors.reason = "AI 판단을 지우는 이유를 적어 주세요.";
-    p = { actor: login, reason, target: "ai_issue_insight" };
   } else if (action === "holiday_add" || action === "holiday_delete") {
     const date = str(body.date);
     const d = /^\d{4}-\d{2}-\d{2}$/.test(date) ? new Date(`${date}T00:00:00Z`) : null;
@@ -319,12 +300,6 @@ up AS (UPDATE alert_setting s SET jira_site_url = NULLIF(p.j->>'url', ''), updat
        FROM p WHERE s.id = 1 RETURNING to_jsonb(s) - 'id' - 'updated_at' AS j),
 ${audit("setting.jira_url", "(SELECT j->'jira_site_url' FROM prev)", "(SELECT j->'jira_site_url' FROM up)")}
 SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS audit_id`;
-  } else if (action === "ai_reset") {
-    sql = `WITH ${P},
-del AS (DELETE FROM ai_issue_insight RETURNING 1),
-n AS (SELECT count(*) AS c FROM del),
-${audit("ai.reset", "NULL", "(SELECT jsonb_build_object('deleted', c) FROM n)")}
-SELECT 'reset' AS result, (SELECT jsonb_build_object('deleted', c) FROM n) AS data, (SELECT id FROM au) AS audit_id`;
   } else if (action === "holiday_add") {
     sql = `WITH ${P},
 prev AS (SELECT jsonb_build_object('date', holiday::text, 'name', name) AS j FROM alert_holiday, p WHERE holiday = (p.j->>'date')::date),

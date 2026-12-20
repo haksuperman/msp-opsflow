@@ -77,9 +77,8 @@
     const gear = el("a", { class: "of-icon-btn", href: "/admin/", title: "설정", "aria-label": "설정" }, [gearIcon()]);
     if (here === "/admin/") gear.setAttribute("aria-current", "page");
 
-    const avatar = el("span", { class: "of-avatar", "aria-hidden": "true", text: "·" });
     const name = el("span", { class: "of-name", text: "" });
-    const btn = el("button", { class: "of-account-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": "false" }, [avatar, name, caret()]);
+    const btn = el("button", { class: "of-account-btn", type: "button", "aria-haspopup": "menu", "aria-expanded": "false" }, [name, caret()]);
     const headName = el("strong", { text: "" });
     const headLogin = el("span", { text: "" });
     const headRole = el("span", { class: "of-role", text: "" });
@@ -112,7 +111,6 @@
     const me = await whoAmI();
     if (!me) return;
     name.textContent = me.name;
-    avatar.textContent = (me.name.trim()[0] || "·").toUpperCase();
     btn.setAttribute("title", me.login ? `${me.name} (${me.login})` : me.name);
     headName.textContent = me.name;
     headLogin.textContent = me.login;

@@ -7,14 +7,14 @@
   border: 1px solid transparent; color: var(--ink-text); transition: background-color .15s, color .15s, border-color .15s;
 }
 .of-icon-btn:hover { color: #fff; background: rgba(255, 255, 255, .08); border-color: var(--ink-line); }
-.of-icon-btn[aria-current="page"] { color: #fff; background: var(--accent); }
 .of-icon-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
 .of-gear { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 
 /* 왼쪽 로고는 접수 화면으로 가는 링크 */
-a.brand { color: inherit; text-decoration: none; border-radius: 8px; }
-a.brand:hover .brand-name { color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-line); }
-a.brand:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+/* 왼쪽 위: 로고와 OpsFlow만 홈 링크. 옆의 페이지 이름은 누를 수 없는 표시. */
+a.brand-home { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; border-radius: 8px; }
+a.brand-home:hover .brand-name { color: #fff; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--ink-line); }
+a.brand-home:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
 
 /* 설정 화면 제목 위 '접수 화면으로' */
 .of-back {
@@ -33,10 +33,6 @@ a.brand:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring);
 }
 .of-account-btn:hover, .of-account-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: var(--ink-line); }
 .of-account-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
-.of-avatar {
-  display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  background: rgba(255, 255, 255, .12); color: #fff; font-size: 12.5px; font-weight: 700;
-}
 .of-caret { width: 14px; height: 14px; fill: none; stroke: var(--ink-text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 .of-menu {
@@ -63,6 +59,5 @@ a.brand:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring);
 @media (max-width: 680px) {
   .brand-sep, .brand-sub { display: none; }
   .of-top { gap: 8px; }
-  .of-name, .of-caret { display: none; }
-  .of-account-btn { padding: 0 4px; }
+  .of-name { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
