@@ -21,21 +21,23 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ### Open OpsFlow
 
-- **Where:** workstation terminal, then the browser.
-- **Do:** open a bastion session and connect with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)). Then open `http://localhost:<INTAKE_LOCAL_PORT>/` (intake web) or `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (settings) and sign in.
-- **Success:** the page shows your name and role at the top right.
-- **If it fails:** *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
+- **Where:** the browser on the company network.
+- **Do:** open `https://<OPSFLOW_HOST>/` (intake web) or `https://<OPSFLOW_HOST>/admin/` (settings) and sign in. On the pilot VM, before [Phase 7](phases/phase-7.md), open a bastion session with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)) and use `http://localhost:<INTAKE_LOCAL_PORT>/` instead.
+- **Success:** the page shows your account name at the top right.
+- **If it fails:** no answer at all: you are outside the company ranges allowed on the API Gateway, or the gateway is down (OCI Console → API Gateway → the deployment's logs). On the pilot, *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
 
-> **Placeholder** `<INTAKE_LOCAL_PORT>`: the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
+> **Placeholders**
+> - `<OPSFLOW_HOST>`: the host name of the API Gateway ([Phase 7, step 7.10](phases/phase-7.md#710-create-the-api-gateway)).
+> - `<INTAKE_LOCAL_PORT>`: pilot only; the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
 
-For the `psql` way in the tasks below, open the database shell on the VM:
+For the `psql` way in the tasks below, open the database shell on the VM through the bastion (the database is never reachable through the gateway):
 
 ```bash
 cd <PILOT_DIR>
 sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ```
 
-> **Placeholder** `<PILOT_DIR>`: the folder of the pilot Compose project ([Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project)).
+> **Placeholder** `<PILOT_DIR>`: the folder of the Compose project: on the pilot [Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project), on the operations VM `<OPS_DIR>` of [Phase 7, step 7.4](phases/phase-7.md#74-create-the-compose-project-and-the-databases).
 
 ## Customers
 
@@ -298,21 +300,23 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 #### OpsFlow 열기
 
-- **화면:** 작업 PC 터미널, 그다음 브라우저.
-- **할 일:** Bastion 세션을 열고 포트 포워딩과 함께 접속합니다([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)). 그다음 `http://localhost:<INTAKE_LOCAL_PORT>/`(접수 웹)나 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(설정)을 열고 로그인합니다.
-- **성공 시:** 오른쪽 위에 내 이름과 역할이 보입니다.
-- **실패 시 확인:** *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
+- **화면:** 회사 네트워크의 브라우저.
+- **할 일:** `https://<OPSFLOW_HOST>/`(접수 웹)나 `https://<OPSFLOW_HOST>/admin/`(설정)을 열고 로그인합니다. [Phase 7](phases/phase-7.md#한국어) 전의 파일럿 VM은 Bastion 세션을 포트 포워딩과 함께 열고([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)) `http://localhost:<INTAKE_LOCAL_PORT>/`를 씁니다.
+- **성공 시:** 오른쪽 위에 계정 이름이 보입니다.
+- **실패 시 확인:** 아무 답이 없음: API Gateway가 허용한 회사 대역 밖이거나 Gateway가 멈췄습니다(OCI 콘솔 → API Gateway → 배포 기록). 파일럿에서 *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
 
-> **참고** `<INTAKE_LOCAL_PORT>`: `-L …:127.0.0.1:8080` 포워딩의 로컬 포트. 보통 `8080`.
+> **참고**
+> - `<OPSFLOW_HOST>`: API Gateway의 호스트 이름([Phase 7의 7.10](phases/phase-7.md#710-api-gateway-만들기)).
+> - `<INTAKE_LOCAL_PORT>`: 파일럿만. `-L …:127.0.0.1:8080` 포워딩의 로컬 포트, 보통 `8080`.
 
-아래 작업의 `psql` 방법은 VM에서 DB 셸을 열고 합니다.
+아래 작업의 `psql` 방법은 Bastion으로 VM에 들어가 DB 셸을 열고 합니다(DB는 Gateway로 열리지 않습니다).
 
 ```bash
 cd <PILOT_DIR>
 sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ```
 
-> **참고** `<PILOT_DIR>`: 파일럿 Compose 프로젝트 폴더([Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인)).
+> **참고** `<PILOT_DIR>`: Compose 프로젝트 폴더. 파일럿은 [Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인), 운영 VM은 [Phase 7의 7.4](phases/phase-7.md#74-compose-프로젝트와-db-만들기)의 `<OPS_DIR>`.
 
 ### 고객사
 

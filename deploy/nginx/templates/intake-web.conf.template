@@ -6,6 +6,8 @@
 #   OPSFLOW_ADMIN_WEBHOOK_KEY   설정 API(admin-api 컨테이너)와 나누는 키(접수 키와 다름). 2026-12-20까지는 n8n 관리자 Webhook 키였음
 #   OPSFLOW_JIRA_BROWSE_BASE    결과 화면 링크용 Jira 주소(https://<사이트>/browse/). 비워도 됨
 #   OPSFLOW_SESSION_SECRET      로그인 쿠키 서명 키(32자 이상). nginx.conf의 env 지시어로 njs에 넘긴다
+#   OPSFLOW_TRUSTED_PROXY       앞단 프록시(API Gateway) 서브넷 CIDR. 파일럿 기본 127.0.0.1/32(효과 없음)
+#   OPSFLOW_COOKIE_SECURE       on이면 로그인 쿠키에 Secure. HTTPS가 앞단(API Gateway)에서 끝나는 운영에서 on
 # 로그인: 로그인 페이지(/login/)에서 ID·비밀번호를 받아 njs(/etc/nginx/njs/opsflow-auth.js)가 확인하고 세션 쿠키를 준다.
 #   계정 파일은 /etc/nginx/opsflow/users (Git에 올리지 않음). 브라우저 기본 로그인 창(Basic 인증)은 쓰지 않는다.
 #   로그인하지 않으면 화면은 /login/으로 보내고, 화면 파일과 API는 401을 돌려준다.
@@ -16,6 +18,7 @@ js_import opsflow from /etc/nginx/njs/opsflow-auth.js;
 js_set $opsflow_user opsflow.user;
 
 # 로그인 시도는 IP마다 1분에 10번(잠깐 몰리는 5번 포함)까지만 받는다.
+# API Gateway 뒤에서는 모든 요청이 Gateway 주소로 오므로, 서버 블록의 real_ip 설정으로 실제 접속자 IP를 쓴다.
 limit_req_zone $binary_remote_addr zone=opsflow_login:1m rate=10r/m;
 
 # 가이드(/help/)에 로그인하지 않고 오면 로그인 뒤 같은 가이드로 돌아가게 한다(location 안의 if는 try_files를 깨뜨려 map으로 정한다).
@@ -33,6 +36,12 @@ server {
     server_tokens off;
     # SSH 포워딩의 PC 쪽 포트가 달라도 /admin → /admin/ 이동이 깨지지 않게 상대 주소로 보낸다.
     absolute_redirect off;
+
+    # API Gateway(운영) 뒤: 믿는 프록시가 붙인 X-Forwarded-For에서 실제 접속자 IP를 꺼낸다(로그인 시도 제한, 접속 기록).
+    set_real_ip_from ${OPSFLOW_TRUSTED_PROXY};
+    real_ip_header X-Forwarded-For;
+    real_ip_recursive on;
+    set $opsflow_cookie_secure "${OPSFLOW_COOKIE_SECURE}";
 
     root /usr/share/nginx/html;
     charset utf-8;

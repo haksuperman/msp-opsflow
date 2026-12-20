@@ -358,6 +358,8 @@ Verify timestamps against known events. Oracle author type alone does not distin
 
 Validate a single customer using approved data and access. Turn on rule-based reminders first, then have AI suggest next actor, action, source evidence and next check using only approved excerpts. AI proposes; engineers decide. No automatic customer/vendor reply, Oracle update, Jira closure, or cross-space status propagation. Keep independent pause controls for Jira creation, SR sync and notifications. The request pilot may proceed without SR if SR permissions are delayed.
 
+**Operations VM (owner request 2026-12-20):** the move from the pilot VM to a new operations VM is written as the [Phase 7 guide](phases/phase-7.md): an OCI API Gateway limited to company IP ranges replaces SSH forwarding, requests go to a new Jira space, and several customers are connected from the settings page. Repository changes for the gateway: `intake-web` listens on `OPSFLOW_WEB_BIND`, trusts `X-Forwarded-For` only from `OPSFLOW_TRUSTED_PROXY`, and marks the sign-in cookie `Secure` with `OPSFLOW_COOKIE_SECURE=on`; checked locally with `nginx:stable-alpine` (Secure cookie, per-address sign-in limit, forwarded address in the access log). Not run on OCI. Real data still waits for PR-04. JSM as an intake source is chosen as *read a JSM request by its key in the intake web* (owner choice 2026-12-20), to be built.
+
 ## Phase 8: expand after the pilot
 
 Add configuration for more customers in the same spaces and review visibility before enabling each one. Add JSM as a *source only* with origin-ID deduplication; the existing help desk stays customer-facing. Consider approved anonymized case matching only as a separately scoped extension.
@@ -710,3 +712,5 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 ### Phase 7–8: 한 고객사 검증 후 확장
 
 한 고객사에서 내부 규칙 알림을 먼저 검증한 뒤, AI가 대화와 이슈에서 다음 담당 주체·조치·근거·확인일을 제안하도록 합니다. 실제 답변·종료는 엔지니어가 담당합니다. Jira 등록, SR 동기화, 알림을 각각 멈출 수 있어야 합니다. SR 권한이 늦어지면 요청 쪽부터 시험 가능합니다. 이후 고객사를 추가하고 기존 JSM은 내부 요청 Jira의 입력으로만 연동합니다. 고객 포털·대화는 그대로 유지합니다.
+
+**운영 VM(2026-12-20 소유자 요청):** 파일럿 VM에서 새 운영 VM으로 옮기는 순서를 [Phase 7 가이드](phases/phase-7.md#한국어)로 작성했습니다. SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다. Gateway를 위한 저장소 변경: `intake-web`이 `OPSFLOW_WEB_BIND`로 열고, `OPSFLOW_TRUSTED_PROXY`에서 온 요청만 `X-Forwarded-For`를 믿고, `OPSFLOW_COOKIE_SECURE=on`이면 로그인 쿠키에 `Secure`를 붙입니다. `nginx:stable-alpine`으로 로컬 확인(Secure 쿠키, 주소별 로그인 제한, 접속 기록의 원래 주소). OCI에서는 실행 전. 실데이터는 여전히 PR-04 승인 뒤. JSM 접수는 *접수 웹에서 JSM 요청 번호로 읽어 오기*로 정함(2026-12-20 소유자 선택), 구현 전.

@@ -437,6 +437,7 @@ Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자
   sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -480,7 +481,7 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
 - **Where:** Slack app settings, then the VM shell in `<PILOT_DIR>`, then the browser.
 - **Do:**
   1. Add the scopes: admin manual *Add the Slack scopes for names* (`users:read`, `channels:read`, `groups:read`) and reinstall the app.
-  2. Paste the block below. It rebuilds `admin-api`, copies the settings page, the guide and the nginx template, then recreates `intake-web`.
+  2. Paste the block below. It rebuilds `admin-api`, copies the settings page, the guide, the nginx template and the Compose override (the template since 2026-12-20 needs the gateway variables of the override; on the pilot they keep their defaults), then recreates `intake-web`.
 - **Paste:**
 
   ```bash
@@ -491,6 +492,8 @@ Added 2026-12-20 at the owner's request. The settings page shows `이름(ID)` fo
   sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'
@@ -1019,6 +1022,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   sudo cp ~/msp-opsflow/web/intake/assets/app.css intake-web/html/assets/app.css
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 3; sudo docker compose ps intake-web
   curl -s -o /dev/null -w 'help without sign-in %{http_code}\n' http://127.0.0.1:8080/help/
@@ -1062,7 +1066,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **화면:** Slack 앱 설정, 그다음 `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
 - **할 일:**
   1. 권한 추가: 관리자 매뉴얼 「Slack 이름 보기 권한 추가」(`users:read`, `channels:read`, `groups:read`)를 하고 앱을 다시 설치합니다.
-  2. 아래 블록을 붙여 넣습니다. `admin-api`를 다시 빌드하고, 설정 화면·가이드·nginx 템플릿을 복사한 뒤 `intake-web`을 다시 만듭니다.
+  2. 아래 블록을 붙여 넣습니다. `admin-api`를 다시 빌드하고, 설정 화면·가이드·nginx 템플릿·Compose override를 복사한 뒤 `intake-web`을 다시 만듭니다(2026-12-20 이후 템플릿은 override의 Gateway 변수가 필요합니다. 파일럿에서는 기본값 그대로입니다).
 - **붙여 넣을 내용:**
 
   ```bash
@@ -1073,6 +1077,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
   sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
   sudo docker compose up -d --no-deps --force-recreate intake-web
   sleep 5; sudo docker compose ps admin-api intake-web
   curl -s -o /dev/null -w 'names without sign-in %{http_code}\n' 'http://127.0.0.1:8080/api/admin/v1/slack-names?ids=U00000000'

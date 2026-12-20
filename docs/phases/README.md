@@ -21,7 +21,8 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 | 5F | [Admin page](phase-5f.md) | Stage 5F.2 (one OpsFlow sign-in, roles, change record) on the pilot 2026-12-19. Stage 5F.3 (backend container `admin-api`, [`services/admin-api/`](../../services/admin-api/)) on the pilot 2026-12-20; 5F.4 and 5F.5 (customers and owners, holidays, members, 2026-12-20 changes) checked locally, not on the pilot; 5F.8 optional and off; 5F.7 not built. Day-to-day tasks: [admin manual](../operations-runbook.md), [user manual](../user-manual.md) | [Rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page) |
 | 5G | Step 5G.1 in the [Phase 5F guide](phase-5f.md) (stage 5F.2); own guide when 5G.2 is built | Planned 2026-12-19: one sign-in and one member list; 5G.1 (member table, one entry) written and checked locally, not on the pilot; 5G.2 to 5G.5 not built | [Rollout plan, Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members) |
 | 6 | Not written | Not started | [Rollout plan, Phase 6](../oci-rollout-plan.md#phase-6-sync-one-approved-oracle-tenancy) |
-| 7–8 | Not written | Not started | [Rollout plan, Phases 7–8](../oci-rollout-plan.md#phase-7-approve-a-limited-live-pilot) |
+| 7 | [Move to the operations VM behind API Gateway](phase-7.md) | Written 2026-12-20, not run; nginx changes for the gateway checked locally | [Rollout plan, Phase 7](../oci-rollout-plan.md#phase-7-approve-a-limited-live-pilot) |
+| 8 | Not written | Not started | [Rollout plan, Phase 8](../oci-rollout-plan.md#phase-8-expand-after-the-pilot) |
 
 **Status words:** *Done* means the phase's own scope is complete. *Partly verified* means some checks passed with synthetic data and others remain. *Not verified* means designed or built but not checked. *On hold* means deliberately paused. *Current priority* is the phase being worked on now. None of these means approval to use real customer data.
 
@@ -79,7 +80,8 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 5F | [관리자 페이지](phase-5f.md#한국어) | 5F.2 단계(OpsFlow 로그인 하나, 역할, 변경 기록) 2026-12-19 파일럿 반영. 5F.3 단계(백엔드 컨테이너 `admin-api`, [`services/admin-api/`](../../services/admin-api/)) 2026-12-20 파일럿 반영. 5F.4·5F.5(고객사·담당자, 휴무일, 회원, 2026-12-20 변경)는 로컬 확인, 파일럿 반영 전. 5F.8은 선택·꺼 둠. 5F.7 미구축. 평소 작업: [관리자 매뉴얼](../operations-runbook.md#한국어), [사용자 매뉴얼](../user-manual.md#한국어) | [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지) |
 | 5G | 5G.1은 [Phase 5F 가이드](phase-5f.md#한국어)(5F.2 단계)에 반영. 5G.2를 만들 때 별도 가이드 | 2026-12-19 계획: 로그인 하나와 회원 목록 하나. 5G.1(회원 테이블, 입구 하나) 작성, 로컬 확인. 파일럿 반영 전. 5G.2~5G.5 미구축 | [구축 계획 Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원) |
 | 6 | 미작성 | 미착수 | [구축 계획 Phase 6](../oci-rollout-plan.md#phase-6-승인된-테넌시-하나의-oracle-sr-동기화) |
-| 7–8 | 미작성 | 미착수 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
+| 7 | [API Gateway 뒤 운영 VM으로 옮기기](phase-7.md#한국어) | 2026-12-20 작성, 실행 전. Gateway용 nginx 변경은 로컬 확인 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
+| 8 | 미작성 | 미착수 | [구축 계획 Phase 7–8](../oci-rollout-plan.md#phase-78-한-고객사-검증-후-확장) |
 
 **상태 용어:** *완료*는 그 Phase의 범위를 마쳤다는 뜻입니다. *일부 검증*은 가상 데이터로 일부 확인했고 남은 확인이 있다는 뜻입니다. *미검증*은 설계·구축했지만 확인하지 않은 것입니다. *보류*는 의도적으로 멈춘 것이고, *현재 우선순위*는 지금 진행하는 Phase입니다. 어느 것도 실제 고객 데이터 사용 승인을 뜻하지 않습니다.
 

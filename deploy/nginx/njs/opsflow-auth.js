@@ -116,7 +116,8 @@ async function login(r) {
     }
     const exp = Math.floor(Date.now() / 1000) + MAX_AGE;
     const value = `${Buffer.from(id).toString('base64url')}.${exp}.${sign(id, exp, stored)}`;
-    const secure = r.variables.scheme === 'https' ? '; Secure' : '';
+    // HTTPS가 API Gateway에서 끝나면 nginx는 http로 받는다. 운영은 OPSFLOW_COOKIE_SECURE=on으로 Secure를 붙인다.
+    const secure = r.variables.scheme === 'https' || r.variables.opsflow_cookie_secure === 'on' ? '; Secure' : '';
     return reply(r, 200, { status: 'ok' }, `${COOKIE}=${value}; Path=/; Max-Age=${MAX_AGE}; HttpOnly; SameSite=Strict${secure}`);
 }
 
