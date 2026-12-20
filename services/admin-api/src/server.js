@@ -4,6 +4,7 @@
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
 //   POST /v1/settings  스위치·Jira 주소·AI 판단 지우기·휴무일·회원(5F.5, 5G.4)
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
+// 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
 // nginx는 X-OpsFlow-Admin-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
 "use strict";
 
@@ -12,6 +13,7 @@ const crypto = require("node:crypto");
 const { Pool } = require("pg");
 const L = require("./logic");
 const Q = require("./queries");
+const W = require("./watch");
 
 const env = process.env;
 const PORT = Number(env.PORT || 8090);
@@ -187,7 +189,20 @@ const server = http.createServer(async (req, res) => {
 server.requestTimeout = 30000;
 server.listen(PORT, () => console.log(`opsflow-admin-api listening on ${PORT}`));
 
+const WATCH = W.config(env);
+let watchTimer = null;
+if (WATCH.enabled) {
+  const tick = () => W.runOnce(pool, new Date(), slackPost, WATCH).catch(e => console.error(`watch error: ${e.message}`));
+  setTimeout(tick, 30000).unref();
+  watchTimer = setInterval(tick, WATCH.intervalMs);
+  watchTimer.unref();
+  console.log(`watch on: briefing ${WATCH.deadlines.briefing}, check ${WATCH.deadlines.check} KST`);
+} else {
+  console.log("watch off: OPSFLOW_OPS_CHANNEL_ID not set");
+}
+
 function stop() {
+  if (watchTimer) clearInterval(watchTimer);
   server.close(() => pool.end().finally(() => process.exit(0)));
   setTimeout(() => process.exit(0), 5000).unref();
 }

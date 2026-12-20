@@ -224,7 +224,7 @@ Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-
 
 ### R15 No morning briefing
 
-Check in this order:
+An *[OpsFlow 운영 알림]* in the operations channel (stage 5F.8) starts here too. Check in this order:
 
 1. Weekend or a day in `alert_holiday` (R5)? Then nothing is expected.
 2. **알림 설정**: *아침 브리핑·알림* is *켜짐*?
@@ -244,7 +244,7 @@ Check in this order:
 ## Known gaps (review 2026-12-19)
 
 - The settings page edits customers only after 5F.4 is on the pilot, and global switches, holidays and members only after 5F.5; until then they need `psql`.
-- Nobody is told when a scheduled run fails or does not run; R13 depends on someone looking. A failure alert to an operations channel is not built.
+- A failed or missing 09:00 briefing or 14:00 check is posted to the operations channel once stage 5F.8 is on the pilot ([5F.8.1](phases/phase-5f.md#5f81-turn-on-the-quiet-failure-alert)). If `admin-api` itself is down nothing is posted; R13 still covers that.
 - The OCI Generative AI key's origin and expiry are not recorded (R10).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
@@ -476,7 +476,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R15 아침 브리핑이 오지 않음
 
-이 순서로 확인합니다.
+운영 채널의 *[OpsFlow 운영 알림]*(5F.8 단계)도 여기서 시작합니다. 이 순서로 확인합니다.
 
 1. 주말이거나 `alert_holiday`에 있는 날(R5)? 그러면 오지 않는 게 맞습니다.
 2. **알림 설정**의 *아침 브리핑·알림*이 *켜짐*?
@@ -496,7 +496,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 ### 알려진 빈틈(2026-12-19 검토)
 
 - 설정 화면의 고객사 수정은 5F.4, 전체 스위치·휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
-- 예약 실행이 실패하거나 돌지 않아도 아무도 알림을 받지 않습니다. R13은 누군가 들여다봐야 합니다. 운영 채널로 가는 실패 알림은 미구축.
+- 5F.8을 파일럿에 반영하면 09:00 브리핑이나 14:00 확인이 실패하거나 돌지 않았을 때 운영 채널에 알림이 갑니다([5F.8.1](phases/phase-5f.md#한국어)). `admin-api` 자체가 멈추면 알림이 없으므로 R13은 계속 필요합니다.
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(R10).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).

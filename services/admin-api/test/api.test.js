@@ -1,4 +1,4 @@
-// 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0008을 적용하고,
+// 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0009를 적용하고,
 // 가짜 Slack·Jira 서버를 띄운 뒤 서버를 실행해 HTTP로 부른다.
 // OPSFLOW_TEST_PG_SUPER(예: postgres://postgres@localhost:5432/postgres)가 없으면 건너뛴다.
 // 그 PostgreSQL에는 opsflow_app, opsflow_admin 역할이 있어야 한다(5F.2.1, Phase 5B).
@@ -9,7 +9,8 @@ const fs = require("node:fs");
 const path = require("node:path");
 const http = require("node:http");
 const { spawn } = require("node:child_process");
-const { Client } = require("pg");
+const { Client, Pool } = require("pg");
+const W = require("../src/watch");
 
 const SUPER = process.env.OPSFLOW_TEST_PG_SUPER;
 const DB = "opsflow_admin_api_test";
@@ -150,5 +151,33 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.equal(o.status, 200);
   });
 
+  await t.test("조용한 실패 감시(opsflow_admin 권한)", async () => {
+    const pool = new Pool({ host: u.hostname, port: Number(u.port || 5432), database: DB, user: "opsflow_admin", password: process.env.OPSFLOW_TEST_PG_ADMIN_PASSWORD || "" });
+    try {
+      await db.query("UPDATE alert_setting SET enabled = true, check_enabled = true");
+      await db.query("DELETE FROM alert_run");
+      const now = new Date("2027-01-04T09:40:00+09:00"); // 월요일, 실행 기록 없음
+      const posts = [];
+      let fail = "channel_not_found";
+      const post = async (ch, text) => { posts.push({ ch, text }); return fail; };
+      const cfg = W.config({ OPSFLOW_OPS_CHANNEL_ID: "C33333333" });
+      assert.deepEqual(await W.runOnce(pool, now, post, cfg), [{ kind: "briefing", reason: "missing", error: "channel_not_found" }]);
+      assert.equal((await db.query("SELECT count(*)::int AS n FROM ops_watch_alert")).rows[0].n, 0, "보내지 못하면 차지를 푼다");
+      fail = "";
+      assert.equal((await W.runOnce(pool, now, post, cfg)).length, 1);
+      assert.equal((await W.runOnce(pool, now, post, cfg)).length, 0, "하루 한 번만");
+      assert.equal(posts.length, 2);
+      assert.equal(posts[1].ch, "C33333333");
+      await db.query(`INSERT INTO alert_run (started_at, candidates, sent, failed, detail) VALUES
+        ('2027-01-04T14:00:05+09:00', 3, 2, 1, '{"kind":"checkpoint","replies":[],"failed":[{"customer":"A고객사","error":"not_in_channel"}]}')`);
+      const later = await W.runOnce(pool, new Date("2027-01-04T14:35:00+09:00"), post, cfg);
+      assert.deepEqual(later.map(x => [x.kind, x.reason]), [["check", "failed"]]);
+      assert.match(posts.at(-1).text, /A고객사 \(not_in_channel\)/);
+      await db.query("INSERT INTO alert_holiday (holiday, name) VALUES ('2027-01-05', '가상 휴무일')");
+      assert.equal((await W.runOnce(pool, new Date("2027-01-05T15:00:00+09:00"), post, cfg)).length, 0);
+    } finally { await pool.end(); }
+  });
+
+  assert.match(log, /watch off/);
   assert.doesNotMatch(log, /xoxb-test|jira-token|가상 관리자/, "로그에 토큰이나 값이 남지 않는다");
 });

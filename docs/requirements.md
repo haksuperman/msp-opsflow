@@ -140,6 +140,7 @@ Planned 2026-12-18 at the owner's request. The owner approved the plan without c
 - **AD-07** The existing workflows (5B, 5D, 5E) keep reading `alert_route` and `alert_setting` unchanged; a change applies from their next run.
 - **AD-08** No Slack scope is added; IDs are typed or pasted, and the test message (AD-06) shows each owner ID as a name through the mention (owner decision 2026-12-19). Picking channels and people from Slack lists (`channels:read`, `groups:read`, `users:read`) needs the app reinstalled and stays for step 5F.7, when the team grows.
 - **AD-09** Bot and Jira tokens are never shown. Real channel IDs, member IDs and account names stay out of the repository. The admin API (since 2026-12-20 its own container `admin-api`, reachable only from nginx on the Docker network with a shared key) uses its own database role that can write only the members, settings, holidays and audit tables and delete AI judgements; its Slack and Jira tokens are kept in the VM's `.env`, not in the repository.
+- **AD-10** *Quiet failures* (2026-12-20): on a business day, if the 09:00 morning briefing has no run by 09:30 or its last run could not post to a customer, and likewise the 14:00 check by 14:30, an operations Slack channel is told once that day. Switches that are off and holidays are not alerted. It runs apart from n8n so that n8n being down is also noticed.
 
 ### 6. Sign-in and members
 
@@ -170,12 +171,13 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | AD-10 at the owner's request: an operations channel is told when the morning briefing or the daytime check did not run or could not post (stage 5F.8). |
 | 2026-12-20 | AD-09: the admin API moves from n8n to a separate backend container `admin-api` (owner decision: the settings are not a fixed workflow, so they are deployed as code with tests rather than built as n8n nodes). |
 | 2026-12-20 | AD-04 at the owner's request to build the remaining settings: holidays on the settings page for admin and operator; global switches, Jira address, AI reset and members admin only; the last admin kept (5F.5, 5G.4). The navigation is a gear icon for settings, and the logo and *접수 화면으로* go back to the intake page. |
 | 2026-12-19 | Sign-in method (MB-02, MB-05) at the owner's request: an OpsFlow sign-in page in the intake web's look, checked by nginx, replaces the browser's Basic authentication box; accounts stay on the VM as PBKDF2 hashes. The owner plans one shared team account with access limited to the company network. |
 | 2026-12-19 | Owner decisions for the admin page: it is shown as **설정** (settings), the place for what was done with `psql`, not a separate admin console; owners stay Slack member IDs checked by the test message, with no new Slack scope (AD-08). Stage 5F.4 (customer and owner forms) written, and an [operations runbook](operations-runbook.md) added for customers, owners, people, credentials and routine checks. |
 | 2026-12-19 | Added 6 Sign-in and members (MB-01 to MB-06) and Phase 5G at the owner's request: the intake web and the admin page share one sign-in at one entry (the admin page moves to `/admin/` of the intake web) and one member list `opsflow_member` with four roles (engineer added). AD-03, AD-04 and AD-09 revised. Sign-in method stays Basic authentication in the pilot until the owner chooses (MB-02). |
-| 2026-12-18 | Added 5 Admin page (AD-01 to AD-09) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
+| 2026-12-18 | Added 5 Admin page (AD-01 to AD-10) and Phase 5F at the owner's request: settings now changed with `psql` move to forms in an internal admin page with sign-in, three roles and a change record. The owner approved the plan, so it proceeds with the recommended options (nginx Basic authentication in the pilot, single sign-on for team access later, no new Slack scope at first). AI-18 revised: owners are set in the admin page. |
 | 2026-12-17 | People mentioned in Jira are sent to GenAI as role labels (`@MSP담당N`), and so are their names typed as text (AI-05), at the owner's request. |
 | 2026-12-17 | Public holidays are not listed; only weekends are skipped (FU-02, AI-13), owner decision. |
 | 2026-12-17 | Display at the owner's request: morning briefing group titles get an icon (🛠️ MSP 차례, ✅, ⏳, 🎫, ❓, ⚪, 🙋, 🕒) and a divider (AI-01); in check replies each issue is `key: summary`, then an indented 💬 line with the reason and an indented 👉🏻 line with the AI's next action (AI-17). |
@@ -343,6 +345,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **AD-07** 기존 워크플로(5B, 5D, 5E)는 지금처럼 `alert_route`와 `alert_setting`을 읽고 고치지 않습니다. 바뀐 값은 다음 실행부터 적용됩니다.
 - **AD-08** Slack 권한을 추가하지 않습니다. ID를 입력하거나 붙여 넣고, 테스트 메시지(AD-06)의 멘션으로 담당자 ID가 누구인지 이름으로 확인합니다(2026-12-19 소유자 결정). Slack 목록에서 채널·사람을 고르는 기능(`channels:read`, `groups:read`, `users:read`)은 앱 재설치가 필요해 팀이 커질 때 5F.7 단계에서 다시 봅니다.
 - **AD-09** 봇·Jira 토큰은 화면에 보이지 않습니다. 실제 채널 ID, 멤버 ID, 계정 이름은 저장소에 넣지 않습니다. 관리자 API(2026-12-20부터 별도 컨테이너 `admin-api`. Docker 내부망에서 공용 키를 가진 nginx만 부를 수 있음)는 회원·설정·휴무일·기록 테이블에만 쓰고 AI 판단은 지우기만 할 수 있는 별도 DB 계정을 씁니다. Slack·Jira 토큰은 저장소가 아니라 VM의 `.env`에 둡니다.
+- **AD-10** *조용한 실패*(2026-12-20): 영업일에 09:00 아침 브리핑이 09:30까지 실행 기록이 없거나 마지막 실행이 고객사에 보내지 못했으면, 14:00 확인도 14:30까지 같으면, 운영 Slack 채널에 그날 한 번 알립니다. 꺼진 스위치와 휴무일은 알리지 않습니다. n8n과 따로 돌아 n8n이 멈춘 것도 알아챕니다.
 
 #### 6. 로그인과 회원
 
@@ -373,12 +376,13 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-20 | 소유자 요청으로 AD-10 추가: 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8 단계). |
 | 2026-12-20 | AD-09: 관리자 API를 n8n에서 별도 백엔드 컨테이너 `admin-api`로 옮김(소유자 결정: 설정은 고정된 워크플로가 아니므로 n8n 노드 대신 테스트가 있는 코드로 배포). |
 | 2026-12-20 | 소유자 요청으로 남은 설정 기능을 만들며 AD-04 수정: 휴무일은 설정 화면에서 관리자·운영자가, 전체 스위치·Jira 주소·AI 지우기·회원은 관리자만, 마지막 관리자는 유지(5F.5, 5G.4). 화면 이동은 설정 톱니바퀴 아이콘, 로고와 *접수 화면으로*로 접수 화면에 돌아감 |
 | 2026-12-19 | 소유자 요청으로 로그인 방식(MB-02, MB-05) 변경: 브라우저 Basic 인증 창 대신 nginx가 확인하는 접수 웹 모양의 OpsFlow 로그인 페이지. 계정은 VM에 PBKDF2 해시로 둠. 소유자는 팀 공용 계정 하나와 사내망 접근 제한을 계획 |
 | 2026-12-19 | 관리자 페이지 소유자 결정: 화면 이름은 **설정**(따로 된 관리 콘솔이 아니라 `psql`로 하던 일을 하는 곳). 담당자는 Slack 멤버 ID로 두고 테스트 메시지로 확인하며 Slack 권한은 추가하지 않음(AD-08). 5F.4 단계(고객사·담당자 입력) 작성, 고객사·담당자·사람·인증 정보·정기 확인을 담은 [운영 매뉴얼](operations-runbook.md#한국어) 추가 |
 | 2026-12-19 | 소유자 요청으로 6. 로그인과 회원(MB-01~06)과 Phase 5G 추가: 접수 웹과 관리자 페이지가 입구 하나의 로그인 하나(관리자 페이지는 접수 웹의 `/admin/`으로 이동)와 역할 네 가지(엔지니어 추가)의 회원 목록 `opsflow_member` 하나를 씀. AD-03, AD-04, AD-09 수정. 로그인 방식은 소유자가 고를 때까지 파일럿 Basic 인증 유지(MB-02). |
-| 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~09)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |
+| 2026-12-18 | 소유자 요청으로 5. 관리자 페이지(AD-01~10)와 Phase 5F 추가: 지금 `psql`로 바꾸는 설정을 로그인·세 가지 역할·변경 기록이 있는 내부 관리자 페이지의 입력 폼으로 옮김. 소유자가 계획을 승인해 권장안(파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 처음에는 Slack 권한 추가 없음)으로 진행. AI-18 수정: 정·부 담당은 관리자 페이지에서 넣음. |
 | 2026-12-17 | 소유자 요청으로 Jira에서 멘션한 사람과 그 사람의 이름이 글자로 적힌 곳을 역할 표시(`@MSP담당N`)로 바꿔 GenAI에 보냄(AI-05). |
 | 2026-12-17 | 소유자 결정으로 공휴일은 따로 등록하지 않고 주말만 뺌(FU-02, AI-13). |
 | 2026-12-17 | 소유자 요청으로 표시 변경: 아침 브리핑 묶음 제목 앞 아이콘(🛠️ MSP 차례, ✅, ⏳, 🎫, ❓, ⚪, 🙋, 🕒)과 구분선(AI-01), 확인 답글은 이슈마다 `키: 요약` 아래 들여 쓴 💬 사유 줄과 👉🏻 AI 다음 조치 줄(AI-17). |
