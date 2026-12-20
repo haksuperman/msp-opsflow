@@ -18,7 +18,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); uploading the mail's files to the new issue written and checked locally (2026-12-18); candidates, GenAI, linking and mail fields not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
-| 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): a separate app syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
+| 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
 | 4. Pilot and expansion | 7–8 | Not started |
 | 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) read-only overview (5F.3) and customer and owner forms (5F.4) written and checked locally (2026-12-19), not on the pilot |
 | 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
@@ -105,7 +105,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 ### 3. Oracle SR archive
 
-> **Out of OpsFlow scope (2026-12-20, owner decision).** A separate application, not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. The two Jira spaces only share Jira settings such as the `고객사` field. SR-01 to SR-14 are kept unchanged as reference for that application; OpsFlow does not build them.
+> **Out of OpsFlow scope (2026-12-20, owner decision).** SRFlow, a separate application and not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. The two Jira spaces only share Jira settings such as the `고객사` field. SR-01 to SR-14 are kept unchanged as reference for that application; OpsFlow does not build them.
 
 - **SR-01** Sync the SR list, detail and full conversation of one approved OCI tenancy, as seen in the OCI Console Support menu, one way into a separate internal Jira SR space.
 - **SR-02** The Jira SR space is an internal archive and a link target for customer request issues. Live checking, replies and status changes are done by operators directly in My Oracle Support (MOS). No writes from Jira to MOS and no status propagation to customer requests.
@@ -173,7 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
-| 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to a separate application; OpsFlow covers only the request space. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
+| 2026-12-20 | Owner decision: Oracle SR sync (area 3, Phase 6) moves to SRFlow, a separate application; OpsFlow manages only the issues it registers. FU-01 (SR part) and FU-04 withdrawn, FU-08 revised. |
 | 2026-12-20 | PX-04 at the owner's request: JSM requests become a new intake route (second on the page, after mail), loaded by request key (owner chose this over automatic copying); Phase 5H. |
 | 2026-12-20 | AD-03 and PR-05 at the owner's request: from Phase 7 OpsFlow runs on a new operations VM and is reached through an OCI API Gateway limited to company IP ranges instead of SSH forwarding; requests go to a new Jira space; JSM joins as an intake source by request key (owner choice, PX-04). |
 | 2026-12-20 | AD-08 at the owner's request: the bot gets `users:read`, `channels:read` and `groups:read` so the settings page shows Slack channels and owners as `name(ID)` (replaces the 2026-12-19 choice of no new scope). |
@@ -230,7 +230,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 메일 파일을 새 이슈에 첨부로 올리기 작성, 로컬 확인(2026-12-18). 후보·GenAI·연결·메일 필드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
-| 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱이 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
+| 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 | 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2), 읽기 전용 현황(5F.3), 고객사·담당자 입력(5F.4) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
 | 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
@@ -317,7 +317,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 3. Oracle SR 아카이브
 
-> **OpsFlow 범위 밖(2026-12-20, 소유자 결정).** Oracle SR 모니터링과 Jira SR 스페이스 동기화는 OpsFlow가 아닌 별도 앱이 맡습니다. 두 Jira 스페이스는 `고객사` 필드 같은 Jira 설정만 같이 씁니다. SR-01~14는 그 앱의 참고로 그대로 남기고, OpsFlow에서는 만들지 않습니다.
+> **OpsFlow 범위 밖(2026-12-20, 소유자 결정).** Oracle SR 모니터링과 Jira SR 스페이스 동기화는 OpsFlow가 아닌 별도 앱 SRFlow가 맡습니다. 두 Jira 스페이스는 `고객사` 필드 같은 Jira 설정만 같이 씁니다. SR-01~14는 그 앱의 참고로 그대로 남기고, OpsFlow에서는 만들지 않습니다.
 
 - **SR-01** 승인된 OCI 테넌시 한 곳의 Support 메뉴에서 보이는 SR 목록·상세·대화 전체를 별도 내부 Jira SR 스페이스로 단방향 동기화합니다.
 - **SR-02** Jira SR 스페이스는 팀 내부 아카이브이자 고객 요청 Jira에서 링크로 참고하는 곳입니다. 실시간 확인, 실제 답변, 상태 변경은 운영자가 MOS(My Oracle Support)에서 직접 합니다. Jira → MOS 쓰기와 고객 요청 상태 연동은 하지 않습니다.
@@ -385,7 +385,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
-| 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱이 맡고 OpsFlow는 요청 스페이스만 다룸. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |
+| 2026-12-20 | 소유자 결정: Oracle SR 동기화(3장, Phase 6)는 별도 앱 SRFlow가 맡고 OpsFlow는 자신이 등록한 이슈만 관리. FU-01(SR 부분)·FU-04 폐기, FU-08 수정. |
 | 2026-12-20 | 소유자 요청으로 PX-04 구체화: JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로, 요청 번호로 불러옵니다(소유자가 자동 복제 대신 선택). Phase 5H. |
 | 2026-12-20 | 소유자 요청으로 AD-03, PR-05 변경: Phase 7부터 새 운영 VM에서 SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속, 요청은 새 Jira 스페이스에 쌓음, JSM은 요청 번호로 가져오는 접수 경로로 추가(소유자 선택, PX-04). |
 | 2026-12-20 | 소유자 요청으로 AD-08 변경: 설정 화면이 Slack 채널과 담당자를 `이름(ID)`로 보여 주도록 봇에 `users:read`, `channels:read`, `groups:read` 추가(2026-12-19 "권한 추가 없음" 결정을 바꿈). |

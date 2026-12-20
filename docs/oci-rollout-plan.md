@@ -359,7 +359,7 @@ Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a ne
 
 ## Phase 6: sync one approved Oracle tenancy
 
-> **Out of OpsFlow scope (2026-12-20, owner decision).** A separate application, not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. This section is kept as reference for that application; OpsFlow does not run it.
+> **Out of OpsFlow scope (2026-12-20, owner decision).** SRFlow, a separate application and not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. This section is kept as reference for that application; OpsFlow does not run it.
 
 Run an independent scheduled Python/OCI SDK worker on the same VM with a dedicated read-only Oracle identity; Intake and n8n users do not need its credentials. Test `ListIncidents` and `GetIncident` independently, comparing metadata and permitted conversation activity against the console. Upsert the SR Jira record by tenancy plus SR number with its approved title, status, severity, update time and canonical reference. Do not infer closure from absence or a failed poll. Do not write back to Oracle, auto-link by similarity, mirror attachments or copy full conversations by default.
 
@@ -731,7 +731,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 
-> **OpsFlow 범위 밖(2026-12-20, 소유자 결정).** Oracle SR 모니터링과 Jira SR 스페이스 동기화는 OpsFlow가 아닌 별도 앱이 맡습니다. 이 절은 그 앱의 참고로 남기고, OpsFlow에서는 진행하지 않습니다.
+> **OpsFlow 범위 밖(2026-12-20, 소유자 결정).** Oracle SR 모니터링과 Jira SR 스페이스 동기화는 OpsFlow가 아닌 별도 앱 SRFlow가 맡습니다. 이 절은 그 앱의 참고로 남기고, OpsFlow에서는 진행하지 않습니다.
 
 같은 VM에서 n8n과 별개인 Python·OCI SDK 예약 작업을 사용합니다. 읽기 권한이 부여된 테넌시만 대상으로 목록과 상세·대화 조회를 각각 콘솔과 대조합니다. 테넌시와 SR 번호를 조합해 중복을 막고 승인된 메타데이터를 SR용 Jira에 반영합니다. 대화 접근이 안 되면 메타데이터만 동기화하고, 필요한 경우 승인된 발췌를 사람이 넣어 후속 판단을 시험합니다. 조회 실패를 종료로 해석하지 않고 첨부·전체 대화는 기본 복제하지 않습니다.
 
