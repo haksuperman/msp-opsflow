@@ -7,7 +7,8 @@
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
 - **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.3, read-only overview: the API `GET /api/admin/v1/overview` ([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js)) and the switches, customer connection state, recent runs and change record on the admin page (steps 5F.3.1 to 5F.3.4).
 - **Written, checked locally (2026-12-19), not on the pilot:** stage 5F.4, customer routes from the settings page: the API `POST /api/admin/v1/route` ([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js)) and the **연결하기**/**수정** panel: connect, change channel, switch and owners, test message, disconnect (steps 5F.4.1 to 5F.4.4). Day-to-day use is in the [operations runbook](../operations-runbook.md).
-- **Not built:** 5F.5 and 5F.7 (global switches and Jira address, picking owners from a Slack list). The member screen and single sign-on moved to [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members) (5G.4, 5G.5). Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
+- **Written, checked locally (2026-12-20), not on the pilot:** stage 5F.5 with the member screen of 5G.4: the API `POST /api/admin/v1/settings` ([`settings-request.sql`](../../workflows/opsflow-admin-api/settings-request.sql), [`code-settings-validate.js`](../../workflows/opsflow-admin-api/code-settings-validate.js), [`code-settings-response.js`](../../workflows/opsflow-admin-api/code-settings-response.js), migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql)) and, on the settings page, the global switches, the Jira link address, clearing the AI judgements, holidays and members (steps 5F.5.1 to 5F.5.5).
+- **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-09 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
 - **After this stage the intake web also asks for a sign-in.** Everyone who uses it needs an account in the sign-in file (5F.2.6); one shared team account is enough. The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
 - **Step numbers:** the rollout plan splits 5F into stages 5F.1 to 5F.7. Steps in this guide carry the stage first, so 5F.2.3 is step 3 of stage 5F.2.
@@ -414,9 +415,112 @@ Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack cha
 - **If it fails:** a red note *보내지 못했습니다(not_in_channel)…*: invite the bot to the channel. A field turns red: the value is a channel name or a display name instead of an ID. *요청이 거부되었습니다(HTTP 403)* on every action: the page was loaded before 5F.4.3; reload it.
 - **Source:** Reconstructed; the same flow was checked locally in Chromium through nginx with a stand-in for n8n and with `?mock=admin` (2026-12-19).
 
+### 5F.5.1 Apply migration 0008
+
+Stage 5F.5 (with the member screen of Phase 5G, step 5G.4) moves the last everyday `psql` work to the settings page: the three global switches, the Jira link address, clearing the AI judgements, the holiday list, and members. One API, `POST /api/admin/v1/settings`, carries six actions. Who may do what:
+
+| Action | What it changes | Roles |
+| --- | --- | --- |
+| `switches` | `alert_setting.enabled`, `ai_enabled`, `check_enabled` | `admin` |
+| `jira_url` | `alert_setting.jira_site_url` | `admin` |
+| `ai_reset` | deletes every row of `ai_issue_insight` (needs a reason) | `admin` |
+| `holiday_add`, `holiday_delete` | `alert_holiday` | `admin`, `operator` |
+| `member_save` | add a member, or change name, role or on/off; the last enabled `admin` cannot be demoted or turned off | `admin` |
+
+Every action writes its change and one `admin_audit` row with the previous and new values in one SQL statement.
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** pull the repository and apply [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql) once. It lets `opsflow_admin` add and delete holidays and delete (not read) AI judgements.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
+  ```
+
+- **Success:** `BEGIN`, `GRANT`, `GRANT`, `COMMIT`.
+- **If it fails:** `role "opsflow_admin" does not exist`: step 5F.2.1 was not done on this database.
+- **Source:** Reconstructed; applied locally on PostgreSQL 16 after 0001 to 0007 (2026-12-20). As `opsflow_admin`, inserting, renaming and deleting a holiday and deleting AI judgements worked, and reading `ai_issue_insight` was still refused.
+
+### 5F.5.2 Add the settings branch to `opsflow-admin-api`
+
+- **Where:** n8n → workflow `opsflow-admin-api`.
+- **Do:** add a fourth branch with these nodes. It has the same shape as the route branch of 5F.4.1, without Slack.
+  1. **Webhook**, named `Webhook - 설정 변경 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/admin/v1/settings`; **Authentication** *Header Auth*, credential `opsflow-admin-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
+  2. **Postgres**, named `Postgres - 설정 요청자 조회`: **Credential** `opsflow-admin-postgres`; **Operation** *Execute Query*; **Query**: the `SELECT` of [`settings-request.sql`](../../workflows/opsflow-admin-api/settings-request.sql); **Options** → **Query Parameters** (Expression):
+
+     ```text
+     {{ [ String($json.headers['x-opsflow-user'] ?? ''), String($json.body?.login ?? ''), String($json.body?.date ?? '') ] }}
+     ```
+
+  3. **Code**, named `Code - 설정 요청 확인`: *Run Once for All Items*, *JavaScript*; paste all of [`code-settings-validate.js`](../../workflows/opsflow-admin-api/code-settings-validate.js).
+  4. **If**, named `If - 설정 변경 허용`. Condition: **Boolean** → `{{ $json.allowed }}` → *is true*. Under **Options**, turn on **Convert types where required**.
+  5. On **false**, **Respond to Webhook**, named `Respond - 설정 거부`: **Respond With** *JSON*; **Response Body** (Expression) `{{ JSON.stringify($json.body) }}`; **Options** → **Response Code** (Expression) `{{ $json.status_code }}`.
+  6. On **true**, **Postgres** → *Execute a SQL query*, named `Postgres - 설정 쓰기`: **Credential** `opsflow-admin-postgres`; **Query** (Expression) `{{ $json.sql }}`.
+  7. **Code**, named `Code - 설정 응답 구성`: *Run Once for All Items*, *JavaScript*; paste all of [`code-settings-response.js`](../../workflows/opsflow-admin-api/code-settings-response.js).
+  8. **Respond to Webhook**, named `Respond - 설정 결과`: *JSON*; **Response Body** (Expression) `{{ JSON.stringify($json.body) }}`; **Options** → **Response Code** (Expression) `{{ $json.status_code }}`.
+- **Also:** in the overview branch (5F.3.1), replace the query of `Postgres - 현황 조회` with the current [`overview.sql`](../../workflows/opsflow-admin-api/overview.sql) and the code of `Code - 현황 응답 구성` with the current [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js). They now also return the holidays (from a week ago on) and, for `admin` only, the members. Keep the value of `CF_CUSTOMER` you entered in 5F.3.1.
+- **Success:** the canvas has a fourth row Webhook → Postgres → Code → If, with the false output ending in `Respond - 설정 거부` and the true output in Postgres → Code → `Respond - 설정 결과`.
+- **If it fails:** `Code - 설정 요청 확인` says the node `Webhook - 설정 변경 요청 수신` does not exist: the Webhook name differs from the code. `permission denied for table alert_holiday` in `Postgres - 설정 쓰기`: step 5F.5.1 was skipped, or the credential is `opsflow-postgres`.
+- **Source:** Reconstructed; the Code file and the generated SQL were run locally (Node, PostgreSQL 16 as `opsflow_admin`, 2026-12-20) for 24 cases: viewer and operator refused for admin actions, no change rejected, a switch turned off and on, a wrong and a right Jira address (a trailing `/` and capitals are cleaned), AI reset without a reason rejected and with a reason, an impossible date (`2027-02-30`) and a missing name rejected, a holiday added with quotes and `$$` in the name, renamed and deleted, deleting a date that is not listed rejected, a member created, an unchanged save rejected, a member changed and turned off, and the last admin refused when demoted or turned off. Not built in n8n.
+
+### 5F.5.3 Publish and check from the VM
+
+- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
+- **Do:** check the last version in the Publish timeline (`v1.2.0` from 5F.4.2) and publish with **Version name** `v1.3.0 - 설정 변경 추가` and **Describe changes** `Webhook - 설정 변경 요청 수신, Postgres - 설정 요청자 조회·설정 쓰기, Code - 설정 요청 확인·설정 응답 구성 추가, 현황 조회에 휴무일·회원 추가`. Then add and delete one test holiday.
+- **Paste:**
+
+  ```bash
+  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/settings
+  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  read -r -p 'login ID: ' u
+  h=(-H "X-OpsFlow-Admin-Key: $key" -H "X-OpsFlow-User: $u" -H 'Content-Type: application/json')
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"holiday_add","date":"2099-12-31","name":"5F.5 확인"}' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"holiday_delete","date":"2099-12-31"}' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"switches"}' "$url"
+  unset key h u
+  ```
+
+- **Success:** `{"status":"ok","action":"holiday_add","result":"saved",…} HTTP 200`, then `"result":"deleted"` `HTTP 200`, then `{"status":"invalid","reason":"invalid_input","errors":{"switches":"바뀐 스위치가 없습니다."}} HTTP 400`.
+- **If it fails:** `"reason":"admin_only"` or `"read_only"`: the login you typed is not an `admin`. `404` and `webhook "POST opsflow/admin/v1/settings" is not registered`: the workflow was saved but not published.
+- **Source:** Reconstructed.
+
+### 5F.5.4 Update the settings page and nginx
+
+- **Where:** VM shell in `<PILOT_DIR>`.
+- **Do:** copy the page and the template (it adds `location = /api/admin/v1/settings` with the same guards as the route API) and restart `intake-web`.
+- **Paste:**
+
+  ```bash
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose restart intake-web
+  curl -s -o /dev/null -w 'no sign-in: %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8080/api/admin/v1/settings
+  ```
+
+- **Success:** `no sign-in: 401`.
+- **If it fails:** `no sign-in: 404`: the template in `intake-web/templates/` is the old one.
+- **Source:** Reconstructed; the location is a copy of the route location checked in 5F.4.3.
+
+### 5F.5.5 Use the settings page
+
+- **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (Ctrl+Shift+R), signed in with an `admin` member.
+- **Do:**
+  1. **알림 설정**: each switch has **끄기** or **켜기**. Click **끄기** on *업무 중 확인(14:00)*; a box asks for a reason; type `5F.5 확인` and click **끄기**. Then click **켜기** to turn it back on.
+  2. **Jira 링크 주소** → **바꾸기**: the box shows the current address. Click **취소**.
+  3. **휴무일**: pick a date, type a name and click **추가**; then **삭제** it again.
+  4. **회원**: the table lists every member. **회원 추가** and **수정** open a box with login ID, name, role and *켜짐*. Open your own row, choose another role and click **저장**: while you are the only admin, it answers *마지막 관리자입니다…*. Click **취소**.
+  5. Open the page with an `operator` member (or `?mock=operator`): the switches have no buttons, the holiday form is there, and **회원** is not shown.
+- **Success:** each change shows a short note at the bottom and appears in **변경 기록** (`setting.switches`, `holiday.add`, `holiday.delete`); the switch pill follows the change.
+- **If it fails:** *관리자 API에 설정 변경(/settings)이 아직 없습니다*: step 5F.5.3 was not published. *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`.
+- **Source:** Reconstructed; the same flow was checked locally in Chromium with `?mock=admin`, `?mock=operator` and `?mock=viewer` (2026-12-20), with no page errors.
+
+> **Note:** a member added here still needs a line in the sign-in file to sign in ([operations runbook, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
+
 ## Exit check
 
-Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and the admin page go to the sign-in page and the admin API answers `401`; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; n8n answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
+Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and the admin page go to the sign-in page and the admin API answers `401`; one sign-in opens both pages; a signed-in login that is not in `opsflow_member` gets `403` from the admin API; your login gets `200` with the `admin` role; a user header sent by the client is ignored; n8n answers `403` without the admin key; and `intake-web` listens only on `127.0.0.1:8080`. Stage 5F.3 is complete when every enabled member, `viewer` included, sees the switches, every Jira Customer option with its connection state, the recent runs and the change record, and a Jira failure still shows the database values. Stage 5F.4 is complete when an `operator` connects a customer from the page, its test message mentions the right owners, the next morning briefing reaches that channel, a disconnect stops it, every change is in `admin_audit` with previous and new values, and `engineer` and `viewer` members see no edit buttons and get `403` from the route API. Stage 5F.5 is complete when an `admin` turns a switch off and the next scheduled run stops at its first If, a holiday added on the page is skipped by the morning briefing, members are added and changed on the page, the last admin cannot be demoted, every change is in `admin_audit`, and an `operator` can change holidays but not the switches. Record the results in the [rollout plan](../oci-rollout-plan.md#phase-5f-admin-page).
 
 ## Notes
 
@@ -437,7 +541,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
 - **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.3 단계인 읽기 전용 현황. API `GET /api/admin/v1/overview`([`overview.sql`](../../workflows/opsflow-admin-api/overview.sql), [`code-overview-gate.js`](../../workflows/opsflow-admin-api/code-overview-gate.js), [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js))와 관리자 화면의 스위치, 고객사 연결 상태, 최근 실행, 변경 기록(5F.3.1~5F.3.4).
 - **작성, 로컬 확인(2026-12-19), 파일럿 반영 전:** 5F.4 단계인 설정 화면에서 고객사 연결. API `POST /api/admin/v1/route`([`route-request.sql`](../../workflows/opsflow-admin-api/route-request.sql), [`code-route-validate.js`](../../workflows/opsflow-admin-api/code-route-validate.js), [`code-route-test-result.js`](../../workflows/opsflow-admin-api/code-route-test-result.js), [`code-route-response.js`](../../workflows/opsflow-admin-api/code-route-response.js))와 **연결하기**·**수정** 패널: 연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제(5F.4.1~5F.4.4). 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
-- **미구축:** 5F.5, 5F.7(전체 스위치와 Jira 주소, Slack 목록에서 담당자 고르기). 회원 관리 화면과 SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)(5G.4, 5G.5)로 옮김. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
+- **작성, 로컬 확인(2026-12-20), 파일럿 반영 전:** 5F.5 단계와 5G.4 회원 화면. API `POST /api/admin/v1/settings`([`settings-request.sql`](../../workflows/opsflow-admin-api/settings-request.sql), [`code-settings-validate.js`](../../workflows/opsflow-admin-api/code-settings-validate.js), [`code-settings-response.js`](../../workflows/opsflow-admin-api/code-settings-response.js), 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql))와 설정 화면의 전체 스위치, Jira 링크 주소, AI 판단 지우기, 휴무일, 회원(5F.5.1~5F.5.5).
+- **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~09와 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
 - **이 단계부터 접수 웹도 로그인을 묻습니다.** 접수 웹을 쓰는 사람은 로그인 파일(5F.2.6)의 계정으로 들어갑니다. 팀 공용 계정 하나로도 됩니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
 - **단계 번호:** 구축 계획은 5F를 5F.1~5F.7 단계로 나눕니다. 이 가이드의 단계 번호는 그 단계를 앞에 붙여, 5F.2.3은 5F.2 단계의 3번째 작업입니다.
@@ -844,9 +949,112 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **실패 시 확인:** 빨간 안내 *보내지 못했습니다(not_in_channel)…*: 채널에 봇을 초대합니다. 입력 칸이 빨개짐: ID 대신 채널 이름이나 표시 이름을 넣었습니다. 모든 작업이 *요청이 거부되었습니다(HTTP 403)*: 5F.4.3 전에 연 화면입니다. 새로 고칩니다.
 - **근거:** 재구성. 같은 흐름을 2026-12-19 로컬 Chromium에서 nginx와 n8n 대용 서버, 그리고 `?mock=admin`으로 확인.
 
+#### 5F.5.1 마이그레이션 0008 적용
+
+5F.5 단계(Phase 5G의 회원 화면 5G.4 포함)는 평소 `psql`로 하던 마지막 작업들을 설정 화면으로 옮깁니다. 전체 스위치 세 개, Jira 링크 주소, AI 판단 지우기, 휴무일 목록, 회원입니다. API 하나 `POST /api/admin/v1/settings`가 작업 여섯 가지를 받습니다. 역할별로 할 수 있는 일은 이렇습니다.
+
+| 작업 | 바뀌는 것 | 역할 |
+| --- | --- | --- |
+| `switches` | `alert_setting.enabled`, `ai_enabled`, `check_enabled` | `admin` |
+| `jira_url` | `alert_setting.jira_site_url` | `admin` |
+| `ai_reset` | `ai_issue_insight` 전체 삭제(사유 필수) | `admin` |
+| `holiday_add`, `holiday_delete` | `alert_holiday` | `admin`, `operator` |
+| `member_save` | 회원 추가, 이름·역할·켜짐 변경. 켜진 마지막 `admin`은 역할을 내리거나 끌 수 없음 | `admin` |
+
+모든 작업은 변경과 이전·새 값이 담긴 `admin_audit` 한 줄을 SQL 한 문장에서 함께 씁니다.
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 저장소를 받고 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql)을 한 번 적용합니다. `opsflow_admin`이 휴무일을 넣고 지우며, AI 판단을 지울 수 있게 합니다(읽기는 여전히 안 됨).
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0008_settings_admin.sql
+  ```
+
+- **성공 시:** `BEGIN`, `GRANT`, `GRANT`, `COMMIT`.
+- **실패 시 확인:** `role "opsflow_admin" does not exist`: 이 DB에서 5F.2.1을 하지 않았습니다.
+- **근거:** 재구성. PostgreSQL 16에서 0001~0007 다음에 로컬 적용(2026-12-20). `opsflow_admin`으로 휴무일 추가·이름 변경·삭제와 AI 판단 삭제가 되고, `ai_issue_insight` 읽기는 여전히 거부됨.
+
+#### 5F.5.2 `opsflow-admin-api`에 설정 변경 분기 추가
+
+- **화면:** n8n → 워크플로 `opsflow-admin-api`.
+- **할 일:** 네 번째 분기를 아래 노드로 만듭니다. 5F.4.1의 고객사 연결 분기와 같은 모양이고 Slack만 없습니다.
+  1. **Webhook**, 이름 `Webhook - 설정 변경 요청 수신`: **HTTP Method** `POST`, **Path** `opsflow/admin/v1/settings`, **Authentication** *Header Auth*·자격 증명 `opsflow-admin-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
+  2. **Postgres**, 이름 `Postgres - 설정 요청자 조회`: **Credential** `opsflow-admin-postgres`, **Operation** *Execute Query*, **Query**는 [`settings-request.sql`](../../workflows/opsflow-admin-api/settings-request.sql)의 `SELECT`. **Options** → **Query Parameters**(Expression):
+
+     ```text
+     {{ [ String($json.headers['x-opsflow-user'] ?? ''), String($json.body?.login ?? ''), String($json.body?.date ?? '') ] }}
+     ```
+
+  3. **Code**, 이름 `Code - 설정 요청 확인`: *Run Once for All Items*, *JavaScript*. [`code-settings-validate.js`](../../workflows/opsflow-admin-api/code-settings-validate.js) 전체를 붙여 넣습니다.
+  4. **If**, 이름 `If - 설정 변경 허용`. 조건: **Boolean** → `{{ $json.allowed }}` → *is true*. **Options**에서 **Convert types where required**를 켭니다.
+  5. **false** 쪽에 **Respond to Webhook**, 이름 `Respond - 설정 거부`: **Respond With** *JSON*, **Response Body**(Expression) `{{ JSON.stringify($json.body) }}`, **Options** → **Response Code**(Expression) `{{ $json.status_code }}`.
+  6. **true** 쪽에 **Postgres** → *Execute a SQL query*, 이름 `Postgres - 설정 쓰기`: **Credential** `opsflow-admin-postgres`, **Query**(Expression) `{{ $json.sql }}`.
+  7. **Code**, 이름 `Code - 설정 응답 구성`: *Run Once for All Items*, *JavaScript*. [`code-settings-response.js`](../../workflows/opsflow-admin-api/code-settings-response.js) 전체를 붙여 넣습니다.
+  8. **Respond to Webhook**, 이름 `Respond - 설정 결과`: *JSON*, **Response Body**(Expression) `{{ JSON.stringify($json.body) }}`, **Options** → **Response Code**(Expression) `{{ $json.status_code }}`.
+- **함께 할 일:** 현황 분기(5F.3.1)의 `Postgres - 현황 조회` Query를 최신 [`overview.sql`](../../workflows/opsflow-admin-api/overview.sql)로, `Code - 현황 응답 구성`을 최신 [`code-overview-response.js`](../../workflows/opsflow-admin-api/code-overview-response.js)로 바꿉니다. 이제 휴무일(일주일 전부터)과, `admin`에게만 회원 목록을 함께 돌려줍니다. 5F.3.1에서 넣은 `CF_CUSTOMER` 값은 그대로 둡니다.
+- **성공 시:** 캔버스에 Webhook → Postgres → Code → If 네 번째 줄이 생기고, false는 `Respond - 설정 거부`, true는 Postgres → Code → `Respond - 설정 결과`로 끝납니다.
+- **실패 시 확인:** `Code - 설정 요청 확인`이 `Webhook - 설정 변경 요청 수신` 노드가 없다고 하면 Webhook 이름이 코드와 다릅니다. `Postgres - 설정 쓰기`에서 `permission denied for table alert_holiday`: 5F.5.1을 건너뛰었거나 자격 증명이 `opsflow-postgres`입니다.
+- **근거:** 재구성. Code 파일과 만들어진 SQL을 로컬에서 실행(Node, PostgreSQL 16의 `opsflow_admin`, 2026-12-20)해 24가지 경우를 확인함: 조회·운영자의 관리자 작업 거부, 바뀐 것 없음 거부, 스위치 끄기와 켜기, 틀린·맞는 Jira 주소(끝의 `/`와 대문자는 정리), 사유 없는 AI 지우기 거부와 사유 있는 지우기, 없는 날짜(`2027-02-30`)와 이름 없음 거부, 이름에 따옴표와 `$$`가 든 휴무일 추가·이름 변경·삭제, 목록에 없는 날짜 삭제 거부, 회원 추가, 바뀐 것 없는 저장 거부, 회원 변경과 끄기, 마지막 관리자의 역할 내림·끄기 거부. n8n에는 아직 만들지 않음.
+
+#### 5F.5.3 Publish하고 VM에서 확인
+
+- **화면:** n8n 편집기 → **Publish**, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **할 일:** Publish Timeline에서 직전 버전(5F.4.2의 `v1.2.0`)을 확인하고 **Version name** `v1.3.0 - 설정 변경 추가`, **Describe changes** `Webhook - 설정 변경 요청 수신, Postgres - 설정 요청자 조회·설정 쓰기, Code - 설정 요청 확인·설정 응답 구성 추가, 현황 조회에 휴무일·회원 추가`로 Publish합니다. 그다음 시험용 휴무일 하나를 넣었다 지웁니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  url=http://127.0.0.1:5678/webhook/opsflow/admin/v1/settings
+  key=$(sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-)
+  read -r -p 'login ID: ' u
+  h=(-H "X-OpsFlow-Admin-Key: $key" -H "X-OpsFlow-User: $u" -H 'Content-Type: application/json')
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"holiday_add","date":"2099-12-31","name":"5F.5 확인"}' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"holiday_delete","date":"2099-12-31"}' "$url"
+  curl -sS -w ' HTTP %{http_code}\n' "${h[@]}" -d '{"action":"switches"}' "$url"
+  unset key h u
+  ```
+
+- **성공 시:** `{"status":"ok","action":"holiday_add","result":"saved",…} HTTP 200`, 그다음 `"result":"deleted"` `HTTP 200`, 마지막 `{"status":"invalid","reason":"invalid_input","errors":{"switches":"바뀐 스위치가 없습니다."}} HTTP 400`.
+- **실패 시 확인:** `"reason":"admin_only"`나 `"read_only"`: 입력한 로그인이 `admin`이 아닙니다. `404`와 `webhook "POST opsflow/admin/v1/settings" is not registered`: 저장만 하고 Publish하지 않았습니다.
+- **근거:** 재구성.
+
+#### 5F.5.4 설정 화면과 nginx 갱신
+
+- **화면:** `<PILOT_DIR>`의 VM 셸.
+- **할 일:** 화면과 템플릿(고객사 연결 API와 같은 규칙의 `location = /api/admin/v1/settings` 추가)을 복사하고 `intake-web`을 재시작합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo docker compose restart intake-web
+  curl -s -o /dev/null -w 'no sign-in: %{http_code}\n' -X POST -H 'X-OpsFlow-Request: 1' -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:8080/api/admin/v1/settings
+  ```
+
+- **성공 시:** `no sign-in: 401`.
+- **실패 시 확인:** `no sign-in: 404`: `intake-web/templates/`의 템플릿이 예전 것입니다.
+- **근거:** 재구성. 5F.4.3에서 확인한 고객사 연결 location을 그대로 복사함.
+
+#### 5F.5.5 설정 화면 쓰기
+
+- **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(Ctrl+Shift+R), `admin` 회원으로 로그인.
+- **할 일:**
+  1. **알림 설정**: 스위치마다 **끄기** 또는 **켜기**가 있습니다. *업무 중 확인(14:00)*의 **끄기**를 누르면 사유를 묻습니다. `5F.5 확인`을 넣고 **끄기**. 그다음 **켜기**로 되돌립니다.
+  2. **Jira 링크 주소** → **바꾸기**: 지금 주소가 보입니다. **취소**를 누릅니다.
+  3. **휴무일**: 날짜를 고르고 이름을 넣어 **추가**, 그다음 **삭제**로 지웁니다.
+  4. **회원**: 모든 회원이 보입니다. **회원 추가**와 **수정**은 로그인 ID, 이름, 역할, *켜짐*을 묻습니다. 내 줄을 열어 다른 역할을 고르고 **저장**하면, 관리자가 나 하나뿐일 때 *마지막 관리자입니다…*가 나옵니다. **취소**를 누릅니다.
+  5. `operator` 회원(또는 `?mock=operator`)으로 열면 스위치에 버튼이 없고, 휴무일 입력 칸은 있고, **회원**은 보이지 않습니다.
+- **성공 시:** 변경마다 아래쪽에 짧은 안내가 뜨고 **변경 기록**에 `setting.switches`, `holiday.add`, `holiday.delete`가 남습니다. 스위치 표시가 바뀐 값을 따라갑니다.
+- **실패 시 확인:** *관리자 API에 설정 변경(/settings)이 아직 없습니다*: 5F.5.3을 Publish하지 않았습니다. *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다.
+- **근거:** 재구성. 같은 흐름을 Chromium에서 `?mock=admin`, `?mock=operator`, `?mock=viewer`로 로컬 확인함(2026-12-20, 페이지 오류 없음).
+
+> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([운영 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+
 ### 완료 확인
 
-파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지는 로그인 페이지로 가고 관리자 API는 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 n8n은 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
+파일럿에서 다음이 모두 맞으면 5F.2 단계를 마칩니다: 로그인 없이 접수 웹·관리자 페이지는 로그인 페이지로 가고 관리자 API는 `401`, 한 번 로그인으로 두 화면이 모두 열림, 로그인했지만 `opsflow_member`에 없는 계정은 관리자 API에서 `403`, 내 로그인은 `admin` 역할로 `200`, 클라이언트가 보낸 사용자 헤더는 무시됨, 관리자 키 없이 n8n은 `403`, `intake-web`은 `127.0.0.1:8080`에서만 수신. 5F.3 단계는 `viewer`를 포함한 켜진 회원 누구나 스위치, Jira 고객사 선택지 전부와 연결 상태, 최근 실행, 변경 기록을 보고, Jira가 실패해도 DB 값이 보이면 마칩니다. 5F.4 단계는 `operator`가 화면에서 고객사를 연결하고, 테스트 메시지가 맞는 담당자를 멘션하고, 다음 아침 브리핑이 그 채널로 오고, 연결 해제로 멈추고, 모든 변경이 이전·새 값과 함께 `admin_audit`에 남고, `engineer`와 `viewer`는 수정 버튼이 없고 수정 API에서 `403`을 받으면 마칩니다. 5F.5 단계는 `admin`이 스위치를 끄면 다음 예약 실행이 첫 If에서 멈추고, 화면에서 넣은 휴무일을 아침 브리핑이 건너뛰고, 화면에서 회원을 추가·변경하고, 마지막 관리자는 역할을 내릴 수 없고, 모든 변경이 `admin_audit`에 남고, `operator`는 휴무일은 바꾸지만 스위치는 못 바꾸면 마칩니다. 결과는 [구축 계획](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 기록합니다.
 
 ### 참고
 

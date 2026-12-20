@@ -97,7 +97,8 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 ### R4 Pause alerts
 
 - **One customer:** R2 step 1.
-- **All customers, or only the AI part or the 14:00 check** (`psql`, until 5F.5):
+- **All customers, or only the AI part or the 14:00 check:** settings page → **알림 설정** → **끄기** on the switch, with a reason (`admin` only, after [5F.5](phases/phase-5f.md#5f55-use-the-settings-page) is on the pilot). Turn it back on with **켜기**.
+- **`psql` way (before 5F.5):**
 
   ```sql
   UPDATE alert_setting SET enabled = false, updated_at = now();        -- morning briefing and alerts
@@ -113,8 +114,8 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 
 Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17); add a day here to skip it.
 
-- **Where:** `psql`.
-- **Paste:**
+- **Settings page (after 5F.5):** **휴무일** → pick the date, type the name, **추가**. **삭제** removes one. `admin` and `operator`.
+- **`psql` way (before 5F.5):**
 
   ```sql
   INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<HOLIDAY_NAME>');
@@ -133,7 +134,7 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 - **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
   1. Sign-in account: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
-  2. Member: in `psql`, `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
+  2. Member: settings page → **회원** → **회원 추가** (`admin` only, after 5F.5), with the same login ID as in step 1. Before 5F.5, in `psql`: `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `opsflow-oci-msp-team` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
   4. Give them R0 and the bastion access they need (OCI policy, their SSH key).
 - **Success:** they sign in and see their role at the top right; they appear in the assignee dropdown.
@@ -238,7 +239,7 @@ Check in this order:
 
 ## Known gaps (review 2026-12-19)
 
-- The settings page edits customers only after 5F.4 is on the pilot; global switches, holidays and members still need `psql` (5F.5, 5G.4).
+- The settings page edits customers only after 5F.4 is on the pilot, and global switches, holidays and members only after 5F.5; until then they need `psql`.
 - Nobody is told when a scheduled run fails or does not run; R13 depends on someone looking. A failure alert to an operations channel is not built.
 - The OCI Generative AI key's origin and expiry are not recorded (R10).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
@@ -344,7 +345,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 #### R4 알림 멈추기
 
 - **고객사 하나:** R2의 1.
-- **전체, 또는 AI나 14:00 확인만**(`psql`, 5F.5 전까지):
+- **전체, 또는 AI나 14:00 확인만:** 설정 화면 → **알림 설정** → 그 스위치의 **끄기**, 사유 입력(`admin`만, [5F.5](phases/phase-5f.md#한국어) 파일럿 반영 후). 다시 켤 때는 **켜기**.
+- **`psql` 방법(5F.5 전):**
 
   ```sql
   UPDATE alert_setting SET enabled = false, updated_at = now();        -- 아침 브리핑과 알림
@@ -360,8 +362,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 주말은 건너뜁니다. 공휴일은 등록하지 않았습니다(2026-12-17 소유자 결정). 건너뛸 날을 여기에 넣습니다.
 
-- **화면:** `psql`.
-- **붙여 넣을 내용:**
+- **설정 화면(5F.5 후):** **휴무일** → 날짜 고르기, 이름 입력, **추가**. **삭제**로 지웁니다. `admin`과 `operator`.
+- **`psql` 방법(5F.5 전):**
 
   ```sql
   INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<HOLIDAY_NAME>');
@@ -380,7 +382,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
   1. 로그인 계정: `sudo python3 ~/msp-opsflow/deploy/nginx/opsflow-passwd.py set intake-web/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
-  2. 회원: `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
+  2. 회원: 설정 화면 → **회원** → **회원 추가**(`admin`만, 5F.5 후). 1의 로그인 ID와 똑같이 넣습니다. 5F.5 전에는 `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `opsflow-oci-msp-team`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
   4. R0과 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
 - **성공 시:** 로그인하면 오른쪽 위에 역할이 보이고, 담당자 목록에 나옵니다.
@@ -485,7 +487,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 ### 알려진 빈틈(2026-12-19 검토)
 
-- 설정 화면의 고객사 수정은 5F.4를 파일럿에 반영한 뒤부터. 전체 스위치, 휴무일, 회원은 아직 `psql`(5F.5, 5G.4).
+- 설정 화면의 고객사 수정은 5F.4, 전체 스위치·휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
 - 예약 실행이 실패하거나 돌지 않아도 아무도 알림을 받지 않습니다. R13은 누군가 들여다봐야 합니다. 운영 채널로 가는 실패 알림은 미구축.
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(R10).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.

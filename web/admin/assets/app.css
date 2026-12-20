@@ -56,6 +56,7 @@ body {
 }
 code { font: 500 13px/1.4 var(--font); font-variant-numeric: tabular-nums; letter-spacing: 0; }
 .muted { color: var(--text-3); }
+.note-inline { color: var(--text-3); font-size: 13px; }
 
 /* ---------- 상단 띠(접수 웹과 같음) ---------- */
 .band { background: var(--ink); color: #fff; padding: 0 32px 104px; }
@@ -105,6 +106,7 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 .panel-sub { margin: 3px 0 0; color: var(--text-3); font-size: 13.5px; }
 .panel-body { padding: 16px 28px 24px; }
 .cols { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 20px; align-items: start; }
+.cols.even { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
 
 /* 스위치 */
 .switches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 0; padding: 0; list-style: none; }
@@ -114,6 +116,39 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 }
 .settings-foot { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 14px 0 0; font-size: 13.5px; color: var(--text-3); }
 .settings-foot code { color: var(--text); padding: 3px 8px; background: var(--sunk); border-radius: 6px; }
+.switches .sw-state { display: inline-flex; align-items: center; gap: 8px; }
+.settings-rows { display: grid; gap: 0; margin: 14px 0 0; border: 1px solid var(--line); border-radius: 12px; }
+.settings-rows > div { display: flex; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; }
+.settings-rows > div + div { border-top: 1px solid var(--line); }
+.settings-rows .k { flex: none; width: 150px; font-weight: 600; }
+.settings-rows .v { flex: 1; min-width: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.settings-rows .v code { color: var(--text); padding: 3px 8px; background: var(--sunk); border-radius: 6px; }
+.settings-meta { margin: 10px 0 0; font-size: 12.5px; color: var(--text-3); }
+.add-row { display: grid; grid-template-columns: 170px 1fr auto; gap: 10px; align-items: start; margin-bottom: 14px; }
+.add-row .btn { height: 42px; }
+.panel-tools { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+.past td { color: var(--text-3); }
+input[type="date"], select {
+  width: 100%; height: 42px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: 10px;
+  background: var(--panel); color: var(--text); font: inherit;
+}
+input[type="date"]:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-ring); }
+.is-invalid input[type="date"], .is-invalid select { border-color: var(--danger); background: #fffafa; }
+input[readonly] { background: var(--sunk); color: var(--text-2); }
+
+/* 확인·입력 창(가운데) */
+.modal { position: fixed; inset: 0; z-index: 22; display: grid; place-items: center; padding: 20px; }
+.modal[hidden] { display: none; }
+.modal-card {
+  width: min(460px, 100%); max-height: calc(100vh - 40px); overflow: auto; padding: 24px; border-radius: 16px;
+  background: var(--panel); box-shadow: 0 24px 60px -16px rgba(20, 27, 45, .45); display: grid; gap: 14px;
+}
+.modal-card h2 { margin: 0; font-size: 18px; letter-spacing: -.02em; }
+.modal-lead { margin: -6px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.modal-lead:empty { display: none; }
+.modal-fields { display: grid; gap: 14px; }
+.modal-fields:empty { display: none; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 
 /* 상태 딱지(접수 웹 첨부 상태 딱지와 같은 모양) */
 .pill {
@@ -129,7 +164,7 @@ main { max-width: 1304px; margin: -76px auto 0; padding: 0 32px 64px; position: 
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .table-wrap table { min-width: 560px; }
-#audit .table-wrap table { min-width: 0; }
+#audit .table-wrap table, #members .table-wrap table, #holidays .table-wrap table { min-width: 0; }
 td code, .pill, .brand-name { white-space: nowrap; }
 th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
 thead th { background: var(--sunk); color: var(--text-2); font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -237,6 +272,9 @@ td.act { text-align: right; white-space: nowrap; }
   .cols { grid-template-columns: 1fr; }
   .switches { grid-template-columns: 1fr; }
   .row { grid-template-columns: 1fr; }
+  .add-row { grid-template-columns: 1fr; }
+  .settings-rows > div { flex-wrap: wrap; }
+  .settings-rows .k { width: auto; }
 }
 @media (max-width: 680px) {
   .band { padding: 0 20px 96px; }

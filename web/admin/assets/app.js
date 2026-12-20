@@ -29,6 +29,23 @@ const MOCK_OVERVIEW = {
   audit: [
     { at: "2026-12-19T03:00:00Z", actor: "admin-sample", action: "member.bootstrap", target: "admin-sample", reason: "첫 관리자 등록(psql)" },
   ],
+  holidays: [
+    { date: "2026-12-25", name: "성탄절" },
+    { date: "2027-01-01", name: "신정" },
+  ],
+  members: [
+    { login: "admin-sample", role: "admin", display_name: "가상 관리자", enabled: true },
+    { login: "operator-sample", role: "operator", display_name: "가상 운영자", enabled: true },
+    { login: "viewer-sample", role: "viewer", display_name: "", enabled: false },
+  ],
+};
+
+const ROLE_LABEL = { admin: "관리자", operator: "운영자", engineer: "엔지니어", viewer: "조회" };
+const ROLE_NOTE = {
+  admin: "전부(회원·전체 스위치 포함)",
+  operator: "고객사 연결·휴무일, 접수",
+  engineer: "접수, 설정은 보기만",
+  viewer: "설정 보기만, 접수 안 됨",
 };
 
 const STATE = {
@@ -156,7 +173,7 @@ async function loadOverview(useMock) {
     }
   }
   if (status !== 200 || !o || o.status !== "ok") {
-    for (const id of ["customers", "settings", "runs", "audit"]) {
+    for (const id of ["customers", "settings", "holidays", "members", "runs", "audit"]) {
       const el = document.getElementById(id);
       if (el) el.hidden = true;
     }
@@ -180,13 +197,54 @@ async function loadOverview(useMock) {
   const cs = Array.isArray(o.customers) ? o.customers : [];
   CUSTOMERS = cs;
   const canWrite = Boolean(ME && ME.can_write);
+  const canAdmin = Boolean(ME && ME.role === "admin");
   const s = o.settings || {};
+  SETTINGS = s;
+  const sw = (key, label) => `<li><span>${label}</span><span class="sw-state">${onOff(s[key])}${canAdmin
+    ? `<button type="button" class="btn ghost small" data-switch="${key}">${s[key] ? "끄기" : "켜기"}</button>` : ""}</span></li>`;
   section("settings", `<ul class="switches">
-      <li>아침 브리핑·알림 ${onOff(s.enabled)}</li>
-      <li>AI 분석 ${onOff(s.ai_enabled)}</li>
-      <li>업무 중 확인(14:00) ${onOff(s.check_enabled)}</li>
+      ${sw("enabled", "아침 브리핑·알림")}
+      ${sw("ai_enabled", "AI 분석")}
+      ${sw("check_enabled", "업무 중 확인(14:00)")}
     </ul>
-    <p class="settings-foot"><span>Jira 링크 주소 ${s.jira_site_url ? `<code>${text(s.jira_site_url)}</code>` : "없음"}</span>${s.updated_at ? `<span>마지막 변경 ${text(kst(s.updated_at))}</span>` : ""}</p>`);
+    <div class="settings-rows">
+      <div><span class="k">Jira 링크 주소</span><span class="v">${s.jira_site_url ? `<code>${text(s.jira_site_url)}</code>` : '<span class="muted">없음</span>'}</span>${canAdmin ? '<button type="button" class="btn ghost small" data-act="jira">바꾸기</button>' : ""}</div>
+      <div><span class="k">AI 판단</span><span class="v">저장된 판단을 지우면 다음 아침 브리핑에서 모든 이슈를 다시 분석합니다.</span>${canAdmin ? '<button type="button" class="btn ghost small danger-text" data-act="ai_reset">다시 하기</button>' : ""}</div>
+    </div>
+    ${s.updated_at ? `<p class="settings-meta">마지막 변경 ${text(kst(s.updated_at))}${canAdmin ? "" : " · 전체 스위치와 Jira 주소는 관리자만 바꿉니다."}</p>` : ""}`);
+
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  const hs = Array.isArray(o.holidays) ? o.holidays : [];
+  HOLIDAYS = hs;
+  const dow = d => "일월화수목금토"[new Date(`${d}T00:00:00Z`).getUTCDay()];
+  const hRows = hs.map((h, i) => `<tr class="${h.date < today ? "past" : ""}">
+      <td><code>${text(h.date)}</code> <span class="note-inline">(${dow(h.date)})</span></td>
+      <td>${text(h.name)}${h.date < today ? '<p class="note">지난 날</p>' : ""}</td>
+      ${canWrite ? `<td class="act"><button type="button" class="btn quiet small danger-text" data-holiday="${i}">삭제</button></td>` : ""}
+    </tr>`).join("");
+  section("holidays", `${canWrite ? `<form id="holiday-form" class="add-row" novalidate>
+      <div class="field" id="f-h_date"><label class="sr" for="h_date">날짜</label><input type="date" id="h_date" min="${today.slice(0, 4)}-01-01"><p class="error" data-for="h_date"></p></div>
+      <div class="field" id="f-h_name"><label class="sr" for="h_name">이름</label><input type="text" id="h_name" maxlength="60" placeholder="이름(예: 설날, 회사 창립일)"><p class="error" data-for="h_name"></p></div>
+      <button type="submit" class="btn primary" id="h_add"><span>추가</span></button>
+    </form>` : ""}${hs.length
+    ? table(`<th>날짜</th><th>이름</th>${canWrite ? '<th><span class="sr">작업</span></th>' : ""}`, hRows)
+    : '<p class="empty">등록된 휴무일이 없습니다. 공휴일을 미리 넣어 두세요.</p>'}`);
+
+  const ms = Array.isArray(o.members) ? o.members : null;
+  MEMBERS = ms || [];
+  if (ms && canAdmin) {
+    const mRows = ms.map((m, i) => `<tr>
+        <td><span class="name">${text(m.display_name || m.login)}</span>${m.display_name ? `<p class="note">${text(m.login)}</p>` : ""}</td>
+        <td><span class="pill ${m.role === "admin" ? "ok" : "off"}">${text(ROLE_LABEL[m.role] || m.role)}</span></td>
+        <td>${m.enabled ? '<span class="pill ok">켜짐</span>' : '<span class="pill off">꺼짐</span>'}</td>
+        <td class="act"><button type="button" class="btn ghost row-btn" data-member="${i}">수정</button></td>
+      </tr>`).join("");
+    section("members", `<div class="panel-tools"><button type="button" class="btn ghost small" data-act="member_new"><svg class="ico"><use href="#i-plus"/></svg><span>회원 추가</span></button></div>
+      ${table('<th>이름·로그인 ID</th><th>역할</th><th>상태</th><th><span class="sr">작업</span></th>', mRows)}
+      <p class="note">로그인 비밀번호는 서버에서 <code>opsflow-passwd.py</code>로 따로 만듭니다(운영 매뉴얼 R6). 여기서는 들어온 사람의 역할만 정합니다.</p>`);
+  } else {
+    document.getElementById("members").hidden = true;
+  }
 
   const warn = o.jira_error ? `<p class="alert warn">Jira 고객사 선택지를 읽지 못해 DB에 등록된 고객사만 보여 줍니다. (${text(o.jira_error)})</p>` : "";
   const rows = cs.map((c, i) => {
@@ -236,8 +294,298 @@ async function loadOverview(useMock) {
     : '<p class="empty">변경 기록이 없습니다.</p>');
 }
 
-// ---------- 고객사 연결 수정(5F.4): 관리자·운영자만 ----------
+// ---------- 알림 스위치·Jira 주소·AI 판단·휴무일·회원(5F.5·5G.4) ----------
 const $id = x => document.getElementById(x);
+let SETTINGS = {};
+let HOLIDAYS = [];
+let MEMBERS = [];
+let modalSpec = null;
+let modalFocus = null;
+
+const SWITCH_LABEL = { enabled: "아침 브리핑·알림", ai_enabled: "AI 분석", check_enabled: "업무 중 확인(14:00)" };
+const SWITCH_OFF = {
+  enabled: "내일 아침부터 모든 고객사의 브리핑과 알림이 멈춥니다. 업무 중 확인도 이 스위치를 따릅니다.",
+  ai_enabled: "아침 브리핑이 AI 요약 없이 규칙만으로 나갑니다.",
+  check_enabled: "평일 14:00 업무 중 확인 답글이 멈춥니다.",
+};
+
+function field(f) {
+  const idf = `m_${f.name}`;
+  const opt = f.optional ? ` <span class="optional">${text(f.optional)}</span>` : "";
+  let input;
+  if (f.type === "select") {
+    input = `<select id="${idf}">${f.options.map(([v, l]) => `<option value="${text(v)}"${v === f.value ? " selected" : ""}>${text(l)}</option>`).join("")}</select>`;
+  } else if (f.type === "check") {
+    return `<label class="check switch-row"><input type="checkbox" id="${idf}"${f.value ? " checked" : ""}><span>${text(f.label)}${f.hint ? `<small>${text(f.hint)}</small>` : ""}</span></label>`;
+  } else {
+    input = `<input type="text" id="${idf}" value="${text(f.value || "")}" maxlength="${f.maxlength || 200}" autocomplete="off" spellcheck="false"${f.placeholder ? ` placeholder="${text(f.placeholder)}"` : ""}${f.readonly ? " readonly" : ""}>`;
+  }
+  return `<div class="field" id="f-${idf}"><label class="label" for="${idf}">${text(f.label)}${opt}</label>${input}${f.hint ? `<p class="hint">${text(f.hint)}</p>` : ""}<p class="error" data-for="${idf}"></p></div>`;
+}
+
+function openModal(spec) {
+  modalSpec = spec;
+  modalFocus = document.activeElement;
+  $id("modal-title").textContent = spec.title;
+  $id("modal-lead").textContent = spec.lead || "";
+  $id("modal-fields").innerHTML = (spec.fields || []).map(field).join("");
+  const ok = $id("modal-ok");
+  ok.querySelector("span").textContent = spec.ok || "확인";
+  ok.className = `btn ${spec.danger ? "danger" : "primary"}`;
+  modalAlert("");
+  $id("backdrop").hidden = false;
+  $id("modal").hidden = false;
+  const first = $id("modal-fields").querySelector("input:not([readonly]), select");
+  (first || ok).focus();
+}
+
+function closeModal() {
+  $id("modal").hidden = true;
+  if ($id("drawer").hidden) $id("backdrop").hidden = true;
+  modalSpec = null;
+  if (modalFocus && modalFocus.focus) modalFocus.focus();
+}
+
+function modalAlert(msg, kind = "danger") {
+  const a = $id("modal-alert");
+  a.textContent = msg;
+  a.className = `alert ${kind}`;
+  a.hidden = !msg;
+}
+
+function modalValues() {
+  const v = {};
+  for (const f of modalSpec.fields || []) {
+    const el = $id(`m_${f.name}`);
+    v[f.name] = f.type === "check" ? el.checked : el.value.trim();
+  }
+  return v;
+}
+
+function markErrors(errors, prefix) {
+  let first = null;
+  for (const [k, msg] of Object.entries(errors || {})) {
+    const e = document.querySelector(`.error[data-for="${prefix}${k}"]`);
+    if (!e) continue;
+    e.textContent = msg;
+    $id(`f-${prefix}${k}`).classList.add("is-invalid");
+    if (!first) first = $id(`${prefix}${k}`);
+  }
+  if (first) first.focus();
+  return Boolean(first);
+}
+
+function unmark(root) {
+  for (const el of root.querySelectorAll(".is-invalid")) el.classList.remove("is-invalid");
+  for (const el of root.querySelectorAll(".error")) el.textContent = "";
+}
+
+async function callSettings(p) {
+  if (USE_MOCK) return mockSettings(p);
+  try {
+    const res = await fetch("/api/admin/v1/settings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json", "X-OpsFlow-Request": "1" },
+      body: JSON.stringify(p),
+      cache: "no-store",
+    });
+    return { status: res.status, body: await res.json().catch(() => null) };
+  } catch {
+    return { status: 0, body: null };
+  }
+}
+
+function failText(r) {
+  const b = r.body || {};
+  if (b.errors && b.errors.form) return b.errors.form;
+  if (b.errors && b.errors.switches) return b.errors.switches;
+  return DENY[b.reason] || (r.status === 404 ? "관리자 API에 설정 변경(/settings)이 아직 없습니다. n8n에서 Publish했는지 확인하세요."
+    : r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "관리자 API에 연결하지 못했습니다.");
+}
+
+$id("modal-form").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!modalSpec) return;
+  unmark($id("modal-fields"));
+  modalAlert("");
+  const values = modalValues();
+  const local = modalSpec.check ? modalSpec.check(values) : {};
+  if (markErrors(local, "m_")) return;
+  const ok = $id("modal-ok");
+  ok.classList.add("is-busy");
+  ok.disabled = true;
+  const r = await callSettings(modalSpec.payload(values));
+  ok.classList.remove("is-busy");
+  ok.disabled = false;
+  if (r.status === 200 && r.body && r.body.status === "ok") {
+    const msg = typeof modalSpec.done === "function" ? modalSpec.done(r.body) : modalSpec.done;
+    closeModal();
+    toast(msg);
+    await loadOverview(USE_MOCK);
+    return;
+  }
+  if (r.status === 400 && r.body && markErrors(r.body.errors, "m_")) return;
+  modalAlert(failText(r));
+});
+$id("modal-cancel").addEventListener("click", closeModal);
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$id("modal").hidden) closeModal(); });
+
+function openSwitch(key) {
+  const on = !SETTINGS[key];
+  openModal({
+    title: `${SWITCH_LABEL[key]}을(를) ${on ? "켤까요?" : "끌까요?"}`,
+    lead: on ? "다음 예약 실행부터 다시 동작합니다." : SWITCH_OFF[key],
+    fields: [{ name: "reason", label: "사유", optional: on ? "선택 · 변경 기록에 남음" : "변경 기록에 남음", placeholder: on ? "" : "예: 연휴 동안 멈춤" }],
+    ok: on ? "켜기" : "끄기",
+    danger: !on,
+    check: v => (!on && !v.reason ? { reason: "끄는 이유를 적어 주세요." } : {}),
+    payload: v => ({ action: "switches", [key]: on, reason: v.reason }),
+    done: `${SWITCH_LABEL[key]}을(를) ${on ? "켰습니다" : "껐습니다"}.`,
+  });
+}
+
+function openJira() {
+  openModal({
+    title: "Jira 링크 주소 바꾸기",
+    lead: "Slack 알림의 이슈 링크가 이 주소로 만들어집니다.",
+    fields: [
+      { name: "jira_site_url", label: "Jira 사이트 주소", value: SETTINGS.jira_site_url || "", placeholder: "https://<사이트>.atlassian.net", hint: "Jira를 열었을 때 주소창의 맨 앞부분입니다." },
+      { name: "reason", label: "사유", optional: "선택" },
+    ],
+    ok: "저장",
+    check: v => (v.jira_site_url && !/^https:\/\/[a-z0-9-]+\.atlassian\.net\/?$/i.test(v.jira_site_url) ? { jira_site_url: "https://<사이트>.atlassian.net 형식이어야 합니다." } : {}),
+    payload: v => ({ action: "jira_url", jira_site_url: v.jira_site_url, reason: v.reason }),
+    done: "Jira 링크 주소를 저장했습니다.",
+  });
+}
+
+function openAiReset() {
+  openModal({
+    title: "AI 판단을 모두 지울까요?",
+    lead: "저장된 이슈별 AI 판단을 지웁니다. 다음 아침 브리핑에서 모든 열린 이슈를 다시 분석하므로 그날은 AI 호출이 늘어납니다. 프롬프트나 모델을 바꾼 뒤에 씁니다.",
+    fields: [{ name: "reason", label: "사유", optional: "변경 기록에 남음", placeholder: "예: 프롬프트 v2 반영" }],
+    ok: "지우기",
+    danger: true,
+    check: v => (!v.reason ? { reason: "AI 판단을 지우는 이유를 적어 주세요." } : {}),
+    payload: v => ({ action: "ai_reset", reason: v.reason }),
+    done: b => `AI 판단 ${b.data && b.data.deleted != null ? `${b.data.deleted}건을` : "을"} 지웠습니다.`,
+  });
+}
+
+function openHolidayDelete(h) {
+  openModal({
+    title: `${h.date} ${h.name}을(를) 지울까요?`,
+    lead: "지우면 이 날도 아침 브리핑과 업무 중 확인이 돕니다.",
+    fields: [],
+    ok: "삭제",
+    danger: true,
+    payload: () => ({ action: "holiday_delete", date: h.date }),
+    done: `${h.date} 휴무일을 지웠습니다.`,
+  });
+}
+
+function openMember(m) {
+  const isNew = !m;
+  const roles = Object.keys(ROLE_LABEL).map(r => [r, `${ROLE_LABEL[r]} · ${ROLE_NOTE[r]}`]);
+  openModal({
+    title: isNew ? "회원 추가" : `${m.display_name || m.login} 수정`,
+    lead: isNew ? "로그인 파일에 만든 로그인 ID와 똑같이 넣습니다(대소문자 구분)." : "",
+    fields: [
+      { name: "login", label: "로그인 ID", value: isNew ? "" : m.login, readonly: !isNew, maxlength: 64, placeholder: "예: opsflow-team" },
+      { name: "display_name", label: "화면에 보일 이름", optional: "선택", value: isNew ? "" : m.display_name, maxlength: 60 },
+      { name: "role", label: "역할", type: "select", options: roles, value: isNew ? "engineer" : m.role },
+      { name: "enabled", label: "켜짐", type: "check", value: isNew ? true : m.enabled, hint: "끄면 로그인은 되어도 접수와 설정을 쓸 수 없습니다." },
+      { name: "reason", label: "사유", optional: "선택 · 변경 기록에 남음" },
+    ],
+    ok: isNew ? "추가" : "저장",
+    check: v => (!/^[A-Za-z0-9._@-]{2,64}$/.test(v.login) ? { login: "로그인 ID는 영문자·숫자·. _ @ - 로 2~64자입니다." } : {}),
+    payload: v => ({ action: "member_save", ...v }),
+    done: v => `${(v.data && (v.data.display_name || v.data.login)) || "회원"}을(를) 저장했습니다.`,
+  });
+}
+
+$id("settings-body").addEventListener("click", e => {
+  const s = e.target.closest("[data-switch]");
+  if (s) return openSwitch(s.dataset.switch);
+  const a = e.target.closest("[data-act]");
+  if (a && a.dataset.act === "jira") return openJira();
+  if (a && a.dataset.act === "ai_reset") return openAiReset();
+});
+$id("holidays-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-holiday]");
+  if (b) openHolidayDelete(HOLIDAYS[Number(b.dataset.holiday)]);
+});
+$id("holidays-body").addEventListener("submit", async e => {
+  if (e.target.id !== "holiday-form") return;
+  e.preventDefault();
+  const form = e.target;
+  unmark(form);
+  const p = { action: "holiday_add", date: $id("h_date").value, name: $id("h_name").value.trim() };
+  const local = {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) local.date = "날짜를 고르세요.";
+  if (!p.name) local.name = "이름을 적어 주세요.";
+  if (markErrors(local, "h_")) return;
+  const btn = $id("h_add");
+  btn.classList.add("is-busy");
+  btn.disabled = true;
+  const r = await callSettings(p);
+  btn.classList.remove("is-busy");
+  btn.disabled = false;
+  if (r.status === 200 && r.body && r.body.status === "ok") {
+    toast(`${p.date} ${p.name}을(를) 휴무일로 넣었습니다.`);
+    await loadOverview(USE_MOCK);
+    return;
+  }
+  if (r.status === 400 && r.body && markErrors(r.body.errors, "h_")) return;
+  toast(failText(r));
+});
+$id("members-body").addEventListener("click", e => {
+  const b = e.target.closest("[data-member]");
+  if (b) return openMember(MEMBERS[Number(b.dataset.member)]);
+  const a = e.target.closest("[data-act]");
+  if (a && a.dataset.act === "member_new") openMember(null);
+});
+
+// 미리보기용 가상 응답(서버와 같은 규칙 일부만).
+function mockSettings(p) {
+  const o = MOCK_OVERVIEW;
+  const role = ME && ME.role;
+  const adminOnly = ["switches", "jira_url", "ai_reset", "member_save"].includes(p.action);
+  if (!["admin", "operator"].includes(role)) return { status: 403, body: { status: "forbidden", reason: "read_only" } };
+  if (adminOnly && role !== "admin") return { status: 403, body: { status: "forbidden", reason: "admin_only" } };
+  const audit = (action, target) => o.audit.unshift({ at: new Date().toISOString(), actor: ME.login, action, target, reason: p.reason || "" });
+  let data = null;
+  if (p.action === "switches") {
+    for (const k of ["enabled", "ai_enabled", "check_enabled"]) if (typeof p[k] === "boolean") o.settings[k] = p[k];
+    o.settings.updated_at = new Date().toISOString();
+    audit("setting.switches", Object.keys(p).filter(k => k in SWITCH_LABEL).join(","));
+  } else if (p.action === "jira_url") {
+    o.settings.jira_site_url = p.jira_site_url.replace(/\/+$/, "").toLowerCase();
+    audit("setting.jira_url", "jira_site_url");
+  } else if (p.action === "ai_reset") {
+    data = { deleted: 12 };
+    audit("ai.reset", "ai_issue_insight");
+  } else if (p.action === "holiday_add") {
+    o.holidays = o.holidays.filter(h => h.date !== p.date).concat([{ date: p.date, name: p.name }]).sort((a, b) => a.date.localeCompare(b.date));
+    audit("holiday.add", p.date);
+  } else if (p.action === "holiday_delete") {
+    o.holidays = o.holidays.filter(h => h.date !== p.date);
+    audit("holiday.delete", p.date);
+  } else if (p.action === "member_save") {
+    const t = o.members.find(m => m.login === p.login);
+    const admins = o.members.filter(m => m.role === "admin" && m.enabled).length;
+    if (t && t.role === "admin" && t.enabled && (p.role !== "admin" || !p.enabled) && admins <= 1) {
+      return { status: 400, body: { status: "invalid", reason: "invalid_input", errors: { role: "마지막 관리자입니다. 다른 관리자를 먼저 두세요." } } };
+    }
+    const next = { login: p.login, role: p.role, display_name: p.display_name, enabled: p.enabled };
+    if (t) Object.assign(t, next); else o.members.push(next);
+    data = next;
+    audit(t ? "member.update" : "member.create", p.login);
+  }
+  return { status: 200, body: { status: "ok", action: p.action, result: "saved", data } };
+}
+
+// ---------- 고객사 연결 수정(5F.4): 관리자·운영자만 ----------
 const FIELDS = ["channel_id", "owner", "backup", "reason"];
 let editing = null;
 let lastFocus = null;
@@ -346,6 +694,7 @@ async function callRoute(p) {
 
 const DENY = {
   read_only: "이 역할은 설정을 바꿀 수 없습니다.",
+  admin_only: "관리자만 바꿀 수 있는 설정입니다.",
   not_registered: "OpsFlow 회원으로 등록되지 않은 계정입니다.",
   disabled: "꺼진 회원입니다.",
   no_login: "로그인 정보가 전달되지 않았습니다.",
@@ -410,7 +759,7 @@ $id("customers-body").addEventListener("click", e => {
   if (b) openEditor(CUSTOMERS[Number(b.dataset.edit)]);
 });
 $id("drawer-close").addEventListener("click", closeEditor);
-$id("backdrop").addEventListener("click", closeEditor);
+$id("backdrop").addEventListener("click", () => (!$id("modal").hidden ? closeModal() : closeEditor()));
 document.addEventListener("keydown", e => { if (e.key === "Escape" && !$id("drawer").hidden) closeEditor(); });
 $id("route-form").addEventListener("submit", e => { e.preventDefault(); submit("save", $id("btn-save")); });
 $id("btn-test").addEventListener("click", () => submit("test", $id("btn-test")));

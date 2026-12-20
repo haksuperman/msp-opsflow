@@ -1,4 +1,4 @@
--- Postgres - 현황 조회 (opsflow-admin-api, Phase 5F.3)
+-- Postgres - 현황 조회 (opsflow-admin-api, Phase 5F.3, 휴무일·회원은 5F.5·5G.4)
 -- Credential: opsflow-admin-postgres (DB opsflow, user opsflow_admin). 읽기만 한다.
 -- Query Parameters (Expression): {{ [ String($json.headers['x-opsflow-user'] ?? '') ] }}
 -- 회원 행이 없어도 한 줄을 돌려준다(member가 null). 접근 여부는 다음 Code 노드가 정한다.
@@ -17,6 +17,11 @@ SELECT
        FROM alert_run ORDER BY started_at DESC LIMIT 10) r), '[]'::json) AS runs,
   COALESCE((SELECT json_agg(customer_option_id)
      FROM alert_message WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date), '[]'::json) AS briefed_today,
+  COALESCE((SELECT json_agg(json_build_object('date', holiday::text, 'name', name) ORDER BY holiday)
+     FROM alert_holiday WHERE holiday >= (now() AT TIME ZONE 'Asia/Seoul')::date - 7), '[]'::json) AS holidays,
+  COALESCE((SELECT json_agg(json_build_object('login', login, 'role', role, 'display_name', display_name,
+          'enabled', enabled, 'updated_at', updated_at) ORDER BY enabled DESC, login)
+     FROM opsflow_member), '[]'::json) AS members,
   COALESCE((SELECT json_agg(a ORDER BY a.at DESC) FROM (
        SELECT at, actor, action, target, reason
        FROM admin_audit ORDER BY at DESC LIMIT 30) a), '[]'::json) AS audit;

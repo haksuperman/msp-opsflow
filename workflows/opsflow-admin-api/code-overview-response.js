@@ -99,5 +99,8 @@ return [{
     customers,
     runs,
     audit: Array.isArray(data.audit) ? data.audit : [],
+    holidays: Array.isArray(data.holidays) ? data.holidays : [],
+    // 회원 목록은 관리자에게만 보낸다(5G.4).
+    members: gate.role === "admin" && Array.isArray(data.members) ? data.members : null,
   },
 }];
