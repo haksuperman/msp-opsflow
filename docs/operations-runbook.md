@@ -123,6 +123,15 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 
 > **Placeholders** `<YYYY-MM-DD>`: the date, for example `2027-02-17`. `<HOLIDAY_NAME>`: a label such as `설날`.
 
+### Allow another JSM project on the intake page
+
+Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **JSM** on the intake page ([Phase 5H](phases/phase-5h.md)).
+
+- **Where:** Jira admin, then the VM shell in `<PILOT_DIR>`.
+- **Do:** ask the Jira admin to give the account of the `OPSFLOW_JIRA_API_TOKEN` token **Browse projects** in the new JSM project (5H.1). Then run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, and `sudo docker compose up -d admin-api`. Type the old keys and the new one together.
+- **Success:** a request of the new project loads with **불러오기**.
+- **If it fails:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: the key is missing from the list. *볼 수 없습니다* or *찾지 못했습니다*: the permission is missing.
+
 ## People
 
 ### Add a person
@@ -401,6 +410,15 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **실패 시 확인:** `duplicate key`: 이미 있는 날입니다.
 
 > **참고** `<YYYY-MM-DD>`: 날짜(예: `2027-02-17`). `<HOLIDAY_NAME>`: `설날` 같은 이름.
+
+#### 접수 웹에서 JSM 프로젝트 하나 더 허용
+
+접수 웹의 **JSM**으로 불러올 수 있는 것은 `OPSFLOW_JSM_PROJECT_KEYS`에 적은 JSM 프로젝트뿐입니다([Phase 5H](phases/phase-5h.md#한국어)).
+
+- **화면:** Jira 관리자, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **할 일:** Jira 관리자에게 `OPSFLOW_JIRA_API_TOKEN` 토큰의 계정에 새 JSM 프로젝트의 **프로젝트 찾아보기** 권한을 요청합니다(5H.1). 그다음 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, `sudo docker compose up -d admin-api`를 실행합니다. 기존 키와 새 키를 함께 입력합니다.
+- **성공 시:** 새 프로젝트의 요청이 **불러오기**로 불러와집니다.
+- **실패 시 확인:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: 목록에 키가 없습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 권한이 없습니다.
 
 ### 사람
 

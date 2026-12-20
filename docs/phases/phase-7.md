@@ -165,6 +165,7 @@
 - **Do:**
   1. Follow [Phase 5F, steps 5F.2.1 and 5F.2.6 to 5F.3.3](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role). Use the values of 7.6 for the `OPSFLOW_JIRA_*` lines of 5F.3.1, and copy the guide files of [5F.5.2](phase-5f.md#552-add-the-guide-menus-and-align-the-top-bar).
   2. Add the gateway values to `.env`, then recreate `intake-web`.
+  3. For the JSM intake route, follow [Phase 5H](phase-5h.md) after this step.
 - **Paste:**
 
   ```bash
@@ -444,6 +445,7 @@
 - **할 일:**
   1. [Phase 5F의 5F.2.1, 5F.2.6~5F.3.3](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)을 따릅니다. 5F.3.1의 `OPSFLOW_JIRA_*` 값은 7.6 값을 쓰고, [5F.5.2](phase-5f.md#552-가이드-메뉴-넣기와-상단-위치-맞추기)의 가이드 파일도 복사합니다.
   2. `.env`에 Gateway 값을 넣고 `intake-web`을 다시 만듭니다.
+  3. JSM 접수 경로를 쓰려면 이 단계 뒤에 [Phase 5H](phase-5h.md#한국어)를 따릅니다.
 - **붙여 넣을 내용:**
 
   ```bash

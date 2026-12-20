@@ -346,6 +346,17 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 5G.4 | Written and checked locally 2026-12-20 with 5F.5 (rows *5F.5 settings API* and *5F.5 screen* above). Not on the pilot. |
 | 5G.2, 5G.3, 5G.5 | Not built. |
 
+## Phase 5H: JSM intake
+
+Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a fourth intake route. The owner chose *load by request key*: an engineer types the JSM key in the intake web, OpsFlow reads the request on the same Jira site (summary, reporter, description and comments the customer can see, no internal notes), the usual AI draft and review follow, and the internal issue links back to the request. A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| 5H.1–5H.2 | Service account can browse the JSM project; channel option `JSM` | Not done (Jira admin) |
+| 5H.3 | Migration 0011, `admin-api` `GET /v1/jsm-request`, nginx route, intake web route **JSM** | Checked locally 2026-12-20: 23 API tests with a fake Jira, page in preview mode |
+| 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20: code nodes with an n8n-style harness; SQL on PostgreSQL 16 incl. two sessions claiming the same key at once (one issue) |
+| 5H.5 | Test request end to end | Not run; real requests wait for PR-04 |
+
 ## Phase 6: sync one approved Oracle tenancy
 
 Run an independent scheduled Python/OCI SDK worker on the same VM with a dedicated read-only Oracle identity; Intake and n8n users do not need its credentials. Test `ListIncidents` and `GetIncident` independently, comparing metadata and permitted conversation activity against the console. Upsert the SR Jira record by tenancy plus SR number with its approved title, status, severity, update time and canonical reference. Do not infer closure from absence or a failed poll. Do not write back to Oracle, auto-link by similarity, mirror attachments or copy full conversations by default.
@@ -704,6 +715,17 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5G.1 | 2026-12-19 로컬 확인(위 *5F.2 마이그레이션 0007*, *5F.2 관리자 API Code 노드*, *5F.2 입구 하나* 행). 파일럿 반영 전 |
 | 5G.4 | 2026-12-20 5F.5와 함께 작성, 로컬 확인(위 *5F.5 설정 API*, *5F.5 화면* 행). 파일럿 반영 전 |
 | 5G.2, 5G.3, 5G.5 | 미구축 |
+
+### Phase 5H: JSM 접수
+
+2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 네 번째 접수 경로로 넣습니다. 소유자는 *요청 번호로 가져오기*를 골랐습니다: 엔지니어가 접수 웹에 JSM 요청 번호를 넣으면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만듭니다. JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
+
+| 단계 | 범위 | 상태 |
+| --- | --- | --- |
+| 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `JSM` | 미완료(Jira 관리자) |
+| 5H.3 | 마이그레이션 0011, `admin-api` `GET /v1/jsm-request`, nginx 경로, 접수 웹 경로 **JSM** | 2026-12-20 로컬 확인: 가짜 Jira로 API 테스트 23개, 미리보기 화면 |
+| 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인: n8n 형식 시험 코드로 Code 노드, PostgreSQL 16으로 SQL(두 세션이 같은 번호를 동시에 선점해도 이슈 하나) |
+| 5H.5 | 테스트 요청으로 처음부터 끝까지 | 미실행. 실제 요청은 PR-04 승인 뒤 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 

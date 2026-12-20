@@ -100,3 +100,22 @@ test("Slack 이름", () => {
   assert.deepEqual(L.slackName("channel", { ok: false, error: "missing_scope", needed: "channels:read" }), { error: "missing_scope", needed: "channels:read" });
   assert.deepEqual(L.slackName("user", null), { error: "unreachable" });
 });
+
+test("JSM: ADF를 글로, 요청 번호 확인", () => {
+  const doc = { type: "doc", content: [
+    { type: "paragraph", content: [{ type: "text", text: "첫 줄" }, { type: "hardBreak" }, { type: "text", text: "둘째 줄" }] },
+    { type: "bulletList", content: [
+      { type: "listItem", content: [{ type: "paragraph", content: [{ type: "text", text: "가" }] }] },
+      { type: "listItem", content: [{ type: "paragraph", content: [{ type: "mention", attrs: { text: "@가상" } }] }] },
+    ] },
+    { type: "mediaSingle", content: [{ type: "media", attrs: {} }] },
+  ] };
+  assert.equal(L.adfText(doc), "첫 줄\n둘째 줄\n- 가\n- @가상\n[첨부]");
+  assert.deepEqual(L.jsmProjects(" help, it2 ,bad-x,"), ["HELP", "IT2"]);
+  assert.deepEqual(L.jsmKey(" it2-5 ", ["IT2"]), { key: "IT2-5" });
+  assert.equal(L.jsmKey("IT2-0", ["IT2"]).error, "bad_key");
+  const s = L.jsmSource("IT2-5", { fields: { summary: "x", description: "y".repeat(25000) } }, "https://bad.example.com");
+  assert.equal(s.url, "");
+  assert.equal(s.truncated, true);
+  assert.ok(s.text.length < 20100);
+});

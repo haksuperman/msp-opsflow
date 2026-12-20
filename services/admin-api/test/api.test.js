@@ -61,9 +61,26 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     });
   });
   let jiraFail = false;
+  const jiraIssueGets = [];
   const jira = await listen((req, res) => {
     if (jiraFail || req.headers.authorization !== `Basic ${Buffer.from("bot@example.com:jira-token").toString("base64")}`) { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("Content-Type", "application/json");
+    const iu = new URL(req.url, "http://x");
+    if (iu.pathname.startsWith("/rest/api/3/issue/") && !iu.pathname.includes("createmeta")) {
+      // 가상 JSM 요청. HELP-404는 없는 요청, HELP-7은 다른 번호로 옮겨진 요청으로 흉내 낸다.
+      const key = decodeURIComponent(iu.pathname.split("/").pop());
+      jiraIssueGets.push(key);
+      if (key === "HELP-404") { res.statusCode = 404; return res.end("{}"); }
+      return res.end(JSON.stringify({ key: key === "HELP-7" ? "HELP-8" : key, fields: {
+        summary: "가상 VPN 접속 오류", created: "2026-12-20T00:30:00.000+0000", status: { name: "대기 중" },
+        reporter: { displayName: "가상 고객" },
+        description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "어제부터 VPN이 끊깁니다." }] }] },
+        comment: { comments: [
+          { created: "2026-12-20T01:00:00.000+0000", author: { displayName: "가상 상담원" }, jsdPublic: true, body: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "재부팅해 보셨나요?" }] }] } },
+          { created: "2026-12-20T01:05:00.000+0000", author: { displayName: "가상 상담원" }, jsdPublic: false, body: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "내부 메모" }] }] } },
+        ] },
+      } }));
+    }
     res.end(JSON.stringify({ fields: [{ fieldId: "customfield_1", allowedValues: [{ id: 10001, value: "A고객사" }, { id: 10002, value: "B고객사" }] }] }));
   });
 
@@ -75,6 +92,7 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
       OPSFLOW_SLACK_BOT_TOKEN: "xoxb-test", OPSFLOW_SLACK_API_BASE: `http://127.0.0.1:${slack.address().port}`,
       OPSFLOW_JIRA_API_BASE: `http://127.0.0.1:${jira.address().port}`, OPSFLOW_JIRA_EMAIL: "bot@example.com", OPSFLOW_JIRA_API_TOKEN: "jira-token",
       OPSFLOW_JIRA_PROJECT_KEY: "OPS", OPSFLOW_JIRA_ISSUE_TYPE_ID: "10000", OPSFLOW_JIRA_CUSTOMER_FIELD: "customfield_1",
+      OPSFLOW_JSM_PROJECT_KEYS: "HELP",
     },
     stdio: ["ignore", "pipe", "pipe"],
   });
@@ -125,6 +143,33 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
     assert.deepEqual(m.body.missing_scope.sort(), ["channels:read", "users:read"]);
     slackScope = true;
     assert.equal((await call("GET", "/v1/slack-names?ids=U10000001", "nobody")).status, 403);
+  });
+
+  await t.test("JSM 요청 불러오기", async () => {
+    await db.query(`UPDATE alert_setting SET jira_site_url = 'https://example.atlassian.net' WHERE id = 1`);
+    assert.equal((await call("GET", "/v1/jsm-request?key=HELP-1", "viewer-sample")).body.reason, "no_intake");
+    assert.equal((await call("GET", "/v1/jsm-request?key=OPS-1", "op-sample")).body.reason, "not_allowed_project");
+    assert.equal((await call("GET", "/v1/jsm-request?key=nope", "op-sample")).body.reason, "bad_key");
+    const r = await call("GET", "/v1/jsm-request?key=help-12", "op-sample");
+    assert.equal(r.status, 200);
+    assert.equal(r.body.status, "ok");
+    assert.equal(r.body.jsm_status, "대기 중");
+    assert.equal(r.body.key, "HELP-12");
+    assert.equal(r.body.url, "https://example.atlassian.net/browse/HELP-12");
+    assert.match(r.body.text, /^\[JSM 요청\] HELP-12\n제목: 가상 VPN 접속 오류/);
+    assert.match(r.body.text, /요청 시각\(KST\): 2026-12-20 09:30/);
+    assert.match(r.body.text, /어제부터 VPN이 끊깁니다/);
+    assert.match(r.body.text, /재부팅해 보셨나요/);
+    assert.doesNotMatch(r.body.text, /내부 메모/);
+    assert.deepEqual(r.body.comments, { shown: 1, internal_skipped: 1 });
+    assert.equal((await call("GET", "/v1/jsm-request?key=HELP-404", "op-sample")).body.reason, "not_found");
+    assert.equal((await call("GET", "/v1/jsm-request?key=HELP-7", "op-sample")).body.moved_to, "HELP-8");
+    await db.query(`INSERT INTO jsm_request (jsm_key, intake_id, jira_key) VALUES ('HELP-30', 'opsflow-1', 'OPS-9')`);
+    const n = jiraIssueGets.length;
+    const d = await call("GET", "/v1/jsm-request?key=HELP-30", "op-sample");
+    assert.equal(d.status, 409);
+    assert.equal(d.body.jira_key, "OPS-9");
+    assert.equal(jiraIssueGets.length, n, "이미 등록한 요청은 Jira를 부르지 않는다");
   });
 
   await t.test("고객사 연결", async () => {

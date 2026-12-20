@@ -8,19 +8,21 @@
     draft: "/api/intake/v1/draft",
     submit: "/api/intake/v1/submit",
     mailCheck: "/api/intake/v1/mail-check",
-    attach: "/api/intake/v1/attach"
+    attach: "/api/intake/v1/attach",
+    // JSM 요청 불러오기(Phase 5H). 설정 API가 같은 Jira 사이트에서 읽는다.
+    jsm: "/api/admin/v1/jsm-request"
   };
   // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
   const ATTACH_MAX = 15 * 1024 * 1024;
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
   const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000, attach: 120000 };
-  const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선" };
+  const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선", jsm: "JSM" };
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null };
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null, jsm: null };
 
   // ---------- 공통 ----------
   const HEADLINES = {
@@ -28,7 +30,7 @@
     review: ["초안을 확인하고 고쳐 주세요", "원문과 비교해 AI 초안을 고치세요. 이 화면의 값 그대로 Jira에 등록됩니다."],
     result: ["등록 결과", ""]
   };
-  const CHANNEL_ICON = { email: "#i-mail", messaging: "#i-chat", phone: "#i-phone" };
+  const CHANNEL_ICON = { email: "#i-mail", messaging: "#i-chat", phone: "#i-phone", jsm: "#i-ticket" };
 
   function show(view, headline) {
     const [title, lead] = headline || HEADLINES[view];
@@ -67,6 +69,22 @@
     scope.querySelectorAll("[data-error-for]").forEach(el => { el.textContent = ""; });
     scope.querySelectorAll(".is-invalid").forEach(el => el.classList.remove("is-invalid"));
     scope.querySelectorAll(".bullet .error").forEach(el => { el.textContent = ""; });
+  }
+
+  async function getJson(url, timeoutMs) {
+    if (MOCK) return mockGet(url);
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      const res = await fetch(url, { headers: { "Accept": "application/json" }, signal: ctrl.signal, credentials: "same-origin", cache: "no-store" });
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+      return { http: res.status, data };
+    } catch (err) {
+      return { http: 0, data: null, aborted: err && err.name === "AbortError" };
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   async function post(url, body, timeoutMs) {
@@ -292,7 +310,8 @@
   const NOTES = {
     email: "메일 머리글과 새로 쓴 본문으로 초안을 만들고, 시작일은 메일 보낸 날짜로 채웁니다.",
     messaging: "날짜가 적힌 줄을 남겨 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 지우고 붙여넣으세요.",
-    phone: "통화한 날짜를 적어 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 적지 마세요."
+    phone: "통화한 날짜를 적어 두면 시작일이 자동으로 채워집니다. 비밀번호, 키, 개인정보는 적지 마세요.",
+    jsm: "불러온 내용은 고쳐도 됩니다. 비밀번호, 키, 개인정보가 있으면 지우고 초안을 만드세요."
   };
   function currentChannel() {
     const c = formInput.querySelector('input[name="source_channel"]:checked');
@@ -305,10 +324,95 @@
     const ch = currentChannel();
     const file = usesMailFile();
     $("#mail-field").hidden = !file;
-    $("#text-field").hidden = !ch || file;
+    $("#jsm-field").hidden = ch !== "jsm";
+    // JSM은 불러온 뒤에만 상세 내용 칸을 보여 준다(불러온 원문을 고칠 수 있게).
+    $("#text-field").hidden = !ch || file || (ch === "jsm" && !state.jsm);
     if (!file && state.mail) clearMail();
+    if (ch !== "jsm" && state.jsm) clearJsm(true);
     updateDraftGate();
   }
+
+  // ---------- 1-1b. JSM 요청 번호로 불러오기 (Phase 5H) ----------
+  const jsmKeyInput = $("#jsm-key");
+  const JSM_ERRORS = {
+    bad_key: "요청 번호 형식이 아닙니다. 예: HELP-123",
+    not_allowed_project: "OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다.",
+    not_found: "JSM에서 이 요청을 찾지 못했습니다. 번호를 확인하세요. OpsFlow 계정에 그 JSM 프로젝트 보기 권한이 없을 때도 이렇게 보입니다.",
+    moved: "요청이 다른 번호로 옮겨졌습니다.",
+    jira_denied: "OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다. OpsFlow 담당자에게 알리세요.",
+    jsm_off: "JSM 불러오기가 아직 켜지지 않았습니다. OpsFlow 담당자에게 알리세요.",
+    no_intake: "이 계정에는 접수 권한이 없습니다."
+  };
+  function clearJsm(keepKey) {
+    state.jsm = null;
+    if (!keepKey) jsmKeyInput.value = "";
+    $("#jsm-card").hidden = true;
+    setError(formInput, "jsm", "");
+  }
+  function renderJsmCard(j) {
+    const link = $("#jsm-card-link");
+    link.hidden = !j.url;
+    link.textContent = j.url ? j.key : "";
+    if (j.url) link.href = j.url; else link.removeAttribute("href");
+    $("#jsm-card-plain").textContent = j.url ? "" : j.key;
+    $("#jsm-card-title").textContent = j.summary || "(제목 없음)";
+    const notes = [];
+    if (j.reporter) notes.push("요청자 " + j.reporter);
+    if (j.jsm_status) notes.push("JSM 상태 " + j.jsm_status);
+    if (j.comments && j.comments.shown) notes.push("고객 댓글 " + j.comments.shown + "개");
+    if (j.comments && j.comments.internal_skipped) notes.push("내부 메모 " + j.comments.internal_skipped + "개 제외");
+    if (j.truncated) notes.push("길어서 뒷부분은 잘림");
+    $("#jsm-card-note").textContent = notes.join(" · ");
+    $("#jsm-card").hidden = false;
+  }
+  async function loadJsm() {
+    const key = jsmKeyInput.value.trim().toUpperCase();
+    jsmKeyInput.value = key;
+    setError(formInput, "jsm", "");
+    if (!/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(key)) { setError(formInput, "jsm", JSM_ERRORS.bad_key); jsmKeyInput.focus(); return; }
+    if (state.jsm && state.jsm.key === key) return;
+    if (state.jsm && sourceText.value.trim() && !window.confirm("상세 내용을 새 요청의 내용으로 바꿉니다. 계속할까요?")) return;
+    const btn = $("#btn-jsm-load");
+    btn.disabled = true;
+    jsmKeyInput.disabled = true;
+    const res = await getJson(API.jsm + "?key=" + encodeURIComponent(key), 45000);
+    btn.disabled = false;
+    jsmKeyInput.disabled = false;
+    const d = res.data || {};
+    if (res.http === 200 && d.status === "ok" && typeof d.text === "string") {
+      state.jsm = { key: d.key, url: d.url || "", summary: d.summary || "" };
+      sourceText.value = d.text.slice(0, LIMITS.source);
+      sourceText.dispatchEvent(new Event("input"));
+      renderJsmCard(d);
+      applyChannel();
+      return;
+    }
+    state.jsm = null;
+    $("#jsm-card").hidden = true;
+    applyChannel();
+    let msg;
+    if (res.http === 409 && d.status === "duplicate") {
+      msg = d.jira_key
+        ? "이미 등록한 요청입니다. 내부 이슈 " + d.jira_key + "에 이어서 기록하세요."
+        : "이 요청으로 등록을 시도한 기록이 있지만 결과가 확인되지 않았습니다. Jira에서 접수 ID(" + (d.intake_id || "") + ")로 먼저 찾아보세요.";
+    } else if (d.reason === "moved" && d.moved_to) {
+      msg = JSM_ERRORS.moved + " 새 번호 " + d.moved_to + "로 다시 불러오세요.";
+    } else {
+      msg = JSM_ERRORS[d.reason] || ("JSM 요청을 불러오지 못했습니다" + (res.http ? "(HTTP " + res.http + ")" : res.aborted ? "(응답 시간 초과)" : "(연결 실패)") + ". 잠시 후 다시 누르세요.");
+    }
+    setError(formInput, "jsm", msg);
+  }
+  $("#btn-jsm-load").addEventListener("click", loadJsm);
+  jsmKeyInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); loadJsm(); } });
+  jsmKeyInput.addEventListener("input", () => {
+    setError(formInput, "jsm", "");
+    if (state.jsm && jsmKeyInput.value.trim().toUpperCase() !== state.jsm.key) {
+      // 번호를 바꾸면 불러온 내용과 맞지 않으므로 다시 불러오게 한다. 상세 내용은 지우지 않는다.
+      state.jsm = null;
+      $("#jsm-card").hidden = true;
+      updateDraftGate();
+    }
+  });
   formInput.querySelectorAll('input[name="source_channel"]').forEach(r => r.addEventListener("change", () => {
     setError(formInput, "source_channel", "");
     setError(formInput, "mail_file", "");
@@ -439,6 +543,7 @@
     const ch = currentChannel();
     const empty = !ch ? "접수 경로를 고르면 초안을 만들 수 있습니다."
       : usesMailFile() ? (state.mail ? "" : "메일 파일을 올리면 초안을 만들 수 있습니다.")
+      : ch === "jsm" && !state.jsm ? "JSM 요청 번호를 넣고 「불러오기」를 누르면 초안을 만들 수 있습니다."
       : sourceText.value.trim() ? "" : "상세 내용을 입력하면 초안을 만들 수 있습니다. 비밀번호, 키, 개인정보는 지우고 적으세요.";
     const reason = empty || (usesMailFile() && state.mail ? mailBlockReason() : "");
     btn.disabled = Boolean(reason);
@@ -558,7 +663,8 @@
       const mailBlock = state.mail ? mailBlockReason() : "메일 파일을 놓거나 「파일 선택」으로 고르세요.";
       if (mailBlock) { setError(formInput, "mail_file", mailBlock); ok = false; }
       else if (!text.trim()) { setError(formInput, "mail_file", "메일 내용을 읽지 못했습니다. 메일 파일을 다시 저장해 올려 주세요."); ok = false; }
-    } else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
+    } else if (channel.value === "jsm" && !state.jsm) { setError(formInput, "jsm", "요청 번호를 넣고 「불러오기」를 누르세요."); ok = false; }
+    else if (!text.trim()) { setError(formInput, "source_text", "상세 내용을 입력하세요."); ok = false; }
     else if (text.length > LIMITS.source) {
       setError(formInput, "source_text", "상세 내용이 30,000자를 넘습니다. 나눠서 접수하세요."); ok = false;
     }
@@ -653,7 +759,7 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모" };
+    const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모", jsm: "JSM 요청" };
     $("#review-channel").textContent = SOURCE_KIND[state.input.source_channel] || "원문";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
@@ -1038,6 +1144,7 @@
       assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
       ...(state.mail && state.input.source_channel === "email" ? { mail: Mail.submitMail(state.mail) } : {}),
+      ...(state.jsm && state.input.source_channel === "jsm" ? { jsm: { key: state.jsm.key, url: state.jsm.url } } : {}),
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
         text: li.querySelector("textarea").value.trim()
@@ -1174,6 +1281,11 @@
     } else if (res.http === 409 && data.status === "duplicate" && data.mail_linked) {
       renderResult("info", "i", "등록된 이슈의 회신·전달 메일입니다",
         "같은 고객사에 이 메일의 원래 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 그 이슈에 댓글로 이어서 기록하세요.", data);
+    } else if (res.http === 409 && data.status === "duplicate" && data.jsm_duplicate) {
+      renderResult("info", "i", "이미 등록된 JSM 요청입니다",
+        data.jira_key
+          ? "같은 JSM 요청으로 만든 내부 이슈가 있어 새 이슈를 만들지 않았습니다. 기존 이슈에 이어서 기록하세요."
+          : "같은 JSM 요청으로 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 요청 번호로 기존 이슈를 먼저 찾아보세요.", data);
     } else if (res.http === 409 && data.status === "duplicate" && data.mail_duplicate) {
       renderResult("info", "i", "이미 등록된 메일입니다",
         data.jira_key
@@ -1348,6 +1460,7 @@
     state.lastPayload = null;
     formInput.reset();
     clearMail();
+    clearJsm(false);
     applyChannel();
     sourceText.dispatchEvent(new Event("input"));
     clearErrors(formInput);
@@ -1362,6 +1475,19 @@
   // ---------- 미리보기 모드 (?mock=1, 가상 응답만 사용) ----------
   let mockCount = 0;
   const mockClaimed = new Set();
+  const mockJsm = new Set();
+
+  // 미리보기의 가상 JSM 요청. HELP-404는 없는 요청, 한 번 등록한 번호는 중복으로 흉내 낸다.
+  async function mockGet(url) {
+    await new Promise(r => setTimeout(r, 500));
+    const key = new URL(url, location.href).searchParams.get("key") || "";
+    if (!/^HELP-/.test(key)) return { http: 400, data: { status: "invalid", reason: "not_allowed_project" } };
+    if (key === "HELP-404") return { http: 404, data: { status: "jira_error", reason: "not_found" } };
+    if (mockJsm.has(key)) return { http: 409, data: { status: "duplicate", key, jira_key: "MOCK-1", intake_id: "opsflow-mock-1" } };
+    return { http: 200, data: { status: "ok", key, summary: "가상 VPN 접속이 자주 끊김", reporter: "가상 고객", jsm_status: "대기 중",
+      url: "", truncated: false, comments: { shown: 1, internal_skipped: 1 },
+      text: "[JSM 요청] " + key + "\n제목: 가상 VPN 접속이 자주 끊김\n요청자: 가상 고객\n요청 시각(KST): 2026-12-20 09:30\nJSM 상태: 대기 중\n\n요청 내용:\n어제부터 테스트 VM VPN이 10분마다 끊깁니다.\n\n고객과 주고받은 댓글:\n- 2026-12-20 10:00 가상 상담원: 재부팅해 보셨나요?" } };
+  }
   // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.
   const mockMails = [];
   const minuteOf = s => { const t = Date.parse(s); return Number.isNaN(t) ? NaN : Math.floor(t / 60000); };
@@ -1441,6 +1567,10 @@
       if (r.verdict === "linked") {
         return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: false, mail_linked: true, jira_key: r.issues[0].jira_key } };
       }
+    }
+    if (body.jsm) {
+      if (mockJsm.has(body.jsm.key)) return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, jsm_duplicate: true, jira_key: "MOCK-1" } };
+      mockJsm.add(body.jsm.key);
     }
     mockClaimed.add(body.intake_id);
     const jiraKey = "MOCK-" + mockCount;

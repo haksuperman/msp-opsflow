@@ -1,0 +1,244 @@
+# Phase 5H guide: register a request from its JSM key
+
+[English](#phase-5h-guide-register-a-request-from-its-jsm-key) · [한국어](#한국어) · [All phases](README.md)
+
+## Status and scope
+
+- **Built and checked locally (2026-12-20):** the settings API reads a JSM request on the same Jira site; the intake page has a fourth route **JSM** (enter the request key, press **불러오기**); the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
+- **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
+- **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
+- **Decided (owner, 2026-12-20):** an engineer enters the JSM key; nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
+
+## Before you start
+
+- Phase 5A (intake web and submit API) and Phase 5F stage 5F.3 (settings API `admin-api`) are running.
+- The JSM project is on the **same Atlassian site** as the internal Jira space. Another site needs a second token and is not covered here.
+- The settings page has the Jira address (5F.5), so the issue gets a clickable link. Without it only the key is written.
+
+## How it works
+
+`intake web: JSM, request key, 불러오기` → `GET /api/admin/v1/jsm-request` → `admin-api` reads the issue with the `opsflow-bot` token (summary, reporter, description, comments the customer can see; internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
+
+## Steps
+
+### 5H.1 Let the service account read the JSM project
+
+- **Where:** Jira (as a Jira admin) → the JSM project → **Project settings** → **Permissions**.
+- **Do:** check that **Browse projects** is granted to a group or role that the account of the settings API token (`OPSFLOW_JIRA_API_TOKEN` in `.env`, normally `opsflow-bot`) belongs to. If not, ask the Jira admin to add it. `opsflow-bot` does not need a JSM agent license: a user of another Jira product can view requests as a collaborator.
+- **Success:** the Jira admin confirms; step 5H.5 then loads a request.
+- **If it fails:** step 5H.5 shows *OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다* or *찾지 못했습니다*: the permission is missing, or the scoped token lacks `read:jira-work`.
+
+> **Placeholder** `<JSM_PROJECT_KEY>`: the key of the JSM project, the letters before the number in a request key (for example `HELP` in `HELP-123`). Shown in the JSM project's **Project settings → Details**.
+
+### 5H.2 Add the JSM option to the channel field
+
+- **Where:** Jira → **Settings (gear) → Work items → Fields** → the field `소통 채널` → **Contexts and default value** → the context used by the internal space → **Edit options**.
+- **Do:** add the option `JSM` and save.
+- **Success:** the option list shows `메일`, `메신저`, `유선`, `JSM`.
+- **If it fails:** without it, registering from JSM fails in `Code - Jira 등록 데이터 구성` with *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / JSM*.
+
+### 5H.3 Update the database, the settings API and the intake web
+
+- **Where:** VM shell.
+- **Do:** paste the block. It applies migration 0011, adds `OPSFLOW_JSM_PROJECT_KEYS` to `.env` (type the JSM project keys, for example `HELP`), rebuilds `admin-api` and copies the nginx and intake web files.
+- **Paste:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0011_jsm_intake.sql
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  read -r -p 'JSM project keys (comma separated): ' k
+  sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
+  printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/msp-opsflow/web/intake/assets/. intake-web/html/assets/
+  sudo docker compose up -d --build admin-api
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 5; sudo docker compose ps admin-api intake-web
+  sudo docker compose exec -T admin-api printenv OPSFLOW_JSM_PROJECT_KEYS
+  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
+  ```
+
+- **Success:** the migration prints `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT`; both containers are `Up`; `printenv` shows the keys you typed; the last line is `jsm without sign-in 401`.
+- **If it fails:** `relation "alert_setting" does not exist`: run 0001 to 0010 first. `jsm without sign-in 404`: the template was not copied. `intake-web` restarting: copy the override and the template again, they belong together.
+
+> **Placeholder** `<OPS_DIR>`: the Compose folder (`~/opsflow-pilot` on the pilot). `<OPSFLOW_WEB_BIND>`: the address nginx listens on, `127.0.0.1` on the pilot or the VM private IP on the operations VM (Phase 7.9).
+
+### 5H.4 Accept JSM in the submit API
+
+- **Where:** n8n → `opsflow-intake-submit-api`.
+- **Do:**
+  1. `Code - 등록 요청 검증`: replace the code with [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js).
+  2. `Code - Jira 등록 데이터 구성`: replace the code with [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and put back the values you set in 5A.5 (`<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>`).
+  3. `Postgres - 접수 ID 선점`: **Query** = section **2J)** of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Query Parameters** (Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm, $('Code - 등록 요청 검증').first().json.customer, $('Code - 등록 요청 검증').first().json.mail_references_json, $('Code - 등록 요청 검증').first().json.mail_quotes_json, $('Code - 등록 요청 검증').first().json.jsm_key ] }}
+     ```
+
+  4. `Postgres - Jira 키 저장`: **Query** = section **3J)** of the same file. Leave the parameters.
+  5. `Respond - 중복 접수`: **Response Body** (Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? null }) }}
+     ```
+
+  6. **Publish**: check the last version in the Publish timeline and raise the minor number, for example **Version name** `v1.4.0 - JSM 요청 접수 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2J·Jira 키 저장 3J, 중복 응답에 jsm_duplicate 추가`.
+- **Success:** a pasted messenger request still returns `created`.
+- **If it fails:** `relation "jsm_request" does not exist`: 5H.3 was skipped. `could not determine data type of parameter $9`: the parameters are not in Expression mode or the last item is missing.
+
+### 5H.5 Register a test request from JSM
+
+- **Where:** JSM portal, then the browser at `<OPSFLOW_URL>`.
+- **Do:**
+  1. In JSM create a test request with made-up content (no real customer data), and add one comment visible to the customer and one internal note.
+  2. In OpsFlow pick **JSM**, type its key, press **불러오기**.
+  3. Make the draft, check it, press **Jira에 등록**.
+  4. Press **새 요청 접수**, pick **JSM** and load the same key again.
+- **Success:** step 2 shows a card with the key, title, `고객 댓글 1개 · 내부 메모 1개 제외` and fills **상세 내용** without the internal note. Step 3 creates an issue whose description starts with `JSM 요청:` and a link to the request. Step 4 says *이미 등록한 요청입니다. 내부 이슈 … 에 이어서 기록하세요.*
+- **If it fails:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: the key's project is not in `OPSFLOW_JSM_PROJECT_KEYS`. *JSM 불러오기가 아직 켜지지 않았습니다*: the variable is empty. *볼 수 없습니다* or *찾지 못했습니다*: 5H.1. The issue shows only the key, not a link: the Jira address is empty on the settings page.
+
+> **Placeholder** `<OPSFLOW_URL>`: the OpsFlow address (pilot: `http://localhost:8080` through the SSH forward; operations: the gateway address of Phase 7).
+
+## Exit check
+
+- A test JSM request becomes one internal issue with a link back; loading it again is refused; internal notes never reach the draft.
+- Results are recorded in the rollout plan before any real request is loaded.
+
+## Notes
+
+- The text from JSM goes to the AI draft like any pasted text. Remove passwords, keys and personal data before **초안 만들기**.
+- If an issue create fails after the claim, the JSM row stays without a Jira key and loading that key says the result is unconfirmed. Search Jira by the intake ID; if there is no issue, free the key:
+  `sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: the request key, for example `HELP-123`).
+
+## 한국어
+
+### 상태와 범위
+
+- **로컬 구축·확인(2026-12-20):** 설정 API가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 네 번째 경로 **JSM**이 생겼습니다(요청 번호 입력 → **불러오기**). 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
+- **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
+- **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
+- **결정(소유자, 2026-12-20):** 엔지니어가 JSM 요청 번호를 넣어 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
+
+### 시작 전에
+
+- Phase 5A(접수 웹, 등록 API)와 Phase 5F의 5F.3(설정 API `admin-api`)이 동작하고 있어야 합니다.
+- JSM 프로젝트가 내부 Jira 스페이스와 **같은 Atlassian 사이트**에 있어야 합니다. 다른 사이트면 토큰이 하나 더 필요하고 이 가이드 범위 밖입니다.
+- 설정 화면에 Jira 주소(5F.5)가 있어야 이슈에 누를 수 있는 링크가 생깁니다. 없으면 요청 번호만 적힙니다.
+
+### 동작 흐름
+
+`접수 웹: JSM, 요청 번호, 불러오기` → `GET /api/admin/v1/jsm-request` → `admin-api`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
+
+### 단계
+
+#### 5H.1 서비스 계정이 JSM 프로젝트를 볼 수 있게 하기
+
+- **화면:** Jira(관리자 계정) → JSM 프로젝트 → **프로젝트 설정** → **권한**.
+- **할 일:** **프로젝트 찾아보기(Browse projects)** 권한이 설정 API 토큰(`.env`의 `OPSFLOW_JIRA_API_TOKEN`, 보통 `opsflow-bot`)의 계정이 속한 그룹이나 역할에 있는지 확인합니다. 없으면 Jira 관리자에게 추가를 요청합니다. `opsflow-bot`에 JSM 에이전트 라이선스는 필요 없습니다. 다른 Jira 제품 사용자는 협업자로 요청을 볼 수 있습니다.
+- **성공 시:** Jira 관리자가 권한을 확인해 줍니다. 5H.5에서 요청을 불러올 수 있습니다.
+- **실패 시 확인:** 5H.5에서 *OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다*나 *찾지 못했습니다*가 나오면 이 권한이 없거나, 범위 지정 토큰에 `read:jira-work`가 없는 것입니다.
+
+> **참고** `<JSM_PROJECT_KEY>`: JSM 프로젝트 키. 요청 번호에서 숫자 앞 글자입니다(예: `HELP-123`의 `HELP`). JSM 프로젝트 **프로젝트 설정 → 세부 정보**에서 확인합니다.
+
+#### 5H.2 소통 채널 필드에 JSM 선택지 추가
+
+- **화면:** Jira → **설정(톱니바퀴) → 업무 항목 → 필드** → `소통 채널` 필드 → **컨텍스트 및 기본값** → 내부 스페이스가 쓰는 컨텍스트 → **옵션 편집**.
+- **할 일:** 선택지 `JSM`을 추가하고 저장합니다.
+- **성공 시:** 선택지가 `메일`, `메신저`, `유선`, `JSM`입니다.
+- **실패 시 확인:** 이 선택지가 없으면 JSM 접수를 등록할 때 `Code - Jira 등록 데이터 구성`이 *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / JSM*으로 멈춥니다.
+
+#### 5H.3 DB, 설정 API, 접수 웹 갱신
+
+- **화면:** VM 셸.
+- **할 일:** 아래를 붙여 넣습니다. 마이그레이션 0011을 적용하고, `.env`에 `OPSFLOW_JSM_PROJECT_KEYS`를 넣고(JSM 프로젝트 키를 입력, 예: `HELP`), `admin-api`를 다시 빌드하고, nginx와 접수 웹 파일을 복사합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0011_jsm_intake.sql
+  sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
+  read -r -p 'JSM project keys (comma separated): ' k
+  sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
+  printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/compose/compose.override.yaml compose.override.yaml
+  sudo cp -p intake-web/templates/intake-web.conf.template intake-web/templates/intake-web.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/msp-opsflow/deploy/nginx/templates/intake-web.conf.template intake-web/templates/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/msp-opsflow/web/intake/assets/. intake-web/html/assets/
+  sudo docker compose up -d --build admin-api
+  sudo docker compose up -d --no-deps --force-recreate intake-web
+  sleep 5; sudo docker compose ps admin-api intake-web
+  sudo docker compose exec -T admin-api printenv OPSFLOW_JSM_PROJECT_KEYS
+  curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
+  ```
+
+- **성공 시:** 마이그레이션이 `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT`을 출력합니다. 두 컨테이너가 `Up`이고, `printenv`에 입력한 키가 보이고, 마지막 줄이 `jsm without sign-in 401`입니다.
+- **실패 시 확인:** `relation "alert_setting" does not exist`: 0001~0010을 먼저 적용합니다. `jsm without sign-in 404`: 템플릿이 복사되지 않았습니다. `intake-web`이 `Restarting`: override와 템플릿은 한 쌍이므로 둘 다 다시 복사합니다.
+
+> **참고** `<OPS_DIR>`: Compose 폴더(파일럿은 `~/opsflow-pilot`). `<OPSFLOW_WEB_BIND>`: nginx가 받는 주소. 파일럿은 `127.0.0.1`, 운영 VM은 VM 사설 IP(Phase 7의 7.9).
+
+#### 5H.4 등록 API가 JSM을 받게 하기
+
+- **화면:** n8n → `opsflow-intake-submit-api`.
+- **할 일:**
+  1. `Code - 등록 요청 검증`: 코드를 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다.
+  2. `Code - Jira 등록 데이터 구성`: 코드를 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 5A.5에서 넣은 값(`<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>`)을 다시 넣습니다.
+  3. `Postgres - 접수 ID 선점`: **Query**를 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 **2J)**로 바꾸고, **Query Parameters**(Expression):
+
+     ```text
+     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm, $('Code - 등록 요청 검증').first().json.customer, $('Code - 등록 요청 검증').first().json.mail_references_json, $('Code - 등록 요청 검증').first().json.mail_quotes_json, $('Code - 등록 요청 검증').first().json.jsm_key ] }}
+     ```
+
+  4. `Postgres - Jira 키 저장`: **Query**를 같은 파일의 **3J)**로 바꿉니다. 매개변수는 그대로 둡니다.
+  5. `Respond - 중복 접수`: **Response Body**(Expression):
+
+     ```text
+     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id, mail_duplicate: $json.mail_duplicate === true, mail_linked: $json.mail_linked === true, jsm_duplicate: $json.jsm_duplicate === true, jira_key: $json.mail_jira_key ?? $json.jsm_jira_key ?? null }) }}
+     ```
+
+  6. **Publish**: Publish 타임라인에서 직전 버전을 확인하고 가운데 숫자를 올립니다. 예: **Version name** `v1.4.0 - JSM 요청 접수 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 접수 ID 선점 2J·Jira 키 저장 3J, 중복 응답에 jsm_duplicate 추가`.
+- **성공 시:** 메신저로 붙여 넣은 요청은 전처럼 `created`가 나옵니다.
+- **실패 시 확인:** `relation "jsm_request" does not exist`: 5H.3을 건너뜀. `could not determine data type of parameter $9`: Query Parameters가 Expression 모드가 아니거나 마지막 값이 빠졌습니다.
+
+#### 5H.5 JSM 테스트 요청으로 등록해 보기
+
+- **화면:** JSM 포털, 그다음 브라우저 `<OPSFLOW_URL>`.
+- **할 일:**
+  1. JSM에 내용을 지어낸 테스트 요청을 만듭니다(실제 고객 정보 없이). 고객에게 보이는 댓글 1개와 내부 메모 1개를 남깁니다.
+  2. OpsFlow에서 **JSM**을 고르고 그 요청 번호를 넣은 뒤 **불러오기**를 누릅니다.
+  3. 초안을 만들고 확인한 뒤 **Jira에 등록**을 누릅니다.
+  4. **새 요청 접수**를 누르고 **JSM**에서 같은 번호를 다시 불러옵니다.
+- **성공 시:** 2에서 요청 번호, 제목, `고객 댓글 1개 · 내부 메모 1개 제외`가 있는 카드가 나오고, **상세 내용**에 내부 메모 없이 채워집니다. 3에서 설명이 `JSM 요청:`과 요청 링크로 시작하는 이슈가 생깁니다. 4에서 *이미 등록한 요청입니다. 내부 이슈 …에 이어서 기록하세요.*가 나옵니다.
+- **실패 시 확인:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: 그 프로젝트가 `OPSFLOW_JSM_PROJECT_KEYS`에 없습니다. *JSM 불러오기가 아직 켜지지 않았습니다*: 값이 비어 있습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 5H.1. 이슈에 링크 없이 번호만 있음: 설정 화면의 Jira 주소가 비어 있습니다.
+
+> **참고** `<OPSFLOW_URL>`: OpsFlow 주소(파일럿은 SSH 포워딩한 `http://localhost:8080`, 운영은 Phase 7의 Gateway 주소).
+
+### 완료 확인
+
+- 테스트 JSM 요청이 링크가 있는 내부 이슈 하나가 되고, 다시 불러오면 거절되고, 내부 메모는 초안에 들어가지 않습니다.
+- 실제 요청을 불러오기 전에 결과를 구축 계획에 기록합니다.
+
+### 참고 사항
+
+- JSM에서 가져온 내용도 붙여넣은 원문처럼 AI 초안에 들어갑니다. **초안 만들기** 전에 비밀번호, 키, 개인정보를 지웁니다.
+- 선점 뒤 이슈 생성이 실패하면 JSM 행이 Jira 키 없이 남고, 그 번호를 불러오면 *결과가 확인되지 않았습니다*가 나옵니다. 먼저 Jira에서 접수 ID로 찾고, 이슈가 없으면 번호를 풀어 줍니다:
+  `sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -c "DELETE FROM jsm_request WHERE jsm_key = '<JSM_REQUEST_KEY>' AND jira_key IS NULL;"` (`<JSM_REQUEST_KEY>`: 요청 번호, 예: `HELP-123`).
+
+---
+
+- [Atlassian: Collaborate with other Jira teams on Jira Service Management issues](https://confluence.atlassian.com/display/SECURITY/Collaborate+with+other+Jira+teams+on+Jira+Service+Management+issues)
+- [Jira Cloud REST v3: Get issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get), [comment properties such as `jsdPublic`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/)
+- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/), [inlineCard node](https://developer.atlassian.com/cloud/jira/platform/apis/document/nodes/inlineCard/)
+- [Jira Cloud: Edit custom field options](https://support.atlassian.com/jira-cloud-administration/docs/edit-a-custom-fields-options/)
+- [PostgreSQL: data-modifying statements in WITH](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING), [INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT)
+- [n8n: Postgres node query parameters](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
