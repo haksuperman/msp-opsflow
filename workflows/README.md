@@ -14,7 +14,6 @@ Only sanitized, inactive n8n exports belong here. No importable workflows are sh
 | `opsflow-intake-mail-check-api` | Tells whether an uploaded mail is already registered (read-only) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | Morning briefing with a fresh AI judgement each day, posted to each customer's Slack channel | Schedule, 09:00 KST business days |
 | `opsflow-followup-checkpoint` | Daytime check, replying under the morning briefing for issues that have not moved | Schedule, 14:00 KST business days |
-| `opsflow-admin-api` | Retired; replaced by the `backend` container ([`services/backend`](../services/backend)). Archive, do not publish | — |
 
 How the admin uses each one is in the [admin guide](../docs/operations-runbook.md#workflows-n8n).
 
@@ -68,7 +67,6 @@ Every n8n **Publish** gets a version name and a change description.
 | `opsflow-intake-mail-check-api` | 올린 메일이 이미 등록됐는지 확인(읽기만) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | 아침 브리핑. 매일 AI가 새로 판단해 고객사별 Slack 채널에 게시 | 스케줄, 영업일 09:00(KST) |
 | `opsflow-followup-checkpoint` | 업무 중 확인. 움직임 없는 이슈를 아침 브리핑 아래 답글로 알림 | 스케줄, 영업일 14:00(KST) |
-| `opsflow-admin-api` | 사용 종료. `backend` 컨테이너([`services/backend`](../services/backend))로 대체. 아카이브하고 Publish하지 않음 | — |
 
 관리자가 각 워크플로를 어떻게 다루는지는 [관리자 가이드](../docs/operations-runbook.md#워크플로n8n)에 있습니다.
 

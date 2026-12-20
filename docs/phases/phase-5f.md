@@ -4,8 +4,8 @@
 
 ## Status and scope
 
-- **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [frontend nginx template](../../deploy/nginx/templates/frontend.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
-- **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `backend` in [`services/backend/`](../../services/backend/) instead of n8n: `GET /api/backend/v1/me` and `/overview`, `POST /api/backend/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
+- **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [frontend nginx template](../../deploy/nginx/templates/frontend.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
+- **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `backend` in [`services/backend/`](../../services/backend/) instead of n8n: `GET /api/backend/v1/me` and `/overview`, `POST /api/backend/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
 - **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, *Look at run history*](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
 - **Guide menus (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.2):** **사용자 가이드** and **관리자 가이드** left of the gear open the manuals inside OpsFlow at `/help/`; the top bar of the intake page and the settings page no longer shift.
 - **Top bar flicker and guide readability (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.3):** the top bar no longer flashes between pages; the guides use task titles instead of R1/U1 codes and open with a table of contents.
@@ -85,6 +85,8 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 
 ### 5F.2.3 Create the two n8n credentials
 
+> **Retired 2026-12-20:** steps 5F.2.3 to 5F.2.5 built the n8n workflow `opsflow-admin-api`, which the `backend` container replaced in 5F.3. On a new build skip them and do 5F.3.1 to 5F.3.3 right after 5F.2.2; the checks of 5F.2.8 then go to `backend`. The steps stay as the record of the pilot. The workflow files were removed from the repository; the links point to the last version that had them.
+
 - **Where:** n8n → **Overview** → **Create** → **Credential**.
 - **Do:** create both, with the names exactly as below.
 
@@ -106,15 +108,15 @@ Until step 5F.3.3 the same paths went to the n8n workflow `opsflow-admin-api` bu
 - **Where:** n8n → **Overview** → **Create workflow**.
 - **Do:** name `opsflow-admin-api`, tags `opsflow`, `admin`, `api`. Add the nodes in this order.
   1. **Webhook**, named `Webhook - 내 정보 요청 수신`: **HTTP Method** `GET`; **Path** `opsflow/admin/v1/me`; **Authentication** *Header Auth*, credential `opsflow-admin-webhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Code**, named `Code - 회원 요청 확인`: *Run Once for All Items*, *JavaScript*; paste all of [`code-member-check.js`](../../workflows/opsflow-admin-api/code-member-check.js).
-  3. **Postgres**, named `Postgres - 회원 역할 조회`: **Credential** `opsflow-admin-postgres`; **Operation** *Execute Query*; **Query** from [`member-role.sql`](../../workflows/opsflow-admin-api/member-role.sql) (the `SELECT` lines); **Options** → **Query Parameters** (Expression):
+  2. **Code**, named `Code - 회원 요청 확인`: *Run Once for All Items*, *JavaScript*; paste all of [`code-member-check.js`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/code-member-check.js).
+  3. **Postgres**, named `Postgres - 회원 역할 조회`: **Credential** `opsflow-admin-postgres`; **Operation** *Execute Query*; **Query** from [`member-role.sql`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/member-role.sql) (the `SELECT` lines); **Options** → **Query Parameters** (Expression):
 
      ```text
      {{ [ $json.login ] }}
      ```
 
      **Settings** → **Always Output Data** on, so an unknown login still reaches the next node.
-  4. **Code**, named `Code - 내 정보 응답 구성`: *Run Once for All Items*, *JavaScript*; paste all of [`code-me-response.js`](../../workflows/opsflow-admin-api/code-me-response.js).
+  4. **Code**, named `Code - 내 정보 응답 구성`: *Run Once for All Items*, *JavaScript*; paste all of [`code-me-response.js`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/code-me-response.js).
   5. **If**, named `If - 접근 허용`. Condition: **Boolean** → `{{ $json.allowed }}` → *is true*.
   6. On **true**, **Respond to Webhook**, named `Respond - 내 정보`: **Respond With** *JSON*; **Response Code** `200`; **Response Body** (Expression):
 
@@ -344,7 +346,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 ### 5F.3.4 Retire the n8n workflow `opsflow-admin-api`
 
 - **Where:** n8n.
-- **Do:** open `opsflow-admin-api` (built in 5F.2.4, `v1.0.2`) → **Unpublish** (or turn it off). Then delete the credentials `opsflow-admin-webhook-key` and `opsflow-admin-postgres` (**Overview** → **Credentials**). Nothing calls them any more. Keep the `.env` keys `OPSFLOW_BACKEND_KEY` and `OPSFLOW_BACKEND_DB_PASSWORD`; `backend` uses them.
+- **Do:** open `opsflow-admin-api` (built in 5F.2.4, `v1.0.2`) → **Unpublish**, then delete the workflow (it is no longer kept in the repository). Then delete the credentials `opsflow-admin-webhook-key` and `opsflow-admin-postgres` (**Overview** → **Credentials**). Nothing calls them any more. Keep the `.env` keys `OPSFLOW_BACKEND_KEY` and `OPSFLOW_BACKEND_DB_PASSWORD`; `backend` uses them.
 - **Success:** `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me` on the VM prints `404`, and the settings page still opens.
 - **If it fails:** the settings page shows *확인하지 못함* after this step: step 5F.3.3 was not done, so nginx still sends to n8n.
 - **Source:** Reconstructed.
@@ -589,8 +591,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 ### 상태와 범위
 
-- **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [frontend nginx 템플릿](../../deploy/nginx/templates/frontend.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
-- **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/backend/`](../../services/backend/)의 `backend` 컨테이너가 맡습니다: `GET /api/backend/v1/me`, `/overview`, `POST /api/backend/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
+- **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [frontend nginx 템플릿](../../deploy/nginx/templates/frontend.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
+- **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/backend/`](../../services/backend/)의 `backend` 컨테이너가 맡습니다: `GET /api/backend/v1/me`, `/overview`, `POST /api/backend/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
 - **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 「실행 기록 보기」](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
 - **가이드 메뉴(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.2):** 톱니바퀴 왼쪽 **사용자 가이드**, **관리자 가이드**가 OpsFlow 안의 `/help/`에서 매뉴얼을 엽니다. 접수 화면과 설정 화면의 상단이 더 이상 밀리지 않습니다.
 - **상단 깜빡임과 가이드 가독성(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.3):** 화면을 옮겨도 상단이 깜빡이지 않습니다. 가이드는 R1/U1 번호 대신 하는 일 제목을 쓰고 맨 위에 목차가 있습니다.
@@ -670,6 +672,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 #### 5F.2.3 n8n 자격 증명 두 개 만들기
 
+> **사용 종료(2026-12-20):** 5F.2.3~5F.2.5는 n8n 워크플로 `opsflow-admin-api`를 만드는 단계였고, 5F.3에서 `backend` 컨테이너가 대신합니다. 새로 구축할 때는 건너뛰고 5F.2.2 바로 뒤에 5F.3.1~5F.3.3을 합니다. 그러면 5F.2.8 확인은 `backend`로 갑니다. 파일럿 기록으로 단계만 남겨 둡니다. 워크플로 파일은 저장소에서 지웠고, 링크는 파일이 있던 마지막 버전을 가리킵니다.
+
 - **화면:** n8n → **Overview** → **Create** → **Credential**.
 - **할 일:** 아래 이름 그대로 두 개를 만듭니다.
 
@@ -691,15 +695,15 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **화면:** n8n → **Overview** → **Create workflow**.
 - **할 일:** 이름 `opsflow-admin-api`, 태그 `opsflow`, `admin`, `api`. 아래 순서로 노드를 추가합니다.
   1. **Webhook**, 이름 `Webhook - 내 정보 요청 수신`: **HTTP Method** `GET`, **Path** `opsflow/admin/v1/me`, **Authentication** *Header Auth*, 자격 증명 `opsflow-admin-webhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
-  2. **Code**, 이름 `Code - 회원 요청 확인`: *Run Once for All Items*, *JavaScript*. [`code-member-check.js`](../../workflows/opsflow-admin-api/code-member-check.js) 전체를 붙여 넣습니다.
-  3. **Postgres**, 이름 `Postgres - 회원 역할 조회`: **Credential** `opsflow-admin-postgres`, **Operation** *Execute Query*, **Query**는 [`member-role.sql`](../../workflows/opsflow-admin-api/member-role.sql)의 `SELECT` 줄들, **Options** → **Query Parameters**(Expression):
+  2. **Code**, 이름 `Code - 회원 요청 확인`: *Run Once for All Items*, *JavaScript*. [`code-member-check.js`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/code-member-check.js) 전체를 붙여 넣습니다.
+  3. **Postgres**, 이름 `Postgres - 회원 역할 조회`: **Credential** `opsflow-admin-postgres`, **Operation** *Execute Query*, **Query**는 [`member-role.sql`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/member-role.sql)의 `SELECT` 줄들, **Options** → **Query Parameters**(Expression):
 
      ```text
      {{ [ $json.login ] }}
      ```
 
      **Settings** → **Always Output Data** 켬. 등록되지 않은 로그인도 다음 노드로 넘어가게 합니다.
-  4. **Code**, 이름 `Code - 내 정보 응답 구성`: *Run Once for All Items*, *JavaScript*. [`code-me-response.js`](../../workflows/opsflow-admin-api/code-me-response.js) 전체를 붙여 넣습니다.
+  4. **Code**, 이름 `Code - 내 정보 응답 구성`: *Run Once for All Items*, *JavaScript*. [`code-me-response.js`](https://github.com/haksuperman/opsflow-repo/blob/e3792a3f18566bd744cf2d179501fc9667d5caef/workflows/opsflow-admin-api/code-me-response.js) 전체를 붙여 넣습니다.
   5. **If**, 이름 `If - 접근 허용`. 조건: **Boolean** → `{{ $json.allowed }}` → *is true*.
   6. **true** 쪽에 **Respond to Webhook**, 이름 `Respond - 내 정보`: **Respond With** *JSON*, **Response Code** `200`, **Response Body**(Expression):
 
@@ -929,7 +933,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 #### 5F.3.4 n8n 워크플로 `opsflow-admin-api` 정리
 
 - **화면:** n8n.
-- **할 일:** `opsflow-admin-api`(5F.2.4에서 만든 `v1.0.2`)를 열고 **Unpublish**(또는 끄기)합니다. 그다음 자격 증명 `opsflow-admin-webhook-key`와 `opsflow-admin-postgres`를 지웁니다(**Overview** → **Credentials**). 이제 이것들을 부르는 곳이 없습니다. `.env`의 `OPSFLOW_BACKEND_KEY`와 `OPSFLOW_BACKEND_DB_PASSWORD`는 `backend`가 쓰므로 그대로 둡니다.
+- **할 일:** `opsflow-admin-api`(5F.2.4에서 만든 `v1.0.2`)를 열고 **Unpublish**한 뒤 워크플로를 삭제합니다(저장소에도 더 이상 없습니다). 그다음 자격 증명 `opsflow-admin-webhook-key`와 `opsflow-admin-postgres`를 지웁니다(**Overview** → **Credentials**). 이제 이것들을 부르는 곳이 없습니다. `.env`의 `OPSFLOW_BACKEND_KEY`와 `OPSFLOW_BACKEND_DB_PASSWORD`는 `backend`가 쓰므로 그대로 둡니다.
 - **성공 시:** VM에서 `curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me`가 `404`를 출력하고, 설정 화면은 계속 열립니다.
 - **실패 시 확인:** 이 단계 뒤에 설정 화면이 *확인하지 못함*을 보이면 5F.3.3을 하지 않아 nginx가 아직 n8n으로 보내고 있는 것입니다.
 - **근거:** 재구성.

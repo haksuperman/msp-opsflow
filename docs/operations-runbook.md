@@ -41,7 +41,7 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 
 ## Workflows (n8n)
 
-OpsFlow runs six n8n workflows. Publish all six; archive `opsflow-admin-api`. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
+OpsFlow runs six n8n workflows. Publish all six. The old workflow `opsflow-admin-api` was replaced by the `backend` container and deleted on 2026-12-20; delete it too if an older VM still has it. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
 
 | Workflow | What it does | Runs when |
 | --- | --- | --- |
@@ -51,7 +51,6 @@ OpsFlow runs six n8n workflows. Publish all six; archive `opsflow-admin-api`. Th
 | `opsflow-intake-mail-check-api` | Says whether an uploaded mail file is already registered; reads only | When a mail file is dropped on the intake web (`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | Morning briefing: AI judges every open issue again each day and posts to each customer's Slack channel, mentioning the main and backup owner (no assignee, no update for 3 business days, and so on) | 09:00 KST on business days |
 | `opsflow-followup-checkpoint` | Daytime check: replies under the morning briefing for its issues that still have not moved | 14:00 KST on business days |
-| `opsflow-admin-api` | Old backend, replaced by the `backend` container | Never. Archive it; do not publish |
 
 - **Where:** n8n → **Overview**. An archived workflow shows only after **filter → Show archived workflows**; open it to **Unarchive** or **Delete**. An archived workflow never runs.
 - **Publish:** version name `vX.Y.Z - <change summary>` ([workflow rules](../workflows/README.md#publish-versions)). The first publish on a new VM is `v1.0.0`.
@@ -418,7 +417,7 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 
 ### 워크플로(n8n)
 
-OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish하고 `opsflow-admin-api`는 아카이브합니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
+OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛 워크플로 `opsflow-admin-api`는 `backend` 컨테이너로 바뀌어 2026-12-20에 삭제했습니다. 예전 VM에 남아 있으면 지웁니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
 
 | 워크플로 | 하는 일 | 언제 돎 |
 | --- | --- | --- |
@@ -428,7 +427,6 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish하고 `opsflo
 | `opsflow-intake-mail-check-api` | 올린 메일 파일이 이미 등록된 메일인지 알려 줍니다. 읽기만 합니다 | 접수 웹에 메일 파일을 올릴 때(`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | 아침 브리핑. 열린 이슈를 AI가 매일 새로 판단해 고객사별 Slack 채널에 올리고 정·부 담당자를 멘션합니다(담당자 없음, 3영업일 업데이트 없음 등) | 영업일 09:00(KST) |
 | `opsflow-followup-checkpoint` | 업무 중 확인. 아침 브리핑의 이슈 중 아직 움직임이 없는 것을 그 브리핑 아래 답글로 알립니다 | 영업일 14:00(KST) |
-| `opsflow-admin-api` | 예전 백엔드. `backend` 컨테이너로 바뀌었습니다 | 돌지 않음. 아카이브하고 Publish하지 않습니다 |
 
 - **화면:** n8n → **Overview**. 아카이브한 워크플로는 **필터 → Show archived workflows**를 켜야 보입니다. 열어서 **Unarchive**(되돌리기)나 **Delete**(삭제)를 합니다. 아카이브된 워크플로는 돌지 않습니다.
 - **Publish:** 버전 이름은 `vX.Y.Z - 변경 요약`([워크플로 규칙](../workflows/README.md#publish-버전)). 새 VM의 첫 Publish는 `v1.0.0`입니다.
