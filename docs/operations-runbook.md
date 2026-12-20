@@ -97,7 +97,7 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 ### R4 Pause alerts
 
 - **One customer:** R2 step 1.
-- **All customers, or only the AI part or the 14:00 check:** settings page → **알림 설정** → **끄기** on the switch, with a reason (`admin` only, after [5F.5](phases/phase-5f.md#5f55-use-the-settings-page) is on the pilot). Turn it back on with **켜기**.
+- **All customers, or only the AI part or the 14:00 check:** settings page → **알림 설정** → **끄기** on the switch, with a reason (`admin` only, after [5F.5](phases/phase-5f.md#5f51-use-switches-holidays-and-members) is on the pilot). Turn it back on with **켜기**.
 - **`psql` way (before 5F.5):**
 
   ```sql
@@ -155,16 +155,19 @@ Keep the expiry dates in the team calendar, owned by a role, not a person.
 | Credential | Where it is used | Expires | How to replace |
 | --- | --- | --- | --- |
 | Jira tokens `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | every Jira call | **2027-06-30** | R8 |
-| Slack bot token `opsflow-followup-slack-bot` | briefing, check, test message | No expiry (token rotation off) | R9, when leaked or the app is reinstalled |
+| Slack bot token: n8n credential `opsflow-followup-slack-bot` and `OPSFLOW_SLACK_BOT_TOKEN` in `.env` (same token, two copies) | briefing and check (n8n); settings page test message (`admin-api`) | No expiry (token rotation off) | R9, when leaked or the app is reinstalled |
+| Jira read token `opsflow-admin-api-read` (`OPSFLOW_JIRA_API_TOKEN` in `.env`) | settings page Customer options (`admin-api`) | **2027-06-30** | R8 |
 | OCI Generative AI key `opsflow-genai-api-key` | draft, AI briefing | **Not recorded** | R10 |
-| Webhook keys `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | No expiry | R11, when leaked |
-| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | No expiry | R12, when leaked |
+| Keys `OPSFLOW_INTAKE_WEBHOOK_KEY` (nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY` (nginx → `admin-api`) | intake and settings APIs | No expiry | R11, when leaked |
+| Database password `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api` (role `opsflow_admin`) | No expiry | R12, when leaked |
 | Sign-in passwords | `intake-web/auth/users` | No expiry; change a shared one when someone leaves | R7 |
 | Session key `OPSFLOW_SESSION_SECRET` | sign-in cookie | No expiry | R11 (same steps, no n8n credential); everyone signs in again |
 
 ### R8 Rotate the Jira tokens
 
 Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tokens): create the new token with the same scopes, replace **Password** in the n8n credential, check a draft and a registration, then delete the old token. Start two weeks before 2027-06-30 and update the date in the table above.
+
+For the settings page token `opsflow-admin-api-read` (classic `read:jira-work` only): create the new token the same way, then on the VM in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, and `sudo docker compose up -d admin-api`. **Success:** the settings page shows the Customer options with no yellow Jira note. Then delete the old token.
 
 ### R9 Replace the Slack bot token
 
@@ -174,7 +177,8 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
   1. If it leaked, revoke the old token first: **OAuth & Permissions** → the bot token is revoked by calling `auth.revoke` with it, or by removing the app from the workspace (**Manage apps**). Alerts stop until step 3.
   2. **OAuth & Permissions** → **Install to Workspace** (or **Reinstall**) → **Allow**. Copy the new **Bot User OAuth Token** (`xoxb-…`) into the password manager only.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → replace **Access Token** → **Save** ("Connection tested successfully").
-  4. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
+  4. The settings page has its own copy: in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, then `sudo docker compose up -d admin-api`.
+  5. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
 - **Success:** a test message from the settings page arrives.
 - **Source:** Reconstructed from the Slack token documentation; not run.
 
@@ -186,8 +190,8 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
 
 ### R11 Replace a webhook key
 
-- **Where:** VM shell in `<PILOT_DIR>`, then n8n.
-- **Do (admin key; the intake key is the same with `INTAKE` and the credential `opsflow-intake-webhook-key`):**
+- **Where:** VM shell in `<PILOT_DIR>` (and n8n for the intake key).
+- **Do (admin key, used only by nginx and `admin-api` since 5F.3; for the intake key use `INTAKE`, then also replace **Value** in the n8n credential `opsflow-intake-webhook-key`):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -195,13 +199,13 @@ Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tok
   sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env
   ```
 
-  Then n8n → **Credentials** → `opsflow-admin-webhook-key` → **Value** = the new key (show it on your own screen with `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`) → **Save**. Then recreate the web container so it reads the new value: `sudo docker compose up -d intake-web` (`restart` keeps the old value).
-- **Success:** the settings page loads; `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me` without the key prints `403`.
-- **If it fails:** the settings page says *확인하지 못함 (HTTP 403)*: the n8n credential and `.env` differ, or the container was restarted instead of recreated.
+  Then recreate both containers so they read the new value: `sudo docker compose up -d intake-web admin-api` (`restart` keeps the old value).
+- **Success:** the settings page loads.
+- **If it fails:** the settings page says *확인하지 못함 (HTTP 403)*: one of the two containers was restarted instead of recreated.
 
 ### R12 Change the admin database password
 
-Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_admin PASSWORD '%s';`, after writing the new value to `.env`; then update **Password** in the n8n credential `opsflow-admin-postgres` and **Test** it.
+Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_admin PASSWORD '%s';`, after writing the new value to `.env`; then run `sudo docker compose up -d admin-api` and reload the settings page.
 
 ## Routine checks
 
@@ -403,16 +407,19 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 | 인증 정보 | 쓰는 곳 | 만료 | 교체 방법 |
 | --- | --- | --- | --- |
 | Jira 토큰 `opsflow-jira-bot-work`, `opsflow-jira-bot-group-read` | 모든 Jira 호출 | **2027-06-30** | R8 |
-| Slack 봇 토큰 `opsflow-followup-slack-bot` | 브리핑, 확인, 테스트 메시지 | 없음(토큰 순환 꺼짐) | R9. 유출되거나 앱을 다시 설치했을 때 |
+| Slack 봇 토큰: n8n 자격 증명 `opsflow-followup-slack-bot`과 `.env`의 `OPSFLOW_SLACK_BOT_TOKEN`(같은 토큰, 사본 두 개) | 브리핑과 확인(n8n), 설정 화면 테스트 메시지(`admin-api`) | 없음(토큰 순환 꺼짐) | R9. 유출되거나 앱을 다시 설치했을 때 |
+| Jira 읽기 토큰 `opsflow-admin-api-read`(`.env`의 `OPSFLOW_JIRA_API_TOKEN`) | 설정 화면 고객사 선택지(`admin-api`) | **2027-06-30** | R8 |
 | OCI Generative AI 키 `opsflow-genai-api-key` | 초안, AI 브리핑 | **기록 없음** | R10 |
-| Webhook 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`, `OPSFLOW_ADMIN_WEBHOOK_KEY` | nginx → n8n | 없음 | R11. 유출 시 |
-| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `opsflow-admin-postgres` | 없음 | R12. 유출 시 |
+| 키 `OPSFLOW_INTAKE_WEBHOOK_KEY`(nginx → n8n), `OPSFLOW_ADMIN_WEBHOOK_KEY`(nginx → `admin-api`) | 접수·설정 API | 없음 | R11. 유출 시 |
+| DB 비밀번호 `OPSFLOW_ADMIN_DB_PASSWORD` | `admin-api`(계정 `opsflow_admin`) | 없음 | R12. 유출 시 |
 | 로그인 비밀번호 | `intake-web/auth/users` | 없음. 공용 계정은 팀원이 나갈 때 바꿈 | R7 |
 | 세션 키 `OPSFLOW_SESSION_SECRET` | 로그인 쿠키 | 없음 | R11(같은 순서, n8n 자격 증명 없음). 모두 다시 로그인 |
 
 #### R8 Jira 토큰 교체
 
 [Phase 3의 3.11](phases/phase-3.md#311-서비스-계정-토큰-교체)을 따릅니다. 같은 범위로 새 토큰을 만들고, n8n 자격 증명의 **Password**를 바꾸고, 초안과 등록을 확인한 뒤 옛 토큰을 지웁니다. 2027-06-30 두 주 전에 시작하고 위 표의 날짜를 고칩니다.
+
+설정 화면용 토큰 `opsflow-admin-api-read`(classic `read:jira-work`만): 같은 방법으로 새 토큰을 만들고, VM의 `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, `sudo docker compose up -d admin-api`를 실행합니다. **성공 시:** 설정 화면에 고객사 선택지가 보이고 노란 Jira 안내가 없습니다. 그다음 옛 토큰을 지웁니다.
 
 #### R9 Slack 봇 토큰 교체
 
@@ -422,7 +429,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   1. 유출됐다면 먼저 옛 토큰을 폐기합니다. 그 토큰으로 `auth.revoke`를 부르거나, 워크스페이스에서 앱을 제거합니다(**앱 관리**). 3까지 알림이 멈춥니다.
   2. **OAuth & Permissions** → **Install to Workspace**(또는 **Reinstall**) → **허용**. 새 **Bot User OAuth Token**(`xoxb-…`)은 비밀번호 관리자에만 넣습니다.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → **Access Token** 교체 → **Save**("Connection tested successfully").
-  4. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
+  4. 설정 화면은 사본을 따로 씁니다. `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, 그다음 `sudo docker compose up -d admin-api`.
+  5. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
 - **성공 시:** 설정 화면 테스트 메시지가 도착합니다.
 - **근거:** Slack 토큰 문서로 재구성. 실행하지 않았습니다.
 
@@ -434,8 +442,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R11 Webhook 키 교체
 
-- **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 n8n.
-- **할 일(관리자 키. 접수 키는 `INTAKE`와 자격 증명 `opsflow-intake-webhook-key`로 같게):**
+- **화면:** `<PILOT_DIR>`의 VM 셸(접수 키는 n8n도).
+- **할 일(관리자 키. 5F.3부터 nginx와 `admin-api`만 씀. 접수 키는 `INTAKE`로 바꾸고 n8n 자격 증명 `opsflow-intake-webhook-key`의 **Value**도 바꿈):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -443,13 +451,13 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
   sudo grep -c '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env
   ```
 
-  그다음 n8n → **Credentials** → `opsflow-admin-webhook-key` → **Value**를 새 키로(내 화면에서만 `sudo grep '^OPSFLOW_ADMIN_WEBHOOK_KEY=' .env | cut -d= -f2-`로 확인) → **Save**. 웹 컨테이너가 새 값을 읽도록 다시 만듭니다: `sudo docker compose up -d intake-web`(`restart`는 옛 값을 유지).
-- **성공 시:** 설정 화면이 열리고, 키 없이 `curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5678/webhook/opsflow/admin/v1/me`가 `403`.
-- **실패 시 확인:** 설정 화면이 *확인하지 못함 (HTTP 403)*: n8n 자격 증명과 `.env`가 다르거나, 컨테이너를 다시 만들지 않고 restart만 했습니다.
+  그다음 두 컨테이너가 새 값을 읽도록 다시 만듭니다: `sudo docker compose up -d intake-web admin-api`(`restart`는 옛 값을 유지).
+- **성공 시:** 설정 화면이 열립니다.
+- **실패 시 확인:** 설정 화면이 *확인하지 못함 (HTTP 403)*: 두 컨테이너 중 하나를 다시 만들지 않고 restart만 했습니다.
 
 #### R12 관리자 DB 비밀번호 변경
 
-새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '%s';`를 실행합니다. 그다음 n8n 자격 증명 `opsflow-admin-postgres`의 **Password**를 바꾸고 **Test**합니다.
+새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_admin PASSWORD '%s';`를 실행합니다. 그다음 `sudo docker compose up -d admin-api`를 실행하고 설정 화면을 새로 고칩니다.
 
 ### 정기 확인
 

@@ -127,7 +127,7 @@ async function load() {
     return;
   }
   headline("확인하지 못함", "관리자 API가 응답하지 않았습니다.", { kind: "warn", icon: "#i-alert", text: `HTTP ${status || "연결 실패"}` });
-  show(`<h2>관리자 API가 응답하지 않았습니다</h2><p>HTTP ${status || "연결 실패"}. n8n에서 관리자 API 워크플로가 Publish되어 있는지 확인하세요.</p>`);
+  show(`<h2>관리자 API가 응답하지 않았습니다</h2><p>HTTP ${status || "연결 실패"}. VM에서 <code>sudo docker compose ps admin-api</code>로 admin-api 컨테이너가 실행 중인지 확인하세요.</p>`);
 }
 
 // 시각은 한국 시간으로 보여 준다.
@@ -183,7 +183,7 @@ async function loadOverview(useMock) {
         <h2>현황을 불러오지 못했습니다</h2>
         <p>잠시 뒤 다시 시도하세요. 계속되면 OpsFlow 관리자에게 알려 주세요.</p>
         <button id="retry" class="btn ghost small" type="button">다시 시도</button>
-        <p class="tech">HTTP ${status || "연결 실패"} · n8n의 관리자 API 워크플로에 현황 조회(/overview)가 Publish되어 있는지 확인합니다.</p>
+        <p class="tech">HTTP ${status || "연결 실패"} · admin-api 컨테이너가 실행 중인지(<code>sudo docker compose ps admin-api</code>), nginx 템플릿이 최신인지 확인합니다.</p>
       </div>
     </div>`);
     document.getElementById("retry").addEventListener("click", async (event) => {
@@ -399,7 +399,7 @@ function failText(r) {
   const b = r.body || {};
   if (b.errors && b.errors.form) return b.errors.form;
   if (b.errors && b.errors.switches) return b.errors.switches;
-  return DENY[b.reason] || (r.status === 404 ? "관리자 API에 설정 변경(/settings)이 아직 없습니다. n8n에서 Publish했는지 확인하세요."
+  return DENY[b.reason] || (r.status === 404 ? "관리자 API에 설정 변경(/settings)이 없습니다. nginx 템플릿과 admin-api가 최신인지 확인하세요."
     : r.status ? `요청이 거부되었습니다(HTTP ${r.status}).` : "관리자 API에 연결하지 못했습니다.");
 }
 

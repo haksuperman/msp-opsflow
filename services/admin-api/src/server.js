@@ -1,0 +1,195 @@
+// OpsFlow 설정 API 서버(Phase 5F). Docker 내부망에서만 받고, intake-web nginx가 로그인을 확인한 요청만 넘긴다.
+//   GET  /v1/me        로그인한 회원과 역할
+//   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 최근 실행, 변경 기록)
+//   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
+//   POST /v1/settings  스위치·Jira 주소·AI 판단 지우기·휴무일·회원(5F.5, 5G.4)
+//   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
+// nginx는 X-OpsFlow-Admin-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
+"use strict";
+
+const http = require("node:http");
+const crypto = require("node:crypto");
+const { Pool } = require("pg");
+const L = require("./logic");
+const Q = require("./queries");
+
+const env = process.env;
+const PORT = Number(env.PORT || 8090);
+const KEY = env.OPSFLOW_ADMIN_API_KEY || "";
+const SLACK_TOKEN = env.OPSFLOW_SLACK_BOT_TOKEN || "";
+const SLACK_API = (env.OPSFLOW_SLACK_API_BASE || "https://slack.com/api").replace(/\/+$/, "");
+const JIRA = {
+  base: (env.OPSFLOW_JIRA_API_BASE || "").replace(/\/+$/, ""),
+  email: env.OPSFLOW_JIRA_EMAIL || "",
+  token: env.OPSFLOW_JIRA_API_TOKEN || "",
+  project: env.OPSFLOW_JIRA_PROJECT_KEY || "",
+  issueType: env.OPSFLOW_JIRA_ISSUE_TYPE_ID || "",
+  field: env.OPSFLOW_JIRA_CUSTOMER_FIELD || "",
+};
+const MAX_BODY = 8 * 1024;
+
+if (KEY.length < 32) {
+  console.error("OPSFLOW_ADMIN_API_KEY가 없거나 너무 짧습니다(32자 이상).");
+  process.exit(1);
+}
+
+// PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD는 pg가 환경 변수에서 읽는다.
+const pool = new Pool({ max: 4, idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000, statement_timeout: 15000 });
+pool.on("error", e => console.error(`db pool error: ${e.message}`));
+
+function keyOk(given) {
+  const a = Buffer.from(String(given || ""));
+  const b = Buffer.from(KEY);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+function send(res, status, body) {
+  const data = JSON.stringify(body);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Length": Buffer.byteLength(data),
+  });
+  res.end(data);
+}
+
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    if (!/^application\/json\b/i.test(req.headers["content-type"] || "")) return reject(Object.assign(new Error("json"), { status: 415 }));
+    let size = 0;
+    let over = false;
+    const chunks = [];
+    req.on("data", c => {
+      size += c.length;
+      if (size > MAX_BODY) { over = true; chunks.length = 0; return; }
+      chunks.push(c);
+    });
+    req.on("end", () => {
+      if (over) return reject(Object.assign(new Error("too large"), { status: 413 }));
+      try { resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}")); }
+      catch { reject(Object.assign(new Error("bad json"), { status: 400 })); }
+    });
+    req.on("error", reject);
+  });
+}
+
+async function one(sql, params) {
+  const r = await pool.query(sql, params);
+  return r.rows[0] ?? {};
+}
+
+// Jira 고객사 선택지. 60초 동안 기억해 화면을 열 때마다 Jira를 부르지 않는다.
+let jiraCache = { at: 0, options: null };
+async function jiraOptions() {
+  if (!JIRA.base || !JIRA.email || !JIRA.token || !JIRA.project || !JIRA.issueType || !JIRA.field) {
+    return { options: null, error: "Jira 설정이 없습니다(OPSFLOW_JIRA_*)." };
+  }
+  if (jiraCache.options && Date.now() - jiraCache.at < 60000) return { options: jiraCache.options, error: "" };
+  try {
+    const url = `${JIRA.base}/rest/api/3/issue/createmeta/${encodeURIComponent(JIRA.project)}/issuetypes/${encodeURIComponent(JIRA.issueType)}?maxResults=200`;
+    const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
+    const r = await fetch(url, { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw new Error(`Jira HTTP ${r.status}`);
+    const options = L.customerOptions(await r.json(), JIRA.field);
+    jiraCache = { at: Date.now(), options };
+    return { options, error: "" };
+  } catch (e) {
+    return { options: null, error: String(e.message || e).slice(0, 200) };
+  }
+}
+
+async function slackPost(channel, text) {
+  if (!SLACK_TOKEN) return "not_configured";
+  try {
+    const r = await fetch(`${SLACK_API}/chat.postMessage`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${SLACK_TOKEN}`, "Content-Type": "application/json; charset=utf-8" },
+      body: JSON.stringify({ channel, text, unfurl_links: false, unfurl_media: false }),
+      signal: AbortSignal.timeout(10000),
+    });
+    const b = await r.json().catch(() => ({}));
+    if (b.ok === true) return "";
+    return String(b.error || `http_${r.status}`).slice(0, 100);
+  } catch (e) {
+    return String(e.name === "TimeoutError" ? "timeout" : "unreachable");
+  }
+}
+
+async function handle(req, res) {
+  const url = new URL(req.url, "http://admin-api");
+  const path = url.pathname;
+  if (path === "/healthz" && req.method === "GET") {
+    try { await pool.query("SELECT 1"); return send(res, 200, { status: "ok" }); }
+    catch { return send(res, 503, { status: "db_unavailable" }); }
+  }
+  if (!keyOk(req.headers["x-opsflow-admin-key"])) return send(res, 403, { status: "forbidden", reason: "bad_key" });
+  const login = L.loginFrom(req.headers["x-opsflow-user"]);
+
+  if (path === "/v1/me" && req.method === "GET") {
+    const row = await one(Q.MEMBER, [login]);
+    const g = L.gate(login, row.member);
+    return g.ok ? send(res, 200, L.meBody(row.member)) : send(res, g.status, g.body);
+  }
+
+  if (path === "/v1/overview" && req.method === "GET") {
+    const row = await one(Q.OVERVIEW, [login]);
+    const g = L.gate(login, row.member);
+    if (!g.ok) return send(res, g.status, g.body);
+    const j = await jiraOptions();
+    return send(res, 200, L.overviewBody(g.role, row, j.options, j.error));
+  }
+
+  if (path === "/v1/route" && req.method === "POST") {
+    const body = await readJson(req);
+    const row = await one(Q.ROUTE_REQUEST, [login, String(body?.option_id ?? "")]);
+    const r = L.routeRequest(login, body, row);
+    if (!r.ok) return send(res, r.status, r.body);
+    if (r.action === "test") {
+      const error = await slackPost(r.test.channel_id, r.test.text);
+      const a = L.routeTestAudit(login, r.target, r.test, error);
+      const au = await one(a.sql, a.params);
+      return send(res, 200, { status: "ok", result: "tested", audit_id: au.id ?? null, slack: L.slackResult(error) });
+    }
+    const w = await one(r.sql, r.params);
+    if (w.result === "not_found") return send(res, 404, { status: "invalid", reason: "not_found" });
+    const out = { status: "ok", result: String(w.result || ""), audit_id: w.audit_id ?? null };
+    if (w.route) out.route = w.route;
+    return send(res, 200, out);
+  }
+
+  if (path === "/v1/settings" && req.method === "POST") {
+    const body = await readJson(req);
+    const row = await one(Q.SETTINGS_REQUEST, [login, String(body?.login ?? ""), String(body?.date ?? "")]);
+    const r = L.settingsRequest(login, body, row);
+    if (!r.ok) return send(res, r.status, r.body);
+    const w = await one(r.sql, r.params);
+    return send(res, 200, { status: "ok", action: r.action, result: String(w.result || ""), data: w.data ?? null, audit_id: w.audit_id ?? null });
+  }
+
+  return send(res, 404, { status: "not_found" });
+}
+
+const server = http.createServer(async (req, res) => {
+  const started = Date.now();
+  try {
+    await handle(req, res);
+  } catch (e) {
+    if (e && e.status) send(res, e.status, { status: "invalid", reason: e.status === 413 ? "too_large" : e.status === 415 ? "json_only" : "bad_json" });
+    else {
+      console.error(`error ${req.method} ${req.url}: ${e && e.message}`);
+      if (!res.headersSent) send(res, 500, { status: "error" });
+    }
+  } finally {
+    // 값은 남기지 않는다. 경로, 결과 코드, 걸린 시간만.
+    if (!req.url.startsWith("/healthz")) console.log(`${req.method} ${req.url.split("?")[0]} ${res.statusCode} ${Date.now() - started}ms`);
+  }
+});
+server.requestTimeout = 30000;
+server.listen(PORT, () => console.log(`opsflow-admin-api listening on ${PORT}`));
+
+function stop() {
+  server.close(() => pool.end().finally(() => process.exit(0)));
+  setTimeout(() => process.exit(0), 5000).unref();
+}
+process.on("SIGTERM", stop);
+process.on("SIGINT", stop);

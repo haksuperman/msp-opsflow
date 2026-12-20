@@ -1,0 +1,90 @@
+// 규칙 단위 테스트(DB 없이). npm test
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const L = require("../src/logic");
+
+const admin = { login: "admin-sample", role: "admin", enabled: true, display_name: "가상 관리자" };
+const op = { login: "op-sample", role: "operator", enabled: true };
+const viewer = { login: "viewer-sample", role: "viewer", enabled: true };
+
+test("로그인 ID 형식", () => {
+  assert.equal(L.loginFrom(" team@example.com "), "team@example.com");
+  assert.equal(L.loginFrom("a b"), "");
+  assert.equal(L.loginFrom(undefined), "");
+});
+
+test("회원 확인", () => {
+  assert.equal(L.gate("", null).body.reason, "no_login");
+  assert.equal(L.gate("x-sample", null).body.reason, "not_registered");
+  assert.equal(L.gate("op-sample", { ...op, enabled: false }).body.reason, "disabled");
+  assert.deepEqual(L.gate("op-sample", op), { ok: true, login: "op-sample", role: "operator" });
+  assert.equal(L.meBody(viewer).can_intake, false);
+  assert.equal(L.meBody(viewer).display_name, "viewer-sample");
+});
+
+test("현황: 상태 정렬과 Jira 실패", () => {
+  const data = {
+    routes: [
+      { option_id: "1", name: "A", channel_id: "C11111111", enabled: true },
+      { option_id: "3", name: "C", channel_id: "C33333333", enabled: false },
+      { option_id: "9", name: "옛", channel_id: "C99999999", enabled: true },
+    ],
+    briefed_today: ["1"], members: [admin], holidays: [{ date: "2027-01-01", name: "신정" }],
+  };
+  const opts = [{ option_id: "1", name: "A" }, { option_id: "2", name: "B" }, { option_id: "3", name: "C" }];
+  const b = L.overviewBody("operator", data, opts, "");
+  assert.deepEqual(b.customers.map(c => [c.option_id, c.state]), [["2", "no_channel"], ["9", "not_in_jira"], ["3", "off"], ["1", "connected"]]);
+  assert.equal(b.customers.find(c => c.option_id === "1").briefed_today, true);
+  assert.equal(b.members, null);
+  assert.equal(L.overviewBody("admin", data, opts, "").members.length, 1);
+  const f = L.overviewBody("viewer", data, null, "Jira HTTP 401");
+  assert.equal(f.jira_error, "Jira HTTP 401");
+  assert.equal(f.customers.length, 3);
+});
+
+test("Jira 고객사 선택지", () => {
+  const meta = { fields: [{ fieldId: "customfield_1", allowedValues: [{ id: 10, value: " A " }, { id: 11, value: "" }, { id: 12, value: "B", disabled: true }] }] };
+  assert.deepEqual(L.customerOptions(meta, "customfield_1"), [{ option_id: "10", name: "A", disabled: false }, { option_id: "12", name: "B", disabled: true }]);
+  assert.throws(() => L.customerOptions(meta, "customfield_2"));
+});
+
+test("고객사 연결 규칙", () => {
+  const row = m => ({ member: m, route: null });
+  assert.equal(L.routeRequest("viewer-sample", { action: "save" }, row(viewer)).body.reason, "read_only");
+  assert.equal(L.routeRequest("op-sample", { action: "drop" }, row(op)).body.reason, "bad_action");
+  const bad = L.routeRequest("op-sample", { action: "save", option_id: "1", customer_name: "A", channel_id: "general", owner: "U1", backup: "" }, row(op));
+  assert.ok(bad.body.errors.channel_id && bad.body.errors.owner);
+  const same = L.routeRequest("op-sample", { action: "save", option_id: "1", customer_name: "A", channel_id: "C12345678", owner: "U12345678", backup: "U12345678" }, row(op));
+  assert.ok(same.body.errors.backup);
+  const change = L.routeRequest("op-sample", { action: "save", option_id: "1", customer_name: "A", channel_id: "C12345679" }, { member: op, route: { channel_id: "C12345678" } });
+  assert.ok(change.body.errors.reason);
+  const ok = L.routeRequest("op-sample", { action: "save", option_id: "1", customer_name: "A'$$", channel_id: "C12345678" }, row(op));
+  assert.equal(ok.ok, true);
+  assert.ok(!ok.sql.includes("A'$$"), "값은 SQL에 들어가지 않는다");
+  assert.equal(JSON.parse(ok.params[0]).customer_name, "A'$$");
+  const t = L.routeRequest("op-sample", { action: "test", option_id: "1", customer_name: "<A&B>", channel_id: "C12345678", owner: "U12345678" }, row(op));
+  assert.match(t.test.text, /&lt;A&amp;B&gt;/);
+  assert.match(t.test.text, /<@U12345678>/);
+  assert.equal(L.routeRequest("op-sample", { action: "disconnect", option_id: "1", reason: "x" }, row(op)).body.errors.option_id, "연결되지 않은 고객사입니다.");
+});
+
+test("설정 변경 규칙", () => {
+  const s = { enabled: true, ai_enabled: true, check_enabled: true };
+  assert.equal(L.settingsRequest("op-sample", { action: "switches", enabled: false }, { member: op, settings: s }).body.reason, "admin_only");
+  assert.equal(L.settingsRequest("viewer-sample", { action: "holiday_add" }, { member: viewer }).body.reason, "read_only");
+  assert.ok(L.settingsRequest("admin-sample", { action: "switches" }, { member: admin, settings: s }).body.errors.switches);
+  const sw = L.settingsRequest("admin-sample", { action: "switches", check_enabled: false }, { member: admin, settings: s });
+  assert.equal(JSON.parse(sw.params[0]).target, "check_enabled");
+  assert.ok(L.settingsRequest("admin-sample", { action: "jira_url", jira_site_url: "http://x" }, { member: admin }).body.errors.jira_site_url);
+  assert.equal(JSON.parse(L.settingsRequest("admin-sample", { action: "jira_url", jira_site_url: "https://Example.atlassian.net/" }, { member: admin }).params[0]).url, "https://example.atlassian.net");
+  assert.ok(L.settingsRequest("admin-sample", { action: "ai_reset" }, { member: admin }).body.errors.reason);
+  assert.ok(L.settingsRequest("op-sample", { action: "holiday_add", date: "2027-02-30", name: "x" }, { member: op }).body.errors.date);
+  assert.ok(L.settingsRequest("op-sample", { action: "holiday_delete", date: "2027-03-01" }, { member: op, holiday: null }).body.errors.date);
+  assert.equal(L.settingsRequest("op-sample", { action: "holiday_add", date: "2027-01-01", name: "신정" }, { member: op }).ok, true);
+  const last = { member: admin, target: admin, admin_count: 1 };
+  assert.match(L.settingsRequest("admin-sample", { action: "member_save", login: "admin-sample", role: "operator" }, last).body.errors.role, /마지막 관리자/);
+  assert.match(L.settingsRequest("admin-sample", { action: "member_save", login: "admin-sample", role: "admin", enabled: false }, last).body.errors.role, /마지막 관리자/);
+  assert.equal(L.settingsRequest("admin-sample", { action: "member_save", login: "admin-sample", role: "operator" }, { ...last, admin_count: 2 }).ok, true);
+  assert.ok(L.settingsRequest("admin-sample", { action: "member_save", login: "a b", role: "viewer" }, { member: admin }).body.errors.login);
+});
