@@ -274,12 +274,13 @@ async function loadOverview(useMock) {
       ${canWrite ? `<td class="act"><button type="button" class="btn quiet small danger-text" data-holiday="${i}">삭제</button></td>` : ""}
     </tr>`).join("");
   section("holidays", `${canWrite ? `<form id="holiday-form" class="add-row" novalidate>
-      <div class="field" id="f-h_date"><label class="sr" for="h_date">날짜</label><input type="date" id="h_date" min="${today.slice(0, 4)}-01-01"><p class="error" data-for="h_date"></p></div>
+      <div class="field" id="f-h_date"><label class="sr" for="h_date">날짜</label>${datePickerHtml("h_date")}<p class="error" data-for="h_date"></p></div>
       <div class="field" id="f-h_name"><label class="sr" for="h_name">이름</label><input type="text" id="h_name" maxlength="60" placeholder="이름(예: 설날, 회사 창립일)"><p class="error" data-for="h_name"></p></div>
       <button type="submit" class="btn primary" id="h_add"><span>추가</span></button>
     </form>` : ""}${hs.length
     ? table(`<th>날짜</th><th>이름</th>${canWrite ? '<th><span class="sr">작업</span></th>' : ""}`, hRows)
     : '<p class="empty">등록된 휴무일이 없습니다. 공휴일을 미리 넣어 두세요.</p>'}`);
+  if (canWrite) mountDatePicker("h_date", HOLIDAYS.map(h => h.date));
 
   const ms = Array.isArray(o.members) ? o.members : null;
   MEMBERS = ms || [];
@@ -532,9 +533,9 @@ $id("holidays-body").addEventListener("submit", async e => {
   e.preventDefault();
   const form = e.target;
   unmark(form);
-  const p = { action: "holiday_add", date: $id("h_date").value, name: $id("h_name").value.trim() };
+  const p = { action: "holiday_add", date: $id("h_date_value").value, name: $id("h_name").value.trim() };
   const local = {};
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) local.date = "날짜를 고르세요.";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) local.date = $id("h_date").dataset.error || "날짜를 고르세요.";
   if (!p.name) local.name = "이름을 적어 주세요.";
   if (markErrors(local, "h_")) return;
   const btn = $id("h_add");
@@ -801,3 +802,183 @@ $id("btn-disconnect-no").addEventListener("click", () => { $id("confirm").hidden
 $id("btn-disconnect-yes").addEventListener("click", () => submit("disconnect", $id("btn-disconnect-yes")));
 
 load();
+
+// ---------- 휴무일 날짜 선택(접수 화면의 시작일과 같은 모양) ----------
+// 화면 입력칸 id가 <id>, 실제 값(YYYY-MM-DD)은 숨은 <id>_value. 올해 1월 1일부터 고를 수 있다.
+const DP_WEEK = ["일", "월", "화", "수", "목", "금", "토"];
+const dpIso = d => d.toISOString().slice(0, 10);
+const dpDate = iso => new Date(iso + "T00:00:00Z");
+const dpAdd = (iso, n) => { const d = dpDate(iso); d.setUTCDate(d.getUTCDate() + n); return dpIso(d); };
+const dpToday = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" }).format(new Date());
+const dpEntry = iso => `${iso} (${DP_WEEK[dpDate(iso).getUTCDay()]})`;
+const dpLong = iso => { const d = dpDate(iso); return `${d.getUTCFullYear()}년 ${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 (${DP_WEEK[d.getUTCDay()]})`; };
+
+function datePickerHtml(id) {
+  return `<input type="hidden" id="${id}_value">
+    <div class="datefield">
+      <div class="date-trigger">
+        <input type="text" class="date-entry" id="${id}" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="예: 2027-02-08">
+        <button type="button" class="date-open" id="${id}_btn" aria-haspopup="dialog" aria-expanded="false" aria-label="달력에서 고르기"><svg class="ico" aria-hidden="true"><use href="#i-calendar"/></svg></button>
+      </div>
+      <div class="datepicker" id="${id}_panel" role="dialog" aria-modal="false" aria-labelledby="${id}_title" hidden>
+        <div class="dp-head">
+          <button type="button" class="dp-nav" data-dp="prev" aria-label="이전 달"><svg class="ico" aria-hidden="true"><use href="#i-left"/></svg></button>
+          <p class="dp-title" id="${id}_title" aria-live="polite"></p>
+          <button type="button" class="dp-nav" data-dp="next" aria-label="다음 달"><svg class="ico" aria-hidden="true"><use href="#i-right"/></svg></button>
+        </div>
+        <div class="dp-grid" role="grid" aria-labelledby="${id}_title">
+          <div class="dp-row dp-week" role="row"><span role="columnheader" class="sun">일</span><span role="columnheader">월</span><span role="columnheader">화</span><span role="columnheader">수</span><span role="columnheader">목</span><span role="columnheader">금</span><span role="columnheader" class="sat">토</span></div>
+          <div class="dp-days"></div>
+        </div>
+        <div class="dp-foot">
+          <button type="button" class="dp-quick" data-dp="today">오늘</button>
+          <button type="button" class="dp-quick" data-dp="tomorrow">내일</button>
+          <span class="dp-note">점은 이미 등록한 휴무일</span>
+        </div>
+      </div>
+    </div>`;
+}
+
+function mountDatePicker(id, taken) {
+  const entry = $id(id), value = $id(`${id}_value`), btn = $id(`${id}_btn`), panel = $id(`${id}_panel`);
+  if (!entry) return;
+  const title = $id(`${id}_title`), days = panel.querySelector(".dp-days");
+  const used = new Set(taken || []);
+  const min = () => `${dpToday().slice(0, 4)}-01-01`;
+  let view = null, focus = null;
+
+  function parse(text) {
+    const t = String(text || "").replace(/\([^)]*\)/g, "").replace(/\s+/g, "").trim();
+    if (!t) return { iso: "" };
+    const today = dpToday();
+    if (t === "오늘") return { iso: today };
+    if (t === "내일") return { iso: dpAdd(today, 1) };
+    let y, m, d, x;
+    if ((x = t.match(/^(\d{4})(\d{2})(\d{2})$/))) [, y, m, d] = x;
+    else if ((x = t.match(/^(\d{4})[.\-\/년](\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, y, m, d] = x;
+    else if ((x = t.match(/^(\d{2})(\d{2})$/))) [, m, d] = x;
+    else if ((x = t.match(/^(\d{1,2})[.\-\/월](\d{1,2})[.일]?$/))) [, m, d] = x;
+    else return { error: "날짜를 알아볼 수 없습니다. 2027-02-08처럼 입력하세요." };
+    m = +m; d = +d;
+    if (!y) {
+      // 연도가 없으면 오늘이거나 그 뒤인 가장 가까운 날로 본다(휴무일은 보통 앞으로의 날).
+      y = +today.slice(0, 4);
+      if (`${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}` < today) y += 1;
+    }
+    const date = new Date(Date.UTC(+y, m - 1, d));
+    if (date.getUTCFullYear() !== +y || date.getUTCMonth() !== m - 1 || date.getUTCDate() !== d) return { error: "없는 날짜입니다. 월과 일을 확인하세요." };
+    const iso = dpIso(date);
+    if (iso < min()) return { error: "올해 1월 1일 이후 날짜만 넣을 수 있습니다." };
+    return { iso };
+  }
+  function set(iso) {
+    value.value = iso || "";
+    entry.value = iso ? dpEntry(iso) : "";
+    delete entry.dataset.error;
+    $id(`f-${id}`).classList.remove("is-invalid");
+    const err = document.querySelector(`.error[data-for="${id}"]`);
+    if (err) err.textContent = "";
+  }
+  function commit() {
+    const r = parse(entry.value);
+    if (r.error) { value.value = ""; entry.dataset.error = r.error; return; }
+    if (r.iso !== value.value || entry.value !== (r.iso ? dpEntry(r.iso) : "")) set(r.iso);
+  }
+  function render() {
+    const today = dpToday(), lo = min();
+    const y = view.getUTCFullYear(), m = view.getUTCMonth();
+    title.textContent = `${y}년 ${m + 1}월`;
+    panel.querySelector('[data-dp="prev"]').disabled = dpIso(new Date(Date.UTC(y, m, 0))) < lo;
+    const start = new Date(Date.UTC(y, m, 1 - new Date(Date.UTC(y, m, 1)).getUTCDay()));
+    days.textContent = "";
+    for (let w = 0; w < 6; w++) {
+      const row = document.createElement("div");
+      row.className = "dp-row";
+      row.setAttribute("role", "row");
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start); d.setUTCDate(start.getUTCDate() + w * 7 + i);
+        const iso = dpIso(d);
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "dp-day";
+        b.setAttribute("role", "gridcell");
+        b.dataset.date = iso;
+        b.textContent = d.getUTCDate();
+        b.setAttribute("aria-label", dpLong(iso) + (iso === today ? ", 오늘" : "") + (used.has(iso) ? ", 이미 휴무일" : ""));
+        if (d.getUTCMonth() !== m) b.classList.add("is-outside");
+        if (iso === today) b.classList.add("is-today");
+        if (used.has(iso)) b.classList.add("is-taken");
+        if (i === 0) b.classList.add("is-sun");
+        if (i === 6) b.classList.add("is-sat");
+        if (iso === value.value) b.setAttribute("aria-selected", "true");
+        if (iso < lo) b.disabled = true;
+        b.tabIndex = iso === focus ? 0 : -1;
+        row.appendChild(b);
+      }
+      days.appendChild(row);
+    }
+  }
+  function moveTo(iso) {
+    if (iso < min()) iso = min();
+    focus = iso;
+    const d = dpDate(iso);
+    if (d.getUTCFullYear() !== view.getUTCFullYear() || d.getUTCMonth() !== view.getUTCMonth()) view = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    render();
+    const c = days.querySelector(`[data-date="${iso}"]`);
+    if (c) c.focus();
+  }
+  function open() {
+    const base = value.value || dpToday();
+    const d = dpDate(base);
+    view = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1));
+    focus = base;
+    panel.hidden = false;
+    btn.setAttribute("aria-expanded", "true");
+    render();
+    const c = days.querySelector(`[data-date="${base}"]`);
+    if (c) c.focus();
+    document.addEventListener("pointerdown", outside, true);
+  }
+  function close(back) {
+    if (panel.hidden) return;
+    panel.hidden = true;
+    btn.setAttribute("aria-expanded", "false");
+    document.removeEventListener("pointerdown", outside, true);
+    if (back) entry.focus();
+  }
+  function outside(e) { if (!panel.contains(e.target) && !btn.contains(e.target)) close(false); }
+  function pick(iso) { set(iso); close(true); }
+
+  btn.addEventListener("click", () => { if (!panel.hidden) return close(true); commit(); open(); });
+  entry.addEventListener("keydown", e => {
+    if (e.key === "Enter") { commit(); }
+    else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); commit(); open(); }
+  });
+  entry.addEventListener("blur", () => { if (panel.hidden) commit(); });
+  entry.addEventListener("focus", () => entry.select());
+  panel.addEventListener("click", e => {
+    const day = e.target.closest(".dp-day");
+    if (day && !day.disabled) return pick(day.dataset.date);
+    const act = e.target.closest("[data-dp]");
+    if (!act) return;
+    const k = act.dataset.dp;
+    if (k === "today") return pick(dpToday());
+    if (k === "tomorrow") return pick(dpAdd(dpToday(), 1));
+    view = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + (k === "prev" ? -1 : 1), 1));
+    focus = dpIso(view);
+    render();
+  });
+  panel.addEventListener("keydown", e => {
+    if (e.key === "Escape") { e.preventDefault(); return close(true); }
+    const day = e.target.closest(".dp-day");
+    if (!day) return;
+    const moves = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+    if (e.key in moves) { e.preventDefault(); return moveTo(dpAdd(day.dataset.date, moves[e.key])); }
+    if (e.key === "PageUp" || e.key === "PageDown") {
+      e.preventDefault();
+      const d = dpDate(day.dataset.date);
+      d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() + (e.key === "PageUp" ? -1 : 1));
+      return moveTo(dpIso(d));
+    }
+  });
+}

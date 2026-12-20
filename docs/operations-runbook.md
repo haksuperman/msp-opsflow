@@ -128,7 +128,7 @@ The morning briefing, the AI analysis and the 14:00 check apply to every custome
 
 Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17); add a day here to skip it.
 
-- **Settings page (after 5F.5):** **휴무일** → pick the date, type the name, **추가**. **삭제** removes one. `admin` and `operator`.
+- **Settings page (after 5F.5):** **휴무일** → type the date (for example `2027-02-08` or `2.8`) or pick it with the calendar button (days already registered have a red dot), type the name, **추가**. **삭제** removes one. `admin` and `operator`.
 - **`psql` way (before 5F.5):**
 
   ```sql
@@ -505,7 +505,7 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish하고 `opsflo
 
 주말은 건너뜁니다. 공휴일은 등록하지 않았습니다(2026-12-17 소유자 결정). 건너뛸 날을 여기에 넣습니다.
 
-- **설정 화면(5F.5 후):** **휴무일** → 날짜 고르기, 이름 입력, **추가**. **삭제**로 지웁니다. `admin`과 `operator`.
+- **설정 화면(5F.5 후):** **휴무일** → 날짜를 입력하거나(예: `2027-02-08`, `2.8`) 달력 버튼으로 고르고(이미 넣은 날은 빨간 점), 이름 입력, **추가**. **삭제**로 지웁니다. `admin`과 `operator`.
 - **`psql` 방법(5F.5 전):**
 
   ```sql
