@@ -42,11 +42,11 @@ function select(id, values) {
 const paragraph = text => ({ type: "paragraph", content: [{ type: "text", text }] });
 const bullet = (...content) => ({ type: "listItem", content });
 const lines = req.bullets.map(b => b.label + ": " + b.text);
-const channelAliases = { "메일": ["이메일", "Email"], "유선": ["전화", "유선 전화"], "JSM": ["Jira Service Management", "헬프데스크"] };
+const channelAliases = { "메일": ["이메일", "Email"], "유선": ["전화", "유선 전화"], "OCI-HelpCenter (JSM)": ["OCI-HelpCenter", "JSM"] };
 // JSM 요청으로 접수했으면(Phase 5H) 설명 맨 위에 원래 요청을 링크로 남긴다. 주소가 없으면 번호만.
 const jsmLine = req.jsm ? [bullet({
   type: "paragraph",
-  content: [{ type: "text", text: "JSM 요청: " }, req.jsm.url
+  content: [{ type: "text", text: "OCI-HelpCenter (JSM) 요청: " }, req.jsm.url
     ? { type: "inlineCard", attrs: { url: req.jsm.url } }
     : { type: "text", text: req.jsm.key }]
 })] : [];

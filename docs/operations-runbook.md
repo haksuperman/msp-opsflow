@@ -125,7 +125,7 @@ Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17)
 
 ### Allow another JSM project on the intake page
 
-Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **JSM** on the intake page ([Phase 5H](phases/phase-5h.md)).
+Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-HelpCenter (JSM)** on the intake page ([Phase 5H](phases/phase-5h.md)).
 
 - **Where:** Jira admin, then the VM shell in `<PILOT_DIR>`.
 - **Do:** ask the Jira admin to give the account of the `OPSFLOW_JIRA_API_TOKEN` token **Browse projects** in the new JSM project (5H.1). Then run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, and `sudo docker compose up -d admin-api`. Type the old keys and the new one together.
@@ -413,7 +413,7 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### 접수 웹에서 JSM 프로젝트 하나 더 허용
 
-접수 웹의 **JSM**으로 불러올 수 있는 것은 `OPSFLOW_JSM_PROJECT_KEYS`에 적은 JSM 프로젝트뿐입니다([Phase 5H](phases/phase-5h.md#한국어)).
+접수 웹의 **OCI-HelpCenter (JSM)**으로 불러올 수 있는 것은 `OPSFLOW_JSM_PROJECT_KEYS`에 적은 JSM 프로젝트뿐입니다([Phase 5H](phases/phase-5h.md#한국어)).
 
 - **화면:** Jira 관리자, 그다음 `<PILOT_DIR>`의 VM 셸.
 - **할 일:** Jira 관리자에게 `OPSFLOW_JIRA_API_TOKEN` 토큰의 계정에 새 JSM 프로젝트의 **프로젝트 찾아보기** 권한을 요청합니다(5H.1). 그다음 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, `sudo docker compose up -d admin-api`를 실행합니다. 기존 키와 새 키를 함께 입력합니다.

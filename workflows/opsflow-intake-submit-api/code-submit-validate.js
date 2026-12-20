@@ -5,7 +5,7 @@
 const body = $("Webhook - 등록 요청 수신").first().json.body ?? {};
 const str = v => typeof v === "string" ? v.trim() : "";
 const errors = {};
-const channels = { email: "메일", messaging: "메신저", phone: "유선", jsm: "JSM" };
+const channels = { email: "메일", messaging: "메신저", phone: "유선", jsm: "OCI-HelpCenter (JSM)" };
 
 const intake_id = str(body.intake_id);
 if (!/^opsflow-\d+$/.test(intake_id)) errors.intake_id = "접수 ID 형식이 올바르지 않습니다.";
@@ -91,7 +91,7 @@ if (body.jsm != null || isJsm) {
   const key = str(j.key).toUpperCase();
   const url = str(j.url);
   if (!isJsm) {
-    errors.jsm = "JSM 요청은 접수 경로를 JSM으로 골라야 합니다.";
+    errors.jsm = "JSM 요청은 접수 경로를 OCI-HelpCenter (JSM)으로 골라야 합니다.";
   } else if (!/^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(key)) {
     errors.jsm = "JSM 요청 번호가 없습니다. 요청 번호를 넣고 「불러오기」를 다시 누르세요.";
   } else if (url && !/^https:\/\/[a-z0-9-]+\.atlassian\.net\/browse\/[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/.test(url)) {

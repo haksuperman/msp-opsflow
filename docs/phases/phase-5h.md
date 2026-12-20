@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Built and checked locally (2026-12-20):** the settings API reads a JSM request on the same Jira site; the intake page has a new route **JSM**, second after **메일** (enter the request key, press **불러오기**); the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
+- **Built and checked locally (2026-12-20):** the settings API reads a JSM request on the same Jira site; the intake page has a new route **OCI-HelpCenter (JSM)**, second after **메일** (enter the request key, press **불러오기**); the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
 - **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
 - **Decided (owner, 2026-12-20):** an engineer enters the JSM key; nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
@@ -33,9 +33,9 @@
 ### 5H.2 Add the JSM option to the channel field
 
 - **Where:** Jira → **Settings (gear) → Work items → Fields** → the field `소통 채널` → **Contexts and default value** → the context used by the internal space → **Edit options**.
-- **Do:** add the option `JSM` and save.
-- **Success:** the option list shows `메일`, `메신저`, `유선`, `JSM`.
-- **If it fails:** without it, registering from JSM fails in `Code - Jira 등록 데이터 구성` with *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / JSM*.
+- **Do:** add the option `OCI-HelpCenter (JSM)` and save.
+- **Success:** the option list shows `메일`, `메신저`, `유선`, `OCI-HelpCenter (JSM)`.
+- **If it fails:** without it, registering from JSM fails in `Code - Jira 등록 데이터 구성` with *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / OCI-HelpCenter (JSM)*.
 
 ### 5H.3 Update the database, the settings API and the intake web
 
@@ -98,10 +98,10 @@
 - **Where:** JSM portal, then the browser at `<OPSFLOW_URL>`.
 - **Do:**
   1. In JSM create a test request with made-up content (no real customer data), and add one comment visible to the customer and one internal note.
-  2. In OpsFlow pick **JSM**, type its key, press **불러오기**.
+  2. In OpsFlow pick **OCI-HelpCenter (JSM)**, type its key, press **불러오기**.
   3. Make the draft, check it, press **Jira에 등록**.
-  4. Press **새 요청 접수**, pick **JSM** and load the same key again.
-- **Success:** step 2 shows a card with the key, title, `고객 댓글 1개 · 내부 메모 1개 제외` and fills **상세 내용** without the internal note. Step 3 creates an issue whose description starts with `JSM 요청:` and a link to the request. Step 4 says *이미 등록한 요청입니다. 내부 이슈 … 에 이어서 기록하세요.*
+  4. Press **새 요청 접수**, pick **OCI-HelpCenter (JSM)** and load the same key again.
+- **Success:** step 2 shows a card with the key, title, `고객 댓글 1개 · 내부 메모 1개 제외` and fills **상세 내용** without the internal note. Step 3 creates an issue whose description starts with `OCI-HelpCenter (JSM) 요청:` and a link to the request. Step 4 says *이미 등록한 요청입니다. 내부 이슈 … 에 이어서 기록하세요.*
 - **If it fails:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: the key's project is not in `OPSFLOW_JSM_PROJECT_KEYS`. *JSM 불러오기가 아직 켜지지 않았습니다*: the variable is empty. *볼 수 없습니다* or *찾지 못했습니다*: 5H.1. The issue shows only the key, not a link: the Jira address is empty on the settings page.
 
 > **Placeholder** `<OPSFLOW_URL>`: the OpsFlow address (pilot: `http://localhost:8080` through the SSH forward; operations: the gateway address of Phase 7).
@@ -121,7 +121,7 @@
 
 ### 상태와 범위
 
-- **로컬 구축·확인(2026-12-20):** 설정 API가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **JSM**이 메일 다음 두 번째에 생겼습니다(요청 번호 입력 → **불러오기**). 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
+- **로컬 구축·확인(2026-12-20):** 설정 API가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **OCI-HelpCenter (JSM)**이 메일 다음 두 번째에 생겼습니다(요청 번호 입력 → **불러오기**). 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
 - **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
 - **결정(소유자, 2026-12-20):** 엔지니어가 JSM 요청 번호를 넣어 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
@@ -150,9 +150,9 @@
 #### 5H.2 소통 채널 필드에 JSM 선택지 추가
 
 - **화면:** Jira → **설정(톱니바퀴) → 업무 항목 → 필드** → `소통 채널` 필드 → **컨텍스트 및 기본값** → 내부 스페이스가 쓰는 컨텍스트 → **옵션 편집**.
-- **할 일:** 선택지 `JSM`을 추가하고 저장합니다.
-- **성공 시:** 선택지가 `메일`, `메신저`, `유선`, `JSM`입니다.
-- **실패 시 확인:** 이 선택지가 없으면 JSM 접수를 등록할 때 `Code - Jira 등록 데이터 구성`이 *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / JSM*으로 멈춥니다.
+- **할 일:** 선택지 `OCI-HelpCenter (JSM)`을 추가하고 저장합니다.
+- **성공 시:** 선택지가 `메일`, `메신저`, `유선`, `OCI-HelpCenter (JSM)`입니다.
+- **실패 시 확인:** 이 선택지가 없으면 JSM 접수를 등록할 때 `Code - Jira 등록 데이터 구성`이 *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / OCI-HelpCenter (JSM)*으로 멈춥니다.
 
 #### 5H.3 DB, 설정 API, 접수 웹 갱신
 
@@ -215,10 +215,10 @@
 - **화면:** JSM 포털, 그다음 브라우저 `<OPSFLOW_URL>`.
 - **할 일:**
   1. JSM에 내용을 지어낸 테스트 요청을 만듭니다(실제 고객 정보 없이). 고객에게 보이는 댓글 1개와 내부 메모 1개를 남깁니다.
-  2. OpsFlow에서 **JSM**을 고르고 그 요청 번호를 넣은 뒤 **불러오기**를 누릅니다.
+  2. OpsFlow에서 **OCI-HelpCenter (JSM)**을 고르고 그 요청 번호를 넣은 뒤 **불러오기**를 누릅니다.
   3. 초안을 만들고 확인한 뒤 **Jira에 등록**을 누릅니다.
-  4. **새 요청 접수**를 누르고 **JSM**에서 같은 번호를 다시 불러옵니다.
-- **성공 시:** 2에서 요청 번호, 제목, `고객 댓글 1개 · 내부 메모 1개 제외`가 있는 카드가 나오고, **상세 내용**에 내부 메모 없이 채워집니다. 3에서 설명이 `JSM 요청:`과 요청 링크로 시작하는 이슈가 생깁니다. 4에서 *이미 등록한 요청입니다. 내부 이슈 …에 이어서 기록하세요.*가 나옵니다.
+  4. **새 요청 접수**를 누르고 **OCI-HelpCenter (JSM)**에서 같은 번호를 다시 불러옵니다.
+- **성공 시:** 2에서 요청 번호, 제목, `고객 댓글 1개 · 내부 메모 1개 제외`가 있는 카드가 나오고, **상세 내용**에 내부 메모 없이 채워집니다. 3에서 설명이 `OCI-HelpCenter (JSM) 요청:`과 요청 링크로 시작하는 이슈가 생깁니다. 4에서 *이미 등록한 요청입니다. 내부 이슈 …에 이어서 기록하세요.*가 나옵니다.
 - **실패 시 확인:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: 그 프로젝트가 `OPSFLOW_JSM_PROJECT_KEYS`에 없습니다. *JSM 불러오기가 아직 켜지지 않았습니다*: 값이 비어 있습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 5H.1. 이슈에 링크 없이 번호만 있음: 설정 화면의 Jira 주소가 비어 있습니다.
 
 > **참고** `<OPSFLOW_URL>`: OpsFlow 주소(파일럿은 SSH 포워딩한 `http://localhost:8080`, 운영은 Phase 7의 Gateway 주소).

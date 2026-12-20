@@ -352,8 +352,8 @@ Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a ne
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 5H.1–5H.2 | Service account can browse the JSM project; channel option `JSM` | Not done (Jira admin) |
-| 5H.3 | Migration 0011, `admin-api` `GET /v1/jsm-request`, nginx route, intake web route **JSM** | Checked locally 2026-12-20: 23 API tests with a fake Jira, page in preview mode |
+| 5H.1–5H.2 | Service account can browse the JSM project; channel option `OCI-HelpCenter (JSM)` | Not done (Jira admin) |
+| 5H.3 | Migration 0011, `admin-api` `GET /v1/jsm-request`, nginx route, intake web route **OCI-HelpCenter (JSM)** | Checked locally 2026-12-20: 23 API tests with a fake Jira, page in preview mode |
 | 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20: code nodes with an n8n-style harness; SQL on PostgreSQL 16 incl. two sessions claiming the same key at once (one issue) |
 | 5H.5 | Test request end to end | Not run; real requests wait for PR-04 |
 
@@ -722,8 +722,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
-| 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `JSM` | 미완료(Jira 관리자) |
-| 5H.3 | 마이그레이션 0011, `admin-api` `GET /v1/jsm-request`, nginx 경로, 접수 웹 경로 **JSM** | 2026-12-20 로컬 확인: 가짜 Jira로 API 테스트 23개, 미리보기 화면 |
+| 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `OCI-HelpCenter (JSM)` | 미완료(Jira 관리자) |
+| 5H.3 | 마이그레이션 0011, `admin-api` `GET /v1/jsm-request`, nginx 경로, 접수 웹 경로 **OCI-HelpCenter (JSM)** | 2026-12-20 로컬 확인: 가짜 Jira로 API 테스트 23개, 미리보기 화면 |
 | 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인: n8n 형식 시험 코드로 Code 노드, PostgreSQL 16으로 SQL(두 세션이 같은 번호를 동시에 선점해도 이슈 하나) |
 | 5H.5 | 테스트 요청으로 처음부터 끝까지 | 미실행. 실제 요청은 PR-04 승인 뒤 |
 

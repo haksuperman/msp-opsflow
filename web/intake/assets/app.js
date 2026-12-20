@@ -16,7 +16,7 @@
   const ATTACH_MAX = 15 * 1024 * 1024;
   const LIMITS = { source: 30000, title: 255, bulletsMin: 1, bulletsMax: 4 };
   const TIMEOUT_MS = { draft: 130000, submit: 90000, mailCheck: 20000, attach: 120000 };
-  const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선", jsm: "JSM" };
+  const CHANNEL_LABEL = { email: "메일", messaging: "메신저", phone: "유선", jsm: "OCI-HelpCenter (JSM)" };
   const config = Object.assign({ jiraBrowseBase: "" }, window.OPSFLOW_CONFIG || {});
   const MOCK = new URLSearchParams(location.search).get("mock") === "1";
 
@@ -759,7 +759,7 @@
   function renderReview(d) {
     clearErrors(formReview);
     $("#review-alert").hidden = true;
-    const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모", jsm: "JSM 요청" };
+    const SOURCE_KIND = { email: "메일 본문", messaging: "메신저 대화", phone: "유선 통화 메모", jsm: "OCI-HelpCenter (JSM) 요청" };
     $("#review-channel").textContent = SOURCE_KIND[state.input.source_channel] || "원문";
     $("#review-channel-icon").firstElementChild.setAttribute("href", CHANNEL_ICON[state.input.source_channel] || "#i-mail");
     $("#review-intake-id").textContent = d.intake_id;
@@ -1282,7 +1282,7 @@
       renderResult("info", "i", "등록된 이슈의 회신·전달 메일입니다",
         "같은 고객사에 이 메일의 원래 메일로 만든 이슈가 있어 새 이슈를 만들지 않았습니다. 그 이슈에 댓글로 이어서 기록하세요.", data);
     } else if (res.http === 409 && data.status === "duplicate" && data.jsm_duplicate) {
-      renderResult("info", "i", "이미 등록된 JSM 요청입니다",
+      renderResult("info", "i", "이미 등록된 OCI-HelpCenter (JSM) 요청입니다",
         data.jira_key
           ? "같은 JSM 요청으로 만든 내부 이슈가 있어 새 이슈를 만들지 않았습니다. 기존 이슈에 이어서 기록하세요."
           : "같은 JSM 요청으로 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 요청 번호로 기존 이슈를 먼저 찾아보세요.", data);
