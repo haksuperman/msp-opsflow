@@ -41,6 +41,8 @@ a.brand-home:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-r
   display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 4px; border-radius: 10px;
   border: 1px solid transparent; background: transparent; color: #fff; cursor: pointer;
   font: 600 14px/1 var(--font); white-space: nowrap; transition: background-color .15s, border-color .15s;
+  /* 이름이 늦게 들어와도 옆 메뉴가 밀리지 않게 자리를 잡아 둔다 */
+  min-width: 112px; justify-content: flex-end;
 }
 .of-account-btn:hover, .of-account-btn[aria-expanded="true"] { background: rgba(255, 255, 255, .08); border-color: var(--ink-line); }
 .of-account-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }

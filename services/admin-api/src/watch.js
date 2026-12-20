@@ -63,7 +63,7 @@ function message(a) {
   }
   const lines = a.detail.failed.map(f => `• ${f.customer}${f.error ? ` (${f.error})` : ""}`).join("\n");
   return `${head}에서 ${a.detail.failed_count}개 고객사에 보내지 못했습니다.\n${lines}\n`
-    + "확인: not_in_channel이면 그 채널에서 `/invite @OpsFlow`, 그 밖에는 운영 매뉴얼 R16을 봅니다.";
+    + "확인: not_in_channel이면 그 채널에서 `/invite @OpsFlow`, 그 밖에는 관리자 가이드의 「테스트 메시지가 실패할 때」를 봅니다.";
 }
 
 const STATE_SQL = `

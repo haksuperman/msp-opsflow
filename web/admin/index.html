@@ -8,7 +8,6 @@
   <link rel="preload" href="/assets/fonts/PretendardVariable.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/admin/assets/app.css">
   <link rel="stylesheet" href="/login/assets/topbar.css">
-  <script src="/login/assets/session.js" defer></script>
   <script src="/admin/assets/app.js" defer></script>
 </head>
 <body>
@@ -35,6 +34,12 @@
           <span class="brand-sub">설정</span>
         </div>
         <span id="mock-badge" class="mock-badge" hidden>미리보기 · 가상 응답</span>
+        <!-- 상단 오른쪽 메뉴의 자리. 화면을 옮길 때 깜빡이지 않게 HTML에 미리 두고, /login/assets/session.js가 같은 모양으로 바꿔 끼운다. -->
+        <div class="of-top">
+          <nav class="of-guides" aria-label="가이드"><a class="of-guide" href="/help/?doc=user">사용자 가이드</a><a class="of-guide" href="/help/?doc=admin">관리자 가이드</a></nav>
+          <a class="of-icon-btn" href="/admin/" title="설정" aria-label="설정"><svg class="of-gear" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></a>
+          <div class="of-account"><button class="of-account-btn" type="button" aria-haspopup="menu" aria-expanded="false"><span class="of-name"></span><svg viewBox="0 0 24 24" class="of-caret" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg></button></div>
+        </div>
       </div>
 
       <div class="headline" aria-live="polite">
@@ -45,6 +50,8 @@
       </div>
     </div>
   </header>
+  <!-- 상단 메뉴를 첫 그림 전에 붙이려고 defer 없이 헤더 바로 뒤에서 읽는다(화면을 옮길 때 깜빡임 방지). -->
+  <script src="/login/assets/session.js"></script>
 
   <main>
     <section id="state" class="panel pad" hidden></section>

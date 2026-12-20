@@ -6,8 +6,9 @@
 
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
 - **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `admin-api` in [`services/admin-api/`](../../services/admin-api/) instead of n8n: `GET /api/admin/v1/me` and `/overview`, `POST /api/admin/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
-- **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, R17](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
+- **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, *Look at run history*](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
 - **Guide menus (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.2):** **사용자 가이드** and **관리자 가이드** left of the gear open the manuals inside OpsFlow at `/help/`; the top bar of the intake page and the settings page no longer shift.
+- **Top bar flicker and guide readability (2026-12-20, owner request), checked locally, not on the pilot (step 5F.5.3):** the top bar no longer flashes between pages; the guides use task titles instead of R1/U1 codes and open with a table of contents.
 - **Optional, off (owner decision 2026-12-20):** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
 - **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
@@ -413,7 +414,7 @@ Every change writes one `admin_audit` row with the previous and new values in th
 - **If it fails:** the old page (with **끄기** or **최근 실행**): the browser cache; reload with Ctrl+Shift+R. *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`. `permission denied for table alert_holiday` in `sudo docker compose logs admin-api`: migration 0008 of step 5F.3.2 was not applied.
 - **Source:** Reconstructed; the rules were checked by the automated tests of `admin-api` against PostgreSQL 16 (2026-12-20): admin-only actions refused for an operator, turning a global switch off refused and turning one on saved, AI reset refused as an unknown action, Jira address cleaned of a trailing `/` and capitals, holiday add, delete and delete of a missing date, the last admin kept, a member created; the page was checked in Chromium with `?mock=admin` at desktop and phone width.
 
-> **Note:** a member added here still needs a line in the sign-in file to sign in ([admin manual, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
+> **Note:** a member added here still needs a line in the sign-in file to sign in ([admin manual, *Add a person*](../operations-runbook.md)). With one shared team account, members are rarely needed.
 
 ### 5F.5.2 Add the guide menus and align the top bar
 
@@ -447,9 +448,33 @@ Added 2026-12-20 at the owner's request. **사용자 가이드** and **관리자
 
 > **Note:** after a manual changes in the repository, run the three `cp` lines for `help` again; no restart is needed.
 
+### 5F.5.3 Stop the top bar flicker and make the guides easier to read
+
+Added 2026-12-20 at the owner's request, after 5F.5.2 was on the pilot. Clicking **사용자 가이드**, **관리자 가이드** or the gear used to flash the top bar: the menu was drawn by a script after the page appeared, and the account name pushed the menu sideways when it arrived. Now the menu is part of each page, the account name from the last page is shown at once, and the name has a fixed minimum width. The guides lose their R1 and U1 codes: each section is named by the task (for example 「신규 고객사 등록」), headings are larger, and a table of contents sits at the top.
+
+- **Where:** VM shell in `<PILOT_DIR>`, then the browser.
+- **Do:** paste the block below. It copies only page files and the two manuals; nginx is not restarted.
+- **Paste:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
+  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  ```
+
+- **Success:** in the browser (Ctrl+Shift+R once) moving between the intake page, the settings page and the two guides keeps the top bar still. Each guide opens with a table of contents and section names instead of codes.
+- **If it fails:** the top bar still flashes: the old `session.js` is cached; refresh with Ctrl+Shift+R. The guide still shows codes: the manual files were not copied.
+- **Source:** Reconstructed; checked locally on 2026-12-20 with the `nginx:stable-alpine` image: on every move between pages, 0 frames without the menu and the menu at the same position; `admin-api` tests pass (the message text of the quiet-failure alert now names the section).
+
 ### 5F.8.1 Turn on the quiet-failure alert (optional, off)
 
-**Not applied on the pilot (owner decision 2026-12-20):** the team checks runs with the [admin manual](../operations-runbook.md) (R13, R17) instead. The code stays in `admin-api` and does nothing while `OPSFLOW_OPS_CHANNEL_ID` is empty. Follow this step only if the team decides to turn it on later.
+**Not applied on the pilot (owner decision 2026-12-20):** the team checks runs with the [admin manual](../operations-runbook.md) (*Check every business day*, *Look at run history*) instead. The code stays in `admin-api` and does nothing while `OPSFLOW_OPS_CHANNEL_ID` is empty. Follow this step only if the team decides to turn it on later.
 
 Stage 5F.8 (owner request 2026-12-20) tells the team when the morning briefing or the daytime check stops quietly. `admin-api` checks every five minutes, apart from n8n, so it also notices when n8n is down. On a business day (Monday to Friday, not in **휴무일**) it posts once to an operations channel when:
 
@@ -458,7 +483,7 @@ Stage 5F.8 (owner request 2026-12-20) tells the team when the morning briefing o
 | Morning briefing (09:00) | 09:30 | no `alert_run` row today, or the last one has customers it could not send to | **알림** switch off |
 | Daytime check (14:00) | 14:30 | the same for the check | **알림** or **업무 중 확인** switch off |
 
-Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql) keeps the record); if Slack refuses the post, it tries again five minutes later. The watch does not cover `admin-api` itself being down; the daily checks of the admin manual (R13, R17) cover that.
+Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql) keeps the record); if Slack refuses the post, it tries again five minutes later. The watch does not cover `admin-api` itself being down; the daily checks of the admin manual (*Check every business day*, *Look at run history*) cover that.
 
 - **Where:** Slack, then VM shell in `<PILOT_DIR>`.
 - **Do:**
@@ -535,8 +560,9 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
 - **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/admin-api/`](../../services/admin-api/)의 `admin-api` 컨테이너가 맡습니다: `GET /api/admin/v1/me`, `/overview`, `POST /api/admin/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
-- **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 R17](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
+- **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 「실행 기록 보기」](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
 - **가이드 메뉴(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.2):** 톱니바퀴 왼쪽 **사용자 가이드**, **관리자 가이드**가 OpsFlow 안의 `/help/`에서 매뉴얼을 엽니다. 접수 화면과 설정 화면의 상단이 더 이상 밀리지 않습니다.
+- **상단 깜빡임과 가이드 가독성(2026-12-20 소유자 요청), 로컬 확인, 파일럿 반영 전(5F.5.3):** 화면을 옮겨도 상단이 깜빡이지 않습니다. 가이드는 R1/U1 번호 대신 하는 일 제목을 쓰고 맨 위에 목차가 있습니다.
 - **선택, 꺼 둠(2026-12-20 소유자 결정):** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
 - **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
@@ -942,7 +968,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 - **실패 시 확인:** 예전 화면(**끄기**나 **최근 실행**이 보임): 브라우저 캐시입니다. Ctrl+Shift+R로 새로 고칩니다. *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다. `sudo docker compose logs admin-api`에 `permission denied for table alert_holiday`: 5F.3.2의 마이그레이션 0008을 적용하지 않았습니다.
 - **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16에서 규칙을 확인함(2026-12-20): `operator`의 관리자 전용 작업 거부, 전체 스위치 끄기 거부와 켜기 저장, AI 다시 하기는 없는 작업으로 거부, 끝의 `/`와 대문자를 정리한 Jira 주소, 휴무일 추가·삭제·없는 날짜 삭제, 마지막 관리자 유지, 회원 추가. 화면은 Chromium에서 `?mock=admin`으로 데스크톱·휴대폰 폭 확인.
 
-> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([관리자 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([관리자 매뉴얼 「사람 추가」](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
 
 #### 5F.5.2 가이드 메뉴 넣기와 상단 위치 맞추기
 
@@ -976,9 +1002,33 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 > **참고:** 저장소에서 매뉴얼이 바뀌면 `help` 줄의 `cp` 세 줄만 다시 실행합니다. 재시작은 필요 없습니다.
 
+#### 5F.5.3 상단 깜빡임 없애기와 가이드 읽기 쉽게
+
+2026-12-20 소유자 요청으로 추가(5F.5.2 파일럿 반영 뒤). **사용자 가이드**, **관리자 가이드**, 톱니바퀴를 누를 때마다 상단이 깜빡였습니다. 화면이 뜬 뒤에 스크립트가 메뉴를 그렸고, 계정 이름이 늦게 들어오면서 메뉴를 옆으로 밀었기 때문입니다. 이제 메뉴는 화면에 처음부터 있고, 이전 화면의 계정 이름을 바로 보여 주며, 이름 자리 폭을 고정했습니다. 가이드에서는 R1, U1 같은 번호를 빼고 하는 일 제목(예: 「신규 고객사 등록」)으로 바꿨고, 제목을 크게 하고 맨 위에 목차를 넣었습니다.
+
+- **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 브라우저.
+- **할 일:** 아래 블록을 붙여 넣습니다. 화면 파일과 매뉴얼 두 개만 복사하고 nginx는 재시작하지 않습니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sudo cp -r ~/msp-opsflow/web/help/. intake-web/html/help/
+  sudo cp ~/msp-opsflow/docs/user-manual.md intake-web/html/help/user-manual.md
+  sudo cp ~/msp-opsflow/docs/operations-runbook.md intake-web/html/help/admin-manual.md
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  ```
+
+- **성공 시:** 브라우저에서 Ctrl+Shift+R을 한 번 한 뒤, 접수 화면, 설정 화면, 두 가이드를 오가도 상단이 그대로 있습니다. 가이드는 목차와 하는 일 제목으로 열립니다.
+- **실패 시 확인:** 상단이 계속 깜빡이면 예전 `session.js`가 캐시에 있습니다. Ctrl+Shift+R로 새로 고칩니다. 가이드에 번호가 그대로면 매뉴얼 파일이 복사되지 않았습니다.
+- **근거:** 재구성. 2026-12-20 `nginx:stable-alpine` 이미지로 로컬 확인: 화면을 옮길 때마다 메뉴 없는 프레임 0개, 메뉴 위치 동일. `admin-api` 테스트 통과(조용한 실패 알림 문구가 번호 대신 제목을 가리킴).
+
 #### 5F.8.1 조용한 실패 알림 켜기(선택, 꺼 둠)
 
-**파일럿에는 적용하지 않습니다(2026-12-20 소유자 결정).** 실행 확인은 [관리자 매뉴얼](../operations-runbook.md#한국어)(R13, R17)로 합니다. 코드는 `admin-api`에 남아 있고, `OPSFLOW_OPS_CHANNEL_ID`가 비어 있으면 아무것도 하지 않습니다. 나중에 켜기로 하면 이 단계를 따릅니다.
+**파일럿에는 적용하지 않습니다(2026-12-20 소유자 결정).** 실행 확인은 [관리자 매뉴얼](../operations-runbook.md#한국어)(「영업일마다 확인할 것」, 「실행 기록 보기」)로 합니다. 코드는 `admin-api`에 남아 있고, `OPSFLOW_OPS_CHANNEL_ID`가 비어 있으면 아무것도 하지 않습니다. 나중에 켜기로 하면 이 단계를 따릅니다.
 
 5F.8 단계(2026-12-20 소유자 요청)는 아침 브리핑이나 업무 중 확인이 조용히 멈추면 팀에 알립니다. `admin-api`가 n8n과 따로 5분마다 확인하므로 n8n이 멈춘 것도 알아챕니다. 영업일(월~금, **휴무일** 제외)에 다음 경우 운영 채널에 한 번 알립니다.
 
@@ -987,7 +1037,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 | 아침 브리핑(09:00) | 09:30 | 오늘 `alert_run` 기록이 없거나, 마지막 실행에 보내지 못한 고객사가 있음 | **알림** 스위치 꺼짐 |
 | 업무 중 확인(14:00) | 14:30 | 확인에 대해 같은 경우 | **알림**이나 **업무 중 확인** 스위치 꺼짐 |
 
-종류마다 하루 한 번만 보냅니다([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)이 기록). Slack이 전송을 거절하면 5분 뒤 다시 보냅니다. `admin-api` 자체가 멈춘 것은 이 감시가 잡지 못하므로, 관리자 매뉴얼의 매일 확인(R13, R17)이 맡습니다.
+종류마다 하루 한 번만 보냅니다([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)이 기록). Slack이 전송을 거절하면 5분 뒤 다시 보냅니다. `admin-api` 자체가 멈춘 것은 이 감시가 잡지 못하므로, 관리자 매뉴얼의 매일 확인(「영업일마다 확인할 것」, 「실행 기록 보기」)이 맡습니다.
 
 - **화면:** Slack, 그다음 `<PILOT_DIR>`의 VM 셸.
 - **할 일:**
