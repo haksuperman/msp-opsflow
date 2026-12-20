@@ -6,7 +6,8 @@
 
 - **On the pilot (2026-12-19), steps 5F.2.1 to 5F.2.9:** the sign-in page and the browser check were recorded after the change to the OpsFlow sign-in page; the curl checks of step 5F.2.8 were run on the earlier Basic version only. Stage 5F.2, the access skeleton, revised the same day for one OpsFlow sign-in (Phase 5G, step 5G.1): migration [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql) with the member table `opsflow_member` shared by the intake web and the admin page; the [intake-web nginx template](../../deploy/nginx/templates/intake-web.conf.template), now one entry that serves the intake web at `/` and the admin page at `/admin/` behind one sign-in (an OpsFlow sign-in page at `/login/` since 2026-12-19, replacing the browser's Basic authentication box); the [Compose override](../../deploy/compose/compose.override.yaml) with no separate `admin-web` service; the admin API `/me` in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/), and a page in [`web/admin/`](../../web/admin/) that shows the signed-in user and role. The local checks are recorded in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
 - **Moved to a backend container (2026-12-20, owner decision), checked locally, not on the pilot:** stages 5F.3 to 5F.5 (with the member screen of 5G.4) are served by the container `admin-api` in [`services/admin-api/`](../../services/admin-api/) instead of n8n: `GET /api/admin/v1/me` and `/overview`, `POST /api/admin/v1/route` and `/settings`, with migration [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). The settings page shows the overview, connects customers (connect, change channel, switch and owners, test message, disconnect), and changes the global switches, the Jira link address, the AI judgements, holidays and members (steps 5F.3.1 to 5F.5.1). The n8n branch of 5F.2.4 is retired in step 5F.3.4; its files stay in [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/) as history. Day-to-day use is in the [operations runbook](../operations-runbook.md).
-- **Written, checked locally (2026-12-20), not on the pilot:** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
+- **Changed 2026-12-20 (owner decisions), checked locally, not on the pilot (step 5F.5.1):** the three global switches (morning briefing, AI analysis, 14:00 check) apply to every customer and are not turned off from the page; a special case is handled with the per-customer switch. The AI judges every open issue each morning ([Phase 5D, step 5D.13](phase-5d.md)), so **AI 판단 다시 하기** is gone (migration [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행** is no longer on the page; runs stay in `alert_run` and n8n ([admin manual, R17](../operations-runbook.md)). Only the logo and *OpsFlow* at the top left link home; the account button shows the name only.
+- **Optional, off (owner decision 2026-12-20):** stage 5F.8, the quiet-failure alert in `admin-api` ([`watch.js`](../../services/admin-api/src/watch.js), migration [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): an operations channel is told when the morning briefing or the daytime check did not run or could not post (step 5F.8.1).
 - **Not built:** 5F.7 (picking owners from a Slack list). Single sign-on is [Phase 5G](../oci-rollout-plan.md#phase-5g-sign-in-and-members), 5G.5. Until 5F.4 is on the pilot, customer routes and owners are still set with `psql` ([Phase 5B, step 5B.5](phase-5b.md), [Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 - Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
 - **After this stage the intake web also asks for a sign-in.** Everyone who uses it needs an account in the sign-in file (5F.2.6); one shared team account is enough. The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
@@ -266,11 +267,11 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
   read -r -p 'issue type ID: ' v; add OPSFLOW_JIRA_ISSUE_TYPE_ID "$v"
   read -r -p 'customer field ID (customfield_...): ' v; add OPSFLOW_JIRA_CUSTOMER_FIELD "$v"
   unset v; unset -f add
-  sudo grep -c '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_' .env
+  sudo grep -o '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_[A-Z_]*=' .env | sort | uniq -c
   ```
 
-- **Success:** the last line prints `7`.
-- **If it fails:** a number above `7`: a key was already there and is listed twice; open `.env` with `sudo vi .env` and keep one line per key.
+- **Success:** eight lines, each starting with `1`: the seven keys above and `OPSFLOW_JIRA_BROWSE_BASE=` from the intake web ([Phase 5A](phase-5a.md)). Values are not printed.
+- **If it fails:** a `2` in front of a key: it was already there; open `.env` with `sudo vi .env` and keep one line for it. `OPSFLOW_JIRA_BROWSE_BASE` missing: the intake web was set up differently; it is not needed by `admin-api`.
 - **Source:** Reconstructed.
 
 > **Placeholders**
@@ -349,7 +350,7 @@ The container needs a Slack bot token for test messages and a read-only Jira tok
 
 - **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/` (Ctrl+Shift+R).
 - **Do:** read the sections from top to bottom.
-- **Success:** **고객사 연결** lists every Jira Customer option with *연결됨*, *꺼짐*, *채널 없음* or *Jira에 없음*, channel and owners; **알림 설정** shows the three switches, the Jira link address and the AI judgement row; **휴무일** and (for an `admin`) **회원** are filled; **최근 실행** and **변경 기록** show the last runs and changes. With `?mock=viewer` there are no buttons.
+- **Success:** **고객사 연결** lists every Jira Customer option with *연결됨*, *꺼짐*, *채널 없음* or *Jira에 없음*, channel and owners; **알림 설정** shows the three switches, the Jira link address and the AI judgement row; **휴무일** and (for an `admin`) **회원** are filled; **변경 기록** shows the last changes. (After step 5F.5.1 the switches read *기본 적용* and **최근 실행** is gone.) With `?mock=viewer` there are no buttons.
 - **If it fails:** a yellow note *Jira 고객사 선택지를 읽지 못해…*: see 5F.3.3. *현황을 불러오지 못했습니다* with **다시 시도**: `admin-api` is not running.
 - **Source:** Reconstructed; checked locally in Chromium (2026-12-20).
 
@@ -372,34 +373,50 @@ Stage 5F.4 lets `admin` and `operator` members connect a customer to a Slack cha
 > - `<TEST_CHANNEL_ID>`: a Slack channel for this check with the bot invited (`/invite @OpsFlow`), not a customer's channel. Slack → the channel name → **About** → **Channel ID** (starts with `C`).
 > - `<OWNER_SLACK_MEMBER_ID>`: your own Slack member ID: your profile → **⋮** → **Copy member ID** ([Phase 5E, step 5E.3](phase-5e.md#5e3-set-each-customers-owners)).
 
-### 5F.5.1 Use switches, holidays and members
+### 5F.5.1 Update the pilot and use holidays, members and the Jira address
 
-Stage 5F.5 (with the member screen of Phase 5G, step 5G.4) moves the last everyday `psql` work to the settings page. The API `POST /api/admin/v1/settings` is already in `admin-api`. Who may do what:
+Stage 5F.5 (with the member screen of Phase 5G, step 5G.4) moves the last everyday `psql` work to the settings page. This step also brings the owner decisions of 2026-12-20 to the pilot. Who may do what:
 
 | Action | What it changes | Roles |
 | --- | --- | --- |
-| Switch **끄기**/**켜기** | `alert_setting.enabled`, `ai_enabled`, `check_enabled` (a reason is needed to turn one off) | `admin` |
+| Global switch **켜기** (shown only when one is off, which only `psql` could do) | `alert_setting.enabled`, `ai_enabled`, `check_enabled`; turning one off is refused | `admin` |
+| Per-customer **이 고객사 알림 받기** (special cases only) | `alert_route.enabled` (step 5F.4.1) | `admin`, `operator` |
 | Jira link address **바꾸기** | `alert_setting.jira_site_url` | `admin` |
-| AI judgement **다시 하기** | deletes every row of `ai_issue_insight` (needs a reason) | `admin` |
 | **휴무일** add and delete | `alert_holiday` | `admin`, `operator` |
 | **회원** add and change | `opsflow_member`; the last enabled `admin` cannot be demoted or turned off | `admin` |
 
 Every change writes one `admin_audit` row with the previous and new values in the same statement.
 
-- **Where:** the browser, `http://localhost:<INTAKE_LOCAL_PORT>/admin/`, signed in with an `admin` member.
+- **Where:** VM shell in `<PILOT_DIR>`, then the browser `http://localhost:<INTAKE_LOCAL_PORT>/admin/` signed in with an `admin` member.
 - **Do:**
-  1. **알림 설정**: click **끄기** on *업무 중 확인(14:00)*; type the reason `5F.5 확인` and click **끄기**. Then click **켜기**.
-  2. **Jira 링크 주소** → **바꾸기**: the box shows the current address. Click **취소**.
-  3. **휴무일**: pick a date, type a name and click **추가**; then **삭제** it.
-  4. **회원**: open your own row, choose another role and click **저장**: while you are the only admin, it answers *마지막 관리자입니다…*. Click **취소**.
-  5. Open the page as an `operator` (or `?mock=operator`): the switches have no buttons, the holiday form is there, and **회원** is not shown.
-- **Success:** each change shows a short note at the bottom and appears in **변경 기록** (`setting.switches`, `holiday.add`, `holiday.delete`).
-- **If it fails:** *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`. `permission denied for table alert_holiday` in `sudo docker compose logs admin-api`: migration 0008 of step 5F.3.2 was not applied.
-- **Source:** Reconstructed; the rules were checked by the automated tests of `admin-api` against PostgreSQL 16 (2026-12-20): admin-only actions refused for an operator, no change refused, switches, Jira address cleaned of a trailing `/` and capitals, AI reset with a count, holiday add, delete and delete of a missing date, the last admin kept, a member created; the page was checked in Chromium with `?mock=admin`, `?mock=operator` and `?mock=viewer`.
+  1. Paste the block below: it applies migration 0010 (takes back the delete right the removed AI reset used), rebuilds `admin-api` and copies the pages.
+  2. Update the two Code nodes of the morning briefing: [Phase 5D, step 5D.13](phase-5d.md).
+  3. Reload the settings page (Ctrl+Shift+R). **알림 설정** shows *기본 적용* on the three switches with no button, and no **다시 하기** row.
+  4. **Jira 링크 주소** → **바꾸기**: the box shows the current address. Click **취소**.
+  5. **휴무일**: pick a date, type a name and click **추가**; then **삭제** it.
+  6. **회원**: open your own row, choose another role and click **저장**: while you are the only admin, it answers *마지막 관리자입니다…*. Click **취소**.
+- **Paste:**
 
-> **Note:** a member added here still needs a line in the sign-in file to sign in ([operations runbook, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0010_drop_ai_reset.sql
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sleep 5; sudo docker compose ps admin-api; sudo docker compose logs --tail 3 admin-api
+  ```
 
-### 5F.8.1 Turn on the quiet-failure alert
+- **Success:** the migration prints `BEGIN`, `REVOKE`, `COMMIT`; `admin-api` is `Up`. On the page: the top left shows the logo and *OpsFlow* as the home link and *설정* as plain text; the gear is not highlighted; the account button shows the name only. Each change shows a short note at the bottom and appears in **변경 기록** (`holiday.add`, `holiday.delete`).
+- **If it fails:** the old page (with **끄기** or **최근 실행**): the browser cache; reload with Ctrl+Shift+R. *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`. `permission denied for table alert_holiday` in `sudo docker compose logs admin-api`: migration 0008 of step 5F.3.2 was not applied.
+- **Source:** Reconstructed; the rules were checked by the automated tests of `admin-api` against PostgreSQL 16 (2026-12-20): admin-only actions refused for an operator, turning a global switch off refused and turning one on saved, AI reset refused as an unknown action, Jira address cleaned of a trailing `/` and capitals, holiday add, delete and delete of a missing date, the last admin kept, a member created; the page was checked in Chromium with `?mock=admin` at desktop and phone width.
+
+> **Note:** a member added here still needs a line in the sign-in file to sign in ([admin manual, R6](../operations-runbook.md)). With one shared team account, members are rarely needed.
+
+### 5F.8.1 Turn on the quiet-failure alert (optional, off)
+
+**Not applied on the pilot (owner decision 2026-12-20):** the team checks runs with the [admin manual](../operations-runbook.md) (R13, R17) instead. The code stays in `admin-api` and does nothing while `OPSFLOW_OPS_CHANNEL_ID` is empty. Follow this step only if the team decides to turn it on later.
 
 Stage 5F.8 (owner request 2026-12-20) tells the team when the morning briefing or the daytime check stops quietly. `admin-api` checks every five minutes, apart from n8n, so it also notices when n8n is down. On a business day (Monday to Friday, not in **휴무일**) it posts once to an operations channel when:
 
@@ -408,7 +425,7 @@ Stage 5F.8 (owner request 2026-12-20) tells the team when the morning briefing o
 | Morning briefing (09:00) | 09:30 | no `alert_run` row today, or the last one has customers it could not send to | **알림** switch off |
 | Daytime check (14:00) | 14:30 | the same for the check | **알림** or **업무 중 확인** switch off |
 
-Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql) keeps the record); if Slack refuses the post, it tries again five minutes later. The watch does not cover `admin-api` itself being down; the daily look at **최근 실행** (operations runbook R13) covers that.
+Each kind is posted at most once a day ([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql) keeps the record); if Slack refuses the post, it tries again five minutes later. The watch does not cover `admin-api` itself being down; the daily checks of the admin manual (R13, R17) cover that.
 
 - **Where:** Slack, then VM shell in `<PILOT_DIR>`.
 - **Do:**
@@ -485,7 +502,8 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 - **파일럿 반영(2026-12-19), 5F.2.1~5F.2.9:** OpsFlow 로그인 페이지로 바꾼 뒤 로그인과 브라우저 확인을 기록했습니다. 5F.2.8의 curl 확인은 예전 Basic 버전에서만 했습니다. 5F.2 단계인 접근제어 뼈대. 같은 날 OpsFlow 로그인 하나로 고침(Phase 5G의 5G.1): 접수 웹과 관리자 페이지가 함께 쓰는 회원 테이블 `opsflow_member`를 만드는 마이그레이션 [`0007_member_access.sql`](../../db/migrations/0007_member_access.sql), 접수 웹(`/`)과 관리자 페이지(`/admin/`)를 로그인 하나 뒤에 여는 입구 하나가 된(2026-12-19부터 브라우저 Basic 인증 창 대신 `/login/`의 OpsFlow 로그인 페이지) [intake-web nginx 템플릿](../../deploy/nginx/templates/intake-web.conf.template), 별도 `admin-web` 서비스가 없는 [Compose override](../../deploy/compose/compose.override.yaml), [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)의 관리자 API `/me`, 로그인한 사용자와 역할을 보여 주는 [`web/admin/`](../../web/admin/) 화면. 로컬 확인 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
 - **백엔드 컨테이너로 옮김(2026-12-20, 소유자 결정), 로컬 확인, 파일럿 반영 전:** 5F.3~5F.5 단계(5G.4 회원 화면 포함)는 n8n 대신 [`services/admin-api/`](../../services/admin-api/)의 `admin-api` 컨테이너가 맡습니다: `GET /api/admin/v1/me`, `/overview`, `POST /api/admin/v1/route`, `/settings`와 마이그레이션 [`0008_settings_admin.sql`](../../db/migrations/0008_settings_admin.sql). 설정 화면에서 현황을 보고, 고객사를 연결하고(연결, 채널·켜기와 끄기·담당자 변경, 테스트 메시지, 연결 해제), 전체 스위치, Jira 링크 주소, AI 판단, 휴무일, 회원을 바꿉니다(5F.3.1~5F.5.1). 5F.2.4의 n8n 가지는 5F.3.4에서 정리하고, 그 파일은 기록으로 [`workflows/opsflow-admin-api/`](../../workflows/opsflow-admin-api/)에 남깁니다. 평소 사용법은 [운영 매뉴얼](../operations-runbook.md#한국어)에 있습니다.
-- **작성, 로컬 확인(2026-12-20), 파일럿 반영 전:** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
+- **2026-12-20 변경(소유자 결정), 로컬 확인, 파일럿 반영 전(5F.5.1):** 전체 스위치 세 개(아침 브리핑, AI 분석, 14:00 확인)는 모든 고객사에 기본 적용되고 화면에서 끄지 않습니다. 특수한 경우는 고객사별 스위치로 끕니다. AI가 매일 아침 열린 이슈를 모두 판단하므로([Phase 5D의 5D.13](phase-5d.md#한국어)) **AI 판단 다시 하기**를 없앴습니다(마이그레이션 [`0010_drop_ai_reset.sql`](../../db/migrations/0010_drop_ai_reset.sql)). **최근 실행**은 화면에서 빼고, 실행 기록은 `alert_run`과 n8n에 남습니다([관리자 매뉴얼 R17](../operations-runbook.md#한국어)). 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고, 계정 버튼은 이름만 보입니다.
+- **선택, 꺼 둠(2026-12-20 소유자 결정):** 5F.8 단계인 `admin-api`의 조용한 실패 알림([`watch.js`](../../services/admin-api/src/watch.js), 마이그레이션 [`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)): 아침 브리핑이나 업무 중 확인이 돌지 않았거나 보내지 못하면 운영 채널에 알림(5F.8.1).
 - **미구축:** 5F.7(Slack 목록에서 담당자 고르기). SSO는 [Phase 5G](../oci-rollout-plan.md#phase-5g-로그인과-회원)의 5G.5. 5F.4를 파일럿에 반영하기 전까지 고객사 경로와 담당자는 계속 `psql`로 넣습니다([Phase 5B의 5B.5](phase-5b.md#한국어), [Phase 5E의 5E.3](phase-5e.md#한국어)).
 - 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
 - **이 단계부터 접수 웹도 로그인을 묻습니다.** 접수 웹을 쓰는 사람은 로그인 파일(5F.2.6)의 계정으로 들어갑니다. 팀 공용 계정 하나로도 됩니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
@@ -745,11 +763,11 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
   read -r -p 'issue type ID: ' v; add OPSFLOW_JIRA_ISSUE_TYPE_ID "$v"
   read -r -p 'customer field ID (customfield_...): ' v; add OPSFLOW_JIRA_CUSTOMER_FIELD "$v"
   unset v; unset -f add
-  sudo grep -c '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_' .env
+  sudo grep -o '^OPSFLOW_SLACK_BOT_TOKEN=\|^OPSFLOW_JIRA_[A-Z_]*=' .env | sort | uniq -c
   ```
 
-- **성공 시:** 마지막 줄이 `7`입니다.
-- **실패 시 확인:** `7`보다 크면 이미 있던 키가 두 번 들어간 것입니다. `sudo vi .env`로 열어 키마다 한 줄만 남깁니다.
+- **성공 시:** 여덟 줄이 모두 `1`로 시작합니다. 위의 키 일곱 개와 접수 웹이 쓰는 `OPSFLOW_JIRA_BROWSE_BASE=`([Phase 5A](phase-5a.md#한국어))입니다. 값은 나오지 않습니다.
+- **실패 시 확인:** 앞 숫자가 `2`인 키: 이미 있던 키입니다. `sudo vi .env`로 열어 한 줄만 남깁니다. `OPSFLOW_JIRA_BROWSE_BASE`가 없음: 접수 웹을 다르게 구성한 경우이며 `admin-api`에는 필요 없습니다.
 - **근거:** 재구성.
 
 > **참고 자리표시자**
@@ -828,7 +846,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 
 - **화면:** 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`(Ctrl+Shift+R).
 - **할 일:** 위에서 아래로 영역을 읽습니다.
-- **성공 시:** **고객사 연결**에 Jira 고객사 선택지마다 *연결됨*, *꺼짐*, *채널 없음*, *Jira에 없음* 중 하나와 채널, 담당자가 보입니다. **알림 설정**에 스위치 세 개, Jira 링크 주소, AI 판단 줄이 있습니다. **휴무일**과 (`admin`이면) **회원**이 채워져 있습니다. **최근 실행**과 **변경 기록**에 최근 실행과 변경이 보입니다. `?mock=viewer`로 열면 버튼이 없습니다.
+- **성공 시:** **고객사 연결**에 Jira 고객사 선택지마다 *연결됨*, *꺼짐*, *채널 없음*, *Jira에 없음* 중 하나와 채널, 담당자가 보입니다. **알림 설정**에 스위치 세 개, Jira 링크 주소, AI 판단 줄이 있습니다. **휴무일**과 (`admin`이면) **회원**이 채워져 있습니다. **변경 기록**에 최근 변경이 보입니다(5F.5.1 뒤에는 스위치가 *기본 적용*으로 보이고 **최근 실행**은 없습니다). `?mock=viewer`로 열면 버튼이 없습니다.
 - **실패 시 확인:** 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: 5F.3.3을 봅니다. **다시 시도**가 있는 *현황을 불러오지 못했습니다*: `admin-api`가 실행 중이 아닙니다.
 - **근거:** 재구성. 로컬 Chromium에서 확인함(2026-12-20).
 
@@ -851,34 +869,50 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 > - `<TEST_CHANNEL_ID>`: 봇을 초대한(`/invite @OpsFlow`) 확인용 Slack 채널. 고객사 채널이 아닙니다. Slack → 채널 이름 → **정보** → **채널 ID**(`C`로 시작).
 > - `<OWNER_SLACK_MEMBER_ID>`: 내 Slack 멤버 ID. 프로필 → **⋮** → **멤버 ID 복사**([Phase 5E의 5E.3](phase-5e.md#한국어)).
 
-#### 5F.5.1 스위치, 휴무일, 회원 쓰기
+#### 5F.5.1 파일럿 갱신과 휴무일·회원·Jira 주소 쓰기
 
-5F.5 단계(Phase 5G의 5G.4 회원 화면 포함)는 평소 `psql`로 하던 남은 작업을 설정 화면으로 옮깁니다. API `POST /api/admin/v1/settings`는 이미 `admin-api`에 있습니다. 누가 무엇을 할 수 있는지는 이렇습니다.
+5F.5 단계(Phase 5G의 5G.4 회원 화면 포함)는 평소 `psql`로 하던 남은 작업을 설정 화면으로 옮깁니다. 이 단계에서 2026-12-20 소유자 결정도 파일럿에 반영합니다. 누가 무엇을 할 수 있는지는 이렇습니다.
 
 | 작업 | 바뀌는 곳 | 역할 |
 | --- | --- | --- |
-| 스위치 **끄기**·**켜기** | `alert_setting.enabled`, `ai_enabled`, `check_enabled`(끌 때 사유 필요) | `admin` |
+| 전체 스위치 **켜기**(꺼져 있을 때만 보임. 끄는 것은 `psql`로만 가능했음) | `alert_setting.enabled`, `ai_enabled`, `check_enabled`. 끄기는 거부 | `admin` |
+| 고객사별 **이 고객사 알림 받기**(특수한 경우만) | `alert_route.enabled`(5F.4.1) | `admin`, `operator` |
 | Jira 링크 주소 **바꾸기** | `alert_setting.jira_site_url` | `admin` |
-| AI 판단 **다시 하기** | `ai_issue_insight`의 모든 행 삭제(사유 필요) | `admin` |
 | **휴무일** 추가·삭제 | `alert_holiday` | `admin`, `operator` |
 | **회원** 추가·변경 | `opsflow_member`. 마지막으로 켜진 `admin`은 역할을 내리거나 끌 수 없음 | `admin` |
 
 모든 변경은 같은 문장 안에서 이전 값과 새 값을 담은 `admin_audit` 행 하나를 남깁니다.
 
-- **화면:** `admin` 회원으로 로그인한 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
+- **화면:** `<PILOT_DIR>`의 VM 셸, 그다음 `admin` 회원으로 로그인한 브라우저 `http://localhost:<INTAKE_LOCAL_PORT>/admin/`.
 - **할 일:**
-  1. **알림 설정**: *업무 중 확인(14:00)*의 **끄기**를 누르고 사유 `5F.5 확인`을 넣어 **끄기**. 그다음 **켜기**.
-  2. **Jira 링크 주소** → **바꾸기**: 상자에 지금 주소가 보입니다. **취소**를 누릅니다.
-  3. **휴무일**: 날짜를 고르고 이름을 넣어 **추가**. 그다음 **삭제**.
-  4. **회원**: 내 줄을 열어 다른 역할을 고르고 **저장**: 관리자가 나 하나뿐이면 *마지막 관리자입니다…*로 답합니다. **취소**를 누릅니다.
-  5. `operator`로(또는 `?mock=operator`) 열면 스위치에 버튼이 없고, 휴무일 입력은 있고, **회원**은 보이지 않습니다.
-- **성공 시:** 변경마다 아래쪽에 짧은 안내가 뜨고 **변경 기록**에 남습니다(`setting.switches`, `holiday.add`, `holiday.delete`).
-- **실패 시 확인:** *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다. `sudo docker compose logs admin-api`에 `permission denied for table alert_holiday`: 5F.3.2의 마이그레이션 0008을 적용하지 않았습니다.
-- **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16에서 규칙을 확인함(2026-12-20): `operator`의 관리자 전용 작업 거부, 바뀐 것 없음 거부, 스위치, 끝의 `/`와 대문자를 정리한 Jira 주소, 지운 개수를 돌려주는 AI 다시 하기, 휴무일 추가·삭제·없는 날짜 삭제, 마지막 관리자 유지, 회원 추가. 화면은 Chromium에서 `?mock=admin`, `?mock=operator`, `?mock=viewer`로 확인.
+  1. 아래 블록을 붙여 넣습니다. 마이그레이션 0010(없앤 AI 다시 하기가 쓰던 삭제 권한 회수)을 적용하고, `admin-api`를 다시 빌드하고, 화면 파일을 복사합니다.
+  2. 아침 브리핑의 Code 노드 두 개를 바꿉니다: [Phase 5D의 5D.13](phase-5d.md#한국어).
+  3. 설정 화면을 강력 새로 고침(Ctrl+Shift+R)합니다. **알림 설정**의 스위치 세 개가 버튼 없이 *기본 적용*이고, **다시 하기** 줄이 없습니다.
+  4. **Jira 링크 주소** → **바꾸기**: 상자에 지금 주소가 보입니다. **취소**를 누릅니다.
+  5. **휴무일**: 날짜를 고르고 이름을 넣어 **추가**. 그다음 **삭제**.
+  6. **회원**: 내 줄을 열어 다른 역할을 고르고 **저장**: 관리자가 나 하나뿐이면 *마지막 관리자입니다…*로 답합니다. **취소**를 누릅니다.
+- **붙여 넣을 내용:**
 
-> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([운영 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+  ```bash
+  git -C ~/msp-opsflow pull --ff-only
+  sudo docker compose exec -T postgres psql -U opsflow_app -d opsflow -v ON_ERROR_STOP=1 < ~/msp-opsflow/db/migrations/0010_drop_ai_reset.sql
+  sudo rm -rf admin-api && sudo cp -r ~/msp-opsflow/services/admin-api admin-api && sudo rm -rf admin-api/node_modules admin-api/test
+  sudo docker compose up -d --build admin-api
+  sudo cp -r ~/msp-opsflow/web/admin/. intake-web/admin/
+  sudo cp -r ~/msp-opsflow/web/login/. intake-web/login/
+  sudo cp ~/msp-opsflow/web/intake/index.html intake-web/html/index.html
+  sleep 5; sudo docker compose ps admin-api; sudo docker compose logs --tail 3 admin-api
+  ```
 
-#### 5F.8.1 조용한 실패 알림 켜기
+- **성공 시:** 마이그레이션이 `BEGIN`, `REVOKE`, `COMMIT`을 출력하고 `admin-api`가 `Up`입니다. 화면 왼쪽 위는 로고와 *OpsFlow*만 홈 링크이고 *설정*은 누를 수 없는 글자입니다. 톱니바퀴는 강조되지 않고, 계정 버튼은 이름만 보입니다. 변경마다 아래쪽에 짧은 안내가 뜨고 **변경 기록**에 남습니다(`holiday.add`, `holiday.delete`).
+- **실패 시 확인:** 예전 화면(**끄기**나 **최근 실행**이 보임): 브라우저 캐시입니다. Ctrl+Shift+R로 새로 고칩니다. *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다. `sudo docker compose logs admin-api`에 `permission denied for table alert_holiday`: 5F.3.2의 마이그레이션 0008을 적용하지 않았습니다.
+- **근거:** 재구성. `admin-api`의 자동 테스트로 PostgreSQL 16에서 규칙을 확인함(2026-12-20): `operator`의 관리자 전용 작업 거부, 전체 스위치 끄기 거부와 켜기 저장, AI 다시 하기는 없는 작업으로 거부, 끝의 `/`와 대문자를 정리한 Jira 주소, 휴무일 추가·삭제·없는 날짜 삭제, 마지막 관리자 유지, 회원 추가. 화면은 Chromium에서 `?mock=admin`으로 데스크톱·휴대폰 폭 확인.
+
+> **참고:** 여기서 추가한 회원도 로그인하려면 로그인 파일에 한 줄이 있어야 합니다([관리자 매뉴얼 R6](../operations-runbook.md#한국어)). 공용 계정 하나로 쓰면 회원을 추가할 일은 드뭅니다.
+
+#### 5F.8.1 조용한 실패 알림 켜기(선택, 꺼 둠)
+
+**파일럿에는 적용하지 않습니다(2026-12-20 소유자 결정).** 실행 확인은 [관리자 매뉴얼](../operations-runbook.md#한국어)(R13, R17)로 합니다. 코드는 `admin-api`에 남아 있고, `OPSFLOW_OPS_CHANNEL_ID`가 비어 있으면 아무것도 하지 않습니다. 나중에 켜기로 하면 이 단계를 따릅니다.
 
 5F.8 단계(2026-12-20 소유자 요청)는 아침 브리핑이나 업무 중 확인이 조용히 멈추면 팀에 알립니다. `admin-api`가 n8n과 따로 5분마다 확인하므로 n8n이 멈춘 것도 알아챕니다. 영업일(월~금, **휴무일** 제외)에 다음 경우 운영 채널에 한 번 알립니다.
 
@@ -887,7 +921,7 @@ Stage 5F.2 is complete when, on the pilot: without sign-in the intake web and th
 | 아침 브리핑(09:00) | 09:30 | 오늘 `alert_run` 기록이 없거나, 마지막 실행에 보내지 못한 고객사가 있음 | **알림** 스위치 꺼짐 |
 | 업무 중 확인(14:00) | 14:30 | 확인에 대해 같은 경우 | **알림**이나 **업무 중 확인** 스위치 꺼짐 |
 
-종류마다 하루 한 번만 보냅니다([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)이 기록). Slack이 전송을 거절하면 5분 뒤 다시 보냅니다. `admin-api` 자체가 멈춘 것은 이 감시가 잡지 못하므로, 매일 **최근 실행**을 보는 일(운영 매뉴얼 R13)이 맡습니다.
+종류마다 하루 한 번만 보냅니다([`0009_ops_watch.sql`](../../db/migrations/0009_ops_watch.sql)이 기록). Slack이 전송을 거절하면 5분 뒤 다시 보냅니다. `admin-api` 자체가 멈춘 것은 이 감시가 잡지 못하므로, 관리자 매뉴얼의 매일 확인(R13, R17)이 맡습니다.
 
 - **화면:** Slack, 그다음 `<PILOT_DIR>`의 VM 셸.
 - **할 일:**

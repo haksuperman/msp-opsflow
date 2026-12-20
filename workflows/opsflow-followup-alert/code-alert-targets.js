@@ -25,7 +25,7 @@ if (!customerFieldId) {
   throw new Error('Jira 검색 결과에서 "고객사" 필드를 찾지 못했습니다. Jira - 후보 검색 노드 Body의 "expand": "names"를 확인하세요.');
 }
 
-// AI 판단: 저장된 판단 중 Jira updated가 같은 것 + 이번 실행에서 새로 읽은 것
+// AI 판단: 이번 실행에서 새로 읽은 것만 씀(2026-12-20 소유자 결정: 어제 판단은 다시 쓰지 않음)
 const executed = name => {
   try { return $(name).isExecuted !== false && $(name).all().length > 0; } catch (e) { return false; }
 };
@@ -33,11 +33,6 @@ const insights = new Map();
 let aiFailed = [];
 let aiFresh = 0;
 if (aiEnabled) {
-  if (executed('Postgres - AI 분석 캐시 읽기')) {
-    for (const r of $('Postgres - AI 분석 캐시 읽기').all().map(i => i.json)) {
-      if (r.issue_key) insights.set(String(r.issue_key), r);
-    }
-  }
   if (executed('Code - AI 결과 정리')) {
     const out = $('Code - AI 결과 정리').first().json;
     for (const r of out.fresh || []) insights.set(r.issue_key, r);

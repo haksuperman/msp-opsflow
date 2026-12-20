@@ -1,8 +1,8 @@
 // Code - AI 분석 대상 고르기 (opsflow-followup-alert, Run Once for All Items)
-// 입력: Postgres - AI 분석 캐시 읽기 (Always Output Data, Execute Once)
+// 입력: Postgres - AI 분석 캐시 읽기 (Always Output Data, Execute Once). 2026-12-20부터 값은 쓰지 않고 순서만 이어 줌
 // 출력: 다시 분석할 이슈마다 item 하나, 없거나 AI가 꺼져 있으면 { skip_ai: true } 하나
-// 경로가 있는 고객사의 열린 이슈 중 Jira updated가 저장된 값과 다른 이슈만 고릅니다.
-const MAX_ANALYZE = 30; // 실행 한 번에 GenAI를 부르는 최대 이슈 수. 나머지는 다음 실행에 분석
+// 경로가 있는 고객사의 열린 이슈를 모두 고릅니다(2026-12-20 소유자 결정: 판단은 매일 아침 새로 하고 어제 판단을 다시 쓰지 않음).
+const MAX_ANALYZE = 60; // 실행 한 번에 GenAI를 부르는 최대 이슈 수. 넘는 이슈는 최근 수정 순으로 잘리고 그날은 'AI 판단 없음'
 
 const setting = $('Postgres - 알림 설정 읽기').first().json;
 if (setting.ai_enabled !== true) {
@@ -18,23 +18,19 @@ if (!customerFieldId) {
 }
 
 const routed = new Set((setting.routes || []).map(r => String(r.option_id)));
-const cached = new Map(
-  $input.all().map(i => i.json).filter(r => r.issue_key).map(r => [String(r.issue_key), String(r.issue_updated)])
-);
 const toDate = s => new Date(String(s).replace(/([+-]\d{2})(\d{2})$/, '$1:$2'));
 
 const targets = issues
   .filter(issue => {
     const f = issue.fields || {};
     const c = f[customerFieldId];
-    if (!c || c.id == null || !routed.has(String(c.id))) return false; // 경로 없는 고객사는 분석하지 않음
-    return cached.get(issue.key) !== String(f.updated);
+    return Boolean(c && c.id != null && routed.has(String(c.id))); // 경로 없는 고객사는 분석하지 않음
   })
   .sort((a, b) => toDate(b.fields.updated) - toDate(a.fields.updated))
   .slice(0, MAX_ANALYZE);
 
 if (!targets.length) {
-  return [{ json: { skip_ai: true, reason: 'no_changes' } }];
+  return [{ json: { skip_ai: true, reason: 'no_issues' } }];
 }
 
 return targets.map(issue => {

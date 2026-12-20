@@ -32,7 +32,8 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 | [Requirements / 요구사항](docs/requirements.md) | Goals, scope, principles, and change log / 목표·범위·원칙과 변경 이력 |
 | [OCI rollout plan / 상세 구축 계획](docs/oci-rollout-plan.md) | Phase order, prerequisites, and exit criteria / 구축 순서·선행 조건·완료 기준 |
 | [Phase guides / Phase별 가이드](docs/phases/README.md) | Step-by-step build for each phase / Phase별 단계 구성 가이드 |
-| [Operations runbook / 운영 매뉴얼](docs/operations-runbook.md) | Customers, owners, people, credentials, routine checks / 고객사·담당자·사람·인증 정보·정기 확인 |
+| [Admin manual / 관리자 매뉴얼](docs/operations-runbook.md) | Customers, owners, people, credentials, routine checks, run history / 고객사·담당자·사람·인증 정보·정기 확인·실행 기록 |
+| [User manual / 사용자 매뉴얼](docs/user-manual.md) | Intake web, morning briefing, 14:00 check / 접수 웹·아침 브리핑·14:00 확인 |
 | [MVP design / MVP 설계](docs/mvp-design.md) | Intake, SR sync, follow-up rules, and acceptance checks / 접수·SR·후속 관리 설계와 검증 사례 |
 | [Phase 5B follow-up alerts / 후속 알림 가이드](docs/phases/phase-5b.md) | Step-by-step alert build / 후속 알림 구성 단계 |
 | [Phase 5D AI briefing / AI 아침 브리핑](docs/phases/phase-5d.md) · [Phase 5E daytime checks / 업무 중 확인](docs/phases/phase-5e.md) | AI briefing and 14:00 checks / AI 브리핑과 14:00 확인 구성 단계 |

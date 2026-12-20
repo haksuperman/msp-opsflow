@@ -1,6 +1,6 @@
 // OpsFlow 설정 API 서버(Phase 5F). Docker 내부망에서만 받고, intake-web nginx가 로그인을 확인한 요청만 넘긴다.
 //   GET  /v1/me        로그인한 회원과 역할
-//   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 최근 실행, 변경 기록)
+//   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 변경 기록)
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
 //   POST /v1/settings  스위치·Jira 주소·AI 판단 지우기·휴무일·회원(5F.5, 5G.4)
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)

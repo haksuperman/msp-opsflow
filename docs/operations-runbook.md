@@ -1,12 +1,12 @@
-# OpsFlow operations runbook
+# OpsFlow admin manual (operations runbook)
 
 [English](#opsflow-operations-runbook) · [한국어](#한국어) · [All phases](phases/README.md)
 
-The tasks people do by hand while OpsFlow runs: customers, owners, people, credentials, routine checks and first response. The [phase guides](phases/README.md) explain how each part was built; this page is what to do after that, step by step.
+For whoever runs OpsFlow: customers, owners, people, credentials, routine checks and first response. Team members who only use OpsFlow read the [user manual](user-manual.md). The [phase guides](phases/README.md) explain how each part was built; this page is what to do after that, step by step.
 
 ## Before you use this page
 
-- **Status (2026-12-19):** written from the phase guides; no task here has been run from this page yet. The settings page can connect customers and owners only after [stage 5F.4](phases/phase-5f.md) is on the pilot. Until then, use the `psql` way given under each task. Global switches, holidays and members still need `psql` ([5F.5](oci-rollout-plan.md#phase-5f-admin-page) and [5G.4](oci-rollout-plan.md#phase-5g-sign-in-and-members) not built).
+- **Status (2026-12-19):** written from the phase guides; no task here has been run from this page yet. The settings page can connect customers and owners only after [stage 5F.4](phases/phase-5f.md) is on the pilot. Until then, use the `psql` way given under each task. Holidays and members on the settings page need [5F.5](phases/phase-5f.md) on the pilot.
 - **Synthetic data only.** Real customer data needs the approval in requirement PR-04 (region, retention, access, deletion) first. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
@@ -94,21 +94,14 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 - **If it fails:** *정 담당과 다른 사람이어야 합니다*: main and backup are the same ID. A display name or e-mail was pasted: the field turns red; copy the member ID instead. The mention in Slack shows *@unknown* or a stranger: the ID is from another workspace or another person.
 - **Note:** a Jira assignee is chosen separately in the intake web, from the Jira group `opsflow-oci-msp-team` (R6).
 
-### R4 Pause alerts
+### R4 Pause alerts for one customer
 
-- **One customer:** R2 step 1.
-- **All customers, or only the AI part or the 14:00 check:** settings page → **알림 설정** → **끄기** on the switch, with a reason (`admin` only, after [5F.5](phases/phase-5f.md#5f51-use-switches-holidays-and-members) is on the pilot). Turn it back on with **켜기**.
-- **`psql` way (before 5F.5):**
+The morning briefing, the AI analysis and the 14:00 check apply to every customer by default and stay on (owner decision 2026-12-20). The settings page has no button to turn them off. Turn alerts off **only for one customer, and only in a special case** such as a paused contract or the customer's request.
 
-  ```sql
-  UPDATE alert_setting SET enabled = false, updated_at = now();        -- morning briefing and alerts
-  UPDATE alert_setting SET ai_enabled = false, updated_at = now();     -- AI analysis only
-  UPDATE alert_setting SET check_enabled = false, updated_at = now();  -- 14:00 check only
-  SELECT enabled, ai_enabled, check_enabled FROM alert_setting;
-  ```
-
-- **Success:** the settings page **알림 설정** shows *꺼짐*; the next scheduled run stops at its first check and records nothing in Slack.
-- To turn back on, run the same with `true`.
+- **Where:** settings page → **고객사 연결** → the customer's **수정**.
+- **Do:** clear **이 고객사 알림 받기**, type a reason such as `계약 일시 중지` (optional, but it goes into **변경 기록**), **저장**. To resume, tick it again and save. `admin` and `operator`.
+- **Success:** the customer shows *꺼짐*; the channel and owners stay; the next 09:00 briefing and 14:00 check skip it. **변경 기록** has `route.update` with the reason.
+- **If a global switch shows 꺼짐** (only if someone turned it off with `psql` earlier): an `admin` presses **켜기** next to it.
 
 ### R5 Add a holiday
 
@@ -211,8 +204,8 @@ Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-
 
 ### R13 Every business day
 
-- **Where:** settings page.
-- **Check:** **최근 실행** has a 09:00 *아침 브리핑* and a 14:00 *업무 중 확인* for today; **실패** is `0`; **채널 없음** lists no customer that should have a channel (if it does, R1). **고객사 연결** has no *채널 없음* or *Jira에 없음* that nobody expects.
+- **Where:** Slack, then the settings page.
+- **Check:** the morning briefing arrived in the customer channels at 09:00 and the 14:00 check replied under it. **고객사 연결** has no *채널 없음* or *Jira에 없음* that nobody expects (if one should have a channel, R1). If a briefing did not arrive, R15.
 
 ### R14 Every month
 
@@ -224,13 +217,12 @@ Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-
 
 ### R15 No morning briefing
 
-An *[OpsFlow 운영 알림]* in the operations channel (stage 5F.8) starts here too. Check in this order:
+Check in this order:
 
-1. Weekend or a day in `alert_holiday` (R5)? Then nothing is expected.
-2. **알림 설정**: *아침 브리핑·알림* is *켜짐*?
-3. **최근 실행**: is there a 09:00 run today? No run: n8n → `opsflow-followup-alert` is not published or n8n was down (`sudo docker compose ps`). A run with **실패** above `0`: the memo names the customer; open n8n **Executions** for the Slack error.
-4. The customer is *연결됨* and its test message works (R1 step 5).
-5. A run with no failure and nothing posted: the customer had no open issue that matched the rules.
+1. Weekend or a day in **휴무일** (R5)? Then nothing is expected.
+2. The customer is *연결됨* (not *꺼짐* or *채널 없음*) and its test message works (R1 step 5).
+3. Look at today's runs (R17). No 09:00 run: n8n → `opsflow-followup-alert` is not published or n8n was down (`sudo docker compose ps`). `failed` above `0`: `detail` names the customer and the Slack error.
+4. A run with no failure and nothing posted: the customer had no open issue that matched the rules.
 
 ### R16 Test message errors
 
@@ -241,10 +233,28 @@ An *[OpsFlow 운영 알림]* in the operations channel (stage 5F.8) starts here 
 | `is_archived` | The channel is archived | Use another channel |
 | `invalid_auth` | The Slack token is wrong or revoked | R9 |
 
+### R17 Look at run history
+
+The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 briefing and 14:00 check is still recorded in the database table `alert_run` and in n8n.
+
+- **n8n:** browser `http://localhost:5678` → **Overview** → `opsflow-followup-alert` (09:00) or `opsflow-followup-checkpoint` (14:00) → **Executions**. A red run shows the node that failed and its error.
+- **Database (`psql`, R0):**
+
+  ```sql
+  SELECT started_at AT TIME ZONE 'Asia/Seoul' AS kst, candidates, sent, unmapped, failed,
+         CASE WHEN detail ? 'replies' OR detail ? 'skip_reason' THEN '14:00 check' ELSE 'briefing' END AS kind
+    FROM alert_run ORDER BY started_at DESC LIMIT 10;
+  SELECT detail->'failed' AS failed, detail->'unmapped' AS unmapped
+    FROM alert_run WHERE failed > 0 OR unmapped > 0 ORDER BY started_at DESC LIMIT 5;
+  ```
+
+- **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
+- **If it fails:** no row today: see R15 step 3. `unmapped` above `0`: a customer with open issues has no channel (R1).
+
 ## Known gaps (review 2026-12-19)
 
-- The settings page edits customers only after 5F.4 is on the pilot, and global switches, holidays and members only after 5F.5; until then they need `psql`.
-- A failed or missing 09:00 briefing or 14:00 check is posted to the operations channel once stage 5F.8 is on the pilot ([5F.8.1](phases/phase-5f.md#5f81-turn-on-the-quiet-failure-alert)). If `admin-api` itself is down nothing is posted; R13 still covers that.
+- The settings page edits customers only after 5F.4 is on the pilot, and holidays and members only after 5F.5; until then they need `psql`.
+- Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; R13 and R17 cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
 - The OCI Generative AI key's origin and expiry are not recorded (R10).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
@@ -254,11 +264,13 @@ An *[OpsFlow 운영 알림]* in the operations channel (stage 5F.8) starts here 
 
 ## 한국어
 
+**OpsFlow 관리자 매뉴얼.** OpsFlow를 쓰기만 하는 팀원은 [사용자 매뉴얼](user-manual.md#한국어)을 봅니다.
+
 OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, 사람, 인증 정보, 정기 확인, 첫 대응. [Phase 가이드](phases/README.md#한국어)는 각 부분을 어떻게 만들었는지, 이 문서는 그 뒤에 무엇을 하는지를 단계별로 적습니다.
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-19):** Phase 가이드를 바탕으로 작성. 이 문서로 실제 실행한 작업은 아직 없습니다. 설정 화면에서 고객사와 담당자를 연결하는 것은 [5F.4 단계](phases/phase-5f.md#한국어)를 파일럿에 반영한 뒤부터 됩니다. 그 전에는 작업마다 적힌 `psql` 방법을 씁니다. 전체 스위치, 휴무일, 회원은 아직 `psql`입니다([5F.5](oci-rollout-plan.md#phase-5f-관리자-페이지), [5G.4](oci-rollout-plan.md#phase-5g-로그인과-회원) 미구축).
+- **상태(2026-12-19):** Phase 가이드를 바탕으로 작성. 이 문서로 실제 실행한 작업은 아직 없습니다. 설정 화면에서 고객사와 담당자를 연결하는 것은 [5F.4 단계](phases/phase-5f.md#한국어)를 파일럿에 반영한 뒤부터 됩니다. 그 전에는 작업마다 적힌 `psql` 방법을 씁니다. 휴무일과 회원은 [5F.5](phases/phase-5f.md#한국어)를 파일럿에 반영해야 설정 화면에서 됩니다.
 - **가상 데이터만.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제)이 먼저입니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
@@ -346,21 +358,14 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 - **실패 시 확인:** *정 담당과 다른 사람이어야 합니다*: 정·부 담당이 같은 ID입니다. 표시 이름이나 이메일을 넣음: 칸이 빨개집니다. 멤버 ID를 복사합니다. Slack 멘션이 *@unknown*이나 다른 사람: 다른 워크스페이스나 다른 사람의 ID입니다.
 - **참고:** Jira 담당자는 접수 웹에서 따로 고르며, Jira 그룹 `opsflow-oci-msp-team`에서 나옵니다(R6).
 
-#### R4 알림 멈추기
+#### R4 고객사 하나만 알림 끄기
 
-- **고객사 하나:** R2의 1.
-- **전체, 또는 AI나 14:00 확인만:** 설정 화면 → **알림 설정** → 그 스위치의 **끄기**, 사유 입력(`admin`만, [5F.5](phases/phase-5f.md#한국어) 파일럿 반영 후). 다시 켤 때는 **켜기**.
-- **`psql` 방법(5F.5 전):**
+아침 브리핑, AI 분석, 14:00 업무 중 확인은 모든 고객사에 기본으로 적용되고 끄지 않습니다(2026-12-20 소유자 결정). 설정 화면에는 이 셋을 끄는 버튼이 없습니다. 알림은 **고객사 하나만, 특수한 경우에만** 끕니다. 예: 계약 일시 중지, 고객 요청.
 
-  ```sql
-  UPDATE alert_setting SET enabled = false, updated_at = now();        -- 아침 브리핑과 알림
-  UPDATE alert_setting SET ai_enabled = false, updated_at = now();     -- AI 분석만
-  UPDATE alert_setting SET check_enabled = false, updated_at = now();  -- 14:00 확인만
-  SELECT enabled, ai_enabled, check_enabled FROM alert_setting;
-  ```
-
-- **성공 시:** 설정 화면 **알림 설정**이 *꺼짐*. 다음 예약 실행이 첫 확인에서 멈추고 Slack에 아무것도 남기지 않습니다.
-- 다시 켤 때는 같은 문장을 `true`로 실행합니다.
+- **화면:** 설정 화면 → **고객사 연결** → 그 고객사의 **수정**.
+- **할 일:** **이 고객사 알림 받기** 체크를 풀고, 사유(예: `계약 일시 중지`, 선택이지만 **변경 기록**에 남음)를 적고 **저장**. 다시 받을 때는 체크하고 저장. `admin`과 `operator`.
+- **성공 시:** 그 고객사가 *꺼짐*. 채널과 담당은 그대로 남고, 다음 09:00 브리핑과 14:00 확인에서 빠집니다. **변경 기록**에 사유와 함께 `route.update`.
+- **전체 스위치가 꺼짐으로 보이면**(예전에 `psql`로 끈 경우뿐): `admin`이 옆의 **켜기**를 누릅니다.
 
 #### R5 휴무일 추가
 
@@ -463,8 +468,8 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R13 영업일마다
 
-- **화면:** 설정 화면.
-- **확인:** **최근 실행**에 오늘 09:00 *아침 브리핑*과 14:00 *업무 중 확인*이 있고, **실패**가 `0`, **채널 없음**에 채널이 있어야 할 고객사가 없습니다(있으면 R1). **고객사 연결**에 예상하지 못한 *채널 없음*·*Jira에 없음*이 없습니다.
+- **화면:** Slack, 그다음 설정 화면.
+- **확인:** 09:00에 고객사 채널마다 아침 브리핑이 왔고, 14:00에 그 아래 업무 중 확인 답글이 달렸습니다. **고객사 연결**에 예상하지 못한 *채널 없음*·*Jira에 없음*이 없습니다(채널이 있어야 할 고객사면 R1). 브리핑이 안 왔으면 R15.
 
 #### R14 매달
 
@@ -476,13 +481,12 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 
 #### R15 아침 브리핑이 오지 않음
 
-운영 채널의 *[OpsFlow 운영 알림]*(5F.8 단계)도 여기서 시작합니다. 이 순서로 확인합니다.
+이 순서로 확인합니다.
 
-1. 주말이거나 `alert_holiday`에 있는 날(R5)? 그러면 오지 않는 게 맞습니다.
-2. **알림 설정**의 *아침 브리핑·알림*이 *켜짐*?
-3. **최근 실행**에 오늘 09:00 실행이 있나? 없으면 n8n `opsflow-followup-alert`가 Publish되지 않았거나 n8n이 멈췄습니다(`sudo docker compose ps`). **실패**가 `0`보다 크면 메모에 고객사가 나옵니다. n8n **Executions**에서 Slack 오류를 봅니다.
-4. 고객사가 *연결됨*이고 테스트 메시지가 되나(R1의 5)?
-5. 실패 없이 아무것도 안 올라왔다면 규칙에 맞는 열린 이슈가 없었습니다.
+1. 주말이거나 **휴무일**(R5)? 그러면 오지 않는 게 맞습니다.
+2. 고객사가 *연결됨*(꺼짐·채널 없음이 아님)이고 테스트 메시지가 되나(R1의 5)?
+3. 오늘 실행 기록을 봅니다(R17). 09:00 실행이 없으면 n8n `opsflow-followup-alert`가 Publish되지 않았거나 n8n이 멈췄습니다(`sudo docker compose ps`). `failed`가 `0`보다 크면 `detail`에 고객사와 Slack 오류가 나옵니다.
+4. 실패 없이 아무것도 안 올라왔다면 규칙에 맞는 열린 이슈가 없었습니다.
 
 #### R16 테스트 메시지 오류
 
@@ -493,10 +497,28 @@ sudo docker compose exec postgres psql -U opsflow_app -d opsflow
 | `is_archived` | 보관된 채널 | 다른 채널 사용 |
 | `invalid_auth` | Slack 토큰이 틀렸거나 폐기됨 | R9 |
 
+#### R17 실행 기록 보기
+
+설정 화면에는 더 이상 실행 기록을 보이지 않습니다(2026-12-20 소유자 결정). 09:00 브리핑과 14:00 확인은 계속 DB 표 `alert_run`과 n8n에 남습니다.
+
+- **n8n:** 브라우저 `http://localhost:5678` → **Overview** → `opsflow-followup-alert`(09:00) 또는 `opsflow-followup-checkpoint`(14:00) → **Executions**. 빨간 실행을 열면 실패한 노드와 오류가 보입니다.
+- **DB(`psql`, R0):**
+
+  ```sql
+  SELECT started_at AT TIME ZONE 'Asia/Seoul' AS kst, candidates, sent, unmapped, failed,
+         CASE WHEN detail ? 'replies' OR detail ? 'skip_reason' THEN '14:00 check' ELSE 'briefing' END AS kind
+    FROM alert_run ORDER BY started_at DESC LIMIT 10;
+  SELECT detail->'failed' AS failed, detail->'unmapped' AS unmapped
+    FROM alert_run WHERE failed > 0 OR unmapped > 0 ORDER BY started_at DESC LIMIT 5;
+  ```
+
+- **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
+- **실패 시 확인:** 오늘 줄이 없으면 R15의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(R1).
+
 ### 알려진 빈틈(2026-12-19 검토)
 
-- 설정 화면의 고객사 수정은 5F.4, 전체 스위치·휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
-- 5F.8을 파일럿에 반영하면 09:00 브리핑이나 14:00 확인이 실패하거나 돌지 않았을 때 운영 채널에 알림이 갑니다([5F.8.1](phases/phase-5f.md#한국어)). `admin-api` 자체가 멈추면 알림이 없으므로 R13은 계속 필요합니다.
+- 설정 화면의 고객사 수정은 5F.4, 휴무일·회원은 5F.5를 파일럿에 반영한 뒤부터. 그 전에는 `psql`로 합니다.
+- 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. R13과 R17로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(R10).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).

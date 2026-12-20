@@ -74,11 +74,12 @@ test("설정 변경 규칙", () => {
   assert.equal(L.settingsRequest("op-sample", { action: "switches", enabled: false }, { member: op, settings: s }).body.reason, "admin_only");
   assert.equal(L.settingsRequest("viewer-sample", { action: "holiday_add" }, { member: viewer }).body.reason, "read_only");
   assert.ok(L.settingsRequest("admin-sample", { action: "switches" }, { member: admin, settings: s }).body.errors.switches);
-  const sw = L.settingsRequest("admin-sample", { action: "switches", check_enabled: false }, { member: admin, settings: s });
+  assert.ok(L.settingsRequest("admin-sample", { action: "switches", check_enabled: false }, { member: admin, settings: s }).body.errors.switches, "전체 스위치는 끌 수 없음");
+  const sw = L.settingsRequest("admin-sample", { action: "switches", check_enabled: true }, { member: admin, settings: { ...s, check_enabled: false } });
   assert.equal(JSON.parse(sw.params[0]).target, "check_enabled");
   assert.ok(L.settingsRequest("admin-sample", { action: "jira_url", jira_site_url: "http://x" }, { member: admin }).body.errors.jira_site_url);
   assert.equal(JSON.parse(L.settingsRequest("admin-sample", { action: "jira_url", jira_site_url: "https://Example.atlassian.net/" }, { member: admin }).params[0]).url, "https://example.atlassian.net");
-  assert.ok(L.settingsRequest("admin-sample", { action: "ai_reset" }, { member: admin }).body.errors.reason);
+  assert.equal(L.settingsRequest("admin-sample", { action: "ai_reset" }, { member: admin }).body.reason, "bad_action");
   assert.ok(L.settingsRequest("op-sample", { action: "holiday_add", date: "2027-02-30", name: "x" }, { member: op }).body.errors.date);
   assert.ok(L.settingsRequest("op-sample", { action: "holiday_delete", date: "2027-03-01" }, { member: op, holiday: null }).body.errors.date);
   assert.equal(L.settingsRequest("op-sample", { action: "holiday_add", date: "2027-01-01", name: "신정" }, { member: op }).ok, true);

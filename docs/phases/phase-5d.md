@@ -5,6 +5,7 @@
 ## Status and scope
 
 - **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; later publishes on 2026-12-17 are `v1.2.0` (00:03, step 5E.2) and the display fix at 01:16, mistakenly named `v1.2.0` and counted as v1.2.1. Step 5D.12 (people names as role labels, `v1.2.2`) is written and checked locally, not yet in n8n.
+- **Change (2026-12-20):** step 5D.13 makes the AI analyse every open issue each morning (up to 60); stored judgements are no longer reused. Verified locally; not yet on the pilot.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](phase-5e.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - **Building from scratch after 2026-12-16:** the current code files also store promise and comment facts and the message ID, which need migration 0004. Run [Phase 5E step 5E.1](phase-5e.md#5e1-add-the-tables-and-switch) right after 5D.1, and in step 5D.4 use the query of [step 5E.2](phase-5e.md#5e2-update-the-morning-briefing).
@@ -181,7 +182,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
 - **Success:**
   - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under the bold titles with an icon `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건`. Each issue is a plain line (no bullet) `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (key not bold; flags shown as grey inline-code badges) followed by two one-level bullets `상황: …` and `조치: …`; a blank line separates the issues and the groups. `상황` is what the AI read from the record; `조치` is the follow-up that situation calls for, starting with who acts (for example `MSP가 API 등록 여부를 확인하고 결과 회신`). The header ends with the date, and the line under it shows only the counts; a grey AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
-  - Second run: `If - AI 분석할 이슈 있음` takes **false** (nothing changed), no GenAI call is made, and the same groups are posted from `ai_issue_insight`.
+  - Second run: every open issue is analysed again (from 5D.13 on, no judgement is reused), so the groups can differ slightly.
 - **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
 - **Source:** Reconstructed. Record the result in the rollout plan.
 
@@ -194,7 +195,7 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 ### 5D.12 Mask people names (v1.2.2)
 
-Added 2026-12-17 (AI-05). People mentioned in Jira go to GenAI as `@MSP담당1`, `@MSP담당2` (the same person keeps the same label within an issue), and so do their names where they are typed as text. Names typed as text without ever being mentioned, such as a customer's name, cannot be recognised and still go through. The prompt also tells the model not to use these labels in `상황` and `조치`. Stored judgements stay valid; only issues analysed from now on use the labels, so `TRUNCATE ai_issue_insight;` is not needed.
+Added 2026-12-17 (AI-05). People mentioned in Jira go to GenAI as `@MSP담당1`, `@MSP담당2` (the same person keeps the same label within an issue), and so do their names where they are typed as text. Names typed as text without ever being mentioned, such as a customer's name, cannot be recognised and still go through. The prompt also tells the model not to use these labels in `상황` and `조치`. Stored judgements stay valid; only issues analysed from now on use the labels, so nothing needs clearing.
 
 - **Where:** Jira test space, then *n8n editor → `opsflow-followup-alert`*.
 - **Do:**
@@ -214,14 +215,28 @@ Added 2026-12-17 (AI-05). People mentioned in Jira go to GenAI as `@MSP담당1`,
 - **If it fails:** the name is still there: the node still has the old code (search the node for `maskNames`). No item for the issue: the comment did not change `updated` since the last stored judgement, or the issue's customer has no route; check `Code - AI 분석 대상 고르기`. A label shows up in Slack: send the issue key and the stored `next_action` so the prompt can be adjusted.
 - **Source:** Reconstructed. The masking itself was checked locally with Node and synthetic comments; see the rollout plan.
 
+### 5D.13 Analyse every open issue each morning (v1.3.0)
+
+Added 2026-12-20 (owner decision): the AI judges every open issue again each morning; a judgement from an earlier run is never reused, even if the issue did not change. Before this, only issues whose Jira `updated` had changed were analysed (up to 30) and the rest kept the stored judgement. The new limit is 60 GenAI calls per morning; issues beyond that are listed under *AI 판단 없음* that day. `ai_issue_insight` is still written each run, because the 14:00 check ([Phase 5E](phase-5e.md)) reads today's judgement from it. The node `Postgres - AI 분석 캐시 읽기` stays in place; its output is no longer used.
+
+- **Where:** *n8n editor → `opsflow-followup-alert`*.
+- **Do:**
+  1. Open `Code - AI 분석 대상 고르기`, select all and paste the current [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js).
+  2. Open `Code - 알림 대상 계산`, select all and paste the current [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js).
+  3. Open `Code - AI 분석 대상 고르기` again and select **Execute step**. n8n runs the nodes before it only; nothing is sent to Slack.
+  4. Open **Publish** ▾ → **Publish Timeline** and check the latest version (expected `v1.2.2`). **Publish** with **Version name** `v1.3.0 - AI 판단 매일 새로 하기` (if the latest is already `v1.3.x`, raise `Y` once more) and **Describe changes** `Code - AI 분석 대상 고르기·알림 대상 계산: 저장된 판단을 다시 쓰지 않고 매일 열린 이슈를 모두 분석(최대 60건)`.
+- **Success:** step 3 returns one item per open issue of a connected customer, including issues that did not change since yesterday (with `ai_enabled = true`). The next 09:00 KST briefing has `상황`/`조치` lines for every issue up to 60.
+- **If it fails:** only a few items: the node still has the old code (search the node for `cached`; the new code has no such word). `{ "skip_ai": true, "reason": "ai_disabled" }`: AI is off in `alert_setting`.
+- **Source:** Verified locally with Node and synthetic issues (both Code files); not yet run on the pilot.
+
 ## Exit check
 
-With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the routed customer; a second run makes no GenAI call; with `ai_enabled = false` the Phase 5B briefing comes back unchanged.
+With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the routed customer; every run analyses all open issues again (up to 60); with `ai_enabled = false` the Phase 5B briefing comes back unchanged.
 
 ## Notes
 
 - **Turn AI off:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` The rule-only briefing continues.
-- **Re-analyse everything** (for example after a prompt change): `TRUNCATE ai_issue_insight;` The next run analyses up to 30 issues; the rest follow on later runs and are listed under *AI 판단 없음* until then.
+- **Re-analysis:** from 5D.13 every run analyses all open issues again (up to 60), so a prompt change takes effect the next morning without clearing anything. Issues beyond 60 are listed under *AI 판단 없음* that day.
 - **Prompt changes** are a `Z` version bump (`v1.1.1 - …`) and go into `code-ai-request.js` in this repository first.
 - **Readability update (2026-12-16):** to move a workflow built before this update to Slack blocks (a bold `[<group>] - n건` title and bullets per group), the "MSP 차례" label and AI phrases that pair the current situation with the follow-up (`상황:` and `조치:` lines), paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) into `Code - AI 요청 구성` and [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js) into `Code - 알림 대상 계산`, switch `Slack - 알림 전송` to blocks as in step 5D.9, run `TRUNCATE ai_issue_insight;` so every issue is re-analysed with the new prompt, run the workflow once and publish `v1.1.1 - 브리핑 가독성 개선` (or `v1.1.0` if v1.1.0 was not published yet).
 - **Layout option:** `LAYOUT` at the top of `code-alert-targets.js` is `'list'` (default, the format above). `'table'` sends one Slack `table` block with a bold `[<group>] - n건` row per group. Slack accepts only one table block per message, so one table per group fails with `invalid_blocks` (seen on 2026-12-16).
@@ -234,6 +249,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 ### 상태와 범위
 
 - **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤습니다. 2026-12-17에는 `v1.2.0`(00:03, 5E.2)과 표시 수정(01:16)을 Publish했는데, 01:16 것은 `v1.2.0`으로 잘못 적어 v1.2.1로 봅니다. 5D.12(사람 이름을 역할 표시로, `v1.2.2`)는 작성하고 로컬 확인했으며 n8n 반영 전입니다.
+- **변경 (2026-12-20):** 5D.13부터 AI가 매일 아침 열린 이슈를 모두 분석합니다(최대 60건). 저장된 판단을 다시 쓰지 않습니다. 로컬 확인, 파일럿 미반영.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](phase-5e.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - **2026-12-16 이후 처음부터 구축할 때:** 현재 코드 파일은 약속·댓글 정보와 메시지 ID도 저장하므로 마이그레이션 0004가 필요합니다. 5D.1 바로 뒤에 [Phase 5E의 5E.1](phase-5e.md#5e1-테이블과-스위치-추가)을 실행하고, 5D.4에서는 [5E.2](phase-5e.md#5e2-아침-브리핑-갱신)의 쿼리를 씁니다.
@@ -410,7 +426,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
 - **성공 시:**
   - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 아이콘이 붙은 굵은 제목 `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건` 아래로 묶입니다. 이슈마다 `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (이슈 키는 굵게 하지 않음, 비고는 회색 인라인 코드 배지) 줄(불릿 없음)과 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`가 있고, 이슈 사이는 빈 줄로, 묶음은 구분선으로 나뉩니다. `상황`은 AI가 기록을 읽고 판단한 상황, `조치`는 그 상황에 이어 할 일이며 할 주체로 시작합니다(예: `MSP가 API 등록 여부를 확인하고 결과 회신`). 제목 끝에 날짜가, 그 아래 줄에 건수만, 끝에 회색 AI 안내 문구가 있습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
-  - 2회차: 바뀐 이슈가 없어 `If - AI 분석할 이슈 있음`이 **false**로 가고 GenAI를 부르지 않으며, `ai_issue_insight`에서 읽은 같은 묶음이 갑니다.
+  - 2회차: 열린 이슈를 모두 다시 분석합니다(5D.13부터 어제 판단을 다시 쓰지 않음). 묶음이 조금 다를 수 있습니다.
 - **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
 - **근거:** 재구성. 결과는 구축 계획에 기록합니다.
 
@@ -443,14 +459,28 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **실패 시 확인:** 이름이 그대로면 노드에 예전 코드가 남아 있는 것입니다(노드에서 `maskNames`를 검색). 그 이슈 항목이 없으면 마지막 저장 판단 뒤 `updated`가 바뀌지 않았거나 고객사 경로가 없는 것이니 `Code - AI 분석 대상 고르기`를 봅니다. Slack에 표시가 보이면 이슈 키와 저장된 `next_action`을 알려 주세요. 프롬프트를 고칩니다.
 - **근거:** 재구성. 가리기 자체는 Node와 가상 댓글로 로컬 확인했고, 구축 계획에 기록했습니다.
 
+#### 5D.13 매일 아침 열린 이슈 모두 분석 (v1.3.0)
+
+2026-12-20 추가(소유자 결정): AI가 매일 아침 열린 이슈를 모두 새로 판단합니다. 이슈가 바뀌지 않았어도 전에 저장한 판단을 다시 쓰지 않아요. 전에는 Jira `updated`가 바뀐 이슈만(최대 30건) 분석하고 나머지는 저장된 판단을 썼습니다. 한도는 아침마다 GenAI 호출 60건이고, 넘는 이슈는 그날 *AI 판단 없음*에 둡니다. 14:00 업무 중 확인([Phase 5E](phase-5e.md#한국어))이 오늘 판단을 `ai_issue_insight`에서 읽기 때문에 저장은 계속합니다. `Postgres - AI 분석 캐시 읽기` 노드는 그대로 두고, 그 출력은 더 이상 쓰지 않습니다.
+
+- **화면:** *n8n 편집기 → `opsflow-followup-alert`*.
+- **할 일:**
+  1. `Code - AI 분석 대상 고르기`를 열고 전체 선택 후 현재 [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js)를 붙여 넣습니다.
+  2. `Code - 알림 대상 계산`을 열고 전체 선택 후 현재 [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 붙여 넣습니다.
+  3. `Code - AI 분석 대상 고르기`를 다시 열고 **Execute step**을 누릅니다. 앞 노드만 실행되고 Slack에는 아무것도 가지 않습니다.
+  4. **Publish** ▾ → **Publish Timeline**에서 최신 버전(예상 `v1.2.2`)을 확인합니다. **Publish**에서 **Version name** `v1.3.0 - AI 판단 매일 새로 하기`(최신이 이미 `v1.3.x`면 `Y`를 한 번 더 올림), **Describe changes** `Code - AI 분석 대상 고르기·알림 대상 계산: 저장된 판단을 다시 쓰지 않고 매일 열린 이슈를 모두 분석(최대 60건)`.
+- **성공 시:** 3번에서 연결된 고객사의 열린 이슈마다 항목이 하나씩 나오고, 어제와 바뀌지 않은 이슈도 들어 있습니다(`ai_enabled = true`일 때). 다음 09:00 브리핑에서 60건까지 모든 이슈에 `상황`/`조치` 줄이 있습니다.
+- **실패 시 확인:** 항목이 몇 개뿐: 노드에 옛 코드가 남아 있습니다(노드에서 `cached`를 찾아보세요. 새 코드에는 없습니다). `{ "skip_ai": true, "reason": "ai_disabled" }`: `alert_setting`에서 AI가 꺼져 있습니다.
+- **근거:** 두 Code 파일을 Node와 가상 이슈로 로컬 확인. 파일럿 미실행.
+
 ### 완료 확인
 
-`ai_enabled = true`에서 수동 실행하면 등록된 고객사에 차례별 브리핑이 오고, 두 번째 실행은 GenAI를 부르지 않으며, `ai_enabled = false`로 바꾸면 Phase 5B 브리핑이 그대로 돌아옵니다.
+`ai_enabled = true`에서 수동 실행하면 등록된 고객사에 차례별 브리핑이 오고, 실행마다 열린 이슈를 모두 다시 분석하며(최대 60건), `ai_enabled = false`로 바꾸면 Phase 5B 브리핑이 그대로 돌아옵니다.
 
 ### 참고
 
 - **AI 끄기:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` 규칙 브리핑은 계속 갑니다.
-- **전체 다시 분석**(예: 프롬프트 변경 뒤): `TRUNCATE ai_issue_insight;` 다음 실행에서 최대 30건을 분석하고, 나머지는 이후 실행에서 분석하며 그때까지 *AI 판단 없음*에 둡니다.
+- **다시 분석:** 5D.13부터 실행마다 열린 이슈를 모두 다시 분석합니다(최대 60건). 프롬프트를 바꾸면 아무것도 지우지 않아도 다음 날 아침부터 반영됩니다. 60건을 넘는 이슈는 그날 *AI 판단 없음*에 둡니다.
 - **프롬프트 변경**은 `Z` 버전(`v1.1.1 - …`)이며, 이 저장소의 `code-ai-request.js`를 먼저 고칩니다.
 - **가독성 개선 (2026-12-16):** 이 개선 전에 만든 워크플로를 Slack 블록(묶음마다 굵은 `[묶음] - n건` 제목과 불릿), "MSP 차례" 이름, 지금 상황과 그에 따른 후속 조치를 짝지은 AI 문구(`상황:`·`조치:` 줄)로 바꾸려면 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 `Code - AI 요청 구성`에, [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 `Code - 알림 대상 계산`에 붙여 넣고, `Slack - 알림 전송`을 5D.9처럼 블록으로 바꾸고, 모든 이슈를 새 프롬프트로 다시 분석하도록 `TRUNCATE ai_issue_insight;`를 실행한 뒤 한 번 실행하고 `v1.1.1 - 브리핑 가독성 개선`으로 Publish합니다(v1.1.0을 아직 Publish하지 않았다면 `v1.1.0`).
 - **형식 선택:** `code-alert-targets.js` 맨 위 `LAYOUT`은 `'list'`(기본, 위 형식)입니다. `'table'`은 Slack `table` 블록 하나에 묶음마다 굵은 `[<묶음>] - n건` 줄을 넣습니다. Slack은 메시지 하나에 표 블록을 하나만 받아, 묶음마다 표를 넣으면 `invalid_blocks`로 거부됩니다(2026-12-16 확인).

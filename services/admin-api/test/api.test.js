@@ -1,4 +1,4 @@
-// 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0009를 적용하고,
+// 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0010을 적용하고,
 // 가짜 Slack·Jira 서버를 띄운 뒤 서버를 실행해 HTTP로 부른다.
 // OPSFLOW_TEST_PG_SUPER(예: postgres://postgres@localhost:5432/postgres)가 없으면 건너뛴다.
 // 그 PostgreSQL에는 opsflow_app, opsflow_admin 역할이 있어야 한다(5F.2.1, Phase 5B).
@@ -123,9 +123,9 @@ test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, as
   await t.test("설정 변경", async () => {
     assert.equal((await call("POST", "/v1/settings", "op-sample", { action: "switches", enabled: true })).body.reason, "admin_only");
     assert.equal((await call("POST", "/v1/settings", "admin-sample", { action: "switches", check_enabled: true })).body.result, "saved");
+    assert.ok((await call("POST", "/v1/settings", "admin-sample", { action: "switches", enabled: false, reason: "x" })).body.errors.switches, "전체 스위치는 끌 수 없음");
     assert.equal((await call("POST", "/v1/settings", "admin-sample", { action: "jira_url", jira_site_url: "https://Example.atlassian.net/" })).body.data.jira_site_url, "https://example.atlassian.net");
-    await db.query("INSERT INTO ai_issue_insight (issue_key, issue_updated, turn, status_line, model) VALUES ('OPS-1', 'x', 'us', 's', 'm')");
-    assert.deepEqual((await call("POST", "/v1/settings", "admin-sample", { action: "ai_reset", reason: "프롬프트 변경" })).body.data, { deleted: 1 });
+    assert.equal((await call("POST", "/v1/settings", "admin-sample", { action: "ai_reset", reason: "x" })).body.reason, "bad_action", "AI 판단 지우기는 없앰");
     assert.equal((await call("POST", "/v1/settings", "op-sample", { action: "holiday_add", date: "2027-01-01", name: "신정" })).body.result, "saved");
     assert.equal((await call("POST", "/v1/settings", "op-sample", { action: "holiday_delete", date: "2027-01-01" })).body.result, "deleted");
     assert.ok((await call("POST", "/v1/settings", "op-sample", { action: "holiday_delete", date: "2027-01-01" })).body.errors.date);
