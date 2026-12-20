@@ -9,7 +9,7 @@
     submit: "/api/intake/v1/submit",
     mailCheck: "/api/intake/v1/mail-check",
     attach: "/api/intake/v1/attach",
-    // JSM 요청 불러오기(Phase 5H). 백엔드 앱가 같은 Jira 사이트에서 읽는다.
+    // JSM 요청 불러오기(Phase 5H). 백엔드가 같은 Jira 사이트에서 읽는다.
     jsm: "/api/admin/v1/jsm-request",
     jsmList: "/api/admin/v1/jsm-requests"
   };

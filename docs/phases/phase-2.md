@@ -84,7 +84,7 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 ## Notes
 
 - Docker is installed in [Phase 1, step 1.9](phase-1.md#19-install-docker-and-git).
-- The intake web (`web`) is added to this Compose project later, with an override file; see [Phase 5A](phase-5a.md).
+- The intake web (`frontend`) is added to this Compose project later, with an override file; see [Phase 5A](phase-5a.md).
 - To check which n8n image is running, use `sudo docker compose images` (the pilot ran n8n 3.4.4).
 
 ---
@@ -173,7 +173,7 @@ readiness가 통과하고, 두 DB의 소유자가 분리되어 있고, Owner 계
 ### 참고
 
 - Docker 설치는 [Phase 1의 1.9](phase-1.md#19-docker와-git-설치)에 있습니다.
-- 접수 웹(`web`)은 나중에 override 파일로 이 Compose 프로젝트에 추가합니다. [Phase 5A](phase-5a.md#한국어)를 참고하세요.
+- 접수 웹(`frontend`)는 나중에 override 파일로 이 Compose 프로젝트에 추가합니다. [Phase 5A](phase-5a.md#한국어)를 참고하세요.
 - 실행 중인 n8n 이미지는 `sudo docker compose images`로 확인합니다(파일럿은 n8n 3.4.4).
 
 ---

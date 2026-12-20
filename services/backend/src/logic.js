@@ -1,4 +1,4 @@
-// OpsFlow 백엔드 앱의 판단 규칙(Phase 5F·5G). DB·Slack·Jira를 부르지 않는 순수 함수만 둔다.
+// OpsFlow 백엔드의 판단 규칙(Phase 5F·5G). DB·Slack·Jira를 부르지 않는 순수 함수만 둔다.
 // 2026-12-20 n8n 워크플로 opsflow-admin-api의 Code 노드에서 옮겼다. 규칙은 그대로이고,
 // 입력 값은 SQL 문자열에 넣지 않고 $1 매개변수(JSON 하나)로 넘긴다.
 "use strict";
@@ -253,12 +253,12 @@ const SLACK_HINTS = {
   invalid_auth: "Slack 봇 토큰이 올바르지 않습니다. 서버 .env의 OPSFLOW_SLACK_BOT_TOKEN을 확인하세요.",
   missing_scope: "Slack 앱에 chat:write 권한이 없습니다.",
   ratelimited: "Slack이 잠시 요청을 막았습니다. 1분 뒤 다시 보내세요.",
-  not_configured: "서버에 Slack 봇 토큰이 없습니다. .env에 OPSFLOW_SLACK_BOT_TOKEN을 넣고 app을 다시 띄우세요.",
+  not_configured: "서버에 Slack 봇 토큰이 없습니다. .env에 OPSFLOW_SLACK_BOT_TOKEN을 넣고 backend를 다시 띄우세요.",
 };
 
 function slackResult(error) {
   return error
-    ? { ok: false, error, hint: SLACK_HINTS[error] || "Slack이 메시지를 받지 않았습니다. app 로그를 확인하세요." }
+    ? { ok: false, error, hint: SLACK_HINTS[error] || "Slack이 메시지를 받지 않았습니다. backend 로그를 확인하세요." }
     : { ok: true };
 }
 

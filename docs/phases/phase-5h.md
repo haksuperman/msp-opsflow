@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Built and checked locally (2026-12-20):** the backend app reads a JSM request on the same Jira site; the intake page has a new route **OCI-HelpCenter (JSM)**, second after **메일**; the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
+- **Built and checked locally (2026-12-20):** the backend reads a JSM request on the same Jira site; the intake page has a new route **OCI-HelpCenter (JSM)**, second after **메일**; the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
 - **Built and checked locally (2026-12-20, list):** at the owner's request the route shows the JSM project's requests of the last 30 days (newest first, up to 50) and the engineer ticks the one to register. Requests that already have an internal issue are greyed out with that issue's key. Typing a key stays as a fallback for older requests (**목록에 없으면 요청 번호로 불러오기**). Checked with the fake Jira and the intake web's mock mode.
 - **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
@@ -12,20 +12,20 @@
 
 ## Before you start
 
-- Phase 5A (intake web and submit API) and Phase 5F stage 5F.3 (backend app `app`) are running.
+- Phase 5A (intake web and submit API) and Phase 5F stage 5F.3 (backend `backend`) are running.
 - The JSM project is on the **same Atlassian site** as the internal Jira space. Another site needs a second token and is not covered here.
 - The settings page has the Jira address (5F.5), so the issue gets a clickable link. Without it only the key is written.
 
 ## How it works
 
-`intake web: JSM` → `GET /api/admin/v1/jsm-requests` → `app` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/admin/v1/jsm-request?key=` → `app` reads the issue with the `opsflow-bot` token (summary, reporter, description, comments the customer can see; internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
+`intake web: JSM` → `GET /api/admin/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/admin/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter, description, comments the customer can see; internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
 
 ## Steps
 
 ### 5H.1 Let the service account read the JSM project
 
 - **Where:** Jira (as a Jira admin) → the JSM project → **Project settings** → **Permissions**.
-- **Do:** check that **Browse projects** is granted to a group or role that the account of the backend app token (`OPSFLOW_JIRA_API_TOKEN` in `.env`, normally `opsflow-bot`) belongs to. If not, ask the Jira admin to add it. `opsflow-bot` does not need a JSM agent license: a user of another Jira product can view requests as a collaborator.
+- **Do:** check that **Browse projects** is granted to a group or role that the account of the backend token (`OPSFLOW_JIRA_API_TOKEN` in `.env`, normally `opsflow-bot`) belongs to. If not, ask the Jira admin to add it. `opsflow-bot` does not need a JSM agent license: a user of another Jira product can view requests as a collaborator.
 - **Success:** the Jira admin confirms; step 5H.5 then loads a request.
 - **If it fails:** step 5H.5 shows *OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다* or *찾지 못했습니다*: the permission is missing, or the scoped token lacks `read:jira-work`.
 
@@ -38,10 +38,10 @@
 - **Success:** the option list shows `메일`, `메신저`, `유선`, `OCI-HelpCenter (JSM)`.
 - **If it fails:** without it, registering from JSM fails in `Code - Jira 등록 데이터 구성` with *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / OCI-HelpCenter (JSM)*.
 
-### 5H.3 Update the database, the backend app and the intake web
+### 5H.3 Update the database, the backend and the intake web
 
 - **Where:** VM shell.
-- **Do:** paste the block. It applies migration 0011, adds `OPSFLOW_JSM_PROJECT_KEYS` to `.env` (type the JSM project keys, for example `HELP`), rebuilds `app` and copies the nginx and intake web files.
+- **Do:** paste the block. It applies migration 0011, adds `OPSFLOW_JSM_PROJECT_KEYS` to `.env` (type the JSM project keys, for example `HELP`), rebuilds `backend` and copies the nginx and intake web files.
 - **Paste:**
 
   ```bash
@@ -52,23 +52,23 @@
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
   printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
-  sudo rm -rf app && sudo cp -r ~/opsflow-repo/services/app app && sudo rm -rf app/node_modules app/test
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
-  sudo cp -p web/templates/web.conf.template web/templates/web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/web.conf.template web/templates/
-  sudo cp ~/opsflow-repo/web/intake/index.html web/html/index.html
-  sudo cp -r ~/opsflow-repo/web/intake/assets/. web/html/assets/
-  sudo docker compose up -d --build app
-  sudo docker compose up -d --no-deps --force-recreate web
-  sleep 5; sudo docker compose ps app web
-  sudo docker compose exec -T app printenv OPSFLOW_JSM_PROJECT_KEYS
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps backend frontend
+  sudo docker compose exec -T backend printenv OPSFLOW_JSM_PROJECT_KEYS
   curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
   curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-requests'
   ```
 
 - **Success:** the migration prints `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT` (on a database that already has 0011 it stops at `already exists`, which is fine); both containers are `Up`; `printenv` shows the keys you typed; the last two lines are `jsm without sign-in 401` and `jsm list without sign-in 401`.
-- **If it fails:** `relation "alert_setting" does not exist`: run 0001 to 0010 first. `jsm without sign-in 404` or `jsm list without sign-in 404`: the template was not copied. `web` restarting: copy the override and the template again, they belong together.
+- **If it fails:** `relation "alert_setting" does not exist`: run 0001 to 0010 first. `jsm without sign-in 404` or `jsm list without sign-in 404`: the template was not copied. `frontend` restarting: copy the override and the template again, they belong together.
 
 > **Placeholder** `<OPS_DIR>`: the Compose folder (`~/opsflow-pilot` on the pilot). `<OPSFLOW_WEB_BIND>`: the address nginx listens on, `127.0.0.1` on the pilot or the VM private IP on the operations VM (Phase 7.9).
 
@@ -104,7 +104,7 @@
   3. Make the draft, check it, press **Jira에 등록**.
   4. Press **새 요청 접수**, pick **OCI-HelpCenter (JSM)** and look at the same request in the list.
 - **Success:** step 2 lists the test request with its key, title, requester, time (KST) and JSM status; ticking it shows a card with `고객 댓글 1개 · 내부 메모 1개 제외` and fills **상세 내용** without the internal note. Step 3 creates an issue whose description starts with `OCI-HelpCenter (JSM) 요청:` and a link to the request. In step 4 the request is greyed out with `등록됨 <INTERNAL_ISSUE_KEY>` and cannot be ticked.
-- **If it fails:** the list is empty although the request exists: it is older than 30 days (use **목록에 없으면 요청 번호로 불러오기**) or 5H.1 is missing. *목록을 불러오지 못했습니다(HTTP 502)*: `sudo docker compose logs --tail 20 app` and 5H.1. *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다* (key typed by hand): the key's project is not in `OPSFLOW_JSM_PROJECT_KEYS`. *JSM 불러오기가 아직 켜지지 않았습니다*: the variable is empty. *볼 수 없습니다* or *찾지 못했습니다*: 5H.1. The issue shows only the key, not a link: the Jira address is empty on the settings page.
+- **If it fails:** the list is empty although the request exists: it is older than 30 days (use **목록에 없으면 요청 번호로 불러오기**) or 5H.1 is missing. *목록을 불러오지 못했습니다(HTTP 502)*: `sudo docker compose logs --tail 20 backend` and 5H.1. *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다* (key typed by hand): the key's project is not in `OPSFLOW_JSM_PROJECT_KEYS`. *JSM 불러오기가 아직 켜지지 않았습니다*: the variable is empty. *볼 수 없습니다* or *찾지 못했습니다*: 5H.1. The issue shows only the key, not a link: the Jira address is empty on the settings page.
 
 > **Placeholder** `<OPSFLOW_URL>`: the OpsFlow address (pilot: `http://localhost:8080` through the SSH forward; operations: the gateway address of Phase 7). `<INTERNAL_ISSUE_KEY>`: the key of the issue created in step 3.
 
@@ -123,7 +123,7 @@
 
 ### 상태와 범위
 
-- **로컬 구축·확인(2026-12-20):** 백엔드 앱가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **OCI-HelpCenter (JSM)**이 메일 다음 두 번째에 생겼습니다. 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
+- **로컬 구축·확인(2026-12-20):** 백엔드가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **OCI-HelpCenter (JSM)**이 메일 다음 두 번째에 생겼습니다. 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
 - **로컬 구축·확인(2026-12-20, 목록):** 소유자 요청으로 이 경로를 고르면 JSM 프로젝트의 최근 30일 요청(최신순, 최대 50건)이 목록으로 나오고, 엔지니어가 등록할 요청 하나를 체크합니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청을 위해 번호 입력(**목록에 없으면 요청 번호로 불러오기**)은 예비로 남겼습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다.
 - **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
@@ -131,20 +131,20 @@
 
 ### 시작 전에
 
-- Phase 5A(접수 웹, 등록 API)와 Phase 5F의 5F.3(백엔드 앱 `app`)이 동작하고 있어야 합니다.
+- Phase 5A(접수 웹, 등록 API)와 Phase 5F의 5F.3(백엔드 `backend`)가 동작하고 있어야 합니다.
 - JSM 프로젝트가 내부 Jira 스페이스와 **같은 Atlassian 사이트**에 있어야 합니다. 다른 사이트면 토큰이 하나 더 필요하고 이 가이드 범위 밖입니다.
 - 설정 화면에 Jira 주소(5F.5)가 있어야 이슈에 누를 수 있는 링크가 생깁니다. 없으면 요청 번호만 적힙니다.
 
 ### 동작 흐름
 
-`접수 웹: JSM` → `GET /api/admin/v1/jsm-requests` → `app`이 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/admin/v1/jsm-request?key=` → `app`이 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
+`접수 웹: JSM` → `GET /api/admin/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/admin/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
 
 ### 단계
 
 #### 5H.1 서비스 계정이 JSM 프로젝트를 볼 수 있게 하기
 
 - **화면:** Jira(관리자 계정) → JSM 프로젝트 → **프로젝트 설정** → **권한**.
-- **할 일:** **프로젝트 찾아보기(Browse projects)** 권한이 백엔드 앱 토큰(`.env`의 `OPSFLOW_JIRA_API_TOKEN`, 보통 `opsflow-bot`)의 계정이 속한 그룹이나 역할에 있는지 확인합니다. 없으면 Jira 관리자에게 추가를 요청합니다. `opsflow-bot`에 JSM 에이전트 라이선스는 필요 없습니다. 다른 Jira 제품 사용자는 협업자로 요청을 볼 수 있습니다.
+- **할 일:** **프로젝트 찾아보기(Browse projects)** 권한이 백엔드 토큰(`.env`의 `OPSFLOW_JIRA_API_TOKEN`, 보통 `opsflow-bot`)의 계정이 속한 그룹이나 역할에 있는지 확인합니다. 없으면 Jira 관리자에게 추가를 요청합니다. `opsflow-bot`에 JSM 에이전트 라이선스는 필요 없습니다. 다른 Jira 제품 사용자는 협업자로 요청을 볼 수 있습니다.
 - **성공 시:** Jira 관리자가 권한을 확인해 줍니다. 5H.5에서 요청을 불러올 수 있습니다.
 - **실패 시 확인:** 5H.5에서 *OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다*나 *찾지 못했습니다*가 나오면 이 권한이 없거나, 범위 지정 토큰에 `read:jira-work`가 없는 것입니다.
 
@@ -157,10 +157,10 @@
 - **성공 시:** 선택지가 `메일`, `메신저`, `유선`, `OCI-HelpCenter (JSM)`입니다.
 - **실패 시 확인:** 이 선택지가 없으면 JSM 접수를 등록할 때 `Code - Jira 등록 데이터 구성`이 *Jira 선택지를 하나로 확인하지 못했습니다: 소통 채널 / OCI-HelpCenter (JSM)*으로 멈춥니다.
 
-#### 5H.3 DB, 백엔드 앱, 접수 웹 갱신
+#### 5H.3 DB, 백엔드, 접수 웹 갱신
 
 - **화면:** VM 셸.
-- **할 일:** 아래를 붙여 넣습니다. 마이그레이션 0011을 적용하고, `.env`에 `OPSFLOW_JSM_PROJECT_KEYS`를 넣고(JSM 프로젝트 키를 입력, 예: `HELP`), `app`을 다시 빌드하고, nginx와 접수 웹 파일을 복사합니다.
+- **할 일:** 아래를 붙여 넣습니다. 마이그레이션 0011을 적용하고, `.env`에 `OPSFLOW_JSM_PROJECT_KEYS`를 넣고(JSM 프로젝트 키를 입력, 예: `HELP`), `backend`를 다시 빌드하고, nginx와 접수 웹 파일을 복사합니다.
 - **붙여 넣을 내용:**
 
   ```bash
@@ -171,23 +171,23 @@
   read -r -p 'JSM project keys (comma separated): ' k
   sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env
   printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k
-  sudo rm -rf app && sudo cp -r ~/opsflow-repo/services/app app && sudo rm -rf app/node_modules app/test
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
   sudo cp -p compose.override.yaml compose.override.yaml.bak-$(date +%Y%m%d-%H%M)
   sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
-  sudo cp -p web/templates/web.conf.template web/templates/web.conf.template.bak-$(date +%Y%m%d-%H%M)
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/web.conf.template web/templates/
-  sudo cp ~/opsflow-repo/web/intake/index.html web/html/index.html
-  sudo cp -r ~/opsflow-repo/web/intake/assets/. web/html/assets/
-  sudo docker compose up -d --build app
-  sudo docker compose up -d --no-deps --force-recreate web
-  sleep 5; sudo docker compose ps app web
-  sudo docker compose exec -T app printenv OPSFLOW_JSM_PROJECT_KEYS
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps backend frontend
+  sudo docker compose exec -T backend printenv OPSFLOW_JSM_PROJECT_KEYS
   curl -s -o /dev/null -w 'jsm without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-request?key=<JSM_PROJECT_KEY>-1'
   curl -s -o /dev/null -w 'jsm list without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/admin/v1/jsm-requests'
   ```
 
 - **성공 시:** 마이그레이션이 `BEGIN`, `CREATE TABLE`, `CREATE INDEX`, `GRANT`, `COMMIT`을 출력합니다(이미 0011을 적용한 DB면 `already exists`에서 멈추는데 괜찮습니다). 두 컨테이너가 `Up`이고, `printenv`에 입력한 키가 보이고, 마지막 두 줄이 `jsm without sign-in 401`, `jsm list without sign-in 401`입니다.
-- **실패 시 확인:** `relation "alert_setting" does not exist`: 0001~0010을 먼저 적용합니다. `jsm without sign-in 404`나 `jsm list without sign-in 404`: 템플릿이 복사되지 않았습니다. `web`이 `Restarting`: override와 템플릿은 한 쌍이므로 둘 다 다시 복사합니다.
+- **실패 시 확인:** `relation "alert_setting" does not exist`: 0001~0010을 먼저 적용합니다. `jsm without sign-in 404`나 `jsm list without sign-in 404`: 템플릿이 복사되지 않았습니다. `frontend`가 `Restarting`: override와 템플릿은 한 쌍이므로 둘 다 다시 복사합니다.
 
 > **참고** `<OPS_DIR>`: Compose 폴더(파일럿은 `~/opsflow-pilot`). `<OPSFLOW_WEB_BIND>`: nginx가 받는 주소. 파일럿은 `127.0.0.1`, 운영 VM은 VM 사설 IP(Phase 7의 7.9).
 
@@ -223,7 +223,7 @@
   3. 초안을 만들고 확인한 뒤 **Jira에 등록**을 누릅니다.
   4. **새 요청 접수**를 누르고 **OCI-HelpCenter (JSM)**을 골라 목록에서 같은 요청을 봅니다.
 - **성공 시:** 2에서 목록에 테스트 요청이 번호, 제목, 요청자, 시각(KST), JSM 상태와 함께 나오고, 체크하면 `고객 댓글 1개 · 내부 메모 1개 제외`가 있는 카드가 나오며 **상세 내용**에 내부 메모 없이 채워집니다. 3에서 설명이 `OCI-HelpCenter (JSM) 요청:`과 요청 링크로 시작하는 이슈가 생깁니다. 4에서 그 요청이 흐리게 `등록됨 <INTERNAL_ISSUE_KEY>`로 보이고 체크할 수 없습니다.
-- **실패 시 확인:** 요청이 있는데 목록이 비어 있음: 30일보다 오래됐거나(**목록에 없으면 요청 번호로 불러오기** 사용) 5H.1 권한이 없습니다. *목록을 불러오지 못했습니다(HTTP 502)*: `sudo docker compose logs --tail 20 app`과 5H.1을 확인합니다. *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*(번호 직접 입력 시): 그 프로젝트가 `OPSFLOW_JSM_PROJECT_KEYS`에 없습니다. *JSM 불러오기가 아직 켜지지 않았습니다*: 값이 비어 있습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 5H.1. 이슈에 링크 없이 번호만 있음: 설정 화면의 Jira 주소가 비어 있습니다.
+- **실패 시 확인:** 요청이 있는데 목록이 비어 있음: 30일보다 오래됐거나(**목록에 없으면 요청 번호로 불러오기** 사용) 5H.1 권한이 없습니다. *목록을 불러오지 못했습니다(HTTP 502)*: `sudo docker compose logs --tail 20 backend`와 5H.1을 확인합니다. *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*(번호 직접 입력 시): 그 프로젝트가 `OPSFLOW_JSM_PROJECT_KEYS`에 없습니다. *JSM 불러오기가 아직 켜지지 않았습니다*: 값이 비어 있습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 5H.1. 이슈에 링크 없이 번호만 있음: 설정 화면의 Jira 주소가 비어 있습니다.
 
 > **참고** `<OPSFLOW_URL>`: OpsFlow 주소(파일럿은 SSH 포워딩한 `http://localhost:8080`, 운영은 Phase 7의 Gateway 주소). `<INTERNAL_ISSUE_KEY>`: 3에서 만든 내부 이슈 키.
 

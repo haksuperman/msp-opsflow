@@ -6,7 +6,7 @@
 
 - **Written 2026-12-20 at the owner's request, not run.** OpsFlow moves from the pilot VM to a new operations VM. People reach it through an OCI API Gateway limited to company IP ranges instead of an SSH tunnel. Requests go into a new Jira space, and several customers are connected from the settings page.
 - **Changed in the repository for this phase, checked locally with `nginx:stable-alpine`:**
-  - `web` can listen on the VM's private address (`OPSFLOW_WEB_BIND`).
+  - `frontend` can listen on the VM's private address (`OPSFLOW_WEB_BIND`).
   - It takes the visitor's address from `X-Forwarded-For` only when the request comes from the gateway subnet (`OPSFLOW_TRUSTED_PROXY`), so the sign-in limit counts each person, not the gateway.
   - It marks the sign-in cookie `Secure` although HTTPS ends at the gateway (`OPSFLOW_COOKIE_SECURE=on`).
   - Local check: with a trusted proxy and `X-Forwarded-For`, the cookie carried `Secure`, the eleventh failed sign-in from one address got `429` while another address still got `401`, and the access log showed the forwarded addresses.
@@ -15,7 +15,7 @@
   - Whether the deployment path prefix can be `/`. Step 7.10 shows a fallback if it cannot.
   - Every OCI screen below is *Reconstructed*.
 - **Gate:** real customer requests and conversations are used only after requirement PR-04 is approved: customer and company approval of processing region, storage, retention and access. This guide builds the system. It is not that approval.
-- **Containers (names from 2026-12-20):** `web` (nginx, front end) passes calls to `app` (Node.js back end: member roles, settings, Slack names, JSM requests) and to `n8n` (automation: AI drafts, Jira registration, alerts); `app` and `n8n` both use `postgres`. Before 2026-12-20 `web` was `intake-web` and `app` was `admin-api`. A VM set up before that: [Rename the containers](../operations-runbook.md#rename-the-containers-on-a-vm-set-up-before-the-rename).
+- **Containers (names from 2026-12-20):** `frontend` (nginx) passes calls to `backend` (Node.js: member roles, settings, Slack names, JSM requests) and to `n8n` (automation: AI drafts, Jira registration, alerts); `backend` and `n8n` both use `postgres`. Before 2026-12-20 `frontend` was `intake-web` and `backend` was `admin-api`. A VM set up before that: [Rename the containers](../operations-runbook.md#rename-the-containers-on-a-vm-set-up-before-the-rename).
 - **Not in this phase:**
   - JSM as an intake source: built separately in [Phase 5H](phase-5h.md) (pick from the list of recent JSM requests). Apply it after 7.13.
   - Oracle SR sync (rollout plan Phase 6).
@@ -173,12 +173,12 @@
 - **If it fails:** an imported node points at a credential ID that does not exist; choose the credential again in the node.
 - **Source:** Reconstructed from the n8n import and export documentation.
 
-### 7.9 Start the entry and the backend app for the gateway
+### 7.9 Start the entry and the backend for the gateway
 
 - **Where:** VM shell in `<OPS_DIR>`.
 - **Do:**
   1. Follow [Phase 5F, steps 5F.2.1 and 5F.2.6 to 5F.3.3](phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role). Use the values of 7.6 for the `OPSFLOW_JIRA_*` lines of 5F.3.1, and copy the guide files of [5F.5.2](phase-5f.md#552-add-the-guide-menus-and-align-the-top-bar).
-  2. Add the gateway values to `.env`, then recreate `web`.
+  2. Add the gateway values to `.env`, then recreate `frontend`.
   3. For the JSM intake route, follow [Phase 5H](phase-5h.md) after this step.
 - **Paste:**
 
@@ -187,12 +187,12 @@
   read -r -p 'VM private IP: ' ip; read -r -p 'gateway subnet CIDR: ' gw
   printf 'OPSFLOW_WEB_BIND=%s\nOPSFLOW_TRUSTED_PROXY=%s\nOPSFLOW_COOKIE_SECURE=on\n' "$ip" "$gw" | sudo tee -a .env >/dev/null
   unset ip gw
-  sudo docker compose up -d --no-deps --force-recreate web
-  sleep 3; sudo docker compose ps web
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 3; sudo docker compose ps frontend
   ```
 
-- **Success:** `web` shows `<VM_PRIVATE_IP>:8080->8080/tcp` instead of `127.0.0.1:8080`.
-- **If it fails:** `web` is `Restarting` and the log says `unknown "opsflow_trusted_proxy" variable` or shows `${OPSFLOW_TRUSTED_PROXY}`: `compose.override.yaml` is older than the template; copy both again from the repository.
+- **Success:** `frontend` shows `<VM_PRIVATE_IP>:8080->8080/tcp` instead of `127.0.0.1:8080`.
+- **If it fails:** `frontend` is `Restarting` and the log says `unknown "opsflow_trusted_proxy" variable` or shows `${OPSFLOW_TRUSTED_PROXY}`: `compose.override.yaml` is older than the template; copy both again from the repository.
 - **Source:** Reconstructed; the template and override were checked locally.
 
 ### 7.10 Create the API Gateway
@@ -241,7 +241,7 @@
   4. On the VM, read the last access lines:
 
      ```bash
-     sudo docker compose logs --tail 5 web | grep -E 'GET|POST'
+     sudo docker compose logs --tail 5 frontend | grep -E 'GET|POST'
      ```
 
 - **Success:**
@@ -303,7 +303,7 @@
 
 - **2026-12-20 소유자 요청으로 작성, 실행 전.** OpsFlow를 파일럿 VM에서 새 운영 VM으로 옮깁니다. 사람들은 SSH 터널 대신 회사 IP 대역만 허용한 OCI API Gateway로 들어옵니다. 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다.
 - **이 Phase를 위해 저장소에서 바꾼 것, `nginx:stable-alpine`으로 로컬 확인:**
-  - `web`이 VM 사설 주소로 열 수 있습니다(`OPSFLOW_WEB_BIND`).
+  - `frontend`가 VM 사설 주소로 열 수 있습니다(`OPSFLOW_WEB_BIND`).
   - Gateway 서브넷에서 온 요청일 때만 `X-Forwarded-For`의 접속자 주소를 씁니다(`OPSFLOW_TRUSTED_PROXY`). 그래서 로그인 시도 제한이 Gateway 하나가 아니라 사람마다 걸립니다.
   - HTTPS가 Gateway에서 끝나도 로그인 쿠키에 `Secure`를 붙입니다(`OPSFLOW_COOKIE_SECURE=on`).
   - 로컬 확인 결과: 믿는 프록시와 `X-Forwarded-For`로 보냈을 때 쿠키에 `Secure`가 붙었습니다. 한 주소에서 실패한 로그인은 11번째부터 `429`였고, 다른 주소는 계속 `401`이었습니다. 접속 기록에는 넘겨받은 주소가 남았습니다.
@@ -312,7 +312,7 @@
   - 배포 경로 접두사를 `/`로 둘 수 있는지. 안 되면 7.10의 대안을 씁니다.
   - 아래 OCI 화면은 모두 *재구성*입니다.
 - **조건:** 실제 고객 요청과 대화는 요구사항 PR-04 승인 뒤에만 씁니다. 처리 리전, 저장, 보존, 열람 권한에 대한 고객·회사 승인입니다. 이 가이드는 시스템을 만드는 순서이고, 그 승인이 아닙니다.
-- **컨테이너(2026-12-20부터 이름):** `web`(nginx, 프론트엔드)이 `app`(Node.js 백엔드: 회원 권한, 설정, Slack 이름, JSM 요청)과 `n8n`(자동화: AI 초안, Jira 등록, 알림)으로 요청을 넘기고, `app`과 `n8n`은 둘 다 `postgres`를 씁니다. 2026-12-20 전에는 `web`이 `intake-web`, `app`이 `admin-api`였습니다. 그 전에 구축한 VM: [컨테이너 이름 바꾸기](../operations-runbook.md#이름-바꾸기-전에-구축한-vm에서-컨테이너-이름-바꾸기).
+- **컨테이너(2026-12-20부터 이름):** `frontend`(nginx, 프론트엔드)가 `backend`(Node.js 백엔드: 회원 권한, 설정, Slack 이름, JSM 요청)와 `n8n`(자동화: AI 초안, Jira 등록, 알림)으로 요청을 넘기고, `backend`와 `n8n`은 둘 다 `postgres`를 씁니다. 2026-12-20 전에는 `frontend`가 `intake-web`, `backend`가 `admin-api`였습니다. 그 전에 구축한 VM: [컨테이너 이름 바꾸기](../operations-runbook.md#이름-바꾸기-전에-구축한-vm에서-컨테이너-이름-바꾸기).
 - **이 Phase에 없는 것:**
   - JSM 접수 경로: [Phase 5H](phase-5h.md#한국어)에서 따로 만들었습니다(최근 JSM 요청 목록에서 고르기). 7.13 뒤에 적용합니다.
   - Oracle SR 동기화(구축 계획 Phase 6).
@@ -470,12 +470,12 @@
 - **실패 시 확인:** 가져온 노드가 없는 자격 증명 ID를 가리킴: 노드에서 자격 증명을 다시 고릅니다.
 - **근거:** n8n 가져오기·내보내기 문서로 재구성.
 
-#### 7.9 Gateway용으로 입구와 백엔드 앱 띄우기
+#### 7.9 Gateway용으로 입구와 백엔드 띄우기
 
 - **화면:** `<OPS_DIR>`의 VM 셸.
 - **할 일:**
   1. [Phase 5F의 5F.2.1, 5F.2.6~5F.3.3](phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)을 따릅니다. 5F.3.1의 `OPSFLOW_JIRA_*` 값은 7.6 값을 쓰고, [5F.5.2](phase-5f.md#552-가이드-메뉴-넣기와-상단-위치-맞추기)의 가이드 파일도 복사합니다.
-  2. `.env`에 Gateway 값을 넣고 `web`을 다시 만듭니다.
+  2. `.env`에 Gateway 값을 넣고 `frontend`를 다시 만듭니다.
   3. JSM 접수 경로를 쓰려면 이 단계 뒤에 [Phase 5H](phase-5h.md#한국어)를 따릅니다.
 - **붙여 넣을 내용:**
 
@@ -484,12 +484,12 @@
   read -r -p 'VM private IP: ' ip; read -r -p 'gateway subnet CIDR: ' gw
   printf 'OPSFLOW_WEB_BIND=%s\nOPSFLOW_TRUSTED_PROXY=%s\nOPSFLOW_COOKIE_SECURE=on\n' "$ip" "$gw" | sudo tee -a .env >/dev/null
   unset ip gw
-  sudo docker compose up -d --no-deps --force-recreate web
-  sleep 3; sudo docker compose ps web
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 3; sudo docker compose ps frontend
   ```
 
-- **성공 시:** `web`에 `127.0.0.1:8080` 대신 `<VM_PRIVATE_IP>:8080->8080/tcp`가 보입니다.
-- **실패 시 확인:** `web`이 `Restarting`이고 기록에 `unknown "opsflow_trusted_proxy" variable`이나 `${OPSFLOW_TRUSTED_PROXY}`가 보임: `compose.override.yaml`이 템플릿보다 옛 버전입니다. 저장소에서 둘 다 다시 복사합니다.
+- **성공 시:** `frontend`에 `127.0.0.1:8080` 대신 `<VM_PRIVATE_IP>:8080->8080/tcp`가 보입니다.
+- **실패 시 확인:** `frontend`가 `Restarting`이고 기록에 `unknown "opsflow_trusted_proxy" variable`이나 `${OPSFLOW_TRUSTED_PROXY}`가 보임: `compose.override.yaml`이 템플릿보다 옛 버전입니다. 저장소에서 둘 다 다시 복사합니다.
 - **근거:** 재구성. 템플릿과 override는 로컬 확인.
 
 #### 7.10 API Gateway 만들기
@@ -538,7 +538,7 @@
   4. VM에서 마지막 접속 기록을 봅니다.
 
      ```bash
-     sudo docker compose logs --tail 5 web | grep -E 'GET|POST'
+     sudo docker compose logs --tail 5 frontend | grep -E 'GET|POST'
      ```
 
 - **성공 시:**
