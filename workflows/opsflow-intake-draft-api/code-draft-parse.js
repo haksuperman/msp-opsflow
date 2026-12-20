@@ -23,6 +23,7 @@ const bullets = (Array.isArray(data.bullet_points) ? data.bullet_points : [])
 
 return [{
   json: {
+    // 2026-12-20부터 접수 웹은 이 값을 쓰지 않고 무작위 꼬리표를 직접 만든다. 옛 화면과 맞추려고 남겨 둔다.
     submission_id: "opsflow-" + $execution.id,
     title: str(data.title),
     customer_company: str(data.customer_company),

@@ -689,7 +689,9 @@
     formInput.querySelectorAll("input, textarea").forEach(el => { el.disabled = false; });
 
     if (res.http === 200 && res.data && res.data.status === "ok") {
-      state.draft = res.data;
+      // 중복 등록 방지용 내부 꼬리표. 초안마다 브라우저가 무작위로 만든다(순번이 아님, 화면에 보이지 않음).
+      // 형식은 서버 검증·DB 규칙(opsflow-숫자)에 맞춘다.
+      state.draft = Object.assign({}, res.data, { intake_id: newIntakeTag() });
       state.locked = false;
       renderReview(res.data);
       show("review");
@@ -1233,6 +1235,14 @@
     if (first) first.focus();
   }
 
+  function newIntakeTag() {
+    const buf = new Uint32Array(2);
+    crypto.getRandomValues(buf);
+    // 15자리 무작위 숫자. 앞자리 0도 그대로 둔다.
+    const digits = (String(buf[0]).padStart(10, "0") + String(buf[1]).padStart(10, "0")).slice(0, 15);
+    return "opsflow-" + digits;
+  }
+
   function setSubmitEnabled(on) {
     const btn = $("#btn-submit");
     btn.disabled = !on;
@@ -1270,12 +1280,13 @@
     }
     // 여기부터는 Jira 생성이 시도됐을 수 있으므로 같은 화면에서 다시 보내지 않는다.
     state.locked = true;
-    showSubmitResult(res, payload);
+    showSubmitResult(res, payload, true);
   });
 
   // 등록 결과 화면. 「결과 다시 확인」은 같은 내용을 같은 내부 꼬리표(intake_id)로 다시 보낸다.
   // 이미 등록됐으면 서버가 중복으로 막고, 등록 전에 멈췄으면 그때 한 번만 등록된다.
-  function showSubmitResult(res, payload) {
+  // autoRetry: 결과가 불명확하면 사람이 누르기 전에 한 번 저절로 다시 확인한다.
+  function showSubmitResult(res, payload, autoRetry) {
     const data = res.data || {};
     if (res.http === 200 && data.status === "created") {
       renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
@@ -1303,13 +1314,17 @@
           : "이 화면에서 등록을 시도한 기록이 있어 새 이슈를 만들지 않았습니다. Jira에서 제목으로 찾아보고, 없으면 OpsFlow 담당자에게 알리세요.", data);
     } else {
       renderResult("danger", "?", "등록 결과를 확인하지 못했습니다",
-        "Jira 이슈가 만들어졌을 수 있습니다. 「결과 다시 확인」을 누르세요. 이미 등록됐으면 새로 만들지 않고, 등록 전에 멈췄으면 그때 한 번만 등록합니다." +
+        (autoRetry ? "잠시 뒤 자동으로 다시 확인합니다. " : "다시 확인해도 결과를 받지 못했습니다. 잠시 뒤 「결과 다시 확인」을 누르고, 계속되면 OpsFlow 담당자에게 알리세요. ") +
+        "이미 등록됐으면 새로 만들지 않고, 등록 전에 멈췄으면 한 번만 등록합니다." +
         (res.http ? " (HTTP " + res.http + ")" : res.aborted ? " (응답 시간 초과)" : " (연결 실패)"),
         {});
+      if (autoRetry) setTimeout(recheck, 3000);
     }
   }
 
-  $("#btn-recheck").addEventListener("click", async () => {
+  $("#btn-recheck").addEventListener("click", () => recheck());
+
+  async function recheck() {
     const payload = state.lastPayload;
     if (!payload || state.submitting) return;
     const btn = $("#btn-recheck");
@@ -1320,8 +1335,8 @@
     state.submitting = false;
     btn.disabled = false;
     btn.classList.remove("is-busy");
-    showSubmitResult(res, payload);
-  });
+    showSubmitResult(res, payload, false);
+  }
 
   // 「이전」: 검토 화면에서 고친 내용은 버리고, 접수 경로와 원문은 그대로 둔 채 1단계로 돌아갑니다.
   $("#btn-restart").addEventListener("click", () => {
