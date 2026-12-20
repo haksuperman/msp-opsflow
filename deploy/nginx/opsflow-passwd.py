@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """OpsFlow 로그인 계정 파일 관리(Phase 5F, 5F.2.6).
 
-사용자 파일(파일럿: <PILOT_DIR>/intake-web/auth/users)에 계정을 추가·변경·삭제한다.
+사용자 파일(파일럿: <PILOT_DIR>/web/auth/users)에 계정을 추가·변경·삭제한다.
 비밀번호는 화면에 보이지 않게 입력받고, PBKDF2-SHA256 해시만 저장한다.
 로그인 처리(deploy/nginx/njs/opsflow-auth.js)가 같은 형식을 읽는다.
 

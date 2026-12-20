@@ -160,7 +160,7 @@
       const body = render(md);
       box.innerHTML = toc() + body;
     } catch (e) {
-      box.innerHTML = `<p>가이드를 불러오지 못했습니다(${esc(String(e.message || e))}). 서버의 <code>intake-web/html/help/</code>에 매뉴얼 파일이 있는지 확인하세요.</p>`;
+      box.innerHTML = `<p>가이드를 불러오지 못했습니다(${esc(String(e.message || e))}). 서버의 <code>web/html/help/</code>에 매뉴얼 파일이 있는지 확인하세요.</p>`;
     }
   });
 })();

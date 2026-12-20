@@ -1,16 +1,16 @@
-# OpsFlow 웹 입구(intake-web): 접수 웹(/)과 설정 화면(/admin/)을 한 nginx 서비스로 연다(Phase 5F·5G).
-# 설정 API(admin-api): 설정 화면이 부르는 작은 Node.js 서버. <PILOT_DIR>/admin-api에 services/admin-api를 복사해 빌드한다(5F.3).
+# OpsFlow 웹 입구(web): 접수 웹(/)과 설정 화면(/admin/)을 한 nginx 서비스로 연다(Phase 5F·5G).
+# 백엔드 앱(app): 설정 화면이 부르는 작은 Node.js 서버. <PILOT_DIR>/app에 services/app을 복사해 빌드한다(5F.3).
 # 파일럿 Compose 폴더(<PILOT_DIR>)에 compose.override.yaml로 둔다. 기존 compose.yaml은 고치지 않는다.
-# 값은 같은 폴더의 비공개 .env에서 읽는다. intake-web/nginx.conf는 컨테이너를 띄우기 전에 복사한다
+# 값은 같은 폴더의 비공개 .env에서 읽는다. web/nginx.conf는 컨테이너를 띄우기 전에 복사한다
 # (없으면 Docker가 같은 이름의 빈 폴더를 만들어 nginx가 시작하지 못한다).
-# 로그인 계정 파일은 intake-web/auth/users다. 폴더째 연결하므로 계정을 바꿔도 컨테이너를 다시 만들 필요가 없다.
+# 로그인 계정 파일은 web/auth/users다. 폴더째 연결하므로 계정을 바꿔도 컨테이너를 다시 만들 필요가 없다.
 services:
-  intake-web:
+  web:
     image: nginx:stable-alpine
     restart: unless-stopped
     depends_on:
       - n8n
-      - admin-api
+      - app
     # 파일럿: 127.0.0.1(SSH 포워딩). 운영(Phase 7): OPSFLOW_WEB_BIND=<VM 사설 IP>로 API Gateway만 받게 열고, VM NSG로 Gateway 서브넷만 허용한다.
     ports:
       - "${OPSFLOW_WEB_BIND:-127.0.0.1}:8080:8080"
@@ -25,21 +25,21 @@ services:
       OPSFLOW_COOKIE_SECURE: ${OPSFLOW_COOKIE_SECURE:-off}
       NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
     volumes:
-      - ./intake-web/html:/usr/share/nginx/html:ro
-      - ./intake-web/admin:/usr/share/nginx/admin:ro
-      - ./intake-web/login:/usr/share/nginx/login:ro
-      - ./intake-web/templates:/etc/nginx/templates:ro
-      - ./intake-web/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./intake-web/njs:/etc/nginx/njs:ro
-      - ./intake-web/auth:/etc/nginx/opsflow:ro
+      - ./web/html:/usr/share/nginx/html:ro
+      - ./web/admin:/usr/share/nginx/admin:ro
+      - ./web/login:/usr/share/nginx/login:ro
+      - ./web/templates:/etc/nginx/templates:ro
+      - ./web/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./web/njs:/etc/nginx/njs:ro
+      - ./web/auth:/etc/nginx/opsflow:ro
 
-  admin-api:
-    build: ./admin-api
-    image: opsflow-admin-api:local
+  app:
+    build: ./app
+    image: opsflow-app:local
     restart: unless-stopped
     depends_on:
       - postgres
-    # 바깥 포트는 열지 않는다. intake-web만 Docker 내부망으로 부른다.
+    # 바깥 포트는 열지 않는다. web만 Docker 내부망으로 부른다.
     environment:
       OPSFLOW_ADMIN_API_KEY: ${OPSFLOW_ADMIN_WEBHOOK_KEY:?OPSFLOW_ADMIN_WEBHOOK_KEY is required}
       PGHOST: postgres

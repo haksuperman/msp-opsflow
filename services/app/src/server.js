@@ -1,4 +1,4 @@
-// OpsFlow 설정 API 서버(Phase 5F). Docker 내부망에서만 받고, intake-web nginx가 로그인을 확인한 요청만 넘긴다.
+// OpsFlow 백엔드 앱 서버(Phase 5F). Docker 내부망에서만 받고, web nginx가 로그인을 확인한 요청만 넘긴다.
 //   GET  /v1/me        로그인한 회원과 역할
 //   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 변경 기록)
 //   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
@@ -213,7 +213,7 @@ async function slackNames(ids) {
 }
 
 async function handle(req, res) {
-  const url = new URL(req.url, "http://admin-api");
+  const url = new URL(req.url, "http://app");
   const path = url.pathname;
   if (path === "/healthz" && req.method === "GET") {
     try { await pool.query("SELECT 1"); return send(res, 200, { status: "ok" }); }
@@ -320,7 +320,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 server.requestTimeout = 30000;
-server.listen(PORT, () => console.log(`opsflow-admin-api listening on ${PORT}`));
+server.listen(PORT, () => console.log(`opsflow-app listening on ${PORT}`));
 
 const WATCH = W.config(env);
 let watchTimer = null;

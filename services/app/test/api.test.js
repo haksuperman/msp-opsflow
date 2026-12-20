@@ -21,7 +21,7 @@ function listen(handler) {
   return new Promise(r => { const s = http.createServer(handler); s.listen(0, "127.0.0.1", () => r(s)); });
 }
 
-test("설정 API 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, async t => {
+test("백엔드 앱 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, async t => {
   const su = new Client({ connectionString: SUPER });
   await su.connect();
   await su.query(`DROP DATABASE IF EXISTS ${DB}`);

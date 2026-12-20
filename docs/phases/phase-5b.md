@@ -90,7 +90,7 @@
   ```
 
 - **Success:** `COMMIT` for each file, then `UPDATE 1`. `enabled` stays `false` until step 5B.9.
-- **If it fails:** `relation "alert_setting" already exists`: the tables are there; do not run the migrations again. A missing `~/opsflow-repo`: run the `git clone` line in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web).
+- **If it fails:** `relation "alert_setting" already exists`: the tables are there; do not run the migrations again. A missing `~/opsflow-repo`: run the `git clone` line in [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-web).
 - **Source:** Recorded. The pilot reached this state through earlier drafts (webhook columns, then a rebuild); the migration files are the final structure. Reading the files from the clone is reconstructed; the pilot pasted their content.
 
 > **Placeholders** `<PILOT_DIR>` ([Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project)) and `<JIRA_SITE>` ([Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids)): type the full address, for example `https://<name>.atlassian.net`.

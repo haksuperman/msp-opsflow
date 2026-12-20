@@ -140,7 +140,7 @@
   | --- | --- | --- | --- |
   | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가` (5C), `Jira - 후보 검색` (5B, 5E), `Jira - 최근 댓글 조회` (5D, 5E) |
   | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회` (both APIs) |
-  | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | both intake Webhooks ([Phase 4](phase-4.md)) |
+  | `opsflow-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | both intake Webhooks ([Phase 4](phase-4.md)) |
   | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | every `Postgres - …` node |
   | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석` (5D) |
 
@@ -325,7 +325,7 @@ The original pilot is identified, the `작업` type and five fields are readable
   | --- | --- | --- | --- |
   | `opsflow-jira-bot-work` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_WORK_TOKEN>` | `Jira - 생성 메타데이터 조회`, `Jira - 이슈 생성`, `Jira - 첨부 추가`(5C), `Jira - 후보 검색`(5B·5E), `Jira - 최근 댓글 조회`(5D·5E) |
   | `opsflow-jira-bot-group-read` | Basic Auth | User `<SERVICE_ACCOUNT_EMAIL>`, Password `<JIRA_GROUP_TOKEN>` | `Jira - 담당자 그룹 조회`(두 API) |
-  | `opsflow-intake-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | 두 접수 Webhook([Phase 4](phase-4.md#한국어)) |
+  | `opsflow-webhook-key` | Header Auth | Name `X-OpsFlow-Intake-Key`, Value `<WEBHOOK_KEY>` | 두 접수 Webhook([Phase 4](phase-4.md#한국어)) |
   | `opsflow-postgres` | Postgres | Host `postgres`, Database `opsflow`, User `opsflow_app`, Password `<OPSFLOW_DB_PASSWORD>`, Port `5432`, SSL disable | 모든 `Postgres - …` 노드 |
   | `opsflow-genai-api-key` | Bearer Auth | Token `<OCI_GENAI_API_KEY>` | `OCI GenAI - 초안 생성`, `OCI GenAI - 이슈 분석`(5D) |
 

@@ -14,7 +14,7 @@ Only sanitized, inactive n8n exports belong here. No importable workflows are sh
 | `opsflow-intake-mail-check-api` | Tells whether an uploaded mail is already registered (read-only) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | Morning briefing with a fresh AI judgement each day, posted to each customer's Slack channel | Schedule, 09:00 KST business days |
 | `opsflow-followup-checkpoint` | Daytime check, replying under the morning briefing for issues that have not moved | Schedule, 14:00 KST business days |
-| `opsflow-admin-api` | Retired; replaced by the `admin-api` container ([`services/admin-api`](../services/admin-api)). Archive, do not publish | — |
+| `opsflow-admin-api` | Retired; replaced by the `app` container ([`services/app`](../services/app)). Archive, do not publish | — |
 
 How the admin uses each one is in the [admin guide](../docs/operations-runbook.md#workflows-n8n).
 
@@ -26,7 +26,7 @@ How the admin uses each one is in the [admin guide](../docs/operations-runbook.m
 | Node | `<System> - <action>` | `Webhook - 초안 요청 수신`, `Jira - 담당자 그룹 조회`, `Code - 초안 응답 구성` |
 | Webhook path | `opsflow/<area>/v<major>/<action>` | `opsflow/intake/v1/draft` |
 | Web API path (nginx) | `/api/<area>/v<major>/<action>` | `/api/intake/v1/submit` |
-| Credential | `opsflow-<area>-<purpose>` | `opsflow-intake-webhook-key` |
+| Credential | `opsflow-<area>-<purpose>` | `opsflow-webhook-key` |
 | Environment variable | `OPSFLOW_<AREA>_<PURPOSE>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
 | Jira group | Free; must match the n8n group lookup URL | `<JIRA_TEAM_GROUP>` (assignee dropdown members) |
 | New database objects | snake_case | `jira_submission_guard` |
@@ -68,7 +68,7 @@ Every n8n **Publish** gets a version name and a change description.
 | `opsflow-intake-mail-check-api` | 올린 메일이 이미 등록됐는지 확인(읽기만) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | 아침 브리핑. 매일 AI가 새로 판단해 고객사별 Slack 채널에 게시 | 스케줄, 영업일 09:00(KST) |
 | `opsflow-followup-checkpoint` | 업무 중 확인. 움직임 없는 이슈를 아침 브리핑 아래 답글로 알림 | 스케줄, 영업일 14:00(KST) |
-| `opsflow-admin-api` | 사용 종료. `admin-api` 컨테이너([`services/admin-api`](../services/admin-api))로 대체. 아카이브하고 Publish하지 않음 | — |
+| `opsflow-admin-api` | 사용 종료. `app` 컨테이너([`services/app`](../services/app))로 대체. 아카이브하고 Publish하지 않음 | — |
 
 관리자가 각 워크플로를 어떻게 다루는지는 [관리자 가이드](../docs/operations-runbook.md#워크플로n8n)에 있습니다.
 
@@ -80,7 +80,7 @@ Every n8n **Publish** gets a version name and a change description.
 | 노드 | `<시스템> - <동작>` | `Webhook - 초안 요청 수신`, `Jira - 담당자 그룹 조회`, `Code - 초안 응답 구성` |
 | Webhook 경로 | `opsflow/<영역>/v<주 버전>/<동작>` | `opsflow/intake/v1/draft` |
 | 웹 API 경로(nginx) | `/api/<영역>/v<주 버전>/<동작>` | `/api/intake/v1/submit` |
-| 자격 증명 | `opsflow-<영역>-<용도>` | `opsflow-intake-webhook-key` |
+| 자격 증명 | `opsflow-<영역>-<용도>` | `opsflow-webhook-key` |
 | 환경 변수 | `OPSFLOW_<영역>_<용도>` | `OPSFLOW_INTAKE_WEBHOOK_KEY` |
 | Jira 그룹 | 자유. n8n 그룹 조회 URL과 같아야 함 | `<JIRA_TEAM_GROUP>` (담당자 드롭다운 멤버) |
 | 새 DB 객체 | snake_case | `jira_submission_guard` |
