@@ -326,10 +326,16 @@
           <div class="group">
             <div class="row">
               <div class="field">
-                <label class="label" for="f-assignee">담당자</label>
+                <label class="label" for="f-assignee">담당자 (정)</label>
                 <div class="select"><select id="f-assignee" name="assignee"></select></div>
                 <p class="hint" id="assignee-hint">팀 담당자 그룹에 있는 사람만 보입니다. 아직 정하지 않았으면 「미배정」을 고르세요.</p>
                 <p class="error" data-error-for="assignee"></p>
+              </div>
+              <div class="field">
+                <label class="label" for="f-participant">참여자 (부) <span class="label-optional">선택</span></label>
+                <div class="select"><select id="f-participant" name="participant"></select></div>
+                <p class="hint">담당자와 같은 그룹에서 고릅니다. 없으면 「없음」 그대로 둡니다.</p>
+                <p class="error" data-error-for="participant"></p>
               </div>
             </div>
           </div>

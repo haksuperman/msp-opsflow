@@ -6,6 +6,7 @@
 
 - **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 - **Changed (2026-12-21), checked locally, not yet on the ops VM:** at the owner's request the Jira title starts with `[<customer>]` (5A.5). Needs the new `Code - Jira 등록 데이터 구성` and the new intake web files.
+- **Added (2026-12-21), checked locally in mock mode, not yet on the ops VM:** at the owner's request **참여자 (부)** next to **담당자 (정)** (5A.5b).
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
 - **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
 - **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
@@ -90,6 +91,22 @@
 - **Source:** Recorded (code, with IDs replaced by placeholders).
 
 > **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
+
+### 5A.5b Add the participant (2026-12-21)
+
+At the owner's request the review screen has **담당자 (정)** and next to it **참여자 (부)**, picked from the same team group. 참여자 is optional (default **없음**) and must differ from the assignee.
+
+- **Where:** Jira, then n8n → `opsflow-intake-submit-api`.
+- **Do:**
+  1. In Jira open the space's **Space settings → Work types → 작업** and check that the **참여자** field is on the create screen. Note its field ID: in n8n open the last run of `Jira - 생성 메타데이터 조회` and find the field named `참여자`; its `fieldId` looks like `customfield_12345`.
+  2. `Code - 등록 요청 검증`: replace the code with [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js).
+  3. `Code - Jira 등록 데이터 구성`: replace the code with [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js), put back your values and set `participants: "<CF_PARTICIPANTS>"` to the field ID. The code sends a list for a multi-user field and one user for a single-user field.
+  4. Copy the intake web files to the VM (`index.html`, `assets/`) and reload the page.
+  5. **Publish** with a minor version, for example `v1.5.0 - 참여자(부) 선택 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 참여자 필드 추가`.
+- **Success:** register a test request with a 참여자; the issue's **참여자** field shows that person. Picking the assignee again as 참여자 shows *참여자는 담당자와 다른 사람을 고르세요*.
+- **If it fails:** *Jira 필드를 찾지 못했습니다: customfield_…*: the field is not on the create screen of `작업`. *고른 참여자를 Jira에 넣을 수 없습니다*: the person left the team group; reload and pick again. The field stays empty: `<CF_PARTICIPANTS>` was left as is.
+
+> **Placeholder** `<CF_PARTICIPANTS>`: the `fieldId` of the Jira field **참여자** (step 1).
 
 ### 5A.6 Claim the intake ID
 
@@ -232,6 +249,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
 - **변경(2026-12-21), 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로 Jira 제목 앞에 `[<고객사>]`를 붙임(5A.5). 새 `Code - Jira 등록 데이터 구성`과 새 접수 웹 파일이 필요.
+- **추가(2026-12-21), 모의 모드로 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로 **담당자 (정)** 옆에 **참여자 (부)** 선택(5A.5b).
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
 - **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).
@@ -316,6 +334,22 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).
 
 > **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
+
+#### 5A.5b 참여자 추가 (2026-12-21)
+
+소유자 요청으로 검토 화면에 **담당자 (정)**과 그 옆 **참여자 (부)**가 있습니다. 둘 다 같은 팀 그룹에서 고릅니다. 참여자는 선택 사항(기본값 **없음**)이고 담당자와 달라야 합니다.
+
+- **화면:** Jira, 그다음 n8n → `opsflow-intake-submit-api`.
+- **할 일:**
+  1. Jira에서 스페이스의 **스페이스 설정 → 업무 유형 → 작업**을 열어 **참여자** 필드가 생성 화면에 있는지 확인합니다. 필드 ID는 n8n에서 `Jira - 생성 메타데이터 조회`의 마지막 실행 결과를 열고 이름이 `참여자`인 필드의 `fieldId`(예: `customfield_12345`)를 봅니다.
+  2. `Code - 등록 요청 검증`: [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 코드를 바꿉니다.
+  3. `Code - Jira 등록 데이터 구성`: [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 기존 값을 다시 넣은 뒤 `participants: "<CF_PARTICIPANTS>"`를 그 필드 ID로 바꿉니다. 여러 명 필드면 목록으로, 한 명 필드면 한 사람으로 보냅니다.
+  4. 접수 웹 파일(`index.html`, `assets/`)을 VM에 복사하고 화면을 새로고침합니다.
+  5. **Publish**: 예: `v1.5.0 - 참여자(부) 선택 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 참여자 필드 추가`.
+- **성공 시:** 참여자를 고르고 테스트 요청을 등록하면 이슈의 **참여자** 필드에 그 사람이 들어갑니다. 담당자와 같은 사람을 고르면 *참여자는 담당자와 다른 사람을 고르세요*가 나옵니다.
+- **실패 시 확인:** *Jira 필드를 찾지 못했습니다: customfield_…*: `작업` 생성 화면에 필드가 없습니다. *고른 참여자를 Jira에 넣을 수 없습니다*: 그 사람이 팀 그룹에서 빠졌습니다. 새로고침 후 다시 고릅니다. 필드가 비어 있음: `<CF_PARTICIPANTS>`를 바꾸지 않았습니다.
+
+> **참고** `<CF_PARTICIPANTS>`: Jira **참여자** 필드의 `fieldId`(1단계에서 확인).
 
 #### 5A.6 접수 ID 선점
 

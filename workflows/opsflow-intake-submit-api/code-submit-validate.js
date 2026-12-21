@@ -36,6 +36,37 @@ if (typeof body.assignee_account_id !== "string") {
 } else {
   assignee_account_id = body.assignee_account_id.trim();
   if (assignee_account_id) {
+    const members = groupMembers();
+    const member = members?.find(u => u.accountId === assignee_account_id);
+    if (!member) {
+      errors.assignee_account_id = "고른 담당자를 Jira에서 배정할 수 없습니다. 담당자를 다시 고르세요.";
+    } else {
+      assignee_name = member.displayName ?? "";
+    }
+  }
+}
+
+// 참여자(부): 선택 사항. 값이 있으면 같은 그룹의 활성 멤버이고 담당자와 달라야 한다.
+let participant_account_id = "";
+let participant_name = "";
+if (body.participant_account_id !== undefined && typeof body.participant_account_id !== "string") {
+  errors.participant_account_id = "고른 참여자를 Jira에 넣을 수 없습니다. 참여자를 다시 고르세요.";
+} else {
+  participant_account_id = str(body.participant_account_id);
+  if (participant_account_id) {
+    const member = groupMembers()?.find(u => u.accountId === participant_account_id);
+    if (!member) {
+      errors.participant_account_id = "고른 참여자를 Jira에 넣을 수 없습니다. 참여자를 다시 고르세요.";
+    } else if (participant_account_id === assignee_account_id) {
+      errors.participant_account_id = "참여자는 담당자와 다른 사람을 고르세요.";
+    } else {
+      participant_name = member.displayName ?? "";
+    }
+  }
+}
+
+// 담당자 그룹의 활성 멤버. 조회에 실패하면 null.
+function groupMembers() {
     let members = null;
     try {
       const items = $("Jira - 담당자 그룹 조회").all();
@@ -46,13 +77,7 @@ if (typeof body.assignee_account_id !== "string") {
     } catch (e) {
       members = null;
     }
-    const member = members?.find(u => u.accountId === assignee_account_id);
-    if (!member) {
-      errors.assignee_account_id = "고른 담당자를 Jira에서 배정할 수 없습니다. 담당자를 다시 고르세요.";
-    } else {
-      assignee_name = member.displayName ?? "";
-    }
-  }
+    return members;
 }
 
 // 메일 파일로 접수한 경우(Phase 5C)만 mail이 온다. 없으면 기존과 같다.
@@ -137,6 +162,7 @@ return [{ json: {
   ok: Object.keys(errors).length === 0, errors,
   intake_id, source_label, source_text, title, contact, customer, origin, start_date, bullets,
   assignee_account_id, assignee_name,
+  participant_account_id, participant_name,
   mail,
   jsm,
   // Postgres - 접수 ID 선점의 Query Parameters에 그대로 쓴다. 메일이 없거나 별개 건(split)이면 빈 값.
