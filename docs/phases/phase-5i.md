@@ -36,7 +36,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Where:** OCI Console in the inference region, then n8n.
 - **Why:** the credential `opsflow-genai-api-key` still holds the key made for the proof of concept. Replace it with a key made for OpsFlow before adding more calls (owner request, 2026-12-21).
 - **Do:**
-  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-ops`; **Compartment** the one the Generative AI policy covers; **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2` (spare for rotation); expiry dates `2027-06-30` (default is three months). **Create**, then copy the secret of key one at once: it is shown only once. Do not paste it anywhere but n8n.
+  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-key`; **Compartment** the one the Generative AI policy covers; **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2` (spare for rotation); expiry key one `2027-06-30` `14:59` UTC (23:59 KST, same day as the Jira tokens), key two `2027-12-31` `14:59` UTC (23:59 KST) so it outlasts key one (default is three months). **Create**, then copy the secret of key one at once: it is shown only once. Do not paste it anywhere but n8n.
   2. **Identity & Security** → **Policies** → open the policy used by the proof-of-concept key. A statement with only `request.principal.type='generativeaiapikey'` covers the new key too. If it names one key (`request.principal.id=…`), add the same statement with the new key's OCID (**API keys** → the key → **OCID** → **Copy**). If it allows only `generative-ai-chat` or limits `target.model.id`, widen it to include `cohere.embed-v4.0` for step 5I.1.
   3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → replace **Token** with the new secret → **Save**. Every GenAI node uses this credential, so no workflow changes.
   4. In the intake web, make an AI draft from a synthetic inquiry.
@@ -289,7 +289,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **화면:** 추론 리전의 OCI 콘솔, 그다음 n8n.
 - **이유:** 자격 증명 `opsflow-genai-api-key`에 아직 PoC 때 만든 키가 들어 있습니다. 호출을 더 늘리기 전에 OpsFlow용으로 만든 키로 바꿉니다(2026-12-21 소유자 요청).
 - **할 일:**
-  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-ops`, **Compartment**는 Generative AI 정책이 적용된 컴파트먼트, **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2`(교체용 예비), 만료일 `2027-06-30`(기본값은 3개월). **Create** 후 key one의 secret을 바로 복사합니다. 한 번만 보입니다. n8n 말고 다른 곳에는 붙여 넣지 않습니다.
+  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-key`, **Compartment**는 Generative AI 정책이 적용된 컴파트먼트, **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2`(교체용 예비), 만료는 key one `2027-06-30` `14:59` UTC(KST 23:59, Jira 토큰과 같은 날), key two `2027-12-31` `14:59` UTC(KST 23:59, key one보다 늦게)(기본값은 3개월). **Create** 후 key one의 secret을 바로 복사합니다. 한 번만 보입니다. n8n 말고 다른 곳에는 붙여 넣지 않습니다.
   2. **Identity & Security** → **Policies** → PoC 키가 쓰던 정책을 엽니다. `request.principal.type='generativeaiapikey'`만 있는 문장이면 새 키에도 적용됩니다. 키 하나를 지정(`request.principal.id=…`)했다면 새 키의 OCID(**API keys** → 키 → **OCID** → **Copy**)로 같은 문장을 추가합니다. `generative-ai-chat`만 허용하거나 `target.model.id`를 제한했다면 5I.1에 쓸 `cohere.embed-v4.0`이 들어가도록 넓힙니다.
   3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → **Token**을 새 secret으로 바꾸고 **Save**합니다. 모든 GenAI 노드가 이 자격 증명을 쓰므로 워크플로는 고치지 않습니다.
   4. 접수 웹에서 가상 문의로 AI 초안을 한 번 만듭니다.
