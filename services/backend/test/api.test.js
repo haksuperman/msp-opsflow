@@ -67,11 +67,17 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     if (jiraFail || req.headers.authorization !== `Basic ${Buffer.from("bot@example.com:jira-token").toString("base64")}`) { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("Content-Type", "application/json");
     const iu = new URL(req.url, "http://x");
+    if (iu.pathname === "/rest/api/3/field") {
+      return res.end(JSON.stringify([
+        { id: "summary", schema: { type: "string", system: "summary" } },
+        { id: "customfield_20001", schema: { type: "array", custom: "com.atlassian.servicedesk:sd-customer-organizations" } },
+      ]));
+    }
     if (iu.pathname === "/rest/api/3/search/jql" && req.method === "POST") {
       let b = ""; req.on("data", c => (b += c)); req.on("end", () => {
         jiraSearches.push(JSON.parse(b));
         res.end(JSON.stringify({ issues: [
-          { key: "HELP-31", fields: { summary: "가상 새 요청", created: "2026-12-20T02:00:00.000+0000", status: { name: "대기 중", statusCategory: { key: "new" } }, reporter: { displayName: "가상 고객 B" } } },
+          { key: "HELP-31", fields: { summary: "가상 새 요청", created: "2026-12-20T02:00:00.000+0000", status: { name: "대기 중", statusCategory: { key: "new" } }, reporter: { displayName: "가상 고객 B" }, customfield_20001: [{ id: "1", name: "가상 B고객사" }, { id: "2", name: "가상 C고객사" }] } },
           { key: "HELP-30", fields: { summary: "가상 등록한 요청", created: "2026-12-19T02:00:00.000+0000", status: { name: "진행 중", statusCategory: { key: "indeterminate" } }, reporter: { displayName: "가상 고객" } } },
           { key: "bad key", fields: {} },
         ] }));
@@ -191,9 +197,10 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.deepEqual(r.body.projects, ["HELP"]);
     assert.equal(jiraSearches.at(-1).jql, 'project in ("HELP") AND created >= -30d ORDER BY created DESC');
     assert.equal(jiraSearches.at(-1).maxResults, 50);
+    assert.ok(jiraSearches.at(-1).fields.includes("customfield_20001"));
     assert.deepEqual(r.body.items, [
-      { key: "HELP-31", summary: "가상 새 요청", reporter: "가상 고객 B", created: "2026-12-20 11:00", status: "대기 중", status_category: "new", registered: false, jira_key: null },
-      { key: "HELP-30", summary: "가상 등록한 요청", reporter: "가상 고객", created: "2026-12-19 11:00", status: "진행 중", status_category: "indeterminate", registered: true, jira_key: "OPS-9" },
+      { key: "HELP-31", summary: "가상 새 요청", organization: "가상 B고객사, 가상 C고객사", reporter: "가상 고객 B", created: "2026-12-20 11:00", status: "대기 중", status_category: "new", registered: false, jira_key: null },
+      { key: "HELP-30", summary: "가상 등록한 요청", organization: "", reporter: "가상 고객", created: "2026-12-19 11:00", status: "진행 중", status_category: "indeterminate", registered: true, jira_key: "OPS-9" },
     ]);
     jiraFail = true;
     const f = await call("GET", "/v1/jsm-requests", "op-sample");

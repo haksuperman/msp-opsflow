@@ -123,23 +123,42 @@ async function jsmIssue(key) {
   }
 }
 
+// JSM 조직(Organizations) 필드 ID는 사이트마다 다르므로 필드 목록에서 찾아 기억한다.
+// 찾지 못하면 null을 기억하고 조직 없이 목록을 보여 준다. 조회가 실패하면 다음 요청에서 다시 찾는다.
+let jsmOrgField;
+async function jsmOrgFieldId(auth) {
+  if (jsmOrgField !== undefined) return jsmOrgField;
+  try {
+    const r = await fetch(`${JIRA.base}/rest/api/3/field`, {
+      headers: { Authorization: `Basic ${auth}`, Accept: "application/json" },
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!r.ok) return null;
+    jsmOrgField = L.jsmOrgField(await r.json());
+    return jsmOrgField;
+  } catch {
+    return null;
+  }
+}
+
 // 정해 둔 JSM 프로젝트의 최근 요청을 최신순으로 읽는다.
 async function jsmSearch() {
   if (!JIRA.base || !JIRA.email || !JIRA.token) return { error: "jira_not_configured" };
   const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
+  const orgField = await jsmOrgFieldId(auth);
   const jql = `project in (${JSM_PROJECTS.map(p => `"${p}"`).join(",")}) AND created >= -30d ORDER BY created DESC`;
   try {
     const r = await fetch(`${JIRA.base}/rest/api/3/search/jql`, {
       method: "POST",
       headers: { Authorization: `Basic ${auth}`, Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ jql, fields: ["summary", "reporter", "created", "status"], maxResults: L.JSM_LIST_MAX }),
+      body: JSON.stringify({ jql, fields: ["summary", "reporter", "created", "status", ...(orgField ? [orgField] : [])], maxResults: L.JSM_LIST_MAX }),
       signal: AbortSignal.timeout(20000),
     });
     if (r.status === 401 || r.status === 403) return { error: "jira_denied" };
     if (r.status === 400) return { error: "jira_bad_query" };
     if (!r.ok) return { error: `jira_http_${r.status}` };
     const b = await r.json();
-    return { issues: Array.isArray(b?.issues) ? b.issues : [] };
+    return { issues: Array.isArray(b?.issues) ? b.issues : [], orgField };
   } catch (e) {
     return { error: e.name === "TimeoutError" ? "jira_timeout" : "jira_unreachable" };
   }
@@ -254,7 +273,7 @@ async function handle(req, res) {
     if (got.error) return send(res, 502, { status: "jira_error", reason: got.error });
     const keys = got.issues.map(i => String(i?.key || "").toUpperCase());
     const seen = keys.length ? (await one(Q.JSM_SEEN, [keys])).seen : [];
-    return send(res, 200, { status: "ok", projects: JSM_PROJECTS, items: L.jsmList(got.issues, seen) });
+    return send(res, 200, { status: "ok", projects: JSM_PROJECTS, items: L.jsmList(got.issues, seen, got.orgField) });
   }
 
   if (path === "/v1/jsm-request" && req.method === "GET") {

@@ -176,7 +176,7 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 }
 
 /* ---------- 1. 원문 입력 ---------- */
-.compose { max-width: 880px; padding: 32px 36px 30px; display: grid; gap: 28px; }
+.compose { padding: 32px 36px 30px; display: grid; gap: 28px; }
 .channels { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
 @media (max-width: 960px) { .channels { grid-template-columns: repeat(2, 1fr); } }
 .channel-name .nowrap { white-space: nowrap; }
@@ -191,7 +191,7 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 }
 .jsm-list:empty { display: none; }
 .jsm-item {
-  display: grid; grid-template-columns: auto auto 1fr auto; column-gap: 10px; align-items: center;
+  display: grid; grid-template-columns: auto 92px minmax(0, 150px) 1fr auto; column-gap: 12px; align-items: center;
   padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer;
 }
 .jsm-item:first-child { border-top: 0; }
@@ -200,7 +200,10 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-item.is-on { background: var(--accent-soft); }
 .jsm-item.is-done { cursor: default; color: var(--text-3); }
 .jsm-item.is-done:hover { background: none; }
-.jsm-item-key { font-family: var(--mono, ui-monospace, monospace); font-weight: 600; white-space: nowrap; }
+.jsm-item-key { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jsm-item-org { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--text); }
+.jsm-item-org.is-none { color: var(--text-3); font-weight: 400; }
+.jsm-item.is-done .jsm-item-org { color: var(--text-3); }
 .jsm-item-main { min-width: 0; }
 .jsm-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .jsm-item-meta { display: block; font-size: 12px; color: var(--text-2); }
@@ -219,7 +222,7 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-manual summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
 .jsm-manual[open] summary { margin-bottom: 8px; }
 .jsm-row { display: flex; gap: 8px; align-items: stretch; }
-.jsm-row input { flex: 1; min-width: 0; text-transform: uppercase; font-family: var(--mono, ui-monospace, monospace); }
+.jsm-row input { flex: 1; min-width: 0; text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .jsm-card {
   display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: center;
   margin-top: 10px; padding: 12px 14px; border: 1px solid var(--line, #d9dee3); border-radius: 10px; background: var(--surface-2, #f6f8f7);

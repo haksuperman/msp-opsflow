@@ -386,6 +386,10 @@
       const key = document.createElement("span");
       key.className = "jsm-item-key" + tone;
       key.textContent = it.key;
+      const org = document.createElement("span");
+      org.className = "jsm-item-org" + (it.organization ? "" : " is-none");
+      org.textContent = it.organization || "—";
+      org.title = it.organization || "조직 없음";
       const main = document.createElement("span");
       main.className = "jsm-item-main";
       const title = document.createElement("span");
@@ -399,7 +403,7 @@
       const badge = document.createElement("span");
       badge.className = "jsm-item-badge" + (it.registered ? " done" : tone);
       badge.textContent = it.registered ? (it.jira_key ? "등록됨 " + it.jira_key : "등록 시도됨") : (it.status || "");
-      row.append(input, key, main, badge);
+      row.append(input, key, org, main, badge);
       input.addEventListener("change", () => { if (input.checked) pickJsm(it.key); });
       box.appendChild(row);
     });
@@ -1612,11 +1616,11 @@
     await new Promise(r => setTimeout(r, 500));
     if (new URL(url, location.href).pathname === API.jsmList) {
       const items = [
-        ["HELP-13", "가상 신규 인스턴스 생성 요청", "가상 고객 C", "2026-12-20 11:10", "요청 접수", "new"],
-        ["HELP-12", "가상 VPN 접속이 자주 끊김", "가상 고객 A", "2026-12-20 09:30", "진행 중", "indeterminate"],
-        ["HELP-11", "가상 Object Storage 버킷 권한 문의", "가상 고객 B", "2026-12-19 16:05", "해결됨", "done"],
-        ["HELP-10", "가상 DB 백업 실패 알림", "가상 고객 A", "2026-12-18 08:40", "대기 중", "new"]
-      ].map(([key, summary, reporter, created, status, status_category]) => ({ key, summary, reporter, created, status, status_category,
+        ["HELP-13", "가상 신규 인스턴스 생성 요청", "가상 C고객사", "가상 고객 C", "2026-12-20 11:10", "요청 접수", "new"],
+        ["HELP-12", "가상 VPN 접속이 자주 끊김", "가상 A고객사", "가상 고객 A", "2026-12-20 09:30", "진행 중", "indeterminate"],
+        ["HELP-11", "가상 Object Storage 버킷 권한 문의", "", "가상 고객 B", "2026-12-19 16:05", "해결됨", "done"],
+        ["HELP-10", "가상 DB 백업 실패 알림", "가상 A고객사", "가상 고객 A", "2026-12-18 08:40", "대기 중", "new"]
+      ].map(([key, summary, organization, reporter, created, status, status_category]) => ({ key, summary, organization, reporter, created, status, status_category,
         registered: mockJsm.has(key) || key === "HELP-10", jira_key: mockJsm.has(key) || key === "HELP-10" ? "MOCK-1" : null }));
       return { http: 200, data: { status: "ok", projects: ["HELP"], items } };
     }
