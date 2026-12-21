@@ -6,6 +6,7 @@
 //   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
 //   GET  /v1/jsm-requests           최근 30일 JSM 요청 목록(최대 50건, 등록 여부 표시). 접수 권한 필요
 //   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
+//   GET  /v1/jsm-attachment?key=HELP-1&id=123  그 JSM 요청의 첨부파일 내용(15MB까지). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
 // nginx는 X-OpsFlow-Backend-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
@@ -108,7 +109,7 @@ async function jiraOptions() {
 // JSM 요청 하나를 같은 Jira 사이트에서 읽는다(서비스 계정이 그 JSM 프로젝트를 볼 수 있어야 함).
 async function jsmIssue(key) {
   if (!JIRA.base || !JIRA.email || !JIRA.token) return { error: "jira_not_configured" };
-  const url = `${JIRA.base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,reporter,created,status,project`;
+  const url = `${JIRA.base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,reporter,created,status,project,attachment`;
   const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
   try {
     const r = await fetch(url, { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });
@@ -118,6 +119,22 @@ async function jsmIssue(key) {
     const issue = await r.json();
     if (String(issue?.key || "").toUpperCase() !== key) return { error: "moved", moved_to: String(issue?.key || "").slice(0, 30) };
     return { issue };
+  } catch (e) {
+    return { error: e.name === "TimeoutError" ? "jira_timeout" : "jira_unreachable" };
+  }
+}
+
+// 첨부파일 내용. redirect=false면 Jira가 내용을 바로 준다(미디어 서버로 넘기지 않아 인증 헤더가 그대로 쓰임).
+async function jsmAttachmentContent(id) {
+  const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
+  try {
+    const r = await fetch(`${JIRA.base}/rest/api/3/attachment/content/${encodeURIComponent(id)}?redirect=false`,
+      { headers: { Authorization: `Basic ${auth}`, Accept: "*/*" }, signal: AbortSignal.timeout(60000) });
+    if (r.status === 401 || r.status === 403) return { error: "jira_denied" };
+    if (!r.ok) return { error: `jira_http_${r.status}` };
+    const data = Buffer.from(await r.arrayBuffer());
+    if (data.length > L.JSM_ATTACH_MAX) return { error: "over_limit" };
+    return { data };
   } catch (e) {
     return { error: e.name === "TimeoutError" ? "jira_timeout" : "jira_unreachable" };
   }
@@ -291,6 +308,33 @@ async function handle(req, res) {
       return send(res, status, { status: "jira_error", reason: got.error, ...(got.moved_to ? { moved_to: got.moved_to } : {}) });
     }
     return send(res, 200, { status: "ok", ...L.jsmSource(k.key, got.issue, row.site) });
+  }
+
+  if (path === "/v1/jsm-attachment" && req.method === "GET") {
+    const row = await one(Q.MEMBER, [login]);
+    const g = L.gate(login, row.member);
+    if (!g.ok) return send(res, g.status, g.body);
+    if (!L.ROLES[g.role].can_intake) return send(res, 403, { status: "forbidden", reason: "no_intake" });
+    if (!JSM_PROJECTS.length) return send(res, 503, { status: "not_configured", reason: "jsm_off" });
+    const k = L.jsmKey(url.searchParams.get("key"), JSM_PROJECTS);
+    if (k.error) return send(res, 400, { status: "invalid", reason: k.error });
+    const id = String(url.searchParams.get("id") || "");
+    if (!/^\d{1,15}$/.test(id)) return send(res, 400, { status: "invalid", reason: "bad_id" });
+    // 그 요청에 실제로 달린 첨부인지 확인한 뒤에만 내려받는다(다른 이슈의 첨부를 꺼내지 못하게).
+    const got = await jsmIssue(k.key);
+    if (got.error) return send(res, got.error === "not_found" || got.error === "moved" ? 404 : 502, { status: "jira_error", reason: got.error });
+    const att = L.jsmAttachments(got.issue?.fields?.attachment).find(a => a.id === id);
+    if (!att) return send(res, 404, { status: "not_found", reason: "no_attachment" });
+    if (att.size > L.JSM_ATTACH_MAX) return send(res, 413, { status: "too_large", reason: "over_limit" });
+    const file = await jsmAttachmentContent(id);
+    if (file.error) return send(res, 502, { status: "jira_error", reason: file.error });
+    res.writeHead(200, {
+      "Content-Type": "application/octet-stream",
+      "Content-Length": file.data.length,
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    return res.end(file.data);
   }
 
   if (path === "/v1/route" && req.method === "POST") {

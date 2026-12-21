@@ -63,6 +63,7 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
   let jiraFail = false;
   const jiraIssueGets = [];
   const jiraSearches = [];
+  const jiraAttachGets = [];
   const jira = await listen((req, res) => {
     if (jiraFail || req.headers.authorization !== `Basic ${Buffer.from("bot@example.com:jira-token").toString("base64")}`) { res.statusCode = 401; return res.end("{}"); }
     res.setHeader("Content-Type", "application/json");
@@ -84,6 +85,12 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
       });
       return;
     }
+    if (iu.pathname.startsWith("/rest/api/3/attachment/content/")) {
+      // 가상 첨부 내용. redirect=false로 불러야 바로 내용을 준다.
+      jiraAttachGets.push(iu.pathname.split("/").pop() + "?" + iu.searchParams.toString());
+      res.setHeader("Content-Type", "text/plain");
+      return res.end("가상 오류 로그");
+    }
     if (iu.pathname.startsWith("/rest/api/3/issue/") && !iu.pathname.includes("createmeta")) {
       // 가상 JSM 요청. HELP-404는 없는 요청, HELP-7은 다른 번호로 옮겨진 요청으로 흉내 낸다.
       const key = decodeURIComponent(iu.pathname.split("/").pop());
@@ -92,6 +99,11 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
       return res.end(JSON.stringify({ key: key === "HELP-7" ? "HELP-8" : key, fields: {
         summary: "가상 VPN 접속 오류", created: "2026-12-20T00:30:00.000+0000", status: { name: "대기 중" },
         reporter: { displayName: "가상 고객" },
+        attachment: [
+          { id: "501", filename: "가상-오류로그.txt", size: 20, mimeType: "text/plain" },
+          { id: "502", filename: "가상-큰파일.zip", size: 20 * 1024 * 1024, mimeType: "application/zip" },
+          { id: "bad", filename: "무시" },
+        ],
         description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "어제부터 VPN이 끊깁니다." }] }] },
         comment: { comments: [
           { created: "2026-12-20T01:00:00.000+0000", author: { displayName: "가상 상담원" }, jsdPublic: true, body: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "재부팅해 보셨나요?" }] }] } },
@@ -179,6 +191,10 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.match(r.body.text, /어제부터 VPN이 끊깁니다/);
     assert.doesNotMatch(r.body.text, /재부팅해 보셨나요|내부 메모|댓글/);
     assert.equal(r.body.comments, undefined);
+    assert.deepEqual(r.body.attachments, [
+      { id: "501", name: "가상-오류로그.txt", size: 20, mime: "text/plain" },
+      { id: "502", name: "가상-큰파일.zip", size: 20 * 1024 * 1024, mime: "application/zip" },
+    ]);
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-404", "op-sample")).body.reason, "not_found");
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-7", "op-sample")).body.moved_to, "HELP-8");
     await db.query(`INSERT INTO jsm_request (jsm_key, intake_id, jira_key) VALUES ('HELP-30', 'opsflow-1', 'OPS-9')`);
@@ -187,6 +203,23 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.equal(d.status, 409);
     assert.equal(d.body.jira_key, "OPS-9");
     assert.equal(jiraIssueGets.length, n, "이미 등록한 요청은 Jira를 부르지 않는다");
+  });
+
+  await t.test("JSM 첨부파일 내려받기", async () => {
+    const raw = async (p, user) => {
+      const r = await fetch(`http://127.0.0.1:${port}${p}`, { headers: { "X-OpsFlow-Backend-Key": KEY, "X-OpsFlow-User": user } });
+      return { status: r.status, type: r.headers.get("content-type"), text: await r.text() };
+    };
+    assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=501", "viewer-sample")).status, 403);
+    assert.equal((await raw("/v1/jsm-attachment?key=OPS-1&id=501", "op-sample")).status, 400);
+    assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=abc", "op-sample")).status, 400);
+    assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=999", "op-sample")).status, 404, "그 요청의 첨부가 아니면 내려받지 않는다");
+    assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=502", "op-sample")).status, 413);
+    const ok = await raw("/v1/jsm-attachment?key=HELP-12&id=501", "op-sample");
+    assert.equal(ok.status, 200);
+    assert.equal(ok.type, "application/octet-stream");
+    assert.equal(ok.text, "가상 오류 로그");
+    assert.deepEqual(jiraAttachGets, ["501?redirect=false"]);
   });
 
   await t.test("JSM 최근 요청 목록", async () => {

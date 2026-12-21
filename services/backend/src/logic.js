@@ -375,6 +375,15 @@ SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS aud
 // 요청 번호(예: HELP-123)를 대문자로 맞추고, 허용한 JSM 프로젝트인지 본다.
 const JSM_KEY_RE = /^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/;
 const JSM_MAX_TEXT = 20000;
+// JSM 요청의 첨부파일. 접수 웹이 등록 뒤 새 이슈에 올린다(메일 첨부와 같은 한도 15MB, 최대 30개).
+const JSM_ATTACH_MAX = 15 * 1024 * 1024;
+const JSM_ATTACH_COUNT = 30;
+function jsmAttachments(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter(a => /^\d{1,15}$/.test(String(a?.id ?? "")) && clean(a?.filename, 255))
+    .slice(0, JSM_ATTACH_COUNT)
+    .map(a => ({ id: String(a.id), name: clean(a.filename, 255), size: Number(a.size) || 0, mime: clean(a.mimeType, 100) }));
+}
 
 function jsmProjects(raw) {
   return String(raw || "").split(",").map(v => v.trim().toUpperCase()).filter(v => /^[A-Z][A-Z0-9_]{0,9}$/.test(v));
@@ -459,6 +468,7 @@ function jsmSource(key, issue, siteUrl) {
     url: site ? `${site}/browse/${key}` : "",
     text,
     truncated,
+    attachments: jsmAttachments(f.attachment),
   };
 }
 
@@ -497,4 +507,5 @@ module.exports = {
   routeRequest, routeTestAudit, slackResult, settingsRequest,
   slackIds, slackKind, slackName, MAX_NAME_IDS,
   jsmProjects, jsmKey, adfText, jsmSource, jsmList, jsmOrgField, JSM_LIST_MAX,
+  jsmAttachments, JSM_ATTACH_MAX,
 };

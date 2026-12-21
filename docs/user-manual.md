@@ -22,9 +22,11 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 
 1. **원문** — pick how the request came in:
    - **메일:** drag the `.eml` (groupware 「원문 받기」) or `.msg` (from Outlook) onto the box, or click to pick the file. If the mail (or the mail it replies to) is already registered, a red note shows the issue; add to that issue. When the same mail holds another request, tick *…와 별개의 이슈 등록 건임을 직접 확인했습니다* and continue.
-   - **OCI-HelpCenter (JSM):** the helpdesk requests of the last 30 days appear as a list. Tick the one to register. The body the customer first wrote fills **상세 내용**; comments and internal notes are left out (read them in JSM if needed). You can edit the text. Requests that already have an internal issue are greyed out with that issue's key. For an older request open **목록에 없으면 요청 번호로 불러오기**, type its key (for example `HELP-123`) and press **불러오기**.
+   - **OCI-HelpCenter (JSM):** the helpdesk requests of the last 30 days appear as a list. Tick the one to register. The body the customer first wrote fills **상세 내용**; comments and internal notes are left out (read them in JSM if needed). You can edit the text. Requests that already have an internal issue are greyed out with that issue's key. For an older request open **목록에 없으면 요청 번호로 불러오기**, type its key (for example `HELP-123`) and press **불러오기**. The request's attachments are listed under the card and are attached to the new Jira issue automatically (files over 15MB are marked; attach them in Jira yourself).
    - **메신저:** paste only the messages about this request into **상세 내용**.
    - **유선:** write a short note of the call into **상세 내용**.
+
+   For **메신저** and **유선** you can add files (for example a screenshot) under **첨부파일 (선택)**. They are attached to the Jira issue after it is created and are not sent to the AI draft. Press **빼기** to drop a file.
 
    Press **초안 만들기** (wait up to about two minutes).
 2. **초안 확인** — AI fills **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자** and the **요약 항목**. Fix anything wrong. You can add, move or delete summary lines. **고객사** must be right: the morning briefing goes to that customer's channel.
@@ -95,9 +97,11 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 
 1. **원문** — 요청이 들어온 경로를 고릅니다.
    - **메일:** `.eml`(그룹웨어 「원문 받기」)이나 `.msg`(Outlook에서 끌어낸 파일)를 상자에 끌어다 놓거나, 눌러서 고릅니다. 이미 등록된 메일(또는 그 회신)이면 빨간 안내에 그 이슈가 보이니 그 이슈에 이어서 기록합니다. 같은 메일에 다른 요청이 담겨 있으면 *…와 별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하고 진행합니다.
-   - **OCI-HelpCenter (JSM):** 최근 30일 헬프데스크 요청이 목록으로 나옵니다. 등록할 요청을 체크하면 고객이 처음 쓴 요청 본문이 **상세 내용**에 채워집니다. 댓글과 내부 메모는 넣지 않습니다(필요하면 JSM에서 봅니다). 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청은 **목록에 없으면 요청 번호로 불러오기**를 열어 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다.
+   - **OCI-HelpCenter (JSM):** 최근 30일 헬프데스크 요청이 목록으로 나옵니다. 등록할 요청을 체크하면 고객이 처음 쓴 요청 본문이 **상세 내용**에 채워집니다. 댓글과 내부 메모는 넣지 않습니다(필요하면 JSM에서 봅니다). 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청은 **목록에 없으면 요청 번호로 불러오기**를 열어 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다. 요청의 첨부파일은 카드 아래 목록에 보이고, 새 Jira 이슈에 자동으로 첨부됩니다(15MB를 넘는 파일은 표시만 되니 Jira에서 직접 첨부합니다).
    - **메신저:** 이 요청과 관련된 대화만 **상세 내용**에 붙여 넣습니다.
    - **유선:** 통화 내용을 **상세 내용**에 짧게 적습니다.
+
+   **메신저**와 **유선**은 **첨부파일 (선택)**에 파일(예: 캡처)을 올릴 수 있습니다. Jira 이슈를 만든 뒤 그 이슈에 첨부되고, AI 초안에는 넣지 않습니다. 잘못 고른 파일은 **빼기**를 누릅니다.
 
    **초안 만들기**를 누릅니다(최대 2분쯤).
 2. **초안 확인** — AI가 **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자**, **요약 항목**을 채웁니다. 틀린 곳을 고칩니다. 요약 줄은 추가, 이동, 삭제할 수 있어요. **고객사**는 꼭 맞아야 합니다. 아침 브리핑이 그 고객사 채널로 갑니다.

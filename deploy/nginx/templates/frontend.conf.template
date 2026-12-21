@@ -273,6 +273,20 @@ server {
         proxy_send_timeout 10s;
     }
 
+    # JSM 요청의 첨부파일 하나(15MB까지). 접수 웹이 등록 뒤 새 이슈에 올리려고 내려받는다. 권한과 요청 확인은 백엔드가 한다.
+    location = /api/backend/v1/jsm-attachment {
+        limit_except GET { deny all; }
+        if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
+        proxy_pass $opsflow_backend/v1/jsm-attachment$is_args$args;
+        proxy_set_header X-OpsFlow-Backend-Key "${OPSFLOW_BACKEND_KEY}";
+        proxy_set_header X-OpsFlow-User $opsflow_user;
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 90s;
+        proxy_send_timeout 10s;
+    }
+
     location = /api/backend/v1/jsm-request {
         limit_except GET { deny all; }
         if ($opsflow_user = "") { return 401 '{"status":"unauthenticated"}'; }
