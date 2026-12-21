@@ -124,11 +124,12 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
+  echo "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;" \
+    | sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>'
   ```
 
 - **Success:** 0012 prints `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `COMMIT`; 0013 prints `BEGIN`, `ALTER TABLE`, `COMMIT`; the last line `UPDATE 1`. Both switches are `false`.
-- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column … already exists`: that file already ran. `violates check constraint`: the account ID has a space or a stray character.
+- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column … already exists`: that file already ran. `violates check constraint`: the account ID has a space or a stray character. `syntax error at or near ":"`: the statement was passed with `-c`, which does not substitute variables; pipe it in as above.
 - **Why the ID is stored:** the Jira tokens of `opsflow-bot` have no user scope, so `/rest/api/3/myself` answers 401 *scope does not match* (2026-12-21). The workflows read the ID from the database instead and leave this account's comments out of every AI input.
 - **Source:** 0012 recorded on the operations VM (2026-12-21); 0013 checked locally.
 
@@ -382,11 +383,12 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
+  echo "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;" \
+    | sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>'
   ```
 
 - **성공 시:** 0012는 `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, `CREATE TABLE` 두 개, `COMMIT`, 0013은 `BEGIN`, `ALTER TABLE`, `COMMIT`, 마지막 줄은 `UPDATE 1`. 두 스위치는 `false`입니다.
-- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column … already exists`: 그 파일은 이미 실행했습니다. `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다.
+- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column … already exists`: 그 파일은 이미 실행했습니다. `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다. `syntax error at or near ":"`: `-c`로 넘기면 변수가 치환되지 않습니다. 위처럼 파이프로 넘깁니다.
 - **ID를 저장하는 이유:** `opsflow-bot`의 Jira 토큰에는 사용자 정보 권한이 없어 `/rest/api/3/myself`가 401 *scope does not match*를 돌려줍니다(2026-12-21). 그래서 워크플로가 DB에서 ID를 읽어 이 계정의 댓글을 모든 AI 입력에서 뺍니다.
 - **근거:** 0012는 운영 VM에서 기록(2026-12-21), 0013은 로컬 확인.
 
