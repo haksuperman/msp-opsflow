@@ -5,7 +5,7 @@
 ## Status and scope
 
 - **Built and checked locally (2026-12-20):** the backend reads a JSM request on the same Jira site; the intake page has a new route **OCI-HelpCenter (JSM)**, second after **메일**; the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
-- **Built and checked locally (2026-12-20, list):** at the owner's request the route shows the JSM project's requests of the last 30 days (newest first, up to 50) and the engineer ticks the one to register. Requests that already have an internal issue are greyed out with that issue's key. Typing a key stays as a fallback for older requests (**목록에 없으면 요청 번호로 불러오기**). Checked with the fake Jira and the intake web's mock mode.
+- **Built and checked locally (2026-12-20, list):** at the owner's request the route shows the JSM project's requests of the last 30 days (newest first, up to 50) and the engineer ticks the one to register. Requests that already have an internal issue are greyed out with that issue's key. Typing a key stays as a fallback for older requests (**목록에 없으면 요청 번호로 불러오기**). Checked with the fake Jira and the intake web's mock mode. The request number and status badge are coloured by Jira's status category: grey for to-do (for example *요청 접수*), blue for in progress, green for done (2026-12-21, checked in mock mode).
 - **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
 - **Decided (owner, 2026-12-20):** an engineer picks the JSM request from the list (or enters its key); nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
@@ -124,7 +124,7 @@
 ### 상태와 범위
 
 - **로컬 구축·확인(2026-12-20):** 백엔드가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **OCI-HelpCenter (JSM)**이 메일 다음 두 번째에 생겼습니다. 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
-- **로컬 구축·확인(2026-12-20, 목록):** 소유자 요청으로 이 경로를 고르면 JSM 프로젝트의 최근 30일 요청(최신순, 최대 50건)이 목록으로 나오고, 엔지니어가 등록할 요청 하나를 체크합니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청을 위해 번호 입력(**목록에 없으면 요청 번호로 불러오기**)은 예비로 남겼습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다.
+- **로컬 구축·확인(2026-12-20, 목록):** 소유자 요청으로 이 경로를 고르면 JSM 프로젝트의 최근 30일 요청(최신순, 최대 50건)이 목록으로 나오고, 엔지니어가 등록할 요청 하나를 체크합니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청을 위해 번호 입력(**목록에 없으면 요청 번호로 불러오기**)은 예비로 남겼습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다. 요청 번호와 상태 배지는 Jira 상태 범주에 따라 색이 다릅니다. 할 일(예: *요청 접수*)은 회색, 진행 중은 파란색, 완료(예: *해결됨*)는 초록색입니다(2026-12-21, 모의 모드로 확인).
 - **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
 - **결정(소유자, 2026-12-20):** 엔지니어가 목록에서 JSM 요청을 골라(또는 번호를 넣어) 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
