@@ -23,7 +23,8 @@
 
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null, jsm: null };
+  // mailSplit: 등록된 메일과 같은 메일이지만 별개의 요청이라고 사람이 확인하고 초안을 만든 경우.
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null, mailSplit: false, jsm: null };
 
   // ---------- 공통 ----------
   const HEADLINES = {
@@ -538,7 +539,9 @@
     newRequest: "Jira에서 찾아보고 원래 메일의 이슈가 없음을 직접 확인했습니다. 새 Jira 이슈로 등록합니다.",
     // 겹친 기록의 고객사 이름을 넣어, 어느 고객사 건이 아닌지 바로 알 수 있게 한다.
     // 사람이 직접 확인했고, 그래서 새 이슈로 등록한다는 확인. 어느 이슈와 별개인지 키와 고객사를 함께 보여 준다.
-    otherCustomer: refs => refs + "와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다."
+    otherCustomer: refs => refs + "와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다.",
+    // 같은 고객사라도 한 메일에 요청이 여러 건이면, 사람이 확인하고 나머지 건을 따로 등록할 수 있다.
+    separate: refs => refs + "와 별개의 이슈 등록 건임을 직접 확인했습니다. 새 Jira 이슈로 등록합니다."
   };
   const customerText = list => list.map(c => c || "고객사 기록 없음").join("·");
   // 겹친 등록 기록을 "키(고객사)" 꼴로. 확인란과 하단 안내가 같은 표현을 쓴다.
@@ -577,13 +580,12 @@
                  : "회신·전달 메일로 보이니 Jira에서 원래 메일의 이슈를 먼저 찾아보세요.\n근거: " + mail.kind.reasons.join(" · "))
       };
     }
-    // 같은 메일과 회신·전달은 같은 고객사로는 등록할 수 없다. 다른 고객사에 보낸 경우만 체크하고 진행한다.
-    // 고른 고객사가 같으면 검토 화면과 등록 API가 다시 막는다.
-    const others = !mailHitCustomers().includes("");
+    // 같은 메일과 회신·전달은 기본으로 막는다. 등록된 이슈와 별개의 요청(같은 메일에 담긴 다른 요청, 다른 고객사 건)이라고
+    // 사람이 확인란을 체크하면 새 이슈로 진행한다. 같은 고객사로 등록하면 그 건은 메일 중복 기록에서 빠진다(mail.split).
     if (c.verdict === "duplicate") {
-      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.same_mail.jira_key,
+      return { block: true, override: true, overrideKind: "separate", overrideText: OVERRIDE_TEXT.separate(hitRefs()), cls: "danger", key: c.same_mail.jira_key,
         message: "이미 Jira에 등록된 메일입니다: " + keyText(c.same_mail.jira_key) + " (" + customerText(mailHitCustomers()) + ")\n" +
-          "이미 생성된 Jira 이슈에 이어서 기록하세요." };
+          "이미 생성된 Jira 이슈에 이어서 기록하세요. 같은 메일에 담긴 다른 요청이면 아래 확인란을 체크하세요." };
     }
     if (c.verdict === "pending") {
       return { block: true, override: false, cls: "danger",
@@ -592,8 +594,8 @@
     if (c.verdict === "linked") {
       const list = c.issues.map(i => keyText(i.jira_key) + "(" + customerText(i.customers || [""]) + ", " +
         i.matches.map(m => MATCH_LABEL[m] || m).join("·") + ")").join(", ");
-      return { block: true, override: others, overrideKind: "otherCustomer", overrideText: OVERRIDE_TEXT.otherCustomer(hitRefs()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
-        message: "등록된 이슈의 회신·전달 메일입니다: " + list + "\n이미 생성된 Jira 이슈에 댓글로 이어서 기록하세요." };
+      return { block: true, override: true, overrideKind: "separate", overrideText: OVERRIDE_TEXT.separate(hitRefs()), cls: "danger", key: c.issues[0] && c.issues[0].jira_key,
+        message: "등록된 이슈의 회신·전달 메일입니다: " + list + "\n이미 생성된 Jira 이슈에 댓글로 이어서 기록하세요. 별개의 요청이면 아래 확인란을 체크하세요." };
     }
     if (!mail.kind.firstMail) {
       return { block: true, override: true, overrideText: OVERRIDE_TEXT.newRequest, cls: "warn",
@@ -656,7 +658,7 @@
     note.classList.toggle("blocked", Boolean(reason) && !empty);
     // 중복 확인란을 체크하고 넘어가면, 초안을 꼭 검토하라는 안내를 남긴다.
     const overridden = !reason && usesMailFile() && state.mail && judgeMail().block && $("#mail-override").checked;
-    note.textContent = reason || (overridden ? (judgeMail().overrideKind === "otherCustomer" ? "등록된 이슈와 별개의 건으로 진행합니다. " : "새 요청으로 진행합니다. ") + "만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
+    note.textContent = reason || (overridden ? (judgeMail().overrideKind === "separate" ? "등록된 이슈와 별개의 요청으로 진행합니다. " : "새 요청으로 진행합니다. ") + "만들어진 초안은 반드시 검토한 뒤 등록하세요." : "") ||
       NOTES[currentChannel()] || "비밀번호, 키, 개인정보는 넣지 마세요.";
   }
 
@@ -666,7 +668,7 @@
     if (!j.block) return "";
     if (j.pending) return "등록 여부 확인이 끝난 뒤 진행하세요.";
     if (j.override && $("#mail-override").checked) return "";
-    if (j.override && j.overrideKind === "otherCustomer") return "등록된 이슈 " + hitRefs() + "와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.";
+    if (j.override && j.overrideKind === "separate") return "등록된 이슈 " + hitRefs() + "와 별개의 요청이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.";
     return j.override ? "Jira에 원래 메일의 이슈가 없으면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요." : "이미 등록됐거나 확인이 필요한 메일이라 새로 등록하지 않습니다.";
   }
 
@@ -708,6 +710,7 @@
     state.mail = null;
     state.mailFiles = [];
     state.mailCheck = null;
+    state.mailSplit = false;
     $("#mail-override").checked = false;
     renderMailCheck();
     mailInput.value = "";
@@ -777,6 +780,8 @@
     if (!ok) return;
 
     state.input = { source_channel: channel.value, source_text: text };
+    // 등록된 메일과 겹치는데 확인란을 체크하고 넘어온 경우. 검토 화면에서 같은 고객사를 골라도 막지 않는다.
+    state.mailSplit = Boolean(usesMailFile() && state.mail && judgeMail().overrideKind === "separate" && $("#mail-override").checked);
     const btn = $("#btn-draft");
     btn.disabled = true;
     formInput.querySelectorAll("input, textarea").forEach(el => { el.disabled = true; });
@@ -1250,7 +1255,7 @@
       assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
       assignee_name: assigneeName($("#f-assignee").value),
       start_date: $("#f-start-date").value,
-      ...(state.mail && state.input.source_channel === "email" ? { mail: Mail.submitMail(state.mail) } : {}),
+      ...(state.mail && state.input.source_channel === "email" ? { mail: submitMailFor($("#f-customer").value) } : {}),
       ...(state.jsm && state.input.source_channel === "jsm" ? { jsm: { key: state.jsm.key, url: state.jsm.url } } : {}),
       bullets: liveBullets().map(li => ({
         label: li.querySelector("input").value.trim(),
@@ -1259,13 +1264,20 @@
     };
   }
 
+  // 별개의 요청으로 확인했고 고른 고객사가 등록 기록과 같으면 split을 붙인다. 등록 API는 이 건을 메일 중복 기록에 남기지 않는다.
+  // 다른 고객사를 고르면 split 없이 보내, 그 고객사 기준의 메일 기록은 그대로 남긴다.
+  function submitMailFor(customer) {
+    const m = Mail.submitMail(state.mail);
+    return state.mailSplit && customer && mailBlocksCustomer(customer) ? { ...m, split: true } : m;
+  }
+
   // 서버(n8n)도 같은 규칙으로 다시 검증한다. 여기서는 빠른 안내만 한다.
   function validateReview(p) {
     const errors = {};
     if (!p.title) errors.title = "제목을 입력하세요.";
     else if (p.title.length > LIMITS.title) errors.title = "제목은 255자 이하로 입력하세요.";
     if (!p.customer) errors.customer = "고객사를 선택하세요.";
-    else if (p.mail && mailBlocksCustomer(p.customer)) {
+    else if (p.mail && !p.mail.split && mailBlocksCustomer(p.customer)) {
       errors.customer = "이 메일(또는 원래 메일)은 이미 " + (p.customer) + josa(p.customer, "으로", "로") +
         " 등록됐습니다. 기존 이슈에 이어서 기록하세요. 다른 고객사에서 진행한 메일이면 그 고객사를 고르세요.";
     }
@@ -1712,7 +1724,7 @@
     if (mockClaimed.has(body.intake_id)) {
       return { http: 409, data: { status: "duplicate", intake_id: body.intake_id } };
     }
-    if (body.mail) {
+    if (body.mail && !body.mail.split) {
       const r = mockMailCheck(body.mail, body.customer);
       if (r.verdict === "duplicate" || r.verdict === "pending") {
         return { http: 409, data: { status: "duplicate", intake_id: body.intake_id, mail_duplicate: true, mail_linked: false, jira_key: r.same_mail.jira_key } };
@@ -1727,7 +1739,7 @@
     }
     mockClaimed.add(body.intake_id);
     const jiraKey = "MOCK-" + mockCount;
-    if (body.mail) mockMails.push({ intake_id: body.intake_id, jira_key: jiraKey, customer: body.customer,
+    if (body.mail && !body.mail.split) mockMails.push({ intake_id: body.intake_id, jira_key: jiraKey, customer: body.customer,
       message_key: body.mail.message_key, sender: body.mail.sender, sent_at: body.mail.sent_at, subject_norm: body.mail.subject_norm });
     return { http: 200, data: { status: "created", intake_id: body.intake_id, jira_key: jiraKey } };
   }

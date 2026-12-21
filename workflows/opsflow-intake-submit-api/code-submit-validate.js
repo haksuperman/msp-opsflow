@@ -78,7 +78,10 @@ if (body.mail != null) {
       sent_minute: str(q?.sent_minute).slice(0, 40),
       subject_norm: str(q?.subject_norm).slice(0, 255)
     })).filter(q => q.subject_norm && !Number.isNaN(Date.parse(q.sent_minute)));
-    mail = { message_key, sender, sent_at, subject, subject_norm, references, quotes };
+    // split: 등록된 메일과 같은 메일이지만, 사람이 별개의 이슈 등록 건임을 확인하고 같은 고객사로 보낸 경우.
+    // 이 건은 메일 중복 확인과 기록(2C/2J)에서 빼고 일반 접수처럼 등록한다. 같은 초안을 두 번 등록하는 것은 접수 ID가 막는다.
+    const split = m.split === true;
+    mail = { message_key, sender, sent_at, subject, subject_norm, references, quotes, split };
   }
 }
 
@@ -127,19 +130,22 @@ if (input.length < 1 || input.length > 4) {
   });
 }
 
+// 메일 중복 확인(2C/2J)에 넘길 메일. 별개 건이면 넘기지 않는다(Jira의 메일 제목·Message-ID 필드는 그대로 채운다).
+const guardMail = mail && !mail.split ? mail : null;
+
 return [{ json: {
   ok: Object.keys(errors).length === 0, errors,
   intake_id, source_label, source_text, title, contact, customer, origin, start_date, bullets,
   assignee_account_id, assignee_name,
   mail,
   jsm,
-  // Postgres - 접수 ID 선점의 Query Parameters에 그대로 쓴다. 메일이 없으면 빈 값.
-  mail_message_key: mail?.message_key ?? "",
-  mail_sender: mail?.sender ?? "",
-  mail_sent_at: mail?.sent_at ?? "",
-  mail_subject_norm: mail?.subject_norm ?? "",
-  mail_references_json: JSON.stringify(mail?.references ?? []),
-  mail_quotes_json: JSON.stringify(mail?.quotes ?? []),
+  // Postgres - 접수 ID 선점의 Query Parameters에 그대로 쓴다. 메일이 없거나 별개 건(split)이면 빈 값.
+  mail_message_key: guardMail?.message_key ?? "",
+  mail_sender: guardMail?.sender ?? "",
+  mail_sent_at: guardMail?.sent_at ?? "",
+  mail_subject_norm: guardMail?.subject_norm ?? "",
+  mail_references_json: JSON.stringify(guardMail?.references ?? []),
+  mail_quotes_json: JSON.stringify(guardMail?.quotes ?? []),
   // Phase 5H 접수 ID 선점(2J)의 9번째 값. JSM이 아니면 빈 값.
   jsm_key: jsm?.key ?? ""
 } }];
