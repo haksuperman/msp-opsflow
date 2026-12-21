@@ -348,14 +348,15 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 ## Phase 5H: JSM intake
 
-Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a new intake route (second on the page, after mail). The owner chose *load by request key*: an engineer types the JSM key in the intake web, OpsFlow reads the request on the same Jira site (summary, reporter, description and comments the customer can see, no internal notes), the usual AI draft and review follow, and the internal issue links back to the request. A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
+Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a new intake route (second on the page, after mail). The engineer picks the request from the list of the JSM project's recent requests (last 30 days, up to 50; typing a key stays for older ones). OpsFlow reads the request on the same Jira site (summary, reporter and the description the customer first wrote; no comments since 2026-12-21), the usual AI draft and review follow, the internal issue links back to the request, and the request's attachments are copied to it (2026-12-21). A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
 
 | Step | Scope | Status |
 | --- | --- | --- |
 | 5H.1–5H.2 | Service account can browse the JSM project; channel option `OCI-HelpCenter (JSM)` | Not done (Jira admin) |
-| 5H.3 | Migration 0011, `backend` `GET /v1/jsm-request`, nginx route, intake web route **OCI-HelpCenter (JSM)** | Checked locally 2026-12-20: 23 API tests with a fake Jira, page in preview mode |
-| 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20: code nodes with an n8n-style harness; SQL on PostgreSQL 16 incl. two sessions claiming the same key at once (one issue) |
-| 5H.5 | Test request end to end | Not run; real requests wait for PR-04 |
+| 5H.3 | Migration 0011, `backend` list and request, nginx routes, intake web route **OCI-HelpCenter (JSM)** | Checked locally (fake Jira, preview mode); on the operations VM the list loads and a request was registered (2026-12-21) |
+| 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20 (incl. two sessions claiming the same key at once); not yet on the operations VM on 2026-12-21 (`jsm_request` empty), being applied |
+| 5H.6 | JSM attachments, files added by hand for 메신저 and 유선 | Checked locally 2026-12-21 (25 API tests, preview mode); not yet confirmed on the operations VM |
+| 5H.5 | Test request end to end | Partly: registered on the operations VM; duplicate refusal waits for 5H.4. Real requests are under PR-04 |
 
 ## Phase 6: sync one approved Oracle tenancy
 
@@ -371,7 +372,7 @@ Verify timestamps against known events. Oracle author type alone does not distin
 
 Validate a single customer using approved data and access. Turn on rule-based reminders first, then have AI suggest next actor, action, source evidence and next check using only approved excerpts. AI proposes; engineers decide. No automatic customer/vendor reply, Oracle update, Jira closure, or cross-space status propagation. Keep independent pause controls for Jira creation, SR sync and notifications. The request pilot may proceed without SR if SR permissions are delayed.
 
-**Operations VM (owner request 2026-12-20):** the move from the pilot VM to a new operations VM is written as the [Phase 7 guide](phases/phase-7.md): an OCI API Gateway limited to company IP ranges replaces SSH forwarding, requests go to a new Jira space, and several customers are connected from the settings page. Repository changes for the gateway: `frontend` listens on `OPSFLOW_WEB_BIND`, trusts `X-Forwarded-For` only from `OPSFLOW_TRUSTED_PROXY`, and marks the sign-in cookie `Secure` with `OPSFLOW_COOKIE_SECURE=on`; checked locally with `nginx:stable-alpine` (Secure cookie, per-address sign-in limit, forwarded address in the access log). Not run on OCI. Real data still waits for PR-04. JSM as an intake source is chosen as *read a JSM request by its key in the intake web* (owner choice 2026-12-20), to be built.
+**Operations VM (owner request 2026-12-20):** the move from the pilot VM to a new operations VM is written as the [Phase 7 guide](phases/phase-7.md): an OCI API Gateway limited to company IP ranges replaces SSH forwarding, requests go to a new Jira space, and several customers are connected from the settings page. Repository changes for the gateway: `frontend` listens on `OPSFLOW_WEB_BIND`, trusts `X-Forwarded-For` only from `OPSFLOW_TRUSTED_PROXY`, and marks the sign-in cookie `Secure` with `OPSFLOW_COOKIE_SECURE=on`; checked locally with `nginx:stable-alpine` (Secure cookie, per-address sign-in limit, forwarded address in the access log). Run on OCI on 2026-12-20 and 12-21: OpsFlow is reached through the gateway and registers requests into the new space; a PoC with the team started on 2026-12-21. Real customer data is covered by PR-04: record the approval for the PoC. JSM intake is built (Phase 5H).
 
 ## Phase 8: expand after the pilot
 
@@ -720,14 +721,15 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5H: JSM 접수
 
-2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로 넣습니다. 소유자는 *요청 번호로 가져오기*를 골랐습니다: 엔지니어가 접수 웹에 JSM 요청 번호를 넣으면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 내용, 고객에게 보이는 댓글. 내부 메모 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만듭니다. JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
+2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로 넣습니다. 엔지니어가 JSM 프로젝트의 최근 요청 목록(30일, 최대 50건. 더 오래된 요청은 번호 입력)에서 요청을 고르면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 고객이 처음 쓴 본문. 2026-12-21부터 댓글 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만들고 요청의 첨부파일을 옮깁니다(2026-12-21). JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
 
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
 | 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `OCI-HelpCenter (JSM)` | 미완료(Jira 관리자) |
-| 5H.3 | 마이그레이션 0011, `backend` `GET /v1/jsm-request`, nginx 경로, 접수 웹 경로 **OCI-HelpCenter (JSM)** | 2026-12-20 로컬 확인: 가짜 Jira로 API 테스트 23개, 미리보기 화면 |
-| 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인: n8n 형식 시험 코드로 Code 노드, PostgreSQL 16으로 SQL(두 세션이 같은 번호를 동시에 선점해도 이슈 하나) |
-| 5H.5 | 테스트 요청으로 처음부터 끝까지 | 미실행. 실제 요청은 PR-04 승인 뒤 |
+| 5H.3 | 마이그레이션 0011, `backend` 목록·요청 조회, nginx 경로, 접수 웹 경로 **OCI-HelpCenter (JSM)** | 로컬 확인(가짜 Jira, 미리보기). 운영 VM에서 목록이 나오고 요청 하나를 등록(2026-12-21) |
+| 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인(두 세션 동시 선점 포함). 2026-12-21 운영 VM에는 아직 미적용(`jsm_request` 비어 있음), 적용 중 |
+| 5H.6 | JSM 첨부, 메신저·유선 직접 첨부 | 2026-12-21 로컬 확인(API 테스트 25개, 미리보기). 운영 VM 확인 전 |
+| 5H.5 | 테스트 요청으로 처음부터 끝까지 | 일부: 운영 VM에서 등록. 중복 거절은 5H.4 적용 뒤. 실제 요청은 PR-04 대상 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 
@@ -739,4 +741,4 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 한 고객사에서 내부 규칙 알림을 먼저 검증한 뒤, AI가 대화와 이슈에서 다음 담당 주체·조치·근거·확인일을 제안하도록 합니다. 실제 답변·종료는 엔지니어가 담당합니다. Jira 등록, SR 동기화, 알림을 각각 멈출 수 있어야 합니다. SR 권한이 늦어지면 요청 쪽부터 시험 가능합니다. 이후 고객사를 추가하고 기존 JSM은 내부 요청 Jira의 입력으로만 연동합니다. 고객 포털·대화는 그대로 유지합니다.
 
-**운영 VM(2026-12-20 소유자 요청):** 파일럿 VM에서 새 운영 VM으로 옮기는 순서를 [Phase 7 가이드](phases/phase-7.md#한국어)로 작성했습니다. SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다. Gateway를 위한 저장소 변경: `frontend`가 `OPSFLOW_WEB_BIND`로 열고, `OPSFLOW_TRUSTED_PROXY`에서 온 요청만 `X-Forwarded-For`를 믿고, `OPSFLOW_COOKIE_SECURE=on`이면 로그인 쿠키에 `Secure`를 붙입니다. `nginx:stable-alpine`으로 로컬 확인(Secure 쿠키, 주소별 로그인 제한, 접속 기록의 원래 주소). OCI에서는 실행 전. 실데이터는 여전히 PR-04 승인 뒤. JSM 접수는 *접수 웹에서 JSM 요청 번호로 읽어 오기*로 정함(2026-12-20 소유자 선택), 구현 전.
+**운영 VM(2026-12-20 소유자 요청):** 파일럿 VM에서 새 운영 VM으로 옮기는 순서를 [Phase 7 가이드](phases/phase-7.md#한국어)로 작성했습니다. SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다. Gateway를 위한 저장소 변경: `frontend`가 `OPSFLOW_WEB_BIND`로 열고, `OPSFLOW_TRUSTED_PROXY`에서 온 요청만 `X-Forwarded-For`를 믿고, `OPSFLOW_COOKIE_SECURE=on`이면 로그인 쿠키에 `Secure`를 붙입니다. `nginx:stable-alpine`으로 로컬 확인(Secure 쿠키, 주소별 로그인 제한, 접속 기록의 원래 주소). 2026-12-20~12-21 OCI에서 실행: Gateway로 접속하고 새 스페이스에 요청을 등록합니다. 2026-12-21부터 팀과 PoC 운영을 시작했습니다. 실제 고객 데이터는 PR-04 대상이므로 PoC 승인을 기록합니다. JSM 접수는 구축됨(Phase 5H).

@@ -6,7 +6,7 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ## Before you use this page
 
-- **Status (2026-12-20):** written from the phase guides. The settings page (customers, owners, holidays, members) is on the pilot since 2026-12-20 (stages 5F.3 to 5F.5); connecting a customer from it (5F.4.1) has not been tried yet. The `psql` way under each task is kept for when the settings page is down.
+- **Status (2026-12-21):** OpsFlow runs on the operations VM behind the OCI API Gateway ([Phase 7](phases/phase-7.md)); a PoC with the team started on 2026-12-21. Written from the phase guides. The settings page (customers, owners, holidays, members) is on the pilot since 2026-12-20 (stages 5F.3 to 5F.5); connecting a customer from it (5F.4.1) has not been tried yet. The `psql` way under each task is kept for when the settings page is down.
 - **Synthetic data only.** Real customer data needs the approval in requirement PR-04 (region, retention, access, deletion) first. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
@@ -46,8 +46,8 @@ OpsFlow runs six n8n workflows. Publish all six. The old workflow `opsflow-admin
 | Workflow | What it does | Runs when |
 | --- | --- | --- |
 | `opsflow-intake-draft-api` | Reads the pasted text and drafts the title, summary, customer and origin with AI; returns the team members for the assignee list | **AI 초안** on the intake web (`/api/intake/v1/draft`) |
-| `opsflow-intake-submit-api` | Creates the Jira issue in the operations space; stops a second issue for the same mail or JSM request | **등록** on the intake web (`/api/intake/v1/submit`) |
-| `opsflow-intake-attach-api` | Uploads the attached files to the issue it just created; refuses issues OpsFlow did not create | After **등록**, when files are attached (`/api/intake/v1/attach`) |
+| `opsflow-intake-submit-api` | Creates the Jira issue in the operations space (title `[<customer>] …`, assignee and participant); stops a second issue for the same mail (unless the reviewer marks it a separate request) or the same JSM request | **등록** on the intake web (`/api/intake/v1/submit`) |
+| `opsflow-intake-attach-api` | Uploads files to the issue it just created: mail files, JSM request attachments and files added for 메신저 or 유선; refuses issues OpsFlow did not create | After **등록**, when files are attached (`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | Says whether an uploaded mail file is already registered; reads only | When a mail file is dropped on the intake web (`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | Morning briefing: AI judges every open issue again each day and posts to each customer's Slack channel, mentioning the main and backup owner (no assignee, no update for 3 business days, and so on) | 09:00 KST on business days |
 | `opsflow-followup-checkpoint` | Daytime check: replies under the morning briefing for its issues that still have not moved | 14:00 KST on business days |
@@ -55,6 +55,63 @@ OpsFlow runs six n8n workflows. Publish all six. The old workflow `opsflow-admin
 - **Where:** n8n → **Overview**. An archived workflow shows only after **filter → Show archived workflows**; open it to **Unarchive** or **Delete**. An archived workflow never runs.
 - **Publish:** version name `vX.Y.Z - <change summary>` ([workflow rules](../workflows/README.md#publish-versions)). The first publish on a new VM is `v1.0.0`.
 - **If one stops:** the intake web shows an error for the four intake APIs; for the two follow-up workflows see *No morning briefing* below.
+
+## Apply a change from GitHub
+
+Every merged change reaches the VM the same way. The block copies everything the browser loads (intake page, settings page, sign-in page, both guides) and rebuilds `backend`, so it is safe to run even when only one part changed.
+
+- **Where:** VM shell in `<OPS_DIR>`, then n8n.
+- **Do:**
+  1. Open the merged PR and its phase guide step. Note whether it needs a database migration, a `.env` value or changed n8n nodes.
+  2. Paste the block below.
+  3. If the guide names a migration or a `.env` value, do that step as written there.
+  4. If n8n nodes changed, change them as the guide says and **Publish** (version name `vX.Y.Z - <change summary>`: raise Y for a feature, Z for a fix).
+  5. Reload the browser with Ctrl+Shift+R.
+- **Paste:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  ts=$(date +%Y%m%d-%H%M)
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$ts
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. frontend/login/
+  sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md frontend/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md frontend/html/help/admin-manual.md
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps
+  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
+  unset ts
+  ```
+
+- **Success:** every container is `Up` (`backend` turns `healthy` after a few seconds) and the last line is `me without sign-in 401`. The page and **도움말** show the change after Ctrl+Shift+R.
+- **If it fails:** `frontend` keeps restarting: `sudo docker compose logs --tail 20 frontend`; a template line it cannot read usually means `compose.override.yaml` also changed in the PR (copy it as in [Phase 5F](phases/phase-5f.md)) or put back `frontend.conf.template.bak-<time>`. `backend` unhealthy: `sudo docker compose logs --tail 30 backend`. The guides under **도움말** still show old text: the two `docs` copies were skipped.
+
+## The Jira space
+
+OpsFlow writes these fields when it creates an issue (type `작업`). They must stay on the type's create screen; renaming a field is fine, but a new field ID means changing `Code - Jira 등록 데이터 구성` ([Phase 5A, step 5A.5](phases/phase-5a.md#5a5-build-the-jira-payload)).
+
+| Field | What OpsFlow puts in |
+| --- | --- |
+| 요약 | `[<customer>] <reviewed title>` |
+| 설명 | Reviewed summary lines, then the source text; a JSM request adds its link on top |
+| 고객사, 발생 경로, 소통 채널 | The chosen option. Option names must match the intake page: 소통 채널 has 메일, OCI-HelpCenter(JSM), 메신저, 유선 |
+| 고객 담당자, 시작일 | Reviewed values |
+| 담당자 | 담당자 (정), or empty for 미배정 |
+| 참여자 | 참여자 (부), optional ([Phase 5A, step 5A.5b](phases/phase-5a.md#5a5b-add-the-participant-2026-12-21)) |
+| 메일 제목 | The mail's subject, mail intake only |
+| Attachments | Mail files, JSM request attachments, files added for 메신저 or 유선 |
+
+Optional Jira automations (set in Jira, not by OpsFlow; whether they are on is not recorded here):
+
+- **참여자 gets notifications:** Jira notifies only the assignee, reporter and watchers. Rule: trigger *필드 값 변경됨* `참여자` → *관찰자 관리*, add users from `참여자`.
+- **Issues on the calendar:** the calendar uses only the system *시작 날짜* and *기한*. Rule: trigger *이슈 생성됨* → edit *시작 날짜* (or *기한*) to `{{issue.created.convertToTimeZone("Asia/Seoul").jiraDate}}`.
 
 ## Customers
 
@@ -154,7 +211,7 @@ Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-
 OpsFlow runs four containers in the Compose project `<OPS_DIR>`:
 
 - `frontend` (nginx): sign-in, the intake page, the settings page and the guides; it passes API calls on.
-- `backend` (Node.js): member roles, settings, Slack names, JSM requests. Anything the page waits for briefly. Database account `opsflow_backend`.
+- `backend` (Node.js): member roles, settings, Slack names, the JSM request list and JSM attachments. Anything the page waits for briefly. Database account `opsflow_backend`.
 - `n8n` (automation, beside `backend`): AI drafts, Jira registration, mail checks, the morning briefing and follow-up alerts. Database account `opsflow_n8n`, which also owns the `opsflow` database and runs the migrations.
 - `postgres`: the `opsflow` database and n8n's own database (account `n8n_app`).
 
@@ -364,13 +421,15 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
 - **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
 - **If it fails:** no row today: see *No morning briefing* step 3. `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
-## Known gaps (review 2026-12-20)
+## Known gaps (review 2026-12-21)
 
 - Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
 - The OCI Generative AI key's origin and expiry are not recorded (*Replace the OCI Generative AI key*).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
 - A second engineer's access is not verified ([Phase 3, step 3.9](phases/phase-3.md#39-check-a-second-engineers-access-not-verified)).
+- PoC (from 2026-12-21): real customer mails and requests are covered by requirement PR-04. Record the approval (who, which customers, region, retention, access) before or with the PoC; this guide is not that approval.
+- A JSM request registered before the submit API used 2J and 3J ([Phase 5H, step 5H.4](phases/phase-5h.md#5h4-accept-jsm-in-the-submit-api)) has no record, so the list does not grey it out. Check Jira before registering an older request again.
 
 ---
 
@@ -382,7 +441,7 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-20):** Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 파일럿에 반영되어 있습니다(5F.3~5F.5). 설정 화면에서 고객사를 연결하는 것(5F.4.1)은 아직 해 보지 않았습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
+- **상태(2026-12-21):** OpsFlow는 OCI API Gateway 뒤 운영 VM에서 돕니다([Phase 7](phases/phase-7.md#한국어)). 2026-12-21부터 팀과 PoC 운영을 시작했습니다. Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 파일럿에 반영되어 있습니다(5F.3~5F.5). 설정 화면에서 고객사를 연결하는 것(5F.4.1)은 아직 해 보지 않았습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
 - **가상 데이터만.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제)이 먼저입니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
@@ -422,8 +481,8 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛
 | 워크플로 | 하는 일 | 언제 돎 |
 | --- | --- | --- |
 | `opsflow-intake-draft-api` | 붙여 넣은 내용을 읽고 AI가 제목, 요약, 고객사, 발생 경로 초안을 만듭니다. 담당자 목록(팀원)도 돌려줍니다 | 접수 웹의 **AI 초안**(`/api/intake/v1/draft`) |
-| `opsflow-intake-submit-api` | 운영 Jira 스페이스에 이슈를 만듭니다. 같은 메일이나 JSM 요청이 두 번 등록되지 않게 막습니다 | 접수 웹의 **등록**(`/api/intake/v1/submit`) |
-| `opsflow-intake-attach-api` | 방금 만든 이슈에 첨부 파일을 올립니다. OpsFlow가 만들지 않은 이슈에는 올리지 않습니다 | **등록** 뒤 첨부가 있을 때(`/api/intake/v1/attach`) |
+| `opsflow-intake-submit-api` | 운영 Jira 스페이스에 이슈를 만듭니다(제목 `[<고객사>] …`, 담당자와 참여자). 같은 메일(검토자가 별개 요청으로 확인한 경우 제외)이나 같은 JSM 요청이 두 번 등록되지 않게 막습니다 | 접수 웹의 **등록**(`/api/intake/v1/submit`) |
+| `opsflow-intake-attach-api` | 방금 만든 이슈에 파일을 올립니다: 메일 파일, JSM 요청 첨부, 메신저·유선에 직접 올린 파일. OpsFlow가 만들지 않은 이슈에는 올리지 않습니다 | **등록** 뒤 첨부가 있을 때(`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | 올린 메일 파일이 이미 등록된 메일인지 알려 줍니다. 읽기만 합니다 | 접수 웹에 메일 파일을 올릴 때(`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | 아침 브리핑. 열린 이슈를 AI가 매일 새로 판단해 고객사별 Slack 채널에 올리고 정·부 담당자를 멘션합니다(담당자 없음, 3영업일 업데이트 없음 등) | 영업일 09:00(KST) |
 | `opsflow-followup-checkpoint` | 업무 중 확인. 아침 브리핑의 이슈 중 아직 움직임이 없는 것을 그 브리핑 아래 답글로 알립니다 | 영업일 14:00(KST) |
@@ -431,6 +490,63 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛
 - **화면:** n8n → **Overview**. 아카이브한 워크플로는 **필터 → Show archived workflows**를 켜야 보입니다. 열어서 **Unarchive**(되돌리기)나 **Delete**(삭제)를 합니다. 아카이브된 워크플로는 돌지 않습니다.
 - **Publish:** 버전 이름은 `vX.Y.Z - 변경 요약`([워크플로 규칙](../workflows/README.md#publish-버전)). 새 VM의 첫 Publish는 `v1.0.0`입니다.
 - **멈췄을 때:** 접수 API 4개가 멈추면 접수 웹에 오류가 보입니다. 후속 알림 2개는 아래 「아침 브리핑이 오지 않음」을 봅니다.
+
+### GitHub 변경 반영
+
+머지된 변경은 모두 같은 방법으로 VM에 반영합니다. 아래 블록은 브라우저가 읽는 파일(접수 화면, 설정 화면, 로그인 화면, 가이드 두 개)을 모두 복사하고 `backend`를 다시 빌드하므로, 일부만 바뀌었어도 그대로 실행해도 됩니다.
+
+- **화면:** VM 셸 `<OPS_DIR>`, 그다음 n8n.
+- **할 일:**
+  1. 머지된 PR과 그 Phase 가이드 단계를 열고, DB 마이그레이션, `.env` 값, n8n 노드 변경이 필요한지 봅니다.
+  2. 아래 블록을 붙여 넣습니다.
+  3. 가이드에 마이그레이션이나 `.env` 값이 있으면 그 단계를 가이드대로 합니다.
+  4. n8n 노드가 바뀌었으면 가이드대로 고치고 **Publish**합니다(버전 이름 `vX.Y.Z - 변경 요약`: 기능 추가는 Y, 수정은 Z를 올림).
+  5. 브라우저를 Ctrl+Shift+R로 새로고침합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  ts=$(date +%Y%m%d-%H%M)
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$ts
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
+  sudo cp -r ~/opsflow-repo/web/login/. frontend/login/
+  sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
+  sudo cp ~/opsflow-repo/docs/user-manual.md frontend/html/help/user-manual.md
+  sudo cp ~/opsflow-repo/docs/operations-runbook.md frontend/html/help/admin-manual.md
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps
+  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
+  unset ts
+  ```
+
+- **성공 시:** 컨테이너가 모두 `Up`이고(`backend`는 몇 초 뒤 `healthy`), 마지막 줄이 `me without sign-in 401`입니다. Ctrl+Shift+R 뒤 화면과 **도움말**에 변경이 보입니다.
+- **실패 시 확인:** `frontend`가 계속 재시작: `sudo docker compose logs --tail 20 frontend`. 읽지 못하는 템플릿 줄이 있으면 PR에서 `compose.override.yaml`도 바뀐 것입니다([Phase 5F](phases/phase-5f.md#한국어)대로 복사) 또는 `frontend.conf.template.bak-<시각>`을 되돌립니다. `backend`가 unhealthy: `sudo docker compose logs --tail 30 backend`. **도움말**의 가이드가 예전 내용: `docs` 복사 두 줄을 건너뛰었습니다.
+
+### Jira 스페이스
+
+OpsFlow는 이슈(유형 `작업`)를 만들 때 아래 필드를 채웁니다. 이 필드들은 그 유형의 생성 화면에 있어야 합니다. 필드 이름은 바꿔도 되지만, 필드 ID가 바뀌면 `Code - Jira 등록 데이터 구성`([Phase 5A의 5A.5](phases/phase-5a.md#5a5-jira-등록-데이터-만들기))을 고쳐야 합니다.
+
+| 필드 | OpsFlow가 넣는 값 |
+| --- | --- |
+| 요약 | `[<고객사>] <검토한 제목>` |
+| 설명 | 검토한 요약 항목, 그 아래 원문. JSM 요청이면 맨 위에 요청 링크 |
+| 고객사, 발생 경로, 소통 채널 | 고른 선택지. 선택지 이름이 접수 화면과 같아야 합니다. 소통 채널: 메일, OCI-HelpCenter(JSM), 메신저, 유선 |
+| 고객 담당자, 시작일 | 검토한 값 |
+| 담당자 | 담당자 (정). 미배정이면 비움 |
+| 참여자 | 참여자 (부), 선택([Phase 5A의 5A.5b](phases/phase-5a.md#5a5b-참여자-추가-2026-12-21)) |
+| 메일 제목 | 메일 접수일 때 메일 제목 |
+| 첨부 | 메일 파일, JSM 요청 첨부, 메신저·유선에 직접 올린 파일 |
+
+선택 사항인 Jira 자동화(OpsFlow가 아니라 Jira에서 설정합니다. 켜져 있는지는 여기 기록하지 않습니다):
+
+- **참여자도 알림 받기:** Jira는 담당자, 보고자, 관찰자에게만 알립니다. 규칙: 트리거 *필드 값 변경됨* `참여자` → *관찰자 관리*, `참여자`의 사용자 추가.
+- **캘린더에 이슈 표시:** 캘린더는 시스템 필드 *시작 날짜*와 *기한*만 씁니다. 규칙: 트리거 *이슈 생성됨* → *시작 날짜*(또는 *기한*)를 `{{issue.created.convertToTimeZone("Asia/Seoul").jiraDate}}`로 편집.
 
 ### 고객사
 
@@ -530,7 +646,7 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛
 OpsFlow는 Compose 프로젝트 `<OPS_DIR>`에서 컨테이너 네 개로 돕니다.
 
 - `frontend`(nginx): 로그인, 접수 화면, 설정 화면, 가이드를 보여 주고 API 요청을 넘깁니다.
-- `backend`(Node.js): 회원 권한, 설정 저장, Slack 이름, JSM 요청 조회. 화면이 잠깐 기다리는 일을 합니다. DB 계정 `opsflow_backend`.
+- `backend`(Node.js): 회원 권한, 설정 저장, Slack 이름, JSM 요청 목록과 JSM 첨부 내려받기. 화면이 잠깐 기다리는 일을 합니다. DB 계정 `opsflow_backend`.
 - `n8n`(자동화, `backend`와 나란히): AI 초안, Jira 등록, 메일 확인, 아침 브리핑과 후속 알림. DB 계정 `opsflow_n8n`이고, 이 계정이 `opsflow` DB의 주인이라 마이그레이션도 이 계정으로 적용합니다.
 - `postgres`: `opsflow` DB와 n8n 자체 DB(계정 `n8n_app`).
 
@@ -740,13 +856,15 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 - **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
 - **실패 시 확인:** 오늘 줄이 없으면 「아침 브리핑이 오지 않음」의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
-### 알려진 빈틈(2026-12-20 검토)
+### 알려진 빈틈(2026-12-21 검토)
 
 - 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
 - OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(「OCI Generative AI 키 교체」).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).
 - 두 번째 엔지니어 접근 미검증([Phase 3의 3.9](phases/phase-3.md#39-두-번째-엔지니어-접근-확인-미검증)).
+- PoC(2026-12-21부터): 실제 고객 메일과 요청은 요구사항 PR-04 대상입니다. PoC 전이나 함께 승인(누가, 어느 고객사, 처리 리전, 보존, 열람 권한)을 기록합니다. 이 가이드는 그 승인이 아닙니다.
+- 등록 API가 2J·3J([Phase 5H의 5H.4](phases/phase-5h.md#5h4-등록-api가-jsm을-받게-하기))를 쓰기 전에 등록한 JSM 요청은 기록이 없어 목록에서 흐리게 표시되지 않습니다. 예전 요청을 다시 등록하기 전에 Jira를 확인합니다.
 
 ---
 

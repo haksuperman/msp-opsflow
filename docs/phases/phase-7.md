@@ -4,7 +4,8 @@
 
 ## Status and scope
 
-- **Written 2026-12-20 at the owner's request, not run.** OpsFlow moves from the pilot VM to a new operations VM. People reach it through an OCI API Gateway limited to company IP ranges instead of an SSH tunnel. Requests go into a new Jira space, and several customers are connected from the settings page.
+- **Run on the operations VM (2026-12-20 to 12-21, owner's screens and shell output):** the VM, the API Gateway and the containers are up, the names are changed (`frontend`, `backend`, `opsflow_backend`, `opsflow_n8n`), the workflows were moved to the new Jira space and published, sign-in works through the gateway, and requests were registered from mail and JSM. A PoC with the team started on 2026-12-21. Steps not reported back are still marked below as written.
+- **Written 2026-12-20 at the owner's request.** OpsFlow moves from the pilot VM to a new operations VM. People reach it through an OCI API Gateway limited to company IP ranges instead of an SSH tunnel. Requests go into a new Jira space, and several customers are connected from the settings page.
 - **Changed in the repository for this phase, checked locally with `nginx:stable-alpine`:**
   - `frontend` can listen on the VM's private address (`OPSFLOW_WEB_BIND`).
   - It takes the visitor's address from `X-Forwarded-For` only when the request comes from the gateway subnet (`OPSFLOW_TRUSTED_PROXY`), so the sign-in limit counts each person, not the gateway.
@@ -121,7 +122,7 @@
   1. Create the space and the intake fields as in [Phase 3, steps 3.2 to 3.4](phase-3.md#32-create-the-request-test-space), and the mail fields as in [Phase 5C, steps 5C.4 and 5C.5](phase-5c.md#5c4-create-the-mail-fields).
   2. Add every customer as an option of the `고객사` field ([admin manual, *Add a new customer*](../operations-runbook.md#add-a-new-customer), step 1).
   3. Give the service account `opsflow-bot` and the team group `<JIRA_TEAM_GROUP>` access to the new space ([Phase 3, steps 3.6 and 3.7](phase-3.md#36-create-the-team-group)). If the site is the same, the service account and its tokens stay.
-  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. Write these values in your private notes: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, and the field IDs `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`, `<CF_PARTICIPANTS>` (the multi-user field `참여자`, [Phase 5A, step 5A.5b](phase-5a.md#5a5b-add-the-participant-2026-12-21)).
 - **Success:** the create metadata of [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids) lists every field with its new `customfield_…` ID, and the `고객사` options include every customer.
 - **If it fails:** a field is missing from create metadata: it is not on the space's create screen.
 - **Source:** Reconstructed.
@@ -301,7 +302,8 @@
 
 ### 상태와 범위
 
-- **2026-12-20 소유자 요청으로 작성, 실행 전.** OpsFlow를 파일럿 VM에서 새 운영 VM으로 옮깁니다. 사람들은 SSH 터널 대신 회사 IP 대역만 허용한 OCI API Gateway로 들어옵니다. 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다.
+- **운영 VM에서 실행(2026-12-20~12-21, 소유자 화면과 셸 출력으로 확인):** VM, API Gateway, 컨테이너가 떠 있고, 이름 변경(`frontend`, `backend`, `opsflow_backend`, `opsflow_n8n`)을 마쳤고, 워크플로를 새 Jira 스페이스로 옮겨 Publish했습니다. Gateway로 로그인되고, 메일과 JSM으로 요청을 등록했습니다. 2026-12-21부터 팀과 PoC 운영을 시작했습니다. 결과를 받지 못한 단계는 아래에 작성 상태 그대로 둡니다.
+- **2026-12-20 소유자 요청으로 작성.** OpsFlow를 파일럿 VM에서 새 운영 VM으로 옮깁니다. 사람들은 SSH 터널 대신 회사 IP 대역만 허용한 OCI API Gateway로 들어옵니다. 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다.
 - **이 Phase를 위해 저장소에서 바꾼 것, `nginx:stable-alpine`으로 로컬 확인:**
   - `frontend`가 VM 사설 주소로 열 수 있습니다(`OPSFLOW_WEB_BIND`).
   - Gateway 서브넷에서 온 요청일 때만 `X-Forwarded-For`의 접속자 주소를 씁니다(`OPSFLOW_TRUSTED_PROXY`). 그래서 로그인 시도 제한이 Gateway 하나가 아니라 사람마다 걸립니다.
@@ -418,7 +420,7 @@
   1. [Phase 3의 3.2~3.4](phase-3.md#32-요청-테스트-스페이스-만들기)처럼 스페이스와 접수 필드를, [Phase 5C의 5C.4·5C.5](phase-5c.md#한국어)처럼 메일 필드를 만듭니다.
   2. 모든 고객사를 `고객사` 필드 선택지로 넣습니다([관리자 매뉴얼 「신규 고객사 등록」](../operations-runbook.md#한국어)의 1).
   3. 서비스 계정 `opsflow-bot`과 팀 그룹 `<JIRA_TEAM_GROUP>`에 새 스페이스 권한을 줍니다([Phase 3의 3.6·3.7](phase-3.md#한국어)). 같은 사이트면 서비스 계정과 토큰은 그대로 씁니다.
-  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`.
+  4. 비공개 메모에 적습니다: `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 필드 ID `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`, `<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`, `<CF_PARTICIPANTS>`(여러 명 사용자 필드 `참여자`, [Phase 5A의 5A.5b](phase-5a.md#5a5b-참여자-추가-2026-12-21)).
 - **성공 시:** [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기) 생성 메타데이터에 모든 필드가 새 `customfield_…` ID로 나오고, `고객사` 선택지에 모든 고객사가 있습니다.
 - **실패 시 확인:** 생성 메타데이터에 필드가 없음: 그 스페이스의 만들기 화면에 필드가 없습니다.
 - **근거:** 재구성.
