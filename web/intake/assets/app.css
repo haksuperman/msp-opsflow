@@ -210,9 +210,6 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-item.is-done .jsm-item-meta { color: var(--text-3); }
 .jsm-item-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--text-2); white-space: nowrap; }
 .jsm-item-badge.done { background: var(--accent-soft); color: var(--accent); }
-.jsm-item-key.st-new { color: var(--text-2); }
-.jsm-item-key.st-doing { color: var(--info); }
-.jsm-item-key.st-done { color: var(--ok); }
 .jsm-item-badge.st-new { background: var(--sunk); color: var(--text-2); border: 1px solid var(--line); }
 .jsm-item-badge.st-doing { background: var(--info-soft); color: var(--info); }
 .jsm-item-badge.st-done { background: var(--ok-soft); color: var(--ok); }

@@ -384,7 +384,7 @@
       input.disabled = !!it.registered;
       const tone = it.registered ? "" : ({ new: " st-new", indeterminate: " st-doing", done: " st-done" }[it.status_category] || "");
       const key = document.createElement("span");
-      key.className = "jsm-item-key" + tone;
+      key.className = "jsm-item-key";
       key.textContent = it.key;
       const org = document.createElement("span");
       org.className = "jsm-item-org" + (it.organization ? "" : " is-none");
