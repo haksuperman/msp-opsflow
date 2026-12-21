@@ -1183,12 +1183,14 @@
     const tag = "[" + customer + "]";
     return t.startsWith(tag) ? t.slice(0, 255) : (tag + " " + t).slice(0, 255);
   }
+  // 고객사를 고르기 전에도 안내를 보여 준다. 제목 칸에는 고객사 머리말 없이 제목만 적게 한다.
   function updateTitlePreview() {
     const el = $("#title-preview");
     const customer = $("#f-customer").value;
     const title = $("#f-title").value.trim();
-    el.hidden = !customer || !title;
-    el.textContent = el.hidden ? "" : "Jira 제목: " + jiraSummary(title, customer);
+    el.textContent = customer && title
+      ? "Jira 제목: " + jiraSummary(title, customer) + " (고객사 머리말은 등록할 때 붙습니다. 제목 칸에는 머리말 없이 적으세요.)"
+      : "Jira에 등록할 때 제목 앞에 [고객사] 머리말이 붙습니다. 제목 칸에는 머리말 없이 제목만 검토하세요.";
   }
 
   function addBullet(label = "", text = "") {
