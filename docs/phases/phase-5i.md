@@ -31,11 +31,25 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 
 ## Steps
 
+### 5I.0 Replace the GenAI API key
+
+- **Where:** OCI Console in the inference region, then n8n.
+- **Why:** the credential `opsflow-genai-api-key` still holds the key made for the proof of concept. Replace it with a key made for OpsFlow before adding more calls (owner request, 2026-12-21).
+- **Do:**
+  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-ops`; **Compartment** the one the Generative AI policy covers; **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2` (spare for rotation); expiry dates `2027-06-30` (default is three months). **Create**, then copy the secret of key one at once: it is shown only once. Do not paste it anywhere but n8n.
+  2. **Identity & Security** → **Policies** → open the policy used by the proof-of-concept key. A statement with only `request.principal.type='generativeaiapikey'` covers the new key too. If it names one key (`request.principal.id=…`), add the same statement with the new key's OCID (**API keys** → the key → **OCID** → **Copy**). If it allows only `generative-ai-chat` or limits `target.model.id`, widen it to include `cohere.embed-v4.0` for step 5I.1.
+  3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → replace **Token** with the new secret → **Save**. Every GenAI node uses this credential, so no workflow changes.
+  4. In the intake web, make an AI draft from a synthetic inquiry.
+  5. After the next morning briefing also works, **API keys** → the proof-of-concept key → **Deactivate** (not delete, so it can be turned back on).
+- **Success:** the draft appears as before; the next morning briefing has AI status lines.
+- **If it fails:** 401 or 403: the policy in 2 does not cover the new key; put the old secret back in the credential while fixing it. Lost the secret: **API keys** → the key → rotate key one and copy the new secret.
+- **Source:** Reconstructed from the OCI API key pages. Not yet run.
+
 ### 5I.1 Check the embedding model and the API key
 
 - **Where:** OCI Console, then n8n.
 - **Do:**
-  1. OCI Console → region menu → the inference region of `<OCI_GENAI_CHAT_URL>` → **Analytics & AI** → **Generative AI** → **Playground** → **Embedding**. Open the model list and note whether **Cohere Embed 4** (`cohere.embed-v4.0`) is there.
+  1. Check that **Cohere Embed 4** (`cohere.embed-v4.0`) is offered in the inference region of `<OCI_GENAI_CHAT_URL>`. The console playground may show only **Chat**; then use **Cloud Shell**: `oci generative-ai model-collection list-models --region <OCI_REGION> --compartment-id <OCI_COMPARTMENT_OCID> --capability TEXT_EMBEDDINGS --query 'data.items[].["display-name","lifecycle-state"]' --output table`. Or skip to 2 to 4, which test the same.
   2. n8n → **Overview** → **Create** ▾ → **Workflow**; name it `opsflow-similar-card`. **Settings** → **Timezone** `Asia/Seoul` → **Save**.
   3. Add **Manual Trigger** (`Trigger manually`) and after it **HTTP Request**, named `OCI GenAI - 카드 임베딩`: **Method** `POST`; **URL** `<OCI_GENAI_EMBED_URL>`; **Authentication** `opsflow-genai-api-key` (as in `OCI GenAI - 초안 생성`); **Send Body** on, *JSON*, *Using JSON*, fixed JSON for this test only:
 
@@ -60,6 +74,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 
 > **Placeholders**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + the host of `<OCI_GENAI_CHAT_URL>` (for example `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. Copy the host from the **URL** of `OCI GenAI - 초안 생성`.
+> - `<OCI_REGION>`: the region identifier in the host of `<OCI_GENAI_CHAT_URL>`, for example `us-chicago-1`.
 > - `<OCI_COMPARTMENT_OCID>`: the compartment the Generative AI policy covers. OCI Console → **Identity & Security** → **Compartments** → that compartment → **OCID** → **Copy**.
 > - `<OCI_GENAI_CHAT_URL>`: see [Phase 5D, step 5D.7](phase-5d.md#5d7-ask-oci-generative-ai).
 
@@ -269,11 +284,25 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ### 단계
 
+#### 5I.0 GenAI API 키 바꾸기
+
+- **화면:** 추론 리전의 OCI 콘솔, 그다음 n8n.
+- **이유:** 자격 증명 `opsflow-genai-api-key`에 아직 PoC 때 만든 키가 들어 있습니다. 호출을 더 늘리기 전에 OpsFlow용으로 만든 키로 바꿉니다(2026-12-21 소유자 요청).
+- **할 일:**
+  1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-ops`, **Compartment**는 Generative AI 정책이 적용된 컴파트먼트, **Key one name** `opsflow-n8n-1`, **Key two name** `opsflow-n8n-2`(교체용 예비), 만료일 `2027-06-30`(기본값은 3개월). **Create** 후 key one의 secret을 바로 복사합니다. 한 번만 보입니다. n8n 말고 다른 곳에는 붙여 넣지 않습니다.
+  2. **Identity & Security** → **Policies** → PoC 키가 쓰던 정책을 엽니다. `request.principal.type='generativeaiapikey'`만 있는 문장이면 새 키에도 적용됩니다. 키 하나를 지정(`request.principal.id=…`)했다면 새 키의 OCID(**API keys** → 키 → **OCID** → **Copy**)로 같은 문장을 추가합니다. `generative-ai-chat`만 허용하거나 `target.model.id`를 제한했다면 5I.1에 쓸 `cohere.embed-v4.0`이 들어가도록 넓힙니다.
+  3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → **Token**을 새 secret으로 바꾸고 **Save**합니다. 모든 GenAI 노드가 이 자격 증명을 쓰므로 워크플로는 고치지 않습니다.
+  4. 접수 웹에서 가상 문의로 AI 초안을 한 번 만듭니다.
+  5. 다음 아침 브리핑까지 정상이면 **API keys** → PoC 키 → **Deactivate**(삭제하지 않아 다시 켤 수 있음).
+- **성공 시:** 초안이 전처럼 나오고, 다음 아침 브리핑에 AI 상황 문구가 있습니다.
+- **실패 시 확인:** 401·403: 2번 정책이 새 키를 덮지 않습니다. 고치는 동안 자격 증명에 이전 secret을 다시 넣습니다. secret을 잃어버림: **API keys** → 키 → key one을 교체(rotate)하고 새 secret을 복사합니다.
+- **근거:** OCI API 키 문서로 재구성. 아직 실행 전.
+
 #### 5I.1 임베딩 모델과 API 키 확인
 
 - **화면:** OCI 콘솔, 그다음 n8n.
 - **할 일:**
-  1. OCI 콘솔 → 리전 메뉴에서 `<OCI_GENAI_CHAT_URL>`의 추론 리전 → **Analytics & AI** → **Generative AI** → **Playground** → **Embedding**. 모델 목록에 **Cohere Embed 4**(`cohere.embed-v4.0`)가 있는지 적어 둡니다.
+  1. `<OCI_GENAI_CHAT_URL>`의 추론 리전에 **Cohere Embed 4**(`cohere.embed-v4.0`)가 있는지 확인합니다. 콘솔 Playground에는 **Chat**만 보일 수 있습니다. 그때는 **Cloud Shell**에서 `oci generative-ai model-collection list-models --region <OCI_REGION> --compartment-id <OCI_COMPARTMENT_OCID> --capability TEXT_EMBEDDINGS --query 'data.items[].["display-name","lifecycle-state"]' --output table`을 실행합니다. 2~4번이 같은 것을 시험하므로 바로 넘어가도 됩니다.
   2. n8n → **Overview** → **Create** ▾ → **Workflow**, 이름 `opsflow-similar-card`. **Settings** → **Timezone** `Asia/Seoul` → **Save**.
   3. **Manual Trigger**(`Trigger manually`)를 넣고 뒤에 **HTTP Request**를 `OCI GenAI - 카드 임베딩`이라는 이름으로 추가합니다. **Method** `POST`, **URL** `<OCI_GENAI_EMBED_URL>`, **Authentication** `opsflow-genai-api-key`(`OCI GenAI - 초안 생성`과 같음), **Send Body** 켬, *JSON*, *Using JSON*, 이 시험에만 쓰는 고정 JSON:
 
@@ -298,6 +327,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 > **자리표시자**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + `<OCI_GENAI_CHAT_URL>`의 호스트(예: `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. 호스트는 `OCI GenAI - 초안 생성`의 **URL**에서 복사합니다.
+> - `<OCI_REGION>`: `<OCI_GENAI_CHAT_URL>` 호스트에 든 리전 식별자. 예: `us-chicago-1`.
 > - `<OCI_COMPARTMENT_OCID>`: Generative AI 정책이 적용된 컴파트먼트. OCI 콘솔 → **Identity & Security** → **Compartments** → 해당 컴파트먼트 → **OCID** → **Copy**.
 > - `<OCI_GENAI_CHAT_URL>`: [Phase 5D, 5D.7](phase-5d.md#5d7-oci-generative-ai에-묻기)을 보세요.
 
@@ -482,6 +512,8 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - [OCI Generative AI: Create text embeddings](https://docs.oracle.com/iaas/Content/generative-ai/use-playground-embed.htm)
 - [OCI Generative AI: Cohere Embed 4](https://docs.oracle.com/iaas/Content/generative-ai/cohere-embed-4.htm)
 - [OCI Generative AI: API keys](https://docs.oracle.com/iaas/Content/generative-ai/api-keys.htm)
+- [OCI Generative AI: Creating an API key](https://docs.oracle.com/en-us/iaas/Content/generative-ai/create-api-key.htm)
+- [OCI Generative AI: Adding API key permission](https://docs.oracle.com/en-us/iaas/Content/generative-ai/add-api-permission.htm)
 - [pgvector: README and changelog](https://github.com/pgvector/pgvector)
 - [Docker Hub: pgvector/pgvector](https://hub.docker.com/r/pgvector/pgvector)
 - [Jira Cloud REST API v3: Issue comments](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/)
