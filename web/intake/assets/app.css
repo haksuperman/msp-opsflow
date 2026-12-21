@@ -207,9 +207,9 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-item.is-on { background: var(--accent-soft); }
 .jsm-item.is-done { cursor: default; color: var(--text-3); }
 .jsm-item.is-done:hover { background: none; }
-.jsm-item-key { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.jsm-item-org { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--text); }
-.jsm-item-org.is-none { color: var(--text-3); font-weight: 400; }
+.jsm-item-key { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.jsm-item-org { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--text); }
+.jsm-item-org.is-none { color: var(--text-3); }
 .jsm-item.is-done .jsm-item-org { color: var(--text-3); }
 .jsm-item-main { min-width: 0; }
 .jsm-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -224,6 +224,7 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-list-msg.is-error { color: var(--danger); }
 .jsm-manual { margin-top: 10px; }
 .jsm-manual summary { cursor: pointer; font-size: 13px; color: var(--text-2); }
+.jsm-limit { color: var(--text-3); font-size: 12px; margin-left: 4px; }
 .jsm-manual[open] summary { margin-bottom: 8px; }
 .jsm-row { display: flex; gap: 8px; align-items: stretch; }
 .jsm-row input { flex: 1; min-width: 0; text-transform: uppercase; font-variant-numeric: tabular-nums; }
