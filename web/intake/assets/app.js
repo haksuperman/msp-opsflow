@@ -11,6 +11,7 @@
     attach: "/api/intake/v1/attach",
     // JSM 요청 불러오기(Phase 5H). 백엔드가 같은 Jira 사이트에서 읽는다.
     jsm: "/api/backend/v1/jsm-request",
+    jsmAttach: "/api/backend/v1/jsm-attachment",
     jsmList: "/api/backend/v1/jsm-requests"
   };
   // 첨부 한 개의 최대 크기. nginx(16MB)와 n8n 기본 요청 한도(16MB)보다 조금 작게 둔다.
@@ -24,7 +25,7 @@
   const $ = sel => document.querySelector(sel);
   const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   // mailSplit: 등록된 메일과 같은 메일이지만 별개의 요청이라고 사람이 확인하고 초안을 만든 경우.
-  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null, mailSplit: false, jsm: null };
+  const state = { input: null, draft: null, submitting: false, locked: false, mail: null, mailCheck: null, mailSplit: false, jsm: null, jsmFiles: [], extraFiles: [] };
 
   // ---------- 공통 ----------
   const HEADLINES = {
@@ -151,9 +152,29 @@
     }
     el.append(text || s.text);
   }
-  async function uploadAttachments(intakeId, jiraKey) {
-    const files = (state.mailFiles || []).filter(f => f.pick && f.blob);
-    const skipped = (state.mailFiles || []).filter(f => !f.pick || !f.blob);
+  // 접수 경로별로 새 이슈에 올릴 파일: 메일은 메일 안의 파일, JSM은 요청의 첨부(등록 뒤 내려받음), 메신저·유선은 직접 고른 파일.
+  function attachList(channel) {
+    if (channel === "email") return state.mailFiles || [];
+    if (channel === "jsm") return state.jsmFiles || [];
+    if (channel === "messaging" || channel === "phone") return state.extraFiles || [];
+    return [];
+  }
+  const canSend = f => f.pick && (f.blob || f.jsmId);
+  // JSM 첨부는 등록한 뒤에야 내려받는다(초안만 만들고 그만두면 받지 않게).
+  async function jsmBlob(f) {
+    if (MOCK) { await new Promise(r => setTimeout(r, 400)); return new Blob(["가상 첨부 " + f.name]); }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS.attach);
+    try {
+      const res = await fetch(API.jsmAttach + "?key=" + encodeURIComponent(f.jsmKey) + "&id=" + encodeURIComponent(f.jsmId),
+        { signal: ctrl.signal, credentials: "same-origin", cache: "no-store" });
+      return res.ok ? await res.blob() : null;
+    } catch { return null; } finally { clearTimeout(timer); }
+  }
+  async function uploadAttachments(intakeId, jiraKey, channel) {
+    const all = attachList(channel);
+    const files = all.filter(canSend);
+    const skipped = all.filter(f => !canSend(f));
     if (!files.length && !skipped.length) return;
     const box = $("#result-attach");
     const list = $("#result-attach-list");
@@ -168,7 +189,7 @@
       const g = document.createElement("span"); g.className = "tag"; g.textContent = f.tag || "첨부";
       const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
       const s = document.createElement("span"); s.className = "size";
-      const why = cls === "off" ? (/15MB/.test(f.note || "") ? "15MB 초과" : !f.blob ? "내용을 꺼내지 못함" : "") : "";
+      const why = cls === "off" ? (/15MB/.test(f.note || "") ? "15MB 초과" : !f.blob && !f.jsmId ? "내용을 꺼내지 못함" : "") : "";
       s.textContent = [f.size != null ? Mail.formatSize(f.size) : "", why].filter(Boolean).join(" · ");
       const st = document.createElement("span");
       li.append(g, n, s, st);
@@ -187,6 +208,15 @@
       title.textContent = "Jira 이슈에 파일을 첨부하고 있습니다";
       sub.textContent = (i + 1) + " / " + files.length + " · 창을 닫지 말고 잠시 기다려 주세요.";
       setAttachState(rows[i], "busy");
+      if (!files[i].blob && files[i].jsmId) {
+        files[i].blob = await jsmBlob(files[i]);
+        if (!files[i].blob) {
+          fails.push(files[i].name);
+          setAttachState(rows[i], "fail", "실패 · JSM에서 내려받지 못함");
+          progress(i + 1);
+          continue;
+        }
+      }
       const form = new FormData();
       form.append("intake_id", intakeId);
       form.append("jira_key", jiraKey);
@@ -327,6 +357,7 @@
     const file = usesMailFile();
     $("#mail-field").hidden = !file;
     $("#jsm-field").hidden = ch !== "jsm";
+    $("#extra-field").hidden = ch !== "messaging" && ch !== "phone";
     // JSM은 불러온 뒤에만 상세 내용 칸을 보여 준다(불러온 원문을 고칠 수 있게).
     $("#text-field").hidden = !ch || file || (ch === "jsm" && !state.jsm);
     if (!file && state.mail) clearMail();
@@ -453,6 +484,7 @@
 
   function clearJsm(keepKey) {
     state.jsm = null;
+    renderJsmFiles([]);
     if (!keepKey) jsmKeyInput.value = "";
     $("#jsm-card").hidden = true;
     setError(formInput, "jsm", "");
@@ -488,6 +520,10 @@
     const d = res.data || {};
     if (res.http === 200 && d.status === "ok" && typeof d.text === "string") {
       state.jsm = { key: d.key, url: d.url || "", summary: d.summary || "" };
+      renderJsmFiles((Array.isArray(d.attachments) ? d.attachments : []).map(a => ({
+        name: String(a.name || "첨부"), size: Number(a.size) || 0, tag: "JSM 첨부", blob: null, jsmId: String(a.id), jsmKey: d.key,
+        pick: (Number(a.size) || 0) <= ATTACH_MAX, note: (Number(a.size) || 0) > ATTACH_MAX ? "15MB 초과 · 직접 첨부" : ""
+      })));
       sourceText.value = d.text.slice(0, LIMITS.source);
       sourceText.dispatchEvent(new Event("input"));
       renderJsmCard(d);
@@ -495,6 +531,7 @@
       return;
     }
     state.jsm = null;
+    renderJsmFiles([]);
     $("#jsm-card").hidden = true;
     applyChannel();
     let msg;
@@ -511,12 +548,62 @@
     setError(formInput, "jsm", msg);
   }
   $("#btn-jsm-load").addEventListener("click", loadJsm);
+
+  // 파일 목록 한 줄: 종류 딱지, 이름, 크기, (올리지 못하면) 이유, (직접 고른 파일이면) 빼기 버튼.
+  function fileRow(f, onRemove) {
+    const li = document.createElement("li");
+    li.classList.toggle("off", !f.pick);
+    const g = document.createElement("span"); g.className = "tag"; g.textContent = f.tag;
+    const n = document.createElement("span"); n.className = "name"; n.textContent = f.name; n.title = f.name;
+    const s = document.createElement("span"); s.className = "size"; s.textContent = Mail.formatSize(f.size);
+    li.append(g, n, s);
+    if (f.note) { const w = document.createElement("span"); w.className = "state fail"; w.textContent = f.note; li.append(w); }
+    if (onRemove) {
+      const b = document.createElement("button"); b.type = "button"; b.className = "file-remove"; b.textContent = "빼기";
+      b.setAttribute("aria-label", f.name + " 빼기"); b.addEventListener("click", onRemove); li.append(b);
+    }
+    return li;
+  }
+  function renderJsmFiles(files) {
+    state.jsmFiles = files;
+    const list = $("#jsm-files");
+    list.replaceChildren(...files.map(f => fileRow(f)));
+    $("#jsm-files-title").textContent = "Jira에 올릴 파일 " + files.length + "개 (JSM 요청의 첨부)";
+    $("#jsm-files-wrap").hidden = !files.length;
+  }
+
+  // ---------- 1-1c. 메신저·유선의 첨부파일 직접 올리기 ----------
+  const EXTRA_MAX_COUNT = 20;
+  const extraInput = $("#extra-file");
+  function renderExtraFiles() {
+    const list = $("#extra-files");
+    list.replaceChildren(...state.extraFiles.map((f, i) => fileRow(f, () => {
+      state.extraFiles.splice(i, 1);
+      setError(formInput, "extra_file", "");
+      renderExtraFiles();
+    })));
+    list.hidden = !state.extraFiles.length;
+  }
+  function addExtraFiles(fileList) {
+    const notes = [];
+    for (const file of fileList) {
+      if (state.extraFiles.some(f => f.name === file.name && f.size === file.size)) continue;
+      if (state.extraFiles.length >= EXTRA_MAX_COUNT) { notes.push("파일은 최대 " + EXTRA_MAX_COUNT + "개까지 고를 수 있습니다. 나머지는 Jira에서 직접 첨부하세요."); break; }
+      if (!file.size) { notes.push(file.name + ": 빈 파일이라 뺐습니다."); continue; }
+      const big = file.size > ATTACH_MAX;
+      state.extraFiles.push({ name: file.name, size: file.size, blob: big ? null : file, tag: "첨부", pick: !big, note: big ? "15MB 초과 · 직접 첨부" : "" });
+    }
+    setError(formInput, "extra_file", notes.join(" "));
+    renderExtraFiles();
+  }
+  extraInput.addEventListener("change", () => { addExtraFiles([...extraInput.files]); extraInput.value = ""; });
   jsmKeyInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); loadJsm(); } });
   jsmKeyInput.addEventListener("input", () => {
     setError(formInput, "jsm", "");
     if (state.jsm && jsmKeyInput.value.trim().toUpperCase() !== state.jsm.key) {
       // 번호를 바꾸면 불러온 내용과 맞지 않으므로 다시 불러오게 한다. 상세 내용은 지우지 않는다.
       state.jsm = null;
+      renderJsmFiles([]);
       $("#jsm-card").hidden = true;
       updateDraftGate();
     }
@@ -730,8 +817,9 @@
   // 그 밖의 곳에 놓으면 받지 않고, 브라우저가 파일을 열어 화면을 떠나지 않게만 막는다.
   let dragDepth = 0;
   const hasFiles = e => e.dataTransfer && [...e.dataTransfer.types].includes("Files");
-  const onInput = () => !$("#view-input").hidden && usesMailFile() && !dropzone.hidden && !formInput.querySelector("textarea").disabled;
-  const inZone = e => Boolean(e.target && e.target.closest && e.target.closest("#dropzone"));
+  const extraOn = () => !$("#extra-field").hidden;
+  const onInput = () => !$("#view-input").hidden && ((usesMailFile() && !dropzone.hidden) || extraOn()) && !formInput.querySelector("textarea").disabled;
+  const inZone = e => Boolean(e.target && e.target.closest && e.target.closest(extraOn() ? "#extra-drop" : "#dropzone"));
   window.addEventListener("dragenter", e => {
     if (!hasFiles(e)) return;
     e.preventDefault();
@@ -753,6 +841,7 @@
     document.body.classList.remove("is-dragging");
     if (!onInput() || !inZone(e)) return;
     const files = [...e.dataTransfer.files];
+    if (extraOn()) { addExtraFiles(files); return; }
     if (files[0]) readMailFile(files[0]).then(() => {
       if (files.length > 1 && state.mail) setError(formInput, "mail_file", "메일 파일은 한 번에 하나씩 놓아 주세요. 첫 파일만 읽었습니다.");
     });
@@ -1429,7 +1518,7 @@
     const data = res.data || {};
     if (res.http === 200 && data.status === "created") {
       renderResult("ok", "✓", "Jira에 등록했습니다", "이슈에서 담당자를 배정하고 다음 조치를 이어 가세요.", data);
-      if (payload.mail && data.jira_key) uploadAttachments(payload.intake_id, data.jira_key);
+      if (data.jira_key) uploadAttachments(payload.intake_id, data.jira_key, payload.source_channel);
     } else if (res.http === 200 && data.status === "created_unrecorded") {
       renderResult("warn", "!", "Jira 이슈는 만들었지만 접수 기록을 저장하지 못했습니다",
         "같은 요청을 다시 접수하지 마세요. OpsFlow 담당자에게 아래 Jira 이슈 키를 전달하세요.", data);
@@ -1634,6 +1723,9 @@
     state.locked = false;
     state.lastPayload = null;
     formInput.reset();
+    state.extraFiles = [];
+    renderExtraFiles();
+    setError(formInput, "extra_file", "");
     clearMail();
     clearJsm(false);
     applyChannel();
@@ -1671,6 +1763,7 @@
     if (mockJsm.has(key)) return { http: 409, data: { status: "duplicate", key, jira_key: "MOCK-1", intake_id: "opsflow-mock-1" } };
     return { http: 200, data: { status: "ok", key, summary: "가상 VPN 접속이 자주 끊김", reporter: "가상 고객", jsm_status: "대기 중",
       url: "", truncated: false,
+      attachments: [{ id: "501", name: "가상-VPN-오류로그.txt", size: 2048, mime: "text/plain" }, { id: "502", name: "가상-화면캡처.png", size: 184320, mime: "image/png" }],
       text: "[JSM 요청] " + key + "\n제목: 가상 VPN 접속이 자주 끊김\n요청자: 가상 고객\n요청 시각(KST): 2026-12-20 09:30\nJSM 상태: 대기 중\n\n요청 내용:\n어제부터 테스트 VM VPN이 10분마다 끊깁니다." } };
   }
   // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.

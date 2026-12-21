@@ -547,6 +547,15 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 /* 입력 칸은 세 경로가 같은 규칙: 마우스를 올리면 테두리만 초록, 입력 중이면 테두리와 둘레 강조, 파일을 끌고 올 때만 배경을 채운다. */
 #source_text:hover:not(:focus) { border-color: var(--accent); }
 .dropzone.is-over, body.is-dragging .dropzone { border-color: var(--accent); background: var(--accent-soft); }
+/* 메신저·유선의 첨부파일 칸은 메일 칸보다 낮게, 아이콘과 글을 한 줄로 */
+.dropzone.compact { flex-direction: row; min-height: 0; padding: 16px 20px; gap: 14px; }
+.dropzone.compact > .ico { width: 32px; height: 32px; padding: 6px; }
+.dropzone.compact .dropzone-text { justify-items: start; text-align: left; }
+.label-optional { font-weight: 400; color: var(--text-3); }
+.jsm-files { margin-top: 14px; }
+#extra-files { margin-top: 10px; }
+.mailfiles .file-remove { flex: none; padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; }
+.mailfiles .file-remove:hover { border-color: var(--danger, #c0392b); color: var(--danger, #c0392b); }
 .mail-reading { display: flex; align-items: center; gap: 12px; padding: 14px 4px; font-size: 14px; color: var(--text-2); }
 
 .mailcard { display: grid; gap: 22px; padding: 22px 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }

@@ -32,7 +32,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
 - **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
-- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables and original formatting are later requirements. For mail files, attachments and inline images are kept as Jira attachments (ML-06).
+- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables and original formatting are later requirements. For mail files, attachments and inline images are kept as Jira attachments (ML-06). For 메신저 and 유선 the engineer can add files by hand (for example a screenshot sent in the messenger); they are uploaded to the new issue as attachments and are not sent to the AI draft (2026-12-21, owner's request).
 - **IN-07** Each submission has an intake ID, an internal tag the intake web makes at random for each draft (not a running number). The ID is reserved in PostgreSQL before the Jira create call and linked to the returned Jira key. A repeated ID never creates another issue. It is not shown to people and not stored in Jira; people use the Jira issue key (owner decision 2026-12-20).
 - **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue with the same title created at that time and link it before any retry. A single empty search does not prove that no issue was created.
 - **IN-09** The existing customer-facing JSM and portal stay unchanged.
@@ -127,7 +127,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-01** Run a limited pilot with one approved customer before expanding.
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
-- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once.
+- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once. The request's attachments are copied to the new issue like a mail's files (2026-12-21, owner's request).
 
 ### 5. Admin page
 
@@ -173,6 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | PX-04 and IN-06 at the owner's request: a JSM request's attachments are copied to the new issue; 메신저 and 유선 get a field to add files by hand, uploaded after the issue is created (Phase 5H). |
 | 2026-12-21 | IN-02 at the owner's request: the Jira title starts with the customer in brackets, for example `[A고객사] VM 접속 지연 문의`, so the customer shows in Jira lists. |
 | 2026-12-21 | ML-03 step 4 at the owner's request: one mail can carry several requests, so a registered mail or its reply can be registered again as a separate issue, also for the same customer, after the reviewer ticks *별개의 이슈 등록 건임을 직접 확인했습니다*. That issue is left out of the mail records. |
 | 2026-12-20 | Owner request: names follow what each part does. Containers `intake-web` → `frontend` (nginx) and `admin-api` → `backend`; `n8n` stays beside `backend` for automation. Key `OPSFLOW_ADMIN_WEBHOOK_KEY` → `OPSFLOW_BACKEND_KEY`, database accounts `opsflow_admin` → `opsflow_backend` and `opsflow_app` → `opsflow_n8n` with their password variables, browser paths `/api/admin/v1/…` → `/api/backend/v1/…`. The settings page `/admin/` and the role `admin` keep their names. |
@@ -249,7 +250,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
 - **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
-- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 본문 이미지를 Jira 첨부로 보존합니다(ML-06).
+- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 본문 이미지를 Jira 첨부로 보존합니다(ML-06). 메신저와 유선은 엔지니어가 파일(예: 메신저로 받은 캡처)을 직접 올릴 수 있고, 새 이슈에 첨부로 올라가며 AI 초안에는 넣지 않습니다(2026-12-21, 소유자 요청).
 - **IN-07** 제출마다 접수 ID를 둡니다. 접수 웹이 초안마다 무작위로 만드는 내부 꼬리표입니다(순번 아님). Jira 생성 호출 전에 PostgreSQL에서 선점하고, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다. 사람에게 보여 주지 않고 Jira에도 저장하지 않으며, 사람은 Jira 이슈 키를 씁니다(2026-12-20 소유자 결정).
 - **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 같은 시각에 같은 제목으로 만든 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
 - **IN-09** 기존 고객용 JSM과 포털은 그대로 유지합니다.
@@ -344,7 +345,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
-- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다.
+- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다. 요청의 첨부파일은 메일 파일처럼 새 이슈에 첨부로 옮깁니다(2026-12-21, 소유자 요청).
 
 #### 5. 관리자 페이지
 
@@ -390,6 +391,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-21 | 소유자 요청으로 PX-04, IN-06 변경: JSM 요청의 첨부파일을 새 이슈에 옮기고, 메신저·유선에 파일을 직접 올리는 칸을 추가해 이슈를 만든 뒤 올림(Phase 5H). |
 | 2026-12-21 | 소유자 요청으로 IN-02 변경: Jira 목록에서 고객사가 보이도록 Jira 제목 앞에 고객사를 대괄호로 붙임(예: `[A고객사] VM 접속 지연 문의`). |
 | 2026-12-21 | 소유자 요청으로 ML-03 4단계 변경: 한 메일에 요청이 여러 건일 수 있어, 등록된 메일이나 그 회신도 검토자가 *별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하면 같은 고객사로도 별개의 이슈로 다시 등록할 수 있음. 그 이슈는 메일 기록에 남기지 않음. |
 | 2026-12-20 | 소유자 요청으로 이름을 하는 일에 맞춤: 컨테이너 `intake-web` → `frontend`(nginx), `admin-api` → `backend`. `n8n`은 `backend` 옆에서 자동화를 맡습니다. 키 `OPSFLOW_ADMIN_WEBHOOK_KEY` → `OPSFLOW_BACKEND_KEY`, DB 계정 `opsflow_admin` → `opsflow_backend`, `opsflow_app` → `opsflow_n8n`(비밀번호 변수도 함께), 브라우저 경로 `/api/admin/v1/…` → `/api/backend/v1/…`. 설정 화면 `/admin/`과 역할 `admin`은 그대로입니다. |

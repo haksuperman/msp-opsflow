@@ -7,6 +7,7 @@
 - **Built and checked locally (2026-12-20):** the backend reads a JSM request on the same Jira site; the intake page has a new route **OCI-HelpCenter (JSM)**, second after **메일**; the submit API refuses a JSM request that already has an internal issue and links the JSM request at the top of the new issue's description. Checked with a local PostgreSQL 16, a fake Jira and synthetic requests only.
 - **Built and checked locally (2026-12-20, list):** at the owner's request the route shows the JSM project's requests of the last 30 days (newest first, up to 50) and the engineer ticks the one to register. Requests that already have an internal issue are greyed out with that issue's key. Typing a key stays as a fallback for older requests (**목록에 없으면 요청 번호로 불러오기**). Checked with the fake Jira and the intake web's mock mode. The status badge is coloured by Jira's status category: grey for to-do (for example *요청 접수*), blue for in progress, green for done (2026-12-21, checked in mock mode). A header row names the columns (요청 번호, 조직, 제목 · 보고자 · 요청일, 상태) and stays on top while scrolling. Rows use a smaller font so about nine fit before the list scrolls. Each row shows the request's JSM organisation in its own column (`—` when none); `backend` finds the organisation field by its type in Jira's field list, so no field ID is configured. The intake card now uses the full page width.
 - **Changed (2026-12-21):** at the owner's request only the request body the customer first wrote is loaded. Comments (customer-visible or internal) are no longer read; the conversation stays in JSM and the issue links to it.
+- **Built and checked locally (2026-12-21, attachments):** at the owner's request the request's attachments are listed under the request card and attached to the new issue after it is created, like a mail's files. `backend` downloads each file from Jira (`GET /api/backend/v1/jsm-attachment`, only files of that request, up to 15MB each) and the page uploads it with the existing attach API. **메신저** and **유선** get a field **첨부파일 (선택)** to add files by hand (up to 20, 15MB each), uploaded the same way; they are not sent to the AI draft. Checked with the fake Jira and the intake web's mock mode.
 - **Not verified:** a real JSM project, the service account's permission on it, and the n8n nodes on the pilot or operations VM.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
 - **Decided (owner, 2026-12-20):** an engineer picks the JSM request from the list (or enters its key); nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
@@ -19,7 +20,7 @@
 
 ## How it works
 
-`intake web: JSM` → `GET /api/backend/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/backend/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter and the description the customer first wrote; comments and internal notes are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top.
+`intake web: JSM` → `GET /api/backend/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/backend/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter and the description the customer first wrote; comments and internal notes are left out) and lists its attachments → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top → the page fetches each attachment through `GET /api/backend/v1/jsm-attachment` and uploads it to the issue with `/api/intake/v1/attach`.
 
 ## Steps
 
@@ -109,6 +110,33 @@
 
 > **Placeholder** `<OPSFLOW_URL>`: the OpsFlow address (pilot: `http://localhost:8080` through the SSH forward; operations: the gateway address of Phase 7). `<INTERNAL_ISSUE_KEY>`: the key of the issue created in step 3.
 
+### 5H.6 Copy attachments and add files by hand (2026-12-21)
+
+- **Where:** VM shell, then the browser at `<OPSFLOW_URL>`.
+- **Do:**
+  1. Paste the block. It rebuilds `backend` and copies the nginx template and the intake web files. No n8n change is needed: the files go through the existing attach API.
+  2. In JSM add a small made-up file (for example a text file) to the test request.
+  3. In OpsFlow pick **OCI-HelpCenter (JSM)**, tick the test request, make the draft and press **Jira에 등록**.
+  4. Press **새 요청 접수**, pick **메신저**, paste made-up text, add one small file under **첨부파일 (선택)**, make the draft and register.
+- **Paste:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps backend frontend
+  curl -s -o /dev/null -w 'attachment without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-attachment?key=<JSM_PROJECT_KEY>-1&id=1'
+  ```
+
+- **Success:** both containers are `Up` and the last line is `attachment without sign-in 401`. In step 3 the card shows the file with the tag `JSM 첨부`, and after registering the result screen says the file was attached; the issue in Jira has it. In step 4 the result screen says the file was attached.
+- **If it fails:** `attachment without sign-in 404`: the template was not copied or `frontend` was not recreated. Shift+Reload the page if the new field is missing. A file marked *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend` (a 403 from Jira means the service account cannot see the attachment, 5H.1). A file marked *15MB 초과*: attach it in Jira by hand.
+
 ## Exit check
 
 - A test JSM request becomes one internal issue with a link back; the list then shows it as registered and loading it by key is refused; internal notes never reach the draft.
@@ -127,6 +155,7 @@
 - **로컬 구축·확인(2026-12-20):** 백엔드가 같은 Jira 사이트의 JSM 요청을 읽습니다. 접수 웹에 새 경로 **OCI-HelpCenter (JSM)**이 메일 다음 두 번째에 생겼습니다. 등록 API는 내부 이슈가 이미 있는 JSM 요청을 거절하고, 새 이슈 설명 맨 위에 JSM 요청 링크를 남깁니다. 로컬 PostgreSQL 16, 가짜 Jira, 가상 요청으로만 확인했습니다.
 - **로컬 구축·확인(2026-12-20, 목록):** 소유자 요청으로 이 경로를 고르면 JSM 프로젝트의 최근 30일 요청(최신순, 최대 50건)이 목록으로 나오고, 엔지니어가 등록할 요청 하나를 체크합니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청을 위해 번호 입력(**목록에 없으면 요청 번호로 불러오기**)은 예비로 남겼습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다. 상태 배지는 Jira 상태 범주에 따라 색이 다릅니다. 할 일(예: *요청 접수*)은 회색, 진행 중은 파란색, 완료(예: *해결됨*)는 초록색입니다(2026-12-21, 모의 모드로 확인). 목록 위에 열 이름(요청 번호, 조직, 제목 · 보고자 · 요청일, 상태)이 있고 스크롤해도 남습니다. 한 단계 작은 글꼴로 스크롤 없이 약 9건이 보입니다. 각 줄에는 요청의 JSM 조직이 별도 열로 보입니다(없으면 `—`). `backend`가 Jira 필드 목록에서 조직 필드를 형식으로 찾으므로 필드 ID를 따로 설정하지 않습니다. 접수 카드는 화면 너비를 모두 씁니다.
 - **변경(2026-12-21):** 소유자 요청으로 고객이 처음 쓴 요청 본문만 불러옵니다. 댓글(고객에게 보이는 댓글, 내부 메모 모두)은 읽지 않습니다. 대화는 JSM에 남아 있고 이슈에 그 링크가 붙습니다.
+- **로컬 구축·확인(2026-12-21, 첨부파일):** 소유자 요청으로 요청의 첨부파일이 요청 카드 아래 목록으로 보이고, 메일 파일처럼 새 이슈를 만든 뒤 그 이슈에 첨부됩니다. `backend`가 Jira에서 파일을 내려받고(`GET /api/backend/v1/jsm-attachment`, 그 요청의 파일만, 파일당 15MB까지) 화면이 기존 첨부 API로 올립니다. **메신저**와 **유선**에는 파일을 직접 올리는 **첨부파일 (선택)** 칸이 생겼습니다(최대 20개, 파일당 15MB). 같은 방법으로 올라가며 AI 초안에는 넣지 않습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다.
 - **미검증:** 실제 JSM 프로젝트, 서비스 계정의 보기 권한, 파일럿·운영 VM의 n8n 노드.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
 - **결정(소유자, 2026-12-20):** 엔지니어가 목록에서 JSM 요청을 골라(또는 번호를 넣어) 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
@@ -139,7 +168,7 @@
 
 ### 동작 흐름
 
-`접수 웹: JSM` → `GET /api/backend/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/backend/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 고객이 처음 쓴 본문. 댓글과 내부 메모는 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈.
+`접수 웹: JSM` → `GET /api/backend/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/backend/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 고객이 처음 쓴 본문. 댓글과 내부 메모는 뺌)과 첨부파일 목록을 읽음 → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈 → 화면이 `GET /api/backend/v1/jsm-attachment`로 첨부파일을 받아 `/api/intake/v1/attach`로 그 이슈에 올림.
 
 ### 단계
 
@@ -228,6 +257,33 @@
 - **실패 시 확인:** 요청이 있는데 목록이 비어 있음: 30일보다 오래됐거나(**목록에 없으면 요청 번호로 불러오기** 사용) 5H.1 권한이 없습니다. *목록을 불러오지 못했습니다(HTTP 502)*: `sudo docker compose logs --tail 20 backend`와 5H.1을 확인합니다. *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*(번호 직접 입력 시): 그 프로젝트가 `OPSFLOW_JSM_PROJECT_KEYS`에 없습니다. *JSM 스페이스가 아직 연결되지 않았습니다*: 값이 비어 있습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 5H.1. 이슈에 링크 없이 번호만 있음: 설정 화면의 Jira 주소가 비어 있습니다.
 
 > **참고** `<OPSFLOW_URL>`: OpsFlow 주소(파일럿은 SSH 포워딩한 `http://localhost:8080`, 운영은 Phase 7의 Gateway 주소). `<INTERNAL_ISSUE_KEY>`: 3에서 만든 내부 이슈 키.
+
+#### 5H.6 첨부파일 옮기기와 직접 올리기 (2026-12-21)
+
+- **화면:** VM 셸, 그다음 브라우저 `<OPSFLOW_URL>`.
+- **할 일:**
+  1. 아래 블록을 붙여 넣습니다. `backend`를 다시 빌드하고 nginx 템플릿과 접수 웹 파일을 복사합니다. 파일은 기존 첨부 API로 올라가므로 n8n은 바꾸지 않습니다.
+  2. JSM 테스트 요청에 지어낸 작은 파일(예: 텍스트 파일)을 첨부합니다.
+  3. OpsFlow에서 **OCI-HelpCenter (JSM)**을 고르고 테스트 요청을 체크한 뒤 초안을 만들고 **Jira에 등록**을 누릅니다.
+  4. **새 요청 접수**를 누르고 **메신저**를 골라 지어낸 내용을 붙여 넣고, **첨부파일 (선택)**에 작은 파일 하나를 올린 뒤 초안을 만들고 등록합니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo cp -p frontend/templates/frontend.conf.template frontend/templates/frontend.conf.template.bak-$(date +%Y%m%d-%H%M)
+  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sudo docker compose up -d --no-deps --force-recreate frontend
+  sleep 5; sudo docker compose ps backend frontend
+  curl -s -o /dev/null -w 'attachment without sign-in %{http_code}\n' 'http://<OPSFLOW_WEB_BIND>:8080/api/backend/v1/jsm-attachment?key=<JSM_PROJECT_KEY>-1&id=1'
+  ```
+
+- **성공 시:** 두 컨테이너가 `Up`이고 마지막 줄이 `attachment without sign-in 401`입니다. 3에서 카드 아래에 `JSM 첨부` 표시와 함께 파일이 보이고, 등록 뒤 결과 화면에 첨부했다고 나오며 Jira 이슈에 그 파일이 있습니다. 4에서도 결과 화면에 첨부했다고 나옵니다.
+- **실패 시 확인:** `attachment without sign-in 404`: 템플릿을 복사하지 않았거나 `frontend`를 다시 만들지 않았습니다. 새 칸이 안 보이면 Ctrl+Shift+R로 새로고침합니다. 파일에 *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend`(Jira가 403이면 서비스 계정이 첨부를 못 봄, 5H.1). 파일에 *15MB 초과*: Jira에서 직접 첨부합니다.
 
 ### 완료 확인
 
