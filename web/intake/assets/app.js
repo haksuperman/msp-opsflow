@@ -342,7 +342,7 @@
     not_found: "JSM에서 이 요청을 찾지 못했습니다. 번호를 확인하세요. OpsFlow 계정에 그 JSM 프로젝트 보기 권한이 없을 때도 이렇게 보입니다.",
     moved: "요청이 다른 번호로 옮겨졌습니다.",
     jira_denied: "OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다. OpsFlow 담당자에게 알리세요.",
-    jsm_off: "JSM 불러오기가 아직 켜지지 않았습니다. OpsFlow 담당자에게 알리세요.",
+    jsm_off: "JSM 스페이스가 아직 연결되지 않았습니다. OpsFlow 담당자에게 알리세요.",
     no_intake: "이 계정에는 접수 권한이 없습니다."
   };
   // 최근 요청 목록. 고르면 아래 loadJsm()으로 그 요청 하나를 읽어 온다.
@@ -382,9 +382,14 @@
       input.name = "jsm_pick";
       input.value = it.key;
       input.disabled = !!it.registered;
+      const tone = it.registered ? "" : ({ new: " st-new", indeterminate: " st-doing", done: " st-done" }[it.status_category] || "");
       const key = document.createElement("span");
       key.className = "jsm-item-key";
       key.textContent = it.key;
+      const org = document.createElement("span");
+      org.className = "jsm-item-org" + (it.organization ? "" : " is-none");
+      org.textContent = it.organization || "—";
+      org.title = it.organization || "조직 없음";
       const main = document.createElement("span");
       main.className = "jsm-item-main";
       const title = document.createElement("span");
@@ -396,9 +401,9 @@
       meta.textContent = [it.reporter, it.created].filter(Boolean).join(" · ");
       main.append(title, meta);
       const badge = document.createElement("span");
-      badge.className = "jsm-item-badge" + (it.registered ? " done" : "");
+      badge.className = "jsm-item-badge" + (it.registered ? " done" : tone);
       badge.textContent = it.registered ? (it.jira_key ? "등록됨 " + it.jira_key : "등록 시도됨") : (it.status || "");
-      row.append(input, key, main, badge);
+      row.append(input, key, org, main, badge);
       input.addEventListener("change", () => { if (input.checked) pickJsm(it.key); });
       box.appendChild(row);
     });
@@ -1611,10 +1616,11 @@
     await new Promise(r => setTimeout(r, 500));
     if (new URL(url, location.href).pathname === API.jsmList) {
       const items = [
-        ["HELP-12", "가상 VPN 접속이 자주 끊김", "가상 고객 A", "2026-12-20 09:30", "대기 중"],
-        ["HELP-11", "가상 Object Storage 버킷 권한 문의", "가상 고객 B", "2026-12-19 16:05", "진행 중"],
-        ["HELP-10", "가상 DB 백업 실패 알림", "가상 고객 A", "2026-12-18 08:40", "대기 중"]
-      ].map(([key, summary, reporter, created, status]) => ({ key, summary, reporter, created, status, status_category: "new",
+        ["HELP-13", "가상 신규 인스턴스 생성 요청", "가상 C고객사", "가상 고객 C", "2026-12-20 11:10", "요청 접수", "new"],
+        ["HELP-12", "가상 VPN 접속이 자주 끊김", "가상 A고객사", "가상 고객 A", "2026-12-20 09:30", "진행 중", "indeterminate"],
+        ["HELP-11", "가상 Object Storage 버킷 권한 문의", "", "가상 고객 B", "2026-12-19 16:05", "해결됨", "done"],
+        ["HELP-10", "가상 DB 백업 실패 알림", "가상 A고객사", "가상 고객 A", "2026-12-18 08:40", "대기 중", "new"]
+      ].map(([key, summary, organization, reporter, created, status, status_category]) => ({ key, summary, organization, reporter, created, status, status_category,
         registered: mockJsm.has(key) || key === "HELP-10", jira_key: mockJsm.has(key) || key === "HELP-10" ? "MOCK-1" : null }));
       return { http: 200, data: { status: "ok", projects: ["HELP"], items } };
     }

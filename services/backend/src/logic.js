@@ -475,7 +475,15 @@ function jsmSource(key, issue, siteUrl) {
 
 // Jira 검색 결과 → 접수 화면 목록. 이미 OpsFlow로 등록한 요청은 Jira 이슈 키를 붙인다.
 const JSM_LIST_MAX = 50;
-function jsmList(issues, seen) {
+// JSM 조직 필드: 필드 목록에서 서비스 관리 조직 형식의 사용자 정의 필드를 찾는다.
+const JSM_ORG_SCHEMA = "com.atlassian.servicedesk:sd-customer-organizations";
+function jsmOrgField(fields) {
+  const f = (Array.isArray(fields) ? fields : []).find(x => x?.schema?.custom === JSM_ORG_SCHEMA);
+  const id = str(f?.id);
+  return /^customfield_\d{1,10}$/.test(id) ? id : null;
+}
+
+function jsmList(issues, seen, orgField) {
   const done = new Map((Array.isArray(seen) ? seen : []).map(r => [String(r?.jsm_key || ""), r?.jira_key ?? null]));
   return (Array.isArray(issues) ? issues : []).slice(0, JSM_LIST_MAX).map(i => {
     const f = i?.fields ?? {};
@@ -484,6 +492,7 @@ function jsmList(issues, seen) {
     return {
       key,
       summary: clean(f.summary, 255),
+      organization: clean((Array.isArray(orgField && f[orgField]) ? f[orgField] : []).map(o => str(o?.name).trim()).filter(Boolean).join(", "), 120),
       reporter: clean(f.reporter?.displayName, 100),
       created: kst(f.created),
       status: clean(f.status?.name, 60),
@@ -498,5 +507,5 @@ module.exports = {
   ROLES, loginFrom, gate, meBody, customerOptions, overviewBody,
   routeRequest, routeTestAudit, slackResult, settingsRequest,
   slackIds, slackKind, slackName, MAX_NAME_IDS,
-  jsmProjects, jsmKey, adfText, jsmSource, jsmList, JSM_LIST_MAX,
+  jsmProjects, jsmKey, adfText, jsmSource, jsmList, jsmOrgField, JSM_LIST_MAX,
 };

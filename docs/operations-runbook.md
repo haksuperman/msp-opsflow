@@ -178,7 +178,7 @@ An Atlassian API token cannot be renamed. A token made earlier as `opsflow-admin
 
 - **Where:** VM shell, then n8n.
 - **Do:**
-  1. Paste the block. It stops `intake-web`, `admin-api` and `n8n`, renames the `.env` variables (values stay), renames the two database accounts and sets their passwords again from `.env`, renames the folders, copies the new files and starts everything. Only the variable names change, so no secret is shown.
+  1. Paste the block. It stops `intake-web`, `admin-api` and `n8n`, renames the `.env` variables (values stay), renames the folders, copies the new files, then renames the two database accounts and sets their passwords again from `.env` (after the new Compose file is in place, because the old one still asks for the old variable names), and starts everything. Only the variable names change, so no secret is shown.
   2. In n8n open **Overview → Credentials →** the Postgres credential of the `opsflow` database and change **User** to `opsflow_n8n`. Save; the test must say *Connection tested successfully*.
 - **Paste:**
 
@@ -192,11 +192,6 @@ An Atlassian API token cannot be renamed. A token made earlier as `opsflow-admin
   sudo sed -i 's/^OPSFLOW_ADMIN_WEBHOOK_KEY=/OPSFLOW_BACKEND_KEY=/; s/^OPSFLOW_ADMIN_DB_PASSWORD=/OPSFLOW_BACKEND_DB_PASSWORD=/; s/^OPSFLOW_DB_PASSWORD=/OPSFLOW_N8N_DB_PASSWORD=/' .env
   sudo sed -i 's/OPSFLOW_DB_PASSWORD/OPSFLOW_N8N_DB_PASSWORD/g' compose.yaml
   sudo grep -c '^OPSFLOW_\(BACKEND_KEY\|BACKEND_DB_PASSWORD\|N8N_DB_PASSWORD\)=' .env
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
-  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
-    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
-    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   sudo mv intake-web frontend
   sudo mv admin-api backend
   sudo rm -f frontend/templates/intake-web.conf.template*
@@ -208,6 +203,11 @@ An Atlassian API token cannot be renamed. A token made earlier as `opsflow-admin
   sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
   sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
   sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
+  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
+  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
+    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
+    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   sudo docker compose up -d --build backend
   sudo docker compose up -d n8n frontend
   sleep 10; sudo docker compose ps
@@ -216,7 +216,7 @@ An Atlassian API token cannot be renamed. A token made earlier as `opsflow-admin
   ```
 
 - **Success:** the `grep -c` line prints `3`; both `ALTER ROLE` lines run without error; `ps` lists `frontend`, `backend`, `n8n` and `postgres` as `Up` and no `intake-web` or `admin-api`; the curl line prints `me without sign-in 401`; after step 2 signing in, the settings page, the intake page and a draft work as before.
-- **If it fails:** `grep -c` prints less than `3`: a variable was missing or already renamed; compare `.env` with `.env.bak-*` (names only, `sudo grep -o '^[A-Z_]*=' .env`). `role "opsflow_admin" does not exist`: already renamed; go on from `sudo mv`. `backend` restarting with `password authentication failed`: the password line did not run; run the two `printf … | psql` lines again. Drafts fail with `password authentication failed for user "opsflow_app"`: step 2 is missing. `mv: cannot stat 'intake-web'`: the folder is already renamed; skip that line. `frontend` is `Restarting` with `duplicate location`: an old template is still in `frontend/templates/`; keep only `frontend.conf.template`. To go back: `sudo cp -p .env.bak-<TS> .env`, the same for `compose.yaml` and `compose.override.yaml`, and rename the accounts back with `ALTER ROLE … RENAME`.
+- **If it fails:** `grep -c` prints less than `3`: a variable was missing or already renamed; compare `.env` with `.env.bak-*` (names only, `sudo grep -o '^[A-Z_]*=' .env`). `role "opsflow_admin" does not exist`: already renamed; go on from `sudo docker compose up`. `error while interpolating … OPSFLOW_ADMIN_WEBHOOK_KEY` before the account lines: the old `compose.override.yaml` was still in place, so the account lines did not run; once the new file is copied, run the account lines again and `sudo docker compose restart backend`. `backend` restarting with `password authentication failed`: the password line did not run; run the two `printf … | psql` lines again. Drafts fail with `password authentication failed for user "opsflow_app"`: step 2 is missing. `mv: cannot stat 'intake-web'`: the folder is already renamed; skip that line. `frontend` is `Restarting` with `duplicate location`: an old template is still in `frontend/templates/`; keep only `frontend.conf.template`. To go back: `sudo cp -p .env.bak-<TS> .env`, the same for `compose.yaml` and `compose.override.yaml`, and rename the accounts back with `ALTER ROLE … RENAME`.
 
 > **Placeholder** `<OPS_DIR>`: the Compose folder, for example `~/opsflow-ops` on the operations VM (Phase 7.4). `<TS>`: the date and time in the backup file names.
 
@@ -554,7 +554,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 - **화면:** VM 셸, 그다음 n8n.
 - **할 일:**
-  1. 아래를 붙여 넣습니다. `intake-web`, `admin-api`, `n8n`을 멈추고, `.env` 변수 이름을 바꾸고(값은 그대로), DB 계정 두 개의 이름을 바꾼 뒤 `.env`의 비밀번호를 다시 넣고, 폴더 이름을 바꾸고, 새 파일을 복사해 모두 다시 띄웁니다. 변수 이름만 바꾸므로 비밀값은 화면에 나오지 않습니다.
+  1. 아래를 붙여 넣습니다. `intake-web`, `admin-api`, `n8n`을 멈추고, `.env` 변수 이름을 바꾸고(값은 그대로), 폴더 이름을 바꾸고 새 파일을 복사한 뒤, DB 계정 두 개의 이름을 바꾸고 `.env`의 비밀번호를 다시 넣고(옛 Compose 파일은 옛 변수 이름을 찾으므로 새 파일을 복사한 뒤에 합니다), 모두 다시 띄웁니다. 변수 이름만 바꾸므로 비밀값은 화면에 나오지 않습니다.
   2. n8n에서 **Overview → Credentials →** `opsflow` DB용 Postgres 자격 증명을 열고 **User**를 `opsflow_n8n`으로 바꿉니다. 저장하면 *Connection tested successfully*가 나와야 합니다.
 - **붙여 넣을 내용:**
 
@@ -568,11 +568,6 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
   sudo sed -i 's/^OPSFLOW_ADMIN_WEBHOOK_KEY=/OPSFLOW_BACKEND_KEY=/; s/^OPSFLOW_ADMIN_DB_PASSWORD=/OPSFLOW_BACKEND_DB_PASSWORD=/; s/^OPSFLOW_DB_PASSWORD=/OPSFLOW_N8N_DB_PASSWORD=/' .env
   sudo sed -i 's/OPSFLOW_DB_PASSWORD/OPSFLOW_N8N_DB_PASSWORD/g' compose.yaml
   sudo grep -c '^OPSFLOW_\(BACKEND_KEY\|BACKEND_DB_PASSWORD\|N8N_DB_PASSWORD\)=' .env
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
-  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
-    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
-    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   sudo mv intake-web frontend
   sudo mv admin-api backend
   sudo rm -f frontend/templates/intake-web.conf.template*
@@ -584,6 +579,11 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
   sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
   sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
   sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
+  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
+  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
+    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
+    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
   sudo docker compose up -d --build backend
   sudo docker compose up -d n8n frontend
   sleep 10; sudo docker compose ps
@@ -592,7 +592,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
   ```
 
 - **성공 시:** `grep -c` 줄이 `3`을 출력합니다. `ALTER ROLE` 두 줄이 오류 없이 끝납니다. `ps`에 `frontend`, `backend`, `n8n`, `postgres`가 `Up`이고 `intake-web`, `admin-api`는 없습니다. curl 줄이 `me without sign-in 401`을 출력합니다. 2를 마친 뒤 로그인, 설정 화면, 접수 화면, 초안 만들기가 전과 같이 됩니다.
-- **실패 시 확인:** `grep -c`가 `3`보다 작음: 변수가 없거나 이미 바뀌었습니다. 이름만 비교합니다(`sudo grep -o '^[A-Z_]*=' .env`와 `.env.bak-*`). `role "opsflow_admin" does not exist`: 이미 바꿨습니다. `sudo mv`부터 이어서 합니다. `backend`가 `password authentication failed`로 재시작: 비밀번호 줄이 실행되지 않았습니다. `printf … | psql` 두 줄을 다시 실행합니다. 초안이 `password authentication failed for user "opsflow_app"`으로 실패: 2를 안 했습니다. `mv: cannot stat 'intake-web'`: 이미 바꿨습니다. 그 줄은 건너뜁니다. `frontend`가 `Restarting`이고 `duplicate location`: `frontend/templates/`에 옛 템플릿이 남았습니다. `frontend.conf.template`만 남깁니다. 되돌리기: `sudo cp -p .env.bak-<TS> .env`, `compose.yaml`과 `compose.override.yaml`도 같은 방법으로 되돌리고, 계정 이름은 `ALTER ROLE … RENAME`으로 되돌립니다.
+- **실패 시 확인:** `grep -c`가 `3`보다 작음: 변수가 없거나 이미 바뀌었습니다. 이름만 비교합니다(`sudo grep -o '^[A-Z_]*=' .env`와 `.env.bak-*`). `role "opsflow_admin" does not exist`: 이미 바꿨습니다. `sudo docker compose up`부터 이어서 합니다. 계정 줄 앞에서 `error while interpolating … OPSFLOW_ADMIN_WEBHOOK_KEY`: 옛 `compose.override.yaml`이 남아 있어 계정 줄이 실행되지 않았습니다. 새 파일을 복사한 뒤 계정 줄을 다시 실행하고 `sudo docker compose restart backend`를 합니다. `backend`가 `password authentication failed`로 재시작: 비밀번호 줄이 실행되지 않았습니다. `printf … | psql` 두 줄을 다시 실행합니다. 초안이 `password authentication failed for user "opsflow_app"`으로 실패: 2를 안 했습니다. `mv: cannot stat 'intake-web'`: 이미 바꿨습니다. 그 줄은 건너뜁니다. `frontend`가 `Restarting`이고 `duplicate location`: `frontend/templates/`에 옛 템플릿이 남았습니다. `frontend.conf.template`만 남깁니다. 되돌리기: `sudo cp -p .env.bak-<TS> .env`, `compose.yaml`과 `compose.override.yaml`도 같은 방법으로 되돌리고, 계정 이름은 `ALTER ROLE … RENAME`으로 되돌립니다.
 
 > **참고** `<OPS_DIR>`: Compose 폴더. 운영 VM은 예를 들어 `~/opsflow-ops`(Phase 7의 7.4). `<TS>`: 백업 파일 이름의 날짜와 시각.
 
