@@ -133,7 +133,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Why the ID is stored:** the Jira tokens of `opsflow-bot` have no user scope, so `/rest/api/3/myself` answers 401 *scope does not match* (2026-12-21). The workflows read the ID from the database instead and leave this account's comments out of every AI input.
 - **Source:** 0012 recorded on the operations VM (2026-12-21); 0013 checked locally.
 
-> **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/`. Do not commit it.
+> **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/` up to, not including, any `?` (for example `712020:` followed by a UUID). Do not commit it.
 
 ### 5I.4 Build the card workflow
 
@@ -392,7 +392,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **ID를 저장하는 이유:** `opsflow-bot`의 Jira 토큰에는 사용자 정보 권한이 없어 `/rest/api/3/myself`가 401 *scope does not match*를 돌려줍니다(2026-12-21). 그래서 워크플로가 DB에서 ID를 읽어 이 계정의 댓글을 모든 AI 입력에서 뺍니다.
 - **근거:** 0012는 운영 VM에서 기록(2026-12-21), 0013은 로컬 확인.
 
-> **자리표시자** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤 부분을 복사합니다. 커밋하지 않습니다.
+> **자리표시자** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤부터 `?` 앞까지를 복사합니다(예: `712020:` 뒤에 UUID). 커밋하지 않습니다.
 
 #### 5I.4 카드 워크플로 만들기
 
