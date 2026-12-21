@@ -37,13 +37,37 @@ const maskNames = (text, people) => {
   }
   return out;
 };
-// 연락처·식별자 가리기: 메일 원문 등에 그냥 적힌 이메일, 전화번호, IP, OCID를 AI에 보내기 전에 바꿉니다.
-const maskContacts = text => String(text || '')
-  .replace(/<?mailto:[^>\s]*>?/gi, '')
-  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일]')
-  .replace(/ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+/gi, '[OCID]')
-  .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g, '[IP]')
-  .replace(/(?:\+82[-.\s]?0?|\b0)\d{1,2}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, '[전화번호]');
+// 연락처·식별자 가리기: AI에 보내기 전에 바꿉니다.
+// - 이메일, 링크(Jira 주소 포함), OCID, IP, 전화번호
+// - 등록된 고객사 이름(alert_route.customer_name)과 OpsFlow 회원 이름(opsflow_member.display_name). 띄어쓰기 차이는 무시합니다.
+// - 직함이 붙은 이름(예: 홍길동 선임, 길동님)과 고객사 이름 바로 뒤의 이름. 직함 없이 본문에 적힌 이름은 남을 수 있습니다.
+const MASK_SETTING = $('Postgres - 제안 설정 읽기').first().json;
+const termRe = list => {
+  const parts = [...new Set((Array.isArray(list) ? list : []).map(s => String(s || '').replace(/\s+/g, '')).filter(s => s.length >= 2))]
+    .sort((a, b) => b.length - a.length)
+    .map(s => [...s].map(ch => ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s*'));
+  return parts.length ? new RegExp(parts.join('|'), 'g') : null;
+};
+const CUSTOMER_RE = termRe(MASK_SETTING.mask_customers);
+const MEMBER_RE = termRe(MASK_SETTING.mask_members);
+const NOT_NAME = new Set(['고객', '담당', '담당자', '관리자', '요청자', '수행자', '엔지니어', '프로', '선임', '책임', '수석', '매니저',
+  '대리', '과장', '차장', '부장', '팀장', '실장', '사원', '주임', '이사', '대표', '여러분', '모든', '해당', '요청', '문의']);
+const TITLE_RE = /(^|[^가-힣])([가-힣]{2,4})(\s?)(님|프로|선임|책임|수석|매니저|대리|과장|차장|부장|팀장|실장|사원|주임|이사|대표)(님)?(?![가-힣])/g;
+const AFTER_CUSTOMER_RE = /(\[고객사\]\s*)([가-힣]{2,4})(?=입니다|\s*[)\]:,.\n]|\s*$)/g;
+const maskContacts = text => {
+  let out = String(text || '')
+    .replace(/<?mailto:[^>\s]*>?/gi, '')
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일]')
+    .replace(/https?:\/\/[^\s<>()\[\]"']+/gi, '[링크]')
+    .replace(/ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+/gi, '[OCID]')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g, '[IP]')
+    .replace(/(?:\+82[-.\s]?0?|\b0)\d{1,2}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, '[전화번호]');
+  if (CUSTOMER_RE) out = out.replace(CUSTOMER_RE, '[고객사]');
+  if (MEMBER_RE) out = out.replace(MEMBER_RE, '[담당자]');
+  out = out.replace(TITLE_RE, (m, pre, name, sp, title, nim) => NOT_NAME.has(name) ? m : `${pre}[이름]${sp}${title}${nim || ''}`);
+  out = out.replace(AFTER_CUSTOMER_RE, (m, pre, name) => NOT_NAME.has(name) ? m : `${pre}[이름]`);
+  return out;
+};
 const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'codeBlock', 'listItem', 'tableRow', 'panel', 'rule']);
 const adfText = (node, people) => {
   if (node == null) return '';
