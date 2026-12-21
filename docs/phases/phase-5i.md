@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-21):** written; code, SQL and migration checked locally with synthetic data (PostgreSQL 16 with pgvector, every Code node run with mock inputs). Not yet on the operations VM. Not verified: whether the OCI Generative AI API key works for embeddings (step 5I.1), the embedding model in the inference region, and the quality of the matches (step 5I.8). Real customer issues need PR-04 approval.
+- **Status (2026-12-21):** written; code, SQL and migration checked locally with synthetic data (PostgreSQL 16 with pgvector, every Code node run with mock inputs). Not yet on the operations VM. API key replaced (5I.0) and embeddings work with it (5I.1) on 2026-12-21. Not verified: the quality of the matches (step 5I.8). Real customer issues need PR-04 approval.
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
@@ -70,7 +70,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
   - 401 or 403 with the same credential that works for chat: the API key may not be accepted by the embedding API. The fallback is a small embedding endpoint in the `backend` container that signs requests with the VM's instance principal; it is not built yet.
   - 404 or *model not found*: the model is not offered in that region or the URL path is wrong; send the model list from step 1.
   - 400 about `outputDimensions`: the model is not Embed 4; send the model ID.
-- **Source:** Reconstructed from the OCI `EmbedText` API reference. Not yet run.
+- **Source:** Recorded (2026-12-21: 1024 numbers returned in us-chicago-1 with the API key; the playground showed only Chat).
 
 > **Placeholders**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + the host of `<OCI_GENAI_CHAT_URL>` (for example `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. Copy the host from the **URL** of `OCI GenAI - 초안 생성`.
@@ -258,7 +258,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ### 상태와 범위
 
-- **상태 (2026-12-21):** 작성. 코드, SQL, 마이그레이션은 가상 데이터로 로컬 확인했습니다(pgvector를 켠 PostgreSQL 16, 모든 Code 노드를 가짜 입력으로 실행). 운영 VM 반영 전입니다. 미검증: OCI Generative AI API 키로 임베딩을 부를 수 있는지(5I.1), 추론 리전의 임베딩 모델, 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 승인이 필요합니다.
+- **상태 (2026-12-21):** 작성. 코드, SQL, 마이그레이션은 가상 데이터로 로컬 확인했습니다(pgvector를 켠 PostgreSQL 16, 모든 Code 노드를 가짜 입력으로 실행). 운영 VM 반영 전입니다. 2026-12-21에 API 키 교체(5I.0)와 그 키로 임베딩 호출(5I.1) 확인. 미검증: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 승인이 필요합니다.
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
@@ -323,7 +323,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   - 채팅에서는 되는 같은 자격 증명으로 401·403: 임베딩 API가 API 키를 받지 않을 수 있습니다. 대안은 `backend` 컨테이너에 VM의 인스턴스 주체로 서명하는 작은 임베딩 엔드포인트를 두는 것이고, 아직 만들지 않았습니다.
   - 404나 *model not found*: 그 리전에 모델이 없거나 URL 경로가 틀렸습니다. 1번의 모델 목록을 알려 주세요.
   - `outputDimensions` 관련 400: Embed 4가 아닙니다. 모델 ID를 알려 주세요.
-- **근거:** OCI `EmbedText` API 문서로 재구성. 아직 실행 전.
+- **근거:** 기록(2026-12-21: us-chicago-1에서 API 키로 숫자 1024개 반환. Playground에는 Chat만 보임).
 
 > **자리표시자**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + `<OCI_GENAI_CHAT_URL>`의 호스트(예: `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. 호스트는 `OCI GenAI - 초안 생성`의 **URL**에서 복사합니다.
