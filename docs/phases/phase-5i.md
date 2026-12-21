@@ -37,13 +37,13 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Why:** the credential `opsflow-genai-api-key` still holds the key made for the proof of concept. Replace it with a key made for OpsFlow before adding more calls (owner request, 2026-12-21).
 - **Do:**
   1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-key`; **Compartment** the one the Generative AI policy covers; **Key one name** `opsflow-key-1`, **Key two name** `opsflow-key-2` (spare for rotation); expiry key one `2027-06-30` `14:59` UTC (23:59 KST, same day as the Jira tokens), key two `2027-12-31` `14:59` UTC (23:59 KST) so it outlasts key one (default is three months). **Create**, then copy the secret of key one at once: it is shown only once. Do not paste it anywhere but n8n.
-  2. **Identity & Security** → **Policies** → open the policy used by the proof-of-concept key. A statement with only `request.principal.type='generativeaiapikey'` covers the new key too. If it names one key (`request.principal.id=…`), add the same statement with the new key's OCID (**API keys** → the key → **OCID** → **Copy**). If it allows only `generative-ai-chat` or limits `target.model.id`, widen it to include `cohere.embed-v4.0` for step 5I.1.
+  2. **Identity & Security** → **Policies** → open the policy used by the proof-of-concept key. A statement with only `request.principal.type='generativeaiapikey'` covers the new key too. If it names one key (`request.principal.id=…`), add statements for the new key's OCID, for `generative-ai-chat` and `generative-ai-text-embedding`, in the compartment the calls use (`in compartment <name>` or `in compartment id <OCID>`; the key's own compartment does not matter) (**API keys** → the key → **OCID** → **Copy**). If it allows only `generative-ai-chat` or limits `target.model.id`, widen it to include `cohere.embed-v4.0` for step 5I.1.
   3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → replace **Token** with the new secret → **Save**. Every GenAI node uses this credential, so no workflow changes.
   4. In the intake web, make an AI draft from a synthetic inquiry.
   5. After the next morning briefing also works, **API keys** → the proof-of-concept key → **Deactivate** (not delete, so it can be turned back on).
 - **Success:** the draft appears as before; the next morning briefing has AI status lines.
 - **If it fails:** 401 or 403: the policy in 2 does not cover the new key; put the old secret back in the credential while fixing it. Lost the secret: **API keys** → the key → rotate key one and copy the new secret.
-- **Source:** Reconstructed from the OCI API key pages. Not yet run.
+- **Source:** Recorded (2026-12-21: new key, two statements by compartment OCID, token swapped, AI draft works).
 
 ### 5I.1 Check the embedding model and the API key
 
@@ -290,13 +290,13 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **이유:** 자격 증명 `opsflow-genai-api-key`에 아직 PoC 때 만든 키가 들어 있습니다. 호출을 더 늘리기 전에 OpsFlow용으로 만든 키로 바꿉니다(2026-12-21 소유자 요청).
 - **할 일:**
   1. **Analytics & AI** → **Generative AI** → **API keys** → **Create API key**. **Name** `opsflow-genai-key`, **Compartment**는 Generative AI 정책이 적용된 컴파트먼트, **Key one name** `opsflow-key-1`, **Key two name** `opsflow-key-2`(교체용 예비), 만료는 key one `2027-06-30` `14:59` UTC(KST 23:59, Jira 토큰과 같은 날), key two `2027-12-31` `14:59` UTC(KST 23:59, key one보다 늦게)(기본값은 3개월). **Create** 후 key one의 secret을 바로 복사합니다. 한 번만 보입니다. n8n 말고 다른 곳에는 붙여 넣지 않습니다.
-  2. **Identity & Security** → **Policies** → PoC 키가 쓰던 정책을 엽니다. `request.principal.type='generativeaiapikey'`만 있는 문장이면 새 키에도 적용됩니다. 키 하나를 지정(`request.principal.id=…`)했다면 새 키의 OCID(**API keys** → 키 → **OCID** → **Copy**)로 같은 문장을 추가합니다. `generative-ai-chat`만 허용하거나 `target.model.id`를 제한했다면 5I.1에 쓸 `cohere.embed-v4.0`이 들어가도록 넓힙니다.
+  2. **Identity & Security** → **Policies** → PoC 키가 쓰던 정책을 엽니다. `request.principal.type='generativeaiapikey'`만 있는 문장이면 새 키에도 적용됩니다. 키 하나를 지정(`request.principal.id=…`)했다면 호출에 쓰는 컴파트먼트(`in compartment <이름>` 또는 `in compartment id <OCID>`, 키가 있는 컴파트먼트와 무관)에 `generative-ai-chat`과 `generative-ai-text-embedding` 문장을 새 키의 OCID(**API keys** → 키 → **OCID** → **Copy**)로 같은 문장을 추가합니다. `generative-ai-chat`만 허용하거나 `target.model.id`를 제한했다면 5I.1에 쓸 `cohere.embed-v4.0`이 들어가도록 넓힙니다.
   3. n8n → **Overview** → **Credentials** → `opsflow-genai-api-key` → **Token**을 새 secret으로 바꾸고 **Save**합니다. 모든 GenAI 노드가 이 자격 증명을 쓰므로 워크플로는 고치지 않습니다.
   4. 접수 웹에서 가상 문의로 AI 초안을 한 번 만듭니다.
   5. 다음 아침 브리핑까지 정상이면 **API keys** → PoC 키 → **Deactivate**(삭제하지 않아 다시 켤 수 있음).
 - **성공 시:** 초안이 전처럼 나오고, 다음 아침 브리핑에 AI 상황 문구가 있습니다.
 - **실패 시 확인:** 401·403: 2번 정책이 새 키를 덮지 않습니다. 고치는 동안 자격 증명에 이전 secret을 다시 넣습니다. secret을 잃어버림: **API keys** → 키 → key one을 교체(rotate)하고 새 secret을 복사합니다.
-- **근거:** OCI API 키 문서로 재구성. 아직 실행 전.
+- **근거:** 기록(2026-12-21: 새 키, 컴파트먼트 OCID로 문장 두 개, 토큰 교체, AI 초안 동작).
 
 #### 5I.1 임베딩 모델과 API 키 확인
 
