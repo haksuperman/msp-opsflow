@@ -112,7 +112,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
   - `server_version` above `17.12`: the new image would be older; stop and report the version.
   - `postgres` keeps restarting: `sudo docker compose logs --tail 30 postgres`. Put `postgres:17` back in `compose.yaml` and run `sudo docker compose up -d postgres`; the data volume is unchanged.
   - `permission denied to create extension`: the command ran as `opsflow_n8n`; use `-U postgres` as above.
-- **Source:** Reconstructed. Checked 2026-12-21 on Docker Hub: `pgvector/pgvector:1.0.0-pg17-*` is built on PostgreSQL 17.12, the same as `postgres:17` on that day. New VMs get this image from [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh).
+- **Source:** Recorded (2026-12-21 on the operations VM: 17.12 on trixie, image swap, `postgres` healthy, `vector` 1.0.0). Checked the same day on Docker Hub: `pgvector/pgvector:1.0.0-pg17-*` is built on PostgreSQL 17.12, the same as `postgres:17` on that day. New VMs get this image from [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh).
 
 > **Placeholder** `<CODENAME>`: the output of the second command in step 2, `trixie` or `bookworm`. Keeping the same Debian release keeps the same text sorting rules for existing indexes.
 
@@ -365,7 +365,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   - `server_version`이 `17.12`보다 높음: 새 이미지가 더 오래된 버전입니다. 멈추고 버전을 알려 주세요.
   - `postgres`가 계속 재시작: `sudo docker compose logs --tail 30 postgres`를 봅니다. `compose.yaml`을 `postgres:17`로 되돌리고 `sudo docker compose up -d postgres`를 실행합니다. 데이터 볼륨은 그대로입니다.
   - `permission denied to create extension`: `opsflow_n8n`으로 실행했습니다. 위처럼 `-U postgres`로 실행합니다.
-- **근거:** 재구성. 2026-12-21 Docker Hub에서 `pgvector/pgvector:1.0.0-pg17-*`이 그날의 `postgres:17`과 같은 PostgreSQL 17.12로 만들어진 것을 확인했습니다. 새 VM은 [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh)에서 이 이미지를 씁니다.
+- **근거:** 기록(2026-12-21 운영 VM: 17.12·trixie, 이미지 교체, `postgres` healthy, `vector` 1.0.0). 같은 날 Docker Hub에서 `pgvector/pgvector:1.0.0-pg17-*`이 그날의 `postgres:17`과 같은 PostgreSQL 17.12로 만들어진 것을 확인했습니다. 새 VM은 [`prepare-pilot.sh`](../../deploy/prepare-pilot.sh)에서 이 이미지를 씁니다.
 
 > **자리표시자** `<CODENAME>`: 2번 두 번째 명령의 출력(`trixie` 또는 `bookworm`). 같은 Debian 릴리스를 쓰면 기존 인덱스의 문자 정렬 규칙이 그대로입니다.
 

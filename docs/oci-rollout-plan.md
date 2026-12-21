@@ -367,7 +367,7 @@ Added 2026-12-21 at the owner's request: a new issue in the request space gets o
 | --- | --- | --- |
 | 5I.0 | Replace the proof-of-concept GenAI API key with `opsflow-genai-key` in `opsflow-genai-api-key` | Done 2026-12-21 ~21:00 KST: key `opsflow-genai-key` (keys `opsflow-key-1` to 2027-06-30 and `opsflow-key-2` to 2027-12-31, 23:59 KST), policy statements for the new key (chat and text embedding, by compartment OCID), n8n token swapped, AI draft works. Proof-of-concept key to be deactivated after the next morning briefing |
 | 5I.1 | Embedding model in the region and the API key on the embedding API | Done 2026-12-21 ~21:04 KST: `embedText` with `cohere.embed-v4.0`, 1024 dimensions, called from n8n with the new API key (Bearer) in us-chicago-1; the console playground shows only Chat |
-| 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | Migration checked locally 2026-12-21 (PostgreSQL 16 with pgvector, after 0001 to 0011); not on the operations VM |
+| 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | 5I.2 done 2026-12-21 ~21:06 KST on the operations VM: dump taken and listed (75 entries), server 17.12 on trixie, image `pgvector/pgvector:1.0.0-pg17-trixie`, `postgres` healthy after about 10 s, extension `vector` 1.0.0. Migration 0012 checked locally; on the operations VM next |
 | 5I.4–5I.5 | Card workflow and backfill | Code checked locally 2026-12-21 with mock inputs (three synthetic issues, three cards, no AI call on the second run, bot comment left out); not built in n8n |
 | 5I.6–5I.7 | Suggestion workflow, comments off (dry run) | Code and SQL checked locally 2026-12-21 (dry run, comment, one follow-up, failure with one retry); not built in n8n |
 | 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Not started |
@@ -755,7 +755,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | --- | --- | --- |
 | 5I.0 | `opsflow-genai-api-key`의 PoC GenAI API 키를 `opsflow-genai-key`로 교체 | 2026-12-21 21:00(KST) 무렵 완료: 키 `opsflow-genai-key`(`opsflow-key-1` 2027-06-30, `opsflow-key-2` 2027-12-31, KST 23:59 만료), 새 키용 정책 문장(채팅·임베딩, 컴파트먼트 OCID 지정), n8n 토큰 교체, AI 초안 동작. PoC 키는 다음 아침 브리핑 확인 뒤 비활성화 |
 | 5I.1 | 리전의 임베딩 모델, 임베딩 API에서 API 키 사용 | 2026-12-21 21:04(KST) 무렵 완료: us-chicago-1에서 새 API 키(Bearer)로 n8n에서 `cohere.embed-v4.0` `embedText` 호출, 1024차원 확인. 콘솔 Playground에는 Chat만 보임 |
-| 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 2026-12-21 마이그레이션 로컬 확인(pgvector를 켠 PostgreSQL 16, 0001~0011 다음). 운영 VM 반영 전 |
+| 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 5I.2는 2026-12-21 21:06(KST) 무렵 운영 VM에서 완료: 덤프와 목록 확인(항목 75개), 서버 17.12·trixie, 이미지 `pgvector/pgvector:1.0.0-pg17-trixie`, 약 10초 뒤 `postgres` healthy, 확장 `vector` 1.0.0. 마이그레이션 0012는 로컬 확인, 운영 VM은 다음 |
 | 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 가짜 입력으로 코드 로컬 확인(가상 이슈 3건에서 카드 3개, 두 번째 실행은 AI 호출 없음, 봇 댓글 제외). n8n 구축 전 |
 | 5I.6–5I.7 | 제안 워크플로, 댓글 끔(dry run) | 2026-12-21 코드와 SQL 로컬 확인(dry run, 댓글, 후속 한 번, 실패와 한 번 재시도). n8n 구축 전 |
 | 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 미착수 |
