@@ -51,6 +51,13 @@ const maskNames = (text, people) => {
   }
   return out;
 };
+// 연락처·식별자 가리기: 메일 원문 등에 그냥 적힌 이메일, 전화번호, IP, OCID를 AI에 보내기 전에 바꿉니다.
+const maskContacts = text => String(text || '')
+  .replace(/<?mailto:[^>\s]*>?/gi, '')
+  .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[이메일]')
+  .replace(/ocid1\.[a-z0-9]+\.[a-z0-9-]*\.[a-z0-9-]*\.[a-z0-9]+/gi, '[OCID]')
+  .replace(/\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/g, '[IP]')
+  .replace(/(?:\+82[-.\s]?0?|\b0)\d{1,2}\)?[-.\s]?\d{3,4}[-.\s]?\d{4}\b/g, '[전화번호]');
 const BLOCKS = new Set(['paragraph', 'heading', 'blockquote', 'codeBlock', 'listItem', 'tableRow', 'panel', 'rule']);
 const adfText = (node, people) => {
   if (node == null) return '';
@@ -172,7 +179,7 @@ return ready.map((c, k) => {
         model: MODEL,
         messages: [
           { role: 'system', content: SYSTEM },
-          { role: 'user', content: maskNames(lines.join('\n').trim(), people) },
+          { role: 'user', content: maskContacts(maskNames(lines.join('\n').trim(), people)) },
         ],
       },
     },

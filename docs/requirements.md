@@ -115,6 +115,7 @@ Added 2026-12-21 at the owner's request. Status: written and checked locally wit
 - **SG-05** *Delivery:* one Jira comment on the new issue by `opsflow-bot`, headed `[OpsFlow AI 제안]`, split into same-customer and other-customer cases with link, state, grade and reason, the cause and action of resolved cases and the progress of open ones. Other customers' cases show no customer name or original title. No comment when nothing qualifies. When an open case linked in that comment is resolved while the new issue is still open, one follow-up comment gives its cause and action.
 - **SG-06** *Switches:* `similar_enabled` runs both workflows; `similar_comment_enabled` lets the suggestion workflow write. With comments off the comment is only built and shown in the n8n execution (dry run).
 - **SG-07** *Not fed back:* comments by `opsflow-bot` are removed by account ID, in code, from every AI input (cards, suggestion, morning analysis AI-01, daytime checks) and from the record rules (FU-09 three-day rule, AI-15 first record, AI-16 record gap). This is done before `similar_comment_enabled` is turned on.
+- **SG-10** *Masked before the AI:* mention names become role labels (AI-05) and e-mail addresses, phone numbers, IP addresses and OCIDs in issue text and comments are replaced in code before any AI call.
 - **SG-08** *Stored:* the card and its vector, and only state values for the suggestion (handled or not, and the link for a follow-up). Suggestion text, issue text and comments are not stored.
 - **SG-09** *Store:* pgvector in the existing PostgreSQL 17 container (image `pgvector/pgvector`), no new server or managed service.
 
@@ -351,6 +352,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **SG-05** *전달:* `opsflow-bot`이 신규 이슈에 `[OpsFlow AI 제안]` 댓글 하나를 남깁니다. 같은 고객사 사례와 다른 고객사 사례로 나누고 링크, 상태, 등급, 근거, 해결된 건의 원인·조치, 진행 중인 건의 진행 내용을 적습니다. 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않습니다. 맞는 건이 없으면 댓글을 남기지 않습니다. 댓글에 적은 진행 중 건이 해결되고 신규 이슈가 아직 열려 있으면 원인·조치를 담은 후속 댓글을 한 번 남깁니다.
 - **SG-06** *스위치:* `similar_enabled`는 두 워크플로를 켜고, `similar_comment_enabled`는 제안 워크플로가 Jira에 쓰게 합니다. 댓글이 꺼져 있으면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run).
 - **SG-07** *다시 읽지 않기:* `opsflow-bot`이 쓴 댓글은 프롬프트가 아니라 코드에서 계정 ID로 걸러, 모든 AI 입력(카드, 제안, 아침 분석 AI-01, 업무 중 확인)과 기록 규칙(FU-09 3영업일, AI-15 첫 기록, AI-16 기록 공백)에서 뺍니다. `similar_comment_enabled`를 켜기 전에 마칩니다.
+- **SG-10** *AI 전에 가리기:* 멘션 이름은 역할 표시로(AI-05), 이슈 본문과 댓글의 이메일, 전화번호, IP 주소, OCID는 AI를 부르기 전에 코드에서 바꿉니다.
 - **SG-08** *저장:* 카드와 벡터, 그리고 제안의 상태값(처리 여부, 후속 댓글용 연결)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
 - **SG-09** *저장소:* 지금 쓰는 PostgreSQL 17 컨테이너에 pgvector(이미지 `pgvector/pgvector`)를 씁니다. 새 서버나 관리형 서비스는 두지 않습니다.
 

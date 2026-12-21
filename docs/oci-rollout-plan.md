@@ -369,7 +369,7 @@ Added 2026-12-21 at the owner's request: a new issue in the request space gets o
 | 5I.1 | Embedding model in the region and the API key on the embedding API | Done 2026-12-21 ~21:04 KST: `embedText` with `cohere.embed-v4.0`, 1024 dimensions, called from n8n with the new API key (Bearer) in us-chicago-1; the console playground shows only Chat |
 | 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | 5I.2 done 2026-12-21 ~21:06 KST on the operations VM: dump taken and listed (75 entries), server 17.12 on trixie, image `pgvector/pgvector:1.0.0-pg17-trixie`, `postgres` healthy after about 10 s, extension `vector` 1.0.0. Migration 0012 checked locally; on the operations VM next |
 | 5I.3 | Migration 0012 on the operations VM; migration 0013 and the bot account ID | 0012 applied 2026-12-21 ~21:08 KST. `/rest/api/3/myself` answered 401 *scope does not match* with both Jira tokens, so the workflows no longer call it: 0013 stores the account ID and the card search uses relative JQL time (checked locally) |
-| 5I.4–5I.5 | Card workflow and backfill | Code checked locally 2026-12-21 with mock inputs (three synthetic issues, three cards, no AI call on the second run, bot comment left out); not built in n8n |
+| 5I.4–5I.5 | Card workflow and backfill | 2026-12-21 on the operations VM: settings, search condition (`-520w`), issue search and candidate nodes work (20 issues: 10 resolved, 10 open, customer ID on all). The issues are real and some hold pasted mails with contact details, so e-mails, phone numbers, IPs and OCIDs are now masked in code before GenAI (checked locally). AI steps wait for the owner's choice on real data |
 | 5I.6–5I.7 | Suggestion workflow, comments off (dry run) | Code and SQL checked locally 2026-12-21 (dry run, comment, one follow-up, failure with one retry); not built in n8n |
 | 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Not started |
 | Next | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Not started; separate change |
@@ -758,7 +758,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5I.1 | 리전의 임베딩 모델, 임베딩 API에서 API 키 사용 | 2026-12-21 21:04(KST) 무렵 완료: us-chicago-1에서 새 API 키(Bearer)로 n8n에서 `cohere.embed-v4.0` `embedText` 호출, 1024차원 확인. 콘솔 Playground에는 Chat만 보임 |
 | 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 5I.2는 2026-12-21 21:06(KST) 무렵 운영 VM에서 완료: 덤프와 목록 확인(항목 75개), 서버 17.12·trixie, 이미지 `pgvector/pgvector:1.0.0-pg17-trixie`, 약 10초 뒤 `postgres` healthy, 확장 `vector` 1.0.0. 마이그레이션 0012는 로컬 확인, 운영 VM은 다음 |
 | 5I.3 | 운영 VM 마이그레이션 0012, 마이그레이션 0013과 봇 계정 ID | 0012는 2026-12-21 21:08(KST) 무렵 적용. 두 Jira 토큰 모두 `/rest/api/3/myself`에서 401 *scope does not match*가 나와 워크플로에서 이 호출을 뺌: 0013이 계정 ID를 저장하고 카드 검색은 상대 시간 JQL을 씀(로컬 확인) |
-| 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 가짜 입력으로 코드 로컬 확인(가상 이슈 3건에서 카드 3개, 두 번째 실행은 AI 호출 없음, 봇 댓글 제외). n8n 구축 전 |
+| 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 운영 VM: 설정, 검색 조건(`-520w`), 이슈 검색, 후보 정리 노드 동작(20건: 해결 10, 진행 중 10, 모두 고객사 ID 있음). 실제 이슈이고 일부에 연락처가 든 메일 원문이 있어, GenAI에 보내기 전 이메일·전화번호·IP·OCID를 코드에서 가리도록 함(로컬 확인). AI 단계는 실데이터에 대한 소유자 결정 대기 |
 | 5I.6–5I.7 | 제안 워크플로, 댓글 끔(dry run) | 2026-12-21 코드와 SQL 로컬 확인(dry run, 댓글, 후속 한 번, 실패와 한 번 재시도). n8n 구축 전 |
 | 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 미착수 |
 | 다음 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 미착수, 별도 변경 |
