@@ -5,6 +5,7 @@
 ## Status and scope
 
 - **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
+- **Changed (2026-12-21), checked locally, not yet on the ops VM:** at the owner's request the Jira title starts with `[<customer>]` (5A.5). Needs the new `Code - Jira 등록 데이터 구성` and the new intake web files.
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
 - **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
 - **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
@@ -83,7 +84,7 @@
 
 - **Do:**
   1. On the **true** output of `If - 요청 검증 통과`, copy `Jira - 생성 메타데이터 조회` from the draft workflow ([Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata)).
-  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the six `<CF_*>` values. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block; the intake ID goes into the `OpsFlow 접수 ID` field. The reporter is the account that owns the API token.
+  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the six `<CF_*>` values. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block; the intake ID goes into the `OpsFlow 접수 ID` field. The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. The review screen shows this title under the **제목** field as *Jira 제목: …*. The reporter is the account that owns the API token.
 - **Success:** the node outputs one item `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }`.
 - **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
 - **Source:** Recorded (code, with IDs replaced by placeholders).
@@ -230,6 +231,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 ### 상태와 범위
 
 - **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
+- **변경(2026-12-21), 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로 Jira 제목 앞에 `[<고객사>]`를 붙임(5A.5). 새 `Code - Jira 등록 데이터 구성`과 새 접수 웹 파일이 필요.
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
 - **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).
@@ -308,7 +310,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **할 일:**
   1. `If - 요청 검증 통과`의 **true** 출력에 초안 워크플로의 `Jira - 생성 메타데이터 조회`([Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회))를 복사해 붙입니다.
-  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>` 여섯 개를 바꿉니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 오고, 접수 ID는 `OpsFlow 접수 ID` 필드에 들어갑니다. 보고자는 API 토큰 주인 계정입니다.
+  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>` 여섯 개를 바꿉니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 오고, 접수 ID는 `OpsFlow 접수 ID` 필드에 들어갑니다. 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 *Jira 제목: …*으로 미리 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
 - **성공 시:** `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }` 항목 1개가 나옵니다.
 - **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
 - **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).

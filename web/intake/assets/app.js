@@ -907,6 +907,7 @@
 
     const options = d.options || {};
     fillSelect($("#f-customer"), options.customers, draft.customer, "고객사 선택");
+    updateTitlePreview();
     const hint = $("#customer-hint");
     if (!draft.customer && draft.customer_suggested) {
       hint.textContent = "원문의 ‘" + draft.customer_suggested + "’" + josa(draft.customer_suggested, "과", "와") + " 정확히 일치하는 고객사가 목록에 없습니다. 목록에서 고르세요.";
@@ -1171,7 +1172,24 @@
   $("#f-origin").addEventListener("change", updateOriginHint);
   $("#f-customer").addEventListener("change", e => {
     if (e.target.value) $("#customer-hint").hidden = true;
+    updateTitlePreview();
   });
+  $("#f-title").addEventListener("input", updateTitlePreview);
+
+  // Jira 제목 앞에는 등록 API가 [고객사]를 붙인다(이미 붙어 있으면 그대로). 등록될 제목을 미리 보여 준다.
+  function jiraSummary(title, customer) {
+    const t = title.trim();
+    if (!customer || !t) return t;
+    const tag = "[" + customer + "]";
+    return t.startsWith(tag) ? t.slice(0, 255) : (tag + " " + t).slice(0, 255);
+  }
+  function updateTitlePreview() {
+    const el = $("#title-preview");
+    const customer = $("#f-customer").value;
+    const title = $("#f-title").value.trim();
+    el.hidden = !customer || !title;
+    el.textContent = el.hidden ? "" : "Jira 제목: " + jiraSummary(title, customer);
+  }
 
   function addBullet(label = "", text = "") {
     const node = tplBullet.content.firstElementChild.cloneNode(true);
