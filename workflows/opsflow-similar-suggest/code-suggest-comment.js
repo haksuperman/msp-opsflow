@@ -106,10 +106,17 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
       for (const v of d.cases) {
         const c = q.cases.find(x => x.id === String(v && v.id));
         if (!c || !GRADES.includes(v.grade) || shown.some(s => s.id === c.id)) continue;
+        const matched = (Array.isArray(v.matched) ? v.matched : []).filter(m => FIELD_LABEL[m]);
+        const has = k => matched.includes(k);
+        // 등급 기준을 코드로 한 번 더 지킵니다. AI가 기준보다 후하게 매긴 경우를 낮추거나 뺍니다.
+        // same: 대상과 증상이 같고 오류 코드나 계기 중 하나가 같음. related: 대상이 같거나 오류 코드가 같음.
+        let grade = v.grade;
+        if (grade === 'same' && !(has('target') && has('symptom') && (has('error') || has('trigger')))) grade = 'related';
+        if (grade === 'related' && !(has('target') || has('error'))) continue;
         shown.push({
           ...c,
-          grade: v.grade,
-          matched: (Array.isArray(v.matched) ? v.matched : []).filter(m => FIELD_LABEL[m]),
+          grade,
+          matched,
           symptom: clean(c.card.symptom, 120),
           cause: c.issue_state === 'resolved' ? clean(v.cause, 160) : '',
           action: c.issue_state === 'resolved' ? clean(v.action, 160) : '',
