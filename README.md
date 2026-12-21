@@ -5,6 +5,10 @@
 
 [English](#english) · [한국어](#한국어) · [Documentation / 문서](#documentation--문서)
 
+![OpsFlow intake flow: upload a customer mail, review the AI draft, register it in Jira / 접수 흐름: 고객 메일 올리기, AI 초안 검토, Jira 등록](docs/images/intake-flow.gif)
+
+<sub>Intake page in preview mode (`?mock=1`) with a synthetic mail; the AI draft and Jira key are canned responses, so the real screens may differ slightly. / 접수 웹 미리보기 모드(`?mock=1`)와 가상 메일로 찍은 화면입니다. AI 초안과 Jira 키는 미리 정한 가상 응답이라 실제 화면과 조금 다를 수 있습니다. Re-record / 다시 만들기: `node scripts/demo/record-intake-gif.js`</sub>
+
 ## English
 
 When requests and replies live in individual inboxes, chats, and call notes, it is easy to miss who owes the next update. OpsFlow is designed to bring that work into internal Jira Cloud so another engineer can pick it up.
