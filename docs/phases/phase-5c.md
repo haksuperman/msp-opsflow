@@ -9,6 +9,7 @@
 - **Partly verified (pilot, 2026-12-18):** real `.msg` files dragged from Korean-language classic Outlook are read in the page; a reply whose quote starts with a one-line *…님이 작성:* header was not split before the fix in 5C.8 and is split after it (local check, not yet re-tried on the pilot).
 - **Not verified:** customers' mail clients.
 - **Verified (pilot, 2026-12-18):** Jira attachment upload with the pilot token succeeded for a real mail after the body row was set to *n8n Binary File*; the owner confirmed in Jira that the files arrived and marked it done. On 2026-12-19 the upload was checked again with synthetic data after the move to the service account `opsflow-bot`, which is now shown as the uploader ([Phase 3](phase-3.md)).
+- **Changed (2026-12-21), checked locally, not yet on the ops VM:** at the owner's request a mail already registered, or a reply to one, can be registered again as a separate issue after the reviewer ticks *별개의 이슈 등록 건임을 직접 확인했습니다* (for example two requests in one mail). Needs the new `Code - 등록 요청 검증` (5C.11) and the new intake web files.
 - **Checked locally, not yet on the pilot (2026-12-19):** the grey hint with examples under **이전 메일 인용도 AI 초안 분석에 넣기** (5C.8) and the upload status labels and progress bar (5C.14).
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
@@ -215,7 +216,7 @@
 
 - **Where:** n8n → `opsflow-intake-submit-api` (built in [Phase 5A](phase-5a.md)).
 - **Do:** five node changes. A pasted request (no mail file) behaves exactly as before.
-  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, and the reply-header Message-IDs `references` and quoted blocks `quotes`) and returns `400` with `errors.mail` if it is malformed.
+  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, and the reply-header Message-IDs `references` and quoted blocks `quotes`) and returns `400` with `errors.mail` if it is malformed. When `mail.split` is `true` (the reviewer ticked *별개의 이슈 등록 건* and chose a customer the mail is already registered for), the mail fields for the guard below are left empty, so the issue is registered like a non-mail request and adds no mail record; the Jira mail fields are still filled.
   2. `Code - Jira 등록 데이터 구성`: replace the code with the current [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and enter again the values you replaced in [5A.5](phase-5a.md#5a5-build-the-jira-payload). Leave `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` as they are until 5C.4 and 5C.5 are done: while they are placeholders the two mail fields are skipped.
   3. `Postgres - 접수 ID 선점`: **Query** → part **2C)** of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Query Parameters** (Expression):
 
@@ -278,7 +279,7 @@
 - **Do:**
   1. Drop [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml). Make the draft, choose test values and click **Jira에 등록**.
   2. Click **새 요청 접수** and drop the same file again. Click **초안 만들기**.
-  3. Tick *`<JIRA_PROJECT_KEY>-n`(customer of step 1)와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다.*, check that the note under it changes to *만들어진 초안은 반드시 검토한 뒤 등록하세요*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록**. Then choose another test customer and click **Jira에 등록** again.
+  3. Tick *`<JIRA_PROJECT_KEY>-n`(customer of step 1)와 별개의 이슈 등록 건임을 직접 확인했습니다. 새 Jira 이슈로 등록합니다.*, check that the note under it changes to *만들어진 초안은 반드시 검토한 뒤 등록하세요*, click **초안 만들기**, choose the **same** customer as in step 1 and click **Jira에 등록** (a second request carried by the same mail). Click **새 요청 접수**, drop the same file, tick again, choose another test customer and click **Jira에 등록**.
   4. Click **새 요청 접수** and drop [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml). Click **초안 만들기**.
   5. Check the table:
 
@@ -288,10 +289,10 @@
 
 - **Success:**
   1. Under the mail card the blue note *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다.*; one test issue is created.
-  2. Below the mail card (outside it), a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
-  3. With the same customer the customer field shows *이 메일(또는 원래 메일)은 이미 … 등록됐습니다* and nothing is sent. With another customer a second test issue is created.
-  4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing both issues with their customers and *본문 인용*; **초안 만들기** stops until the tick, and both customers of steps 1 and 3 are refused on the review screen.
-  5. Two rows for `<first-0001@example.com>`, one per customer, each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
+  2. Below the mail card (outside it), a red note *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (the customer of step 1)* and *이미 생성된 Jira 이슈에 이어서 기록하세요. 같은 메일에 담긴 다른 요청이면 아래 확인란을 체크하세요.* **초안 만들기** stops with *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 요청이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*
+  3. With the same customer a second test issue is created; this one is left out of the mail records, so it adds no row. With another customer a third test issue is created and a row is added for that customer. Without the tick nothing goes past **초안 만들기**.
+  4. A red note *등록된 이슈의 회신·전달 메일입니다:* listing the issues with their customers and *본문 인용*; **초안 만들기** stops until the tick. After the tick the reply can be registered as a separate issue for any customer.
+  5. Two rows for `<first-0001@example.com>`, one per customer (the separate issue of step 3 for the same customer adds none), each with its intake ID and Jira key, `first`, and a sent time of 10:05 KST on 2026-12-15 (psql may print it in UTC as `2026-12-15 01:05:00+00`).
 - **If it fails:** the note says *등록된 메일인지 확인하지 못했습니다*: the mail-check path does not answer; run the `curl` of 5C.12. Step 2 is not blocked but the row exists: compare the `message_key` with the file's `Message-ID` line.
 - **To repeat the test:** the fixture's Message-ID is fixed, so remove its rows first: `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';` (synthetic rows only).
 - **Source:** The same sequence was run on 2026-12-17 in local Chromium with `?mock=1`, which imitates the SQL rules (including the customer rule); the non-mock path was checked only for the *could not check* note (HTTP 501 from a static server). Not yet run on the pilot.
@@ -361,6 +362,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **일부 검증(파일럿, 2026-12-18):** 한국어 클래식 Outlook에서 끌어낸 실제 `.msg`를 페이지에서 읽음. 인용이 한 줄짜리 *…님이 작성:* 머리글로 시작하는 회신은 5C.8 수정 전에는 나뉘지 않았고, 수정 뒤 나뉨(로컬 확인, 파일럿 재확인 전).
 - **미검증:** 고객사 메일 프로그램.
 - **검증(파일럿, 2026-12-18):** Body 줄을 *n8n Binary File*로 맞춘 뒤 실제 메일로 파일럿 토큰의 Jira 첨부 업로드 성공. 소유자가 Jira에서 파일이 올라온 것을 확인하고 완료로 정함. 2026-12-19 서비스 계정 `opsflow-bot`으로 옮긴 뒤 가상 데이터로 다시 확인했고, 첨부 올린 사람은 `opsflow-bot`으로 보임([Phase 3](phase-3.md#한국어)).
+- **변경(2026-12-21), 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로, 이미 등록된 메일이나 그 회신도 검토자가 *별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하면 별개의 이슈로 다시 등록할 수 있음(예: 한 메일에 요청 두 건). 새 `Code - 등록 요청 검증`(5C.11)과 새 접수 웹 파일이 필요.
 - **로컬 확인, 파일럿 반영 전(2026-12-19):** **이전 메일 인용도 AI 초안 분석에 넣기** 아래 회색 안내와 예시(5C.8), 첨부 업로드 상태 딱지와 진행 막대(5C.14).
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
@@ -567,7 +569,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **화면:** n8n → `opsflow-intake-submit-api`([Phase 5A](phase-5a.md#한국어)에서 만든 워크플로).
 - **할 일:** 노드 다섯 곳을 바꿉니다. 메일 파일 없이 붙여넣은 요청은 전과 똑같이 동작합니다.
-  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, 회신 헤더의 Message-ID `references`, 본문 인용 블록 `quotes`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다.
+  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, 회신 헤더의 Message-ID `references`, 본문 인용 블록 `quotes`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다. `mail.split`이 `true`(검토자가 *별개의 이슈 등록 건*을 체크하고, 그 메일이 이미 등록된 고객사를 고름)면 아래 선점에 넘기는 메일 값을 비워, 메일이 아닌 접수처럼 등록하고 메일 기록을 남기지 않습니다. Jira 메일 필드는 그대로 채웁니다.
   2. `Code - Jira 등록 데이터 구성`: 코드를 현재 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 [5A.5](phase-5a.md#5a5-jira-등록-데이터-만들기)에서 바꿨던 값을 다시 넣습니다. `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`는 5C.4·5C.5를 마칠 때까지 그대로 둡니다. 자리표시자인 동안에는 두 메일 필드를 넣지 않습니다.
   3. `Postgres - 접수 ID 선점`: **Query**를 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 **2C)**로 바꾸고, **Query Parameters**(Expression):
 
@@ -630,7 +632,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **할 일:**
   1. [`first-mail.synthetic.eml`](../../fixtures/mail/first-mail.synthetic.eml)을 놓고 초안을 만든 뒤 테스트 값을 골라 **Jira에 등록**을 누릅니다.
   2. **새 요청 접수**를 누르고 같은 파일을 다시 놓은 뒤 **초안 만들기**를 누릅니다.
-  3. *`<JIRA_PROJECT_KEY>-n`(1번의 고객사)와 별개의 건임을 직접 확인했습니다. 중복 등록이 아니므로 새 Jira 이슈로 등록합니다.*를 체크하고, 아래 안내가 *만들어진 초안은 반드시 검토한 뒤 등록하세요*로 바뀌는지 본 뒤 **초안 만들기**를 누른 뒤, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다. 이어서 다른 테스트 고객사를 골라 다시 **Jira에 등록**을 누릅니다.
+  3. *`<JIRA_PROJECT_KEY>-n`(1번의 고객사)와 별개의 이슈 등록 건임을 직접 확인했습니다. 새 Jira 이슈로 등록합니다.*를 체크하고, 아래 안내가 *만들어진 초안은 반드시 검토한 뒤 등록하세요*로 바뀌는지 본 뒤 **초안 만들기**를 누르고, 1번과 **같은** 고객사를 골라 **Jira에 등록**을 누릅니다(같은 메일에 담긴 두 번째 요청). 이어서 **새 요청 접수**를 누르고 같은 파일을 놓아 다시 체크한 뒤, 다른 테스트 고객사를 골라 **Jira에 등록**을 누릅니다.
   4. **새 요청 접수**를 누르고 [`reply-groupware.synthetic.eml`](../../fixtures/mail/reply-groupware.synthetic.eml)을 놓은 뒤 **초안 만들기**를 누릅니다.
   5. 테이블을 확인합니다.
 
@@ -640,10 +642,10 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **성공 시:**
   1. 메일 카드 아래 파란 안내 *첫 메일로 보이고, 등록된 메일과 겹치지 않습니다. 새 이슈로 등록할 수 있습니다.* 테스트 이슈 1건이 생깁니다.
-  2. 메일 카드 바로 아래(카드 밖) 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요*. **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 건이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
-  3. 같은 고객사면 고객사 칸에 *이 메일(또는 원래 메일)은 이미 … 등록됐습니다*가 보이고 보내지 않습니다. 다른 고객사면 두 번째 테스트 이슈가 생깁니다.
-  4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 두 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 검토 화면에서 1번과 3번의 고객사는 둘 다 막힙니다.
-  5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행: 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
+  2. 메일 카드 바로 아래(카드 밖) 빨간 안내 *이미 Jira에 등록된 메일입니다: `<JIRA_PROJECT_KEY>-n` (1번의 고객사)*와 *이미 생성된 Jira 이슈에 이어서 기록하세요. 같은 메일에 담긴 다른 요청이면 아래 확인란을 체크하세요.* **초안 만들기**는 *등록된 이슈 `<JIRA_PROJECT_KEY>-n`(…)와 별개의 요청이면 위 확인란을 체크하고 진행하세요. 만들어진 초안은 반드시 검토한 뒤 등록하세요.*로 멈춥니다.
+  3. 같은 고객사로 두 번째 테스트 이슈가 생깁니다. 이 건은 메일 기록에서 빠지므로 행이 늘지 않습니다. 다른 고객사로는 세 번째 테스트 이슈가 생기고 그 고객사의 행이 추가됩니다. 체크하지 않으면 **초안 만들기**에서 멈춥니다.
+  4. 빨간 안내 *등록된 이슈의 회신·전달 메일입니다:*에 등록된 이슈와 고객사, *본문 인용*이 보입니다. 체크해야 **초안 만들기**가 되고, 체크하면 어느 고객사로든 별개의 이슈로 등록할 수 있습니다.
+  5. `<first-0001@example.com>` 행이 고객사마다 하나씩 두 행(3번의 같은 고객사 별개 건은 행을 만들지 않음): 각자의 접수 ID와 Jira 키, `first`, 보낸 시각 2026-12-15 10:05 KST(psql은 UTC로 `2026-12-15 01:05:00+00`처럼 보여 줄 수 있음).
 - **실패 시 확인:** 안내가 *등록된 메일인지 확인하지 못했습니다*: 메일 확인 경로가 응답하지 않음. 5C.12의 `curl`을 실행합니다. 2번이 막히지 않는데 행은 있음: `message_key`와 파일의 `Message-ID` 줄을 비교합니다.
 - **다시 시험하려면:** 픽스처의 Message-ID가 고정이라 먼저 그 행들을 지웁니다. `DELETE FROM mail_message WHERE message_key = '<first-0001@example.com>';`(가상 행에만).
 - **근거:** 2026-12-17 로컬 Chromium에서 SQL 규칙(고객사 규칙 포함)을 흉내 내는 `?mock=1`로 같은 순서를 실행. 실제 API 경로는 *확인하지 못했습니다* 안내만 확인(정적 서버의 HTTP 501). 파일럿에서는 아직 실행하지 않음.
