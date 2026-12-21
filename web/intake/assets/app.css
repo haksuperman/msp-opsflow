@@ -186,13 +186,13 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-list-head .label { margin: 0; }
 .btn.sm { height: 34px; padding: 0 12px; font-size: 13px; }
 .jsm-list {
-  max-height: 320px; overflow-y: auto; margin-top: 8px;
+  max-height: 520px; overflow-y: auto; margin-top: 8px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--panel);
 }
 .jsm-list:empty { display: none; }
 .jsm-item {
   display: grid; grid-template-columns: 16px 92px minmax(0, 150px) 1fr auto; column-gap: 12px; align-items: center;
-  padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer;
+  padding: 7px 12px; border-top: 1px solid var(--line); cursor: pointer; font-size: 14px;
 }
 .jsm-head {
   display: grid; grid-template-columns: 16px 92px minmax(0, 150px) 1fr auto; column-gap: 12px; align-items: center;
@@ -213,7 +213,7 @@ input.is-invalid, textarea.is-invalid { border-color: var(--danger); background:
 .jsm-item.is-done .jsm-item-org { color: var(--text-3); }
 .jsm-item-main { min-width: 0; }
 .jsm-item-title { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.jsm-item-meta { display: block; font-size: 12px; color: var(--text-2); }
+.jsm-item-meta { display: block; font-size: 12px; line-height: 1.35; color: var(--text-2); }
 .jsm-item.is-done .jsm-item-meta { color: var(--text-3); }
 .jsm-item-badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--sunk); color: var(--text-2); white-space: nowrap; }
 .jsm-item-badge.done { background: var(--accent-soft); color: var(--accent); }
