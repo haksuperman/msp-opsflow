@@ -11,7 +11,9 @@ const FIELD = {
   origin: "<CF_ORIGIN>",        // 발생 경로
   // Phase 5C 메일 필드(docs/phases/phase-5c.md 5C.4~5C.5). 아직 만들지 않았으면 자리표시자 그대로 두면 넣지 않는다.
   mailSubject: "<CF_MAIL_SUBJECT>",      // 메일 제목
-  mailMessageId: "<CF_MAIL_MESSAGE_ID>"  // 메일 Message-ID
+  mailMessageId: "<CF_MAIL_MESSAGE_ID>", // 메일 Message-ID
+  // 참여자(부). 사용자 선택 필드(여러 명 또는 한 명). 자리표시자 그대로 두면 넣지 않는다.
+  participants: "<CF_PARTICIPANTS>"
 };
 const ready = id => /^customfield_\d+$/.test(id);
 
@@ -80,8 +82,18 @@ const payload = {
   ...select(FIELD.origin, [req.origin]),
   ...select(FIELD.channel, [req.source_label, ...(channelAliases[req.source_label] ?? [])]),
   ...(req.assignee_account_id ? { assignee: { accountId: req.assignee_account_id } } : {}),
+  ...participantField(),
   ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
   ...(req.mail && ready(FIELD.mailMessageId) ? { [FIELD.mailMessageId]: req.mail.message_key.slice(0, 255) } : {})
 };
+
+// 참여자 필드가 여러 명 필드면 배열로, 한 명 필드면 객체로 보낸다.
+function participantField() {
+  if (!req.participant_account_id || !ready(FIELD.participants)) return {};
+  const field = fields.find(f => (f.fieldId ?? f.key) === FIELD.participants);
+  if (!field) throw new Error("Jira 필드를 찾지 못했습니다: " + FIELD.participants + " (참여자 필드가 생성 화면에 있는지 확인하세요)");
+  const user = { accountId: req.participant_account_id };
+  return { [FIELD.participants]: field.schema?.type === "array" ? [user] : user };
+}
 
 return [{ json: { fields: payload } }];

@@ -29,7 +29,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
    For **메신저** and **유선** you can add files (for example a screenshot) under **첨부파일 (선택)**. They are attached to the Jira issue after it is created and are not sent to the AI draft. Press **빼기** to drop a file.
 
    Press **초안 만들기** (wait up to about two minutes).
-2. **초안 확인** — AI fills **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자** and the **요약 항목**. Fix anything wrong. You can add, move or delete summary lines. **고객사** must be right: the morning briefing goes to that customer's channel.
+2. **초안 확인** — AI fills **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자** and the **요약 항목**. Fix anything wrong. Pick **담당자 (정)**; optionally pick a second person as **참여자 (부)** (different from the assignee). You can add, move or delete summary lines. **고객사** must be right: the morning briefing goes to that customer's channel.
 3. **Jira에 등록** — the page shows the new issue key. **키 복사** copies it; **Jira에서 열기** opens the issue. **새 요청 접수** starts the next one.
 
 - **If it fails:** a red message under a field: fix that field and press again. *이미 등록된 접수입니다*: this request was already registered; use the key shown. The draft takes long or fails: try again once; if it still fails, register in Jira by hand and tell the person who runs OpsFlow.
@@ -104,7 +104,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
    **메신저**와 **유선**은 **첨부파일 (선택)**에 파일(예: 캡처)을 올릴 수 있습니다. Jira 이슈를 만든 뒤 그 이슈에 첨부되고, AI 초안에는 넣지 않습니다. 잘못 고른 파일은 **빼기**를 누릅니다.
 
    **초안 만들기**를 누릅니다(최대 2분쯤).
-2. **초안 확인** — AI가 **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자**, **요약 항목**을 채웁니다. 틀린 곳을 고칩니다. 요약 줄은 추가, 이동, 삭제할 수 있어요. **고객사**는 꼭 맞아야 합니다. 아침 브리핑이 그 고객사 채널로 갑니다.
+2. **초안 확인** — AI가 **제목**, **고객사**, **고객담당자**, **발생 경로**, **시작일**, **담당자**, **요약 항목**을 채웁니다. 틀린 곳을 고칩니다. **담당자 (정)**을 고르고, 필요하면 다른 한 사람을 **참여자 (부)**로 고릅니다(담당자와 달라야 해요). 요약 줄은 추가, 이동, 삭제할 수 있어요. **고객사**는 꼭 맞아야 합니다. 아침 브리핑이 그 고객사 채널로 갑니다.
 3. **Jira에 등록** — 새 이슈 키가 보입니다. **키 복사**로 복사하고, **Jira에서 열기**로 이슈를 엽니다. **새 요청 접수**로 다음 요청을 시작합니다.
 
 - **실패 시 확인:** 칸 아래 빨간 글씨: 그 칸을 고치고 다시 누릅니다. *이미 등록된 접수입니다*: 이미 등록된 요청이에요. 보이는 키를 씁니다. 초안이 오래 걸리거나 실패: 한 번 더 해 보고, 그래도 안 되면 Jira에 직접 등록하고 OpsFlow 운영 담당에게 알립니다.

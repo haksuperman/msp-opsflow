@@ -929,8 +929,21 @@
     const people = Array.isArray(list)
       ? list.filter(u => u && typeof u.account_id === "string" && u.account_id && typeof u.name === "string")
       : null;
+    // 참여자(부): 같은 그룹. 선택 사항이라 「없음」이 기본값이다.
+    const part = $("#f-participant");
+    part.replaceChildren();
+    const none = document.createElement("option");
+    none.value = "";
+    none.textContent = "없음";
+    part.append(none);
     if (people && people.length) {
-      for (const u of people) add(u.account_id, u.name);
+      for (const u of people) {
+        add(u.account_id, u.name);
+        const opt = document.createElement("option");
+        opt.value = u.account_id;
+        opt.textContent = u.name;
+        part.append(opt);
+      }
       hint.className = "hint";
       hint.textContent = "팀 담당자 그룹에 있는 사람만 보입니다. 아직 정하지 않았으면 「미배정」을 고르세요.";
     } else {
@@ -1041,6 +1054,8 @@
   function clearFieldError(e) {
     const name = e.target && e.target.name;
     if (name && e.target.value) setError(formReview, name, "");
+    // 참여자 오류(담당자와 같음)는 참여자를 「없음」으로 돌리거나 담당자를 바꿔도 풀린다.
+    if (name === "participant" || name === "assignee") setError(formReview, "participant", "");
   }
   formReview.addEventListener("input", clearFieldError);
   formReview.addEventListener("change", clearFieldError);
@@ -1363,6 +1378,8 @@
       origin: $("#f-origin").value,
       assignee_account_id: $("#f-assignee").value === UNASSIGNED ? "" : $("#f-assignee").value,
       assignee_name: assigneeName($("#f-assignee").value),
+      participant_account_id: $("#f-participant").value,
+      participant_name: $("#f-participant").value ? $("#f-participant").selectedOptions[0].textContent : "",
       start_date: $("#f-start-date").value,
       ...(state.mail && state.input.source_channel === "email" ? { mail: submitMailFor($("#f-customer").value) } : {}),
       ...(state.jsm && state.input.source_channel === "jsm" ? { jsm: { key: state.jsm.key, url: state.jsm.url } } : {}),
@@ -1393,6 +1410,9 @@
     if (!p.contact) errors.contact = "고객담당자를 입력하세요.";
     if (!p.origin) errors.origin = "발생 경로를 선택하세요.";
     if (!$("#f-assignee").value) errors.assignee = "담당자를 고르세요. 아직 정하지 않았으면 「미배정」을 고르세요.";
+    if (p.participant_account_id && p.participant_account_id === p.assignee_account_id) {
+      errors.participant = "참여자는 담당자와 다른 사람을 고르세요.";
+    }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start_date)) errors.start_date = "시작일을 입력하세요.";
     if (p.bullets.length < LIMITS.bulletsMin || p.bullets.length > LIMITS.bulletsMax) {
       errors.bullets = MSG.bullets;
@@ -1418,6 +1438,7 @@
     contact: "고객담당자를 입력하세요.",
     origin: "발생 경로를 선택하세요.",
     assignee_account_id: "고른 담당자를 Jira에서 배정할 수 없습니다. 담당자를 다시 고르세요.",
+    participant_account_id: "고른 참여자를 Jira에 넣을 수 없습니다. 참여자를 다시 고르세요.",
     start_date: "시작일을 입력하세요. 고객이 연락했거나 우리가 먼저 연락한 날입니다.",
     bullets: "요약 항목은 1~4개여야 합니다.",
     bulletLabel: "항목 이름이 비었거나, 다른 항목과 같거나, 쓸 수 없는 이름(제목·고객사 등)입니다.",
@@ -1501,7 +1522,7 @@
     if (res.http === 400 && data.status === "invalid") {
       const mapped = {};
       for (const [k, v] of Object.entries(data.errors || {})) {
-        mapped[k === "assignee_account_id" ? "assignee" : k] = serverMessage(k, v);
+        mapped[k === "assignee_account_id" ? "assignee" : k === "participant_account_id" ? "participant" : k] = serverMessage(k, v);
       }
       showErrors(mapped);
       return;
@@ -1655,7 +1676,8 @@
     add("고객담당자", p.contact);
     add("시작일", p.start_date);
     add("발생 경로", p.origin);
-    add("담당자", p.assignee_name || "미배정");
+    add("담당자 (정)", p.assignee_name || "미배정");
+    add("참여자 (부)", p.participant_name || "없음");
     add("소통 채널", CHANNEL_LABEL[p.source_channel] || "");
     const ul = document.createElement("ul");
     for (const b of p.bullets) {
