@@ -23,9 +23,9 @@
 
 ## Workflows at a glance
 
-**`opsflow-similar-card`:** `Schedule - 30분마다` (and `Trigger manually`) → `Postgres - 카드 설정 읽기` → `If - 기능 켜짐` → `Jira - 서비스 계정 조회` → `Code - 카드 검색 조건` → `Jira - 바뀐 이슈 검색` → `Code - 카드 후보 정리` → `If - 바뀐 이슈 있음` → `Jira - 댓글 조회` → `Code - 카드 요청 구성` → `If - 만들 카드 있음` → `OCI GenAI - 카드 요약` → `Code - 카드 결과 정리` → `If - 저장할 카드 있음` → `OCI GenAI - 카드 임베딩` → `Code - 카드 저장 SQL` → `Postgres - 카드 저장`. The false side of each `If - … 있음` goes straight to `Code - 카드 저장 SQL`.
+**`opsflow-similar-card`:** `Schedule - 30분마다` (and `Trigger manually`) → `Postgres - 카드 설정 읽기` → `If - 기능 켜짐` → `Code - 카드 검색 조건` → `Jira - 바뀐 이슈 검색` → `Code - 카드 후보 정리` → `If - 바뀐 이슈 있음` → `Jira - 댓글 조회` → `Code - 카드 요청 구성` → `If - 만들 카드 있음` → `OCI GenAI - 카드 요약` → `Code - 카드 결과 정리` → `If - 저장할 카드 있음` → `OCI GenAI - 카드 임베딩` → `Code - 카드 저장 SQL` → `Postgres - 카드 저장`. The false side of each `If - … 있음` goes straight to `Code - 카드 저장 SQL`.
 
-**`opsflow-similar-suggest`:** `Schedule - 10분마다` (and `Trigger manually`) → `Postgres - 제안 설정 읽기` → `If - 기능 켜짐` → `Jira - 서비스 계정 조회` → `Jira - 신규 이슈 검색` → `Code - 제안 대상 고르기` → `If - 제안 대상 있음` → `OCI GenAI - 신규 이슈 분석` → `Code - 신규 이슈 정리` → `If - 정리된 이슈 있음` → `OCI GenAI - 질의 임베딩` → `Code - 후보 검색 SQL` → `If - 검색할 이슈 있음` → `Postgres - 후보 검색` → `Code - 1차 비교 요청` → `If - 비교할 후보 있음` → `OCI GenAI - 1차 비교` → `Code - 1차 결과 정리` → `If - 확인할 후보 있음` → `Jira - 후보 원본 조회` → `Code - 2차 확인 요청` → `OCI GenAI - 2차 확인` → `Code - 댓글 구성` → `If - 댓글 남김` → `Jira - 제안 댓글 등록` → `Code - 기록 SQL` → `Postgres - 처리 결과 기록`. The false side of each `If - … 있음` goes to `Code - 댓글 구성`; the false side of `If - 댓글 남김` goes to `Code - 기록 SQL`.
+**`opsflow-similar-suggest`:** `Schedule - 10분마다` (and `Trigger manually`) → `Postgres - 제안 설정 읽기` → `If - 기능 켜짐` → `Jira - 신규 이슈 검색` → `Code - 제안 대상 고르기` → `If - 제안 대상 있음` → `OCI GenAI - 신규 이슈 분석` → `Code - 신규 이슈 정리` → `If - 정리된 이슈 있음` → `OCI GenAI - 질의 임베딩` → `Code - 후보 검색 SQL` → `If - 검색할 이슈 있음` → `Postgres - 후보 검색` → `Code - 1차 비교 요청` → `If - 비교할 후보 있음` → `OCI GenAI - 1차 비교` → `Code - 1차 결과 정리` → `If - 확인할 후보 있음` → `Jira - 후보 원본 조회` → `Code - 2차 확인 요청` → `OCI GenAI - 2차 확인` → `Code - 댓글 구성` → `If - 댓글 남김` → `Jira - 제안 댓글 등록` → `Code - 기록 SQL` → `Postgres - 처리 결과 기록`. The false side of each `If - … 있음` goes to `Code - 댓글 구성`; the false side of `If - 댓글 남김` goes to `Code - 기록 SQL`.
 
 Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $json.skip === true }}` → **Boolean** → *is false*. The Code nodes return one `{ skip: true }` item when there is nothing to do, and the last Code node of each workflow reads what earlier nodes produced, so one path per run reaches it.
 
@@ -123,11 +123,16 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
   ```
 
-- **Success:** `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `COMMIT`. Both switches are `false`.
-- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column "similar_enabled" ... already exists`: it already ran.
-- **Source:** Reconstructed (checked locally on PostgreSQL 16 with pgvector, after 0001 to 0011).
+- **Success:** 0012 prints `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `COMMIT`; 0013 prints `BEGIN`, `ALTER TABLE`, `COMMIT`; the last line `UPDATE 1`. Both switches are `false`.
+- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column … already exists`: that file already ran. `violates check constraint`: the account ID has a space or a stray character.
+- **Why the ID is stored:** the Jira tokens of `opsflow-bot` have no user scope, so `/rest/api/3/myself` answers 401 *scope does not match* (2026-12-21). The workflows read the ID from the database instead and leave this account's comments out of every AI input.
+- **Source:** 0012 recorded on the operations VM (2026-12-21); 0013 checked locally.
+
+> **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/`. Do not commit it.
 
 ### 5I.4 Build the card workflow
 
@@ -135,9 +140,9 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Do:** add the nodes in the order of *Workflows at a glance*. Code nodes are *Run Once for All Items*, JavaScript, with the whole file pasted.
   1. `Postgres - 카드 설정 읽기`: **Postgres** → *Execute a SQL query*, credential `opsflow-postgres`, **Query** (fixed text) [`card-settings.sql`](../../workflows/opsflow-similar-card/card-settings.sql).
   2. `If - 기능 켜짐`: `{{ $json.similar_enabled }}` → **Boolean** → *is true*.
-  3. `Jira - 서비스 계정 조회`: **HTTP Request**, **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/myself`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`.
-  4. `Code - 카드 검색 조건`: [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js).
-  5. `Jira - 바뀐 이슈 검색`: **HTTP Request**, **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, same credential, **Send Body** on, *JSON*, *Using JSON*, **Expression**:
+  3. `Code - 카드 검색 조건` on the true side: [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js). It turns the saved position into a relative JQL time such as `-35m`.
+  4. *(removed 2026-12-21: no `/myself` call; see 5I.3.)*
+  5. `Jira - 바뀐 이슈 검색`: **HTTP Request**, **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`, **Send Body** on, *JSON*, *Using JSON*, **Expression**:
 
      ```text
      {{ JSON.stringify({ jql: 'project = <JIRA_PROJECT_KEY> AND updated >= "' + $json.since_jql + '" ORDER BY updated ASC', fields: ['*all'], expand: 'names', maxResults: 50 }) }}
@@ -189,7 +194,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Where:** n8n → **Create** ▾ → **Workflow** `opsflow-similar-suggest`; **Settings** → **Timezone** `Asia/Seoul`.
 - **Do:** add the nodes in the order of *Workflows at a glance*, Code nodes as in 5I.4.
   1. `Postgres - 제안 설정 읽기`: **Query** (fixed text) [`suggest-settings.sql`](../../workflows/opsflow-similar-suggest/suggest-settings.sql).
-  2. `If - 기능 켜짐` and `Jira - 서비스 계정 조회`: copy both from the card workflow.
+  2. `If - 기능 켜짐`: copy it from the card workflow.
   3. `Jira - 신규 이슈 검색`: `POST` `<JIRA_API_BASE>/rest/api/3/search/jql`, fixed JSON:
 
      ```json
@@ -376,11 +381,16 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
+  sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
   ```
 
-- **성공 시:** `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, `CREATE TABLE` 두 개, `COMMIT`. 두 스위치는 `false`입니다.
-- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column "similar_enabled" ... already exists`: 이미 실행했습니다.
-- **근거:** 재구성(0001~0011 다음에 pgvector를 켠 PostgreSQL 16에서 로컬 확인).
+- **성공 시:** 0012는 `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, `CREATE TABLE` 두 개, `COMMIT`, 0013은 `BEGIN`, `ALTER TABLE`, `COMMIT`, 마지막 줄은 `UPDATE 1`. 두 스위치는 `false`입니다.
+- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column … already exists`: 그 파일은 이미 실행했습니다. `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다.
+- **ID를 저장하는 이유:** `opsflow-bot`의 Jira 토큰에는 사용자 정보 권한이 없어 `/rest/api/3/myself`가 401 *scope does not match*를 돌려줍니다(2026-12-21). 그래서 워크플로가 DB에서 ID를 읽어 이 계정의 댓글을 모든 AI 입력에서 뺍니다.
+- **근거:** 0012는 운영 VM에서 기록(2026-12-21), 0013은 로컬 확인.
+
+> **자리표시자** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤 부분을 복사합니다. 커밋하지 않습니다.
 
 #### 5I.4 카드 워크플로 만들기
 
@@ -388,9 +398,9 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **할 일:** *워크플로 한눈에 보기* 순서대로 노드를 넣습니다. Code 노드는 모두 *Run Once for All Items*, JavaScript이고 파일 전체를 붙여 넣습니다.
   1. `Postgres - 카드 설정 읽기`: **Postgres** → *Execute a SQL query*, Credential `opsflow-postgres`, **Query**(고정 텍스트) [`card-settings.sql`](../../workflows/opsflow-similar-card/card-settings.sql).
   2. `If - 기능 켜짐`: `{{ $json.similar_enabled }}` → **Boolean** → *is true*.
-  3. `Jira - 서비스 계정 조회`: **HTTP Request**, **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/myself`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`.
-  4. `Code - 카드 검색 조건`: [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js).
-  5. `Jira - 바뀐 이슈 검색`: **HTTP Request**, **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, 같은 Credential, **Send Body** 켬, *JSON*, *Using JSON*, **Expression**:
+  3. true 쪽에 `Code - 카드 검색 조건`: [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js). 저장된 위치를 `-35m` 같은 상대 시간으로 바꿉니다.
+  4. *(2026-12-21 삭제: `/myself`를 부르지 않음. 5I.3 참고)*
+  5. `Jira - 바뀐 이슈 검색`: **HTTP Request**, **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression**:
 
      ```text
      {{ JSON.stringify({ jql: 'project = <JIRA_PROJECT_KEY> AND updated >= "' + $json.since_jql + '" ORDER BY updated ASC', fields: ['*all'], expand: 'names', maxResults: 50 }) }}
@@ -442,7 +452,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **화면:** n8n → **Create** ▾ → **Workflow** `opsflow-similar-suggest`, **Settings** → **Timezone** `Asia/Seoul`.
 - **할 일:** *워크플로 한눈에 보기* 순서대로 넣습니다. Code 노드는 5I.4와 같습니다.
   1. `Postgres - 제안 설정 읽기`: **Query**(고정 텍스트) [`suggest-settings.sql`](../../workflows/opsflow-similar-suggest/suggest-settings.sql).
-  2. `If - 기능 켜짐`, `Jira - 서비스 계정 조회`: 카드 워크플로에서 복사합니다.
+  2. `If - 기능 켜짐`: 카드 워크플로에서 복사합니다.
   3. `Jira - 신규 이슈 검색`: `POST` `<JIRA_API_BASE>/rest/api/3/search/jql`, 고정 JSON:
 
      ```json

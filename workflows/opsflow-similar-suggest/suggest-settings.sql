@@ -1,8 +1,9 @@
 -- Postgres - 제안 설정 읽기 (opsflow-similar-suggest). Query 칸에 고정 텍스트로 붙여 넣습니다.
--- 스위치, Jira 링크 주소, 최근에 처리한 신규 이슈(handled), 후속 댓글을 남길 연결(followups)을 한 줄로 돌려줍니다.
+-- 스위치, 서비스 계정 ID, Jira 링크 주소, 최근에 처리한 신규 이슈(handled), 후속 댓글을 남길 연결(followups)을 한 줄로 돌려줍니다.
 -- followups: 제안 때 진행 중이던 유사 이슈가 지금 해결됐고, 신규 이슈는 아직 열려 있는 연결
 SELECT s.similar_enabled,
        s.similar_comment_enabled,
+       s.jira_bot_account_id,
        s.jira_site_url,
        COALESCE((SELECT json_object_agg(issue_key, json_build_object('status', status, 'attempts', attempts))
                  FROM similar_issue_run WHERE updated_at > now() - interval '3 days'), '{}'::json) AS handled,

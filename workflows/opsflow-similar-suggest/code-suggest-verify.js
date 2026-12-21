@@ -10,7 +10,8 @@ const MAX_COMMENT = 800;
 const MAX_COMMENTS = 8;   // 후보마다 최신 엔지니어 댓글 몇 개까지
 const MAX_NEW_DESC = 3000;
 
-const botId = $('Jira - 서비스 계정 조회').first().json.accountId;
+const botId = String($('Postgres - 제안 설정 읽기').first().json.jira_bot_account_id || '');
+if (!botId) throw new Error('alert_setting.jira_bot_account_id가 비어 있습니다. Phase 5I 가이드 5I.3을 보세요.');
 const pairs = $('Code - 1차 결과 정리').all().map(i => i.json);
 const res = $input.all().map(i => i.json);
 if (res.length !== pairs.length) {
