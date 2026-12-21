@@ -374,6 +374,17 @@
   function renderJsmList() {
     const box = $("#jsm-list");
     box.textContent = "";
+    if (jsmList.items.length) {
+      const head = document.createElement("div");
+      head.className = "jsm-head";
+      head.setAttribute("aria-hidden", "true");
+      ["", "요청 번호", "조직", "제목 · 보고자 · 요청일", "상태"].forEach(t => {
+        const c = document.createElement("span");
+        c.textContent = t;
+        head.appendChild(c);
+      });
+      box.appendChild(head);
+    }
     jsmList.items.forEach(it => {
       const row = document.createElement("label");
       row.className = "jsm-item" + (it.registered ? " is-done" : "");
