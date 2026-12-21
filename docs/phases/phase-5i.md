@@ -10,6 +10,7 @@
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
   - `opsflow-similar-suggest` (every 10 minutes) summarises each new issue the same way, takes the 30 nearest cards by vector search, lets the AI pick at most three, reads those originals and their engineer comments again from Jira, lets the AI check once more, and builds the comment.
 - **Comments stay off in this phase.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Turning comments on needs the rule changes of SG-07 first (comments by `opsflow-bot` left out of the morning briefing, the daytime checks and the three-day rule); that is a separate change after 5I.8.
+- **Before the AI:** names in Jira mentions become `@MSP담당N`, and e-mail addresses, phone numbers, IP addresses and OCIDs written in the text become `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]` (added 2026-12-21 after the first real issues showed pasted mails). Names typed as plain text are not caught.
 - **Stored:** one card and vector per issue, and only state values for suggestions (`similar_issue_run`, `similar_issue_link`). Suggestion text, issue text and comments are not stored.
 
 ## Before you start
@@ -124,15 +125,16 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
+  echo "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;" \
+    | sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>'
   ```
 
 - **Success:** 0012 prints `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, two `CREATE TABLE`, `COMMIT`; 0013 prints `BEGIN`, `ALTER TABLE`, `COMMIT`; the last line `UPDATE 1`. Both switches are `false`.
-- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column … already exists`: that file already ran. `violates check constraint`: the account ID has a space or a stray character.
+- **If it fails:** `pgvector 확장이 없습니다`: do step 5I.2 step 4. `column … already exists`: that file already ran. `violates check constraint`: the account ID has a space or a stray character. `syntax error at or near ":"`: the statement was passed with `-c`, which does not substitute variables; pipe it in as above.
 - **Why the ID is stored:** the Jira tokens of `opsflow-bot` have no user scope, so `/rest/api/3/myself` answers 401 *scope does not match* (2026-12-21). The workflows read the ID from the database instead and leave this account's comments out of every AI input.
 - **Source:** 0012 recorded on the operations VM (2026-12-21); 0013 checked locally.
 
-> **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/`. Do not commit it.
+> **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/` up to, not including, any `?` (for example `712020:` followed by a UUID). Do not commit it.
 
 ### 5I.4 Build the card workflow
 
@@ -269,6 +271,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
   - `opsflow-similar-suggest`(10분마다)는 신규 이슈를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 골라 AI가 최대 3건을 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 한 번 더 확인한 뒤 댓글을 만듭니다.
 - **이 Phase에서는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글을 켜려면 먼저 SG-07의 규칙 변경(아침 브리핑, 업무 중 확인, 3영업일 규칙에서 `opsflow-bot` 댓글 빼기)이 필요합니다. 5I.8 다음에 따로 합니다.
+- **AI에 보내기 전:** Jira 멘션 이름은 `@MSP담당N`으로, 본문에 그냥 적힌 이메일, 전화번호, IP 주소, OCID는 `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`로 바꿉니다(2026-12-21 첫 실제 이슈에 붙여 넣은 메일이 있어 추가). 일반 글자로 적힌 이름은 걸러지지 않습니다.
 - **저장하는 것:** 이슈마다 카드와 벡터 하나, 그리고 제안의 상태값(`similar_issue_run`, `similar_issue_link`)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
 
 ### 시작 전에
@@ -382,15 +385,16 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   ```bash
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0012_similar_issue.sql
   sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow < ~/opsflow-repo/db/migrations/0013_similar_bot_account.sql
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>' -c "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;"
+  echo "UPDATE alert_setting SET jira_bot_account_id = :'bot', updated_at = now() WHERE id = 1;" \
+    | sudo docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U opsflow_n8n -d opsflow -v bot='<JIRA_BOT_ACCOUNT_ID>'
   ```
 
 - **성공 시:** 0012는 `BEGIN`, `DO`, `ALTER TABLE`, `CREATE TABLE`, `INSERT 0 1`, `CREATE TABLE`, `CREATE INDEX`, `CREATE TABLE` 두 개, `COMMIT`, 0013은 `BEGIN`, `ALTER TABLE`, `COMMIT`, 마지막 줄은 `UPDATE 1`. 두 스위치는 `false`입니다.
-- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column … already exists`: 그 파일은 이미 실행했습니다. `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다.
+- **실패 시 확인:** `pgvector 확장이 없습니다`: 5I.2의 4번을 합니다. `column … already exists`: 그 파일은 이미 실행했습니다. `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다. `syntax error at or near ":"`: `-c`로 넘기면 변수가 치환되지 않습니다. 위처럼 파이프로 넘깁니다.
 - **ID를 저장하는 이유:** `opsflow-bot`의 Jira 토큰에는 사용자 정보 권한이 없어 `/rest/api/3/myself`가 401 *scope does not match*를 돌려줍니다(2026-12-21). 그래서 워크플로가 DB에서 ID를 읽어 이 계정의 댓글을 모든 AI 입력에서 뺍니다.
 - **근거:** 0012는 운영 VM에서 기록(2026-12-21), 0013은 로컬 확인.
 
-> **자리표시자** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤 부분을 복사합니다. 커밋하지 않습니다.
+> **자리표시자** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤부터 `?` 앞까지를 복사합니다(예: `712020:` 뒤에 UUID). 커밋하지 않습니다.
 
 #### 5I.4 카드 워크플로 만들기
 
