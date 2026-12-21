@@ -501,6 +501,7 @@
     if (j.reporter) notes.push("요청자 " + j.reporter);
     if (j.jsm_status) notes.push("JSM 상태 " + j.jsm_status);
     if (j.truncated) notes.push("길어서 뒷부분은 잘림");
+    if (Number(j.attachments_later) > 0) notes.push("댓글 등 나중에 올린 첨부 " + Number(j.attachments_later) + "개는 옮기지 않음(JSM에서 확인)");
     $("#jsm-card-note").textContent = notes.join(" · ");
     $("#jsm-card").hidden = false;
   }
@@ -568,7 +569,7 @@
     state.jsmFiles = files;
     const list = $("#jsm-files");
     list.replaceChildren(...files.map(f => fileRow(f)));
-    $("#jsm-files-title").textContent = "Jira에 올릴 파일 " + files.length + "개 (JSM 요청의 첨부)";
+    $("#jsm-files-title").textContent = "Jira에 올릴 파일 " + files.length + "개 (고객이 처음 요청할 때 올린 첨부)";
     $("#jsm-files-wrap").hidden = !files.length;
   }
 
@@ -1786,6 +1787,7 @@
     return { http: 200, data: { status: "ok", key, summary: "가상 VPN 접속이 자주 끊김", reporter: "가상 고객", jsm_status: "대기 중",
       url: "", truncated: false,
       attachments: [{ id: "501", name: "가상-VPN-오류로그.txt", size: 2048, mime: "text/plain" }, { id: "502", name: "가상-화면캡처.png", size: 184320, mime: "image/png" }],
+      attachments_later: 1,
       text: "[JSM 요청] " + key + "\n제목: 가상 VPN 접속이 자주 끊김\n요청자: 가상 고객\n요청 시각(KST): 2026-12-20 09:30\nJSM 상태: 대기 중\n\n요청 내용:\n어제부터 테스트 VM VPN이 10분마다 끊깁니다." } };
   }
   // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.

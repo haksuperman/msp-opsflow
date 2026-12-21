@@ -127,7 +127,7 @@ The request space is an internal issue log: the assignee records progress as com
 - **PX-01** Run a limited pilot with one approved customer before expanding.
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
-- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once. The request's attachments are copied to the new issue like a mail's files (2026-12-21, owner's request).
+- **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once. The files attached when the request was created are copied to the new issue like a mail's files (2026-12-21, owner's request); files added later with comments are not.
 
 ### 5. Admin page
 
@@ -174,6 +174,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | Date | Change |
 | --- | --- |
 | 2026-12-21 | IN-03 at the owner's request: the review screen adds an optional participant (부) next to the assignee (정), from the same team group, written to the Jira field 참여자 (Phase 5A.5b). |
+| 2026-12-21 | PX-04 at the owner's request: only the files attached when the JSM request was created are copied (attachment time within 60 seconds of the request's creation); files added later with comments stay in JSM to avoid duplicating progress updates (Phase 5H, 5H.7). |
 | 2026-12-21 | PX-04 and IN-06 at the owner's request: a JSM request's attachments are copied to the new issue; 메신저 and 유선 get a field to add files by hand, uploaded after the issue is created (Phase 5H). |
 | 2026-12-21 | IN-02 at the owner's request: the Jira title starts with the customer in brackets, for example `[A고객사] VM 접속 지연 문의`, so the customer shows in Jira lists. |
 | 2026-12-21 | ML-03 step 4 at the owner's request: one mail can carry several requests, so a registered mail or its reply can be registered again as a separate issue, also for the same customer, after the reviewer ticks *별개의 이슈 등록 건임을 직접 확인했습니다*. That issue is left out of the mail records. |
@@ -346,7 +347,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
-- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다. 요청의 첨부파일은 메일 파일처럼 새 이슈에 첨부로 옮깁니다(2026-12-21, 소유자 요청).
+- **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다. 요청을 만들 때 올린 첨부파일은 메일 파일처럼 새 이슈에 첨부로 옮기고, 나중에 댓글로 올린 파일은 옮기지 않습니다(2026-12-21, 소유자 요청).
 
 #### 5. 관리자 페이지
 
@@ -393,6 +394,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 날짜 | 변경 |
 | --- | --- |
 | 2026-12-21 | 소유자 요청으로 IN-03 변경: 검토 화면에 담당자(정) 옆 선택 항목 참여자(부)를 추가, 같은 팀 그룹에서 고르고 Jira 참여자 필드에 넣음(Phase 5A.5b). |
+| 2026-12-21 | 소유자 요청으로 PX-04 변경: JSM 요청을 만들 때 올린 첨부만 옮김(첨부 시각이 요청 생성 60초 안). 나중에 댓글로 올린 파일은 진행 상황이 겹치지 않도록 JSM에 둠(Phase 5H, 5H.7). |
 | 2026-12-21 | 소유자 요청으로 PX-04, IN-06 변경: JSM 요청의 첨부파일을 새 이슈에 옮기고, 메신저·유선에 파일을 직접 올리는 칸을 추가해 이슈를 만든 뒤 올림(Phase 5H). |
 | 2026-12-21 | 소유자 요청으로 IN-02 변경: Jira 목록에서 고객사가 보이도록 Jira 제목 앞에 고객사를 대괄호로 붙임(예: `[A고객사] VM 접속 지연 문의`). |
 | 2026-12-21 | 소유자 요청으로 ML-03 4단계 변경: 한 메일에 요청이 여러 건일 수 있어, 등록된 메일이나 그 회신도 검토자가 *별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하면 같은 고객사로도 별개의 이슈로 다시 등록할 수 있음. 그 이슈는 메일 기록에 남기지 않음. |

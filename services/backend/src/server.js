@@ -6,7 +6,7 @@
 //   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
 //   GET  /v1/jsm-requests           최근 30일 JSM 요청 목록(최대 50건, 등록 여부 표시). 접수 권한 필요
 //   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
-//   GET  /v1/jsm-attachment?key=HELP-1&id=123  그 JSM 요청의 첨부파일 내용(15MB까지). 접수 권한 필요
+//   GET  /v1/jsm-attachment?key=HELP-1&id=123  그 JSM 요청을 처음 접수할 때 올린 첨부파일 내용(15MB까지). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.
 // nginx는 X-OpsFlow-Backend-Key(공유 키)와 X-OpsFlow-User(로그인 ID)를 붙인다. 키가 틀리면 403.
@@ -320,10 +320,10 @@ async function handle(req, res) {
     if (k.error) return send(res, 400, { status: "invalid", reason: k.error });
     const id = String(url.searchParams.get("id") || "");
     if (!/^\d{1,15}$/.test(id)) return send(res, 400, { status: "invalid", reason: "bad_id" });
-    // 그 요청에 실제로 달린 첨부인지 확인한 뒤에만 내려받는다(다른 이슈의 첨부를 꺼내지 못하게).
+    // 그 요청에 처음부터 달린 첨부인지 확인한 뒤에만 내려받는다(다른 이슈나 댓글로 나중에 올린 첨부는 꺼내지 않음).
     const got = await jsmIssue(k.key);
     if (got.error) return send(res, got.error === "not_found" || got.error === "moved" ? 404 : 502, { status: "jira_error", reason: got.error });
-    const att = L.jsmAttachments(got.issue?.fields?.attachment).find(a => a.id === id);
+    const att = L.jsmAttachments(got.issue?.fields?.attachment, got.issue?.fields?.created).find(a => a.id === id);
     if (!att) return send(res, 404, { status: "not_found", reason: "no_attachment" });
     if (att.size > L.JSM_ATTACH_MAX) return send(res, 413, { status: "too_large", reason: "over_limit" });
     const file = await jsmAttachmentContent(id);

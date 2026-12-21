@@ -348,7 +348,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 ## Phase 5H: JSM intake
 
-Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a new intake route (second on the page, after mail). The engineer picks the request from the list of the JSM project's recent requests (last 30 days, up to 50; typing a key stays for older ones). OpsFlow reads the request on the same Jira site (summary, reporter and the description the customer first wrote; no comments since 2026-12-21), the usual AI draft and review follow, the internal issue links back to the request, and the request's attachments are copied to it (2026-12-21). A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
+Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a new intake route (second on the page, after mail). The engineer picks the request from the list of the JSM project's recent requests (last 30 days, up to 50; typing a key stays for older ones). OpsFlow reads the request on the same Jira site (summary, reporter and the description the customer first wrote; no comments since 2026-12-21), the usual AI draft and review follow, the internal issue links back to the request, and the files attached when the request was created are copied to it (2026-12-21; files added later with comments are not). A JSM key is registered once (PX-04, table `jsm_request`). OpsFlow never writes to JSM. Build steps in the [Phase 5H guide](phases/phase-5h.md).
 
 | Step | Scope | Status |
 | --- | --- | --- |
@@ -356,6 +356,7 @@ Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a ne
 | 5H.3 | Migration 0011, `backend` list and request, nginx routes, intake web route **OCI-HelpCenter (JSM)** | Checked locally (fake Jira, preview mode); on the operations VM the list loads and a request was registered (2026-12-21) |
 | 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20 (incl. two sessions claiming the same key at once); not yet on the operations VM on 2026-12-21 (`jsm_request` empty), being applied |
 | 5H.6 | JSM attachments, files added by hand for 메신저 and 유선 | Checked locally 2026-12-21 (25 API tests, preview mode); not yet confirmed on the operations VM |
+| 5H.7 | Only the files attached when the JSM request was created (not files added with comments) | Checked locally 2026-12-21 (fake Jira, unit tests); not yet confirmed on the operations VM |
 | 5H.5 | Test request end to end | Partly: registered on the operations VM; duplicate refusal waits for 5H.4. Real requests are under PR-04 |
 
 ## Phase 6: sync one approved Oracle tenancy
@@ -721,7 +722,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5H: JSM 접수
 
-2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로 넣습니다. 엔지니어가 JSM 프로젝트의 최근 요청 목록(30일, 최대 50건. 더 오래된 요청은 번호 입력)에서 요청을 고르면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 고객이 처음 쓴 본문. 2026-12-21부터 댓글 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만들고 요청의 첨부파일을 옮깁니다(2026-12-21). JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
+2026-12-20 소유자 요청으로 추가했습니다. 헬프데스크 JSM 요청을 새 접수 경로(화면에서 메일 다음 두 번째)로 넣습니다. 엔지니어가 JSM 프로젝트의 최근 요청 목록(30일, 최대 50건. 더 오래된 요청은 번호 입력)에서 요청을 고르면 OpsFlow가 같은 Jira 사이트에서 요청을 읽고(제목, 요청자, 고객이 처음 쓴 본문. 2026-12-21부터 댓글 제외), 평소처럼 AI 초안과 검토를 거쳐, 요청으로 돌아가는 링크가 있는 내부 이슈를 만들고 요청을 만들 때 올린 첨부파일을 옮깁니다(2026-12-21. 나중에 댓글로 올린 파일은 옮기지 않음). JSM 요청 하나는 한 번만 등록됩니다(PX-04, `jsm_request` 테이블). OpsFlow는 JSM에 쓰지 않습니다. 구축 단계는 [Phase 5H 가이드](phases/phase-5h.md#한국어)에 있습니다.
 
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
@@ -729,6 +730,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5H.3 | 마이그레이션 0011, `backend` 목록·요청 조회, nginx 경로, 접수 웹 경로 **OCI-HelpCenter (JSM)** | 로컬 확인(가짜 Jira, 미리보기). 운영 VM에서 목록이 나오고 요청 하나를 등록(2026-12-21) |
 | 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인(두 세션 동시 선점 포함). 2026-12-21 운영 VM에는 아직 미적용(`jsm_request` 비어 있음), 적용 중 |
 | 5H.6 | JSM 첨부, 메신저·유선 직접 첨부 | 2026-12-21 로컬 확인(API 테스트 25개, 미리보기). 운영 VM 확인 전 |
+| 5H.7 | JSM 요청을 만들 때 올린 첨부만(댓글 첨부 제외) | 2026-12-21 로컬 확인(가짜 Jira, 단위 테스트). 운영 VM 확인 전 |
 | 5H.5 | 테스트 요청으로 처음부터 끝까지 | 일부: 운영 VM에서 등록. 중복 거절은 5H.4 적용 뒤. 실제 요청은 PR-04 대상 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
