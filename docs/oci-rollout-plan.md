@@ -359,6 +359,20 @@ Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a ne
 | 5H.7 | Only the files attached when the JSM request was created (not files added with comments) | Checked locally 2026-12-21 (fake Jira, unit tests); not yet confirmed on the operations VM |
 | 5H.5 | Test request end to end | Partly: registered on the operations VM; duplicate refusal waits for 5H.4. Real requests are under PR-04 |
 
+## Phase 5I: similar issues and past fixes
+
+Added 2026-12-21 at the owner's request: a new issue in the request space gets one Jira comment with similar issues at the same customer and at other customers, how each was solved (or how far an open one has got) and a link; when a linked open issue is resolved later, one follow-up comment passes on its cause and fix. Decisions with the owner on 2026-12-21: n8n with OCI Generative AI rather than Jira's own AI; open issues are compared too; a Jira comment on the new issue rather than Slack, because the suggestion belongs to that issue; pgvector in the existing PostgreSQL container on the operations VM (image swap), no managed database or search service; comments by `opsflow-bot` are left out of every AI input and record rule (SG-07). Requirements SG-01 to SG-09; build steps in the [Phase 5I guide](phases/phase-5i.md).
+
+| Step | Scope | Status |
+| --- | --- | --- |
+| 5I.0 | Replace the proof-of-concept GenAI API key with `opsflow-genai-key` in `opsflow-genai-api-key` | Done 2026-12-21 ~21:00 KST: key `opsflow-genai-key` (keys `opsflow-key-1` to 2027-06-30 and `opsflow-key-2` to 2027-12-31, 23:59 KST), policy statements for the new key (chat and text embedding, by compartment OCID), n8n token swapped, AI draft works. Proof-of-concept key to be deactivated after the next morning briefing |
+| 5I.1 | Embedding model in the region and the API key on the embedding API | Done 2026-12-21 ~21:04 KST: `embedText` with `cohere.embed-v4.0`, 1024 dimensions, called from n8n with the new API key (Bearer) in us-chicago-1; the console playground shows only Chat |
+| 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | 5I.2 done 2026-12-21 ~21:06 KST on the operations VM: dump taken and listed (75 entries), server 17.12 on trixie, image `pgvector/pgvector:1.0.0-pg17-trixie`, `postgres` healthy after about 10 s, extension `vector` 1.0.0. Migration 0012 checked locally; on the operations VM next |
+| 5I.4–5I.5 | Card workflow and backfill | Code checked locally 2026-12-21 with mock inputs (three synthetic issues, three cards, no AI call on the second run, bot comment left out); not built in n8n |
+| 5I.6–5I.7 | Suggestion workflow, comments off (dry run) | Code and SQL checked locally 2026-12-21 (dry run, comment, one follow-up, failure with one retry); not built in n8n |
+| 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Not started |
+| Next | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Not started; separate change |
+
 ## Phase 6: sync one approved Oracle tenancy
 
 > **Out of OpsFlow scope (2026-12-20, owner decision).** SRFlow, a separate application and not OpsFlow, monitors Oracle SRs and syncs them into the Jira SR space. This section is kept as reference for that application; OpsFlow does not run it.
@@ -732,6 +746,20 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5H.6 | JSM 첨부, 메신저·유선 직접 첨부 | 2026-12-21 로컬 확인(API 테스트 25개, 미리보기). 운영 VM 확인 전 |
 | 5H.7 | JSM 요청을 만들 때 올린 첨부만(댓글 첨부 제외) | 2026-12-21 로컬 확인(가짜 Jira, 단위 테스트). 운영 VM 확인 전 |
 | 5H.5 | 테스트 요청으로 처음부터 끝까지 | 일부: 운영 VM에서 등록. 중복 거절은 5H.4 적용 뒤. 실제 요청은 PR-04 대상 |
+
+### Phase 5I: 유사 이슈와 조치 제안
+
+2026-12-21 소유자 요청으로 추가했습니다. 요청 스페이스의 신규 이슈에 같은 고객사와 다른 고객사의 비슷한 이슈, 각각 어떻게 해결했는지(진행 중이면 어디까지 했는지), 링크를 담은 Jira 댓글 하나를 남깁니다. 댓글에 적은 진행 중 이슈가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 2026-12-21 소유자와 정한 내용: Jira 자체 AI 대신 n8n과 OCI Generative AI, 진행 중 이슈도 비교, 제안은 그 이슈의 참고 자료이므로 Slack이 아니라 신규 이슈의 Jira 댓글, 운영 VM의 기존 PostgreSQL 컨테이너에 pgvector(이미지 교체), 관리형 DB나 검색 서비스는 두지 않음, `opsflow-bot` 댓글은 모든 AI 입력과 기록 규칙에서 뺌(SG-07). 요구사항 SG-01~09, 구축 단계는 [Phase 5I 가이드](phases/phase-5i.md#한국어)에 있습니다.
+
+| 단계 | 범위 | 상태 |
+| --- | --- | --- |
+| 5I.0 | `opsflow-genai-api-key`의 PoC GenAI API 키를 `opsflow-genai-key`로 교체 | 2026-12-21 21:00(KST) 무렵 완료: 키 `opsflow-genai-key`(`opsflow-key-1` 2027-06-30, `opsflow-key-2` 2027-12-31, KST 23:59 만료), 새 키용 정책 문장(채팅·임베딩, 컴파트먼트 OCID 지정), n8n 토큰 교체, AI 초안 동작. PoC 키는 다음 아침 브리핑 확인 뒤 비활성화 |
+| 5I.1 | 리전의 임베딩 모델, 임베딩 API에서 API 키 사용 | 2026-12-21 21:04(KST) 무렵 완료: us-chicago-1에서 새 API 키(Bearer)로 n8n에서 `cohere.embed-v4.0` `embedText` 호출, 1024차원 확인. 콘솔 Playground에는 Chat만 보임 |
+| 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 5I.2는 2026-12-21 21:06(KST) 무렵 운영 VM에서 완료: 덤프와 목록 확인(항목 75개), 서버 17.12·trixie, 이미지 `pgvector/pgvector:1.0.0-pg17-trixie`, 약 10초 뒤 `postgres` healthy, 확장 `vector` 1.0.0. 마이그레이션 0012는 로컬 확인, 운영 VM은 다음 |
+| 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 가짜 입력으로 코드 로컬 확인(가상 이슈 3건에서 카드 3개, 두 번째 실행은 AI 호출 없음, 봇 댓글 제외). n8n 구축 전 |
+| 5I.6–5I.7 | 제안 워크플로, 댓글 끔(dry run) | 2026-12-21 코드와 SQL 로컬 확인(dry run, 댓글, 후속 한 번, 실패와 한 번 재시도). n8n 구축 전 |
+| 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 미착수 |
+| 다음 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 미착수, 별도 변경 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 

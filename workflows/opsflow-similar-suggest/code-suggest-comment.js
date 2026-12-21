@@ -1,0 +1,193 @@
+// Code - 댓글 구성 (opsflow-similar-suggest, Run Once for All Items)
+// 입력: OCI GenAI - 2차 확인 결과(On Error: Continue), 또는 앞의 If 노드들의 false 쪽(건너뜀)
+// 출력:
+//  - 댓글 쓰기가 켜져 있고 남길 댓글이 있으면: 댓글마다 { kind, issue_key, comment_body, ... }. 첫 항목에 run(처리 결과)
+//  - 아니면: { skip: true, write, run, preview } 하나. 댓글 쓰기가 꺼져 있을 때는 preview에서 댓글 내용을 확인합니다(dry run).
+// 약함(weak)으로 다시 매겨진 후보는 빼고, 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
+// 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않고, AI가 정리한 증상과 링크만 씁니다.
+// Jira 링크 주소는 AI가 아니라 코드가 alert_setting.jira_site_url로 만듭니다.
+const MAX_FOLLOWUPS = 10;
+const GRADES = ['same', 'related'];
+const GRADE_LABEL = { same: '같은 문제', related: '참고할 만함' };
+const FIELD_LABEL = { target: '대상', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
+const ran = name => { try { return $(name).isExecuted; } catch (e) { return false; } };
+
+const setting = $('Postgres - 제안 설정 읽기').first().json;
+const write = setting.similar_comment_enabled === true;
+const site = String(setting.jira_site_url || '').replace(/\/+$/, '');
+if (!/^https:\/\/[^\s/]+$/.test(site)) {
+  throw new Error('alert_setting.jira_site_url이 비어 있거나 https://로 시작하지 않습니다.');
+}
+const KEY = /^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/;
+const link = key => {
+  if (!KEY.test(String(key))) throw new Error(`이슈 키 형식이 맞지 않습니다: ${key}`);
+  return `${site}/browse/${key}`;
+};
+const kstDate = iso => {
+  const d = new Date(iso);
+  return isNaN(d) ? '' : new Date(d.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+};
+const clean = (v, n) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, n) : '');
+
+// 앞 단계에서 넘어온 실패·유사 없음 목록. 가장 마지막에 실행된 단계의 값이 누적값입니다.
+let failed = [];
+let noMatch = [];
+for (const name of ['Code - 2차 확인 요청', 'Code - 1차 결과 정리', 'Code - 1차 비교 요청', 'Code - 후보 검색 SQL', 'Code - 신규 이슈 정리']) {
+  if (!ran(name)) continue;
+  const first = $(name).first().json;
+  failed = (first.failed || []).slice();
+  noMatch = (first.no_match || []).slice();
+  break;
+}
+
+// ADF 도우미
+const txt = (text, opt = {}) => {
+  const node = { type: 'text', text: String(text) };
+  const marks = [];
+  if (opt.strong) marks.push({ type: 'strong' });
+  if (opt.href) marks.push({ type: 'link', attrs: { href: opt.href } });
+  if (marks.length) node.marks = marks;
+  return node;
+};
+const para = (...nodes) => ({ type: 'paragraph', content: nodes.filter(n => n && n.text !== '') });
+const bullets = items => ({ type: 'bulletList', content: items.map(blocks => ({ type: 'listItem', content: blocks })) });
+const plain = doc => doc.content.map(b => {
+  if (b.type === 'paragraph') return b.content.map(n => n.text).join('');
+  return b.content.map(li => '- ' + li.content.map(p => p.content.map(n => n.text).join('')).join('\n  ')).join('\n');
+}).join('\n');
+
+const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
+const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 판단은 원본 이슈를 확인한 뒤 해 주세요.'));
+
+const caseBlocks = c => {
+  const state = c.issue_state === 'resolved'
+    ? `해결됨${kstDate(c.resolved_at) ? `(${kstDate(c.resolved_at)})` : ''}`
+    : '진행 중';
+  const why = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const lines = [
+    para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` · ${state} · ${GRADE_LABEL[c.grade]}${why ? ` · 근거: ${why}` : ''}`)),
+    c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
+  ];
+  if (c.issue_state === 'resolved') {
+    if (c.cause || c.action) {
+      if (c.cause) lines.push(para(txt(`당시 원인: ${c.cause}`)));
+      if (c.action) lines.push(para(txt(`당시 조치: ${c.action}`)));
+    } else {
+      lines.push(para(txt('기록된 원인·조치가 없어요. 원본 이슈를 확인해 주세요.')));
+    }
+  } else {
+    lines.push(para(txt(`지금까지 진행: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
+  }
+  if (c.check_first) lines.push(para(txt(`먼저 확인할 점: ${c.check_first}`)));
+  return lines.filter(Boolean);
+};
+
+const comments = [];
+const statuses = [];
+
+// 1) 신규 이슈 제안
+if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
+  const reqs = $('Code - 2차 확인 요청').all().map(i => i.json);
+  const res = $input.all().map(i => i.json);
+  reqs.forEach((q, i) => {
+    const r = res[i] || {};
+    try {
+      if (r.error) {
+        const msg = r.error.message || r.error.description || r.error;
+        throw new Error('GenAI 호출 실패: ' + String(typeof msg === 'string' ? msg : JSON.stringify(msg)));
+      }
+      const body = r.body ?? r;
+      const content = String(body.choices?.[0]?.message?.content ?? '').trim()
+        .replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+      let d;
+      try { d = JSON.parse(content); } catch (e) { throw new Error('AI 응답을 JSON으로 읽지 못했습니다.'); }
+      if (!Array.isArray(d.cases)) throw new Error('AI 응답에 cases가 없습니다.');
+      const shown = [];
+      for (const v of d.cases) {
+        const c = q.cases.find(x => x.id === String(v && v.id));
+        if (!c || !GRADES.includes(v.grade) || shown.some(s => s.id === c.id)) continue;
+        shown.push({
+          ...c,
+          grade: v.grade,
+          matched: (Array.isArray(v.matched) ? v.matched : []).filter(m => FIELD_LABEL[m]),
+          symptom: clean(c.card.symptom, 120),
+          cause: c.issue_state === 'resolved' ? clean(v.cause, 160) : '',
+          action: c.issue_state === 'resolved' ? clean(v.action, 160) : '',
+          progress: c.issue_state === 'open' ? clean(v.progress, 160) : '',
+          check_first: clean(v.check_first, 120),
+        });
+      }
+      if (!shown.length) { noMatch.push({ issue_key: q.issue_key, attempts: q.attempts }); return; }
+      shown.sort((a, b) => (a.grade === b.grade ? 0 : a.grade === 'same' ? -1 : 1));
+      const same = shown.filter(c => c.same_customer);
+      const other = shown.filter(c => !c.same_customer);
+      const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`))];
+      if (same.length) {
+        content2.push(para(txt('같은 고객사 사례', { strong: true })));
+        content2.push(bullets(same.map(caseBlocks)));
+      }
+      if (other.length) {
+        content2.push(para(txt('다른 고객사 사례', { strong: true })));
+        content2.push(bullets(other.map(caseBlocks)));
+      }
+      content2.push(FOOT);
+      const doc = { type: 'doc', version: 1, content: content2 };
+      comments.push({
+        kind: 'suggest',
+        issue_key: q.issue_key,
+        attempts: q.attempts,
+        open_links: shown.filter(c => c.issue_state === 'open').map(c => c.issue_key),
+        comment_body: { body: doc },
+        text: plain(doc),
+      });
+    } catch (e) {
+      failed.push({ issue_key: q.issue_key, attempts: q.attempts, error: String(e.message || e).slice(0, 200) });
+    }
+  });
+}
+
+// 2) 후속 댓글: 제안 때 진행 중이던 유사 이슈가 해결됨
+for (const f of (setting.followups || []).slice(0, MAX_FOLLOWUPS)) {
+  const content2 = [
+    para(HEAD, txt(' 앞서 알려 드린 진행 중 이슈 '), txt(f.open_issue_key, { href: link(f.open_issue_key) }),
+      txt(`가 해결됐어요${kstDate(f.resolved_at) ? `(${kstDate(f.resolved_at)})` : ''}.`)),
+  ];
+  const cause = clean(f.cause, 160);
+  const action = clean(f.action, 160);
+  if (f.record_quality === 'enough' && (cause || action)) {
+    if (cause) content2.push(para(txt(`원인: ${cause}`)));
+    if (action) content2.push(para(txt(`조치: ${action}`)));
+    content2.push(para(txt('이번 이슈에도 같은 원인인지 확인해 보세요.')));
+  } else {
+    content2.push(para(txt('해결 기록에 원인·조치가 충분하지 않아요. 원본 이슈를 확인해 주세요.')));
+  }
+  content2.push(FOOT);
+  const doc = { type: 'doc', version: 1, content: content2 };
+  comments.push({
+    kind: 'followup',
+    issue_key: f.new_issue_key,
+    open_issue_key: f.open_issue_key,
+    comment_body: { body: doc },
+    text: plain(doc),
+  });
+}
+
+// 처리 결과(Code - 기록 SQL이 Jira 등록 결과와 합쳐 similar_issue_run에 남김)
+for (const c of comments.filter(c => c.kind === 'suggest')) {
+  statuses.push({ issue_key: c.issue_key, status: write ? 'commented' : 'dry_run', attempts: Number(c.attempts || 0) + 1, detail: null });
+}
+for (const n of noMatch) statuses.push({ issue_key: n.issue_key, status: 'no_match', attempts: Number(n.attempts || 0) + 1, detail: null });
+for (const f of failed) statuses.push({ issue_key: f.issue_key, status: 'failed', attempts: Number(f.attempts || 0) + 1, detail: f.error || null });
+const run = { write, statuses };
+
+if (write && comments.length) {
+  return comments.map((c, i) => ({ json: i === 0 ? { ...c, run } : c }));
+}
+return [{
+  json: {
+    skip: true,
+    write,
+    run,
+    preview: comments.map(c => ({ kind: c.kind, issue_key: c.issue_key, open_issue_key: c.open_issue_key || null, text: c.text })),
+  },
+}];

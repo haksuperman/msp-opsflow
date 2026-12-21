@@ -15,6 +15,7 @@ The account names in these files were changed on 2026-12-20 (`opsflow_app` → `
 | [`0005_mail_intake.sql`](migrations/0005_mail_intake.sql) | Phase 5C `mail_message`: registered mails by Message-ID, for duplicate and reply checks |
 | [`0006_mail_customer.sql`](migrations/0006_mail_customer.sql) | Phase 5C: adds the customer to `mail_message`; the same mail may be registered once per customer |
 | [`0007_member_access.sql`](migrations/0007_member_access.sql) | Phase 5F and 5G: `opsflow_member` (members and roles shared by the intake web and the admin page) and `admin_audit`, and the grants of the admin API role `opsflow_backend` (create the role first, [guide 5F.2.1](../docs/phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role)) |
+| [`0012_similar_issue.sql`](migrations/0012_similar_issue.sql) | Phase 5I similar issues: switches, `similar_issue_card` (one AI card and vector per issue), `similar_card_cursor`, `similar_issue_run`, `similar_issue_link`. Needs the `vector` extension, created once as `postgres` ([guide 5I.2](../docs/phases/phase-5i.md#5i2-switch-the-database-image-to-pgvector)) |
 
 Migrations hold structure only, never channel IDs, site addresses or tokens. See the [Phase 2 restore drill](../docs/phase-2-restore-drill.md) for the pilot database and restore record. Never commit database dumps.
 
@@ -35,5 +36,6 @@ Migrations hold structure only, never channel IDs, site addresses or tokens. See
 | [`0005_mail_intake.sql`](migrations/0005_mail_intake.sql) | Phase 5C `mail_message`: 중복·회신 확인용으로 등록한 메일을 Message-ID로 기록 |
 | [`0006_mail_customer.sql`](migrations/0006_mail_customer.sql) | Phase 5C: `mail_message`에 고객사를 넣음. 같은 메일은 고객사마다 한 번 등록 가능 |
 | [`0007_member_access.sql`](migrations/0007_member_access.sql) | Phase 5F·5G: `opsflow_member`(접수 웹과 관리자 페이지가 함께 쓰는 회원과 역할), `admin_audit`, 관리자 API 계정 `opsflow_backend` 권한(계정을 먼저 만듦, [가이드 5F.2.1](../docs/phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)) |
+| [`0012_similar_issue.sql`](migrations/0012_similar_issue.sql) | Phase 5I 유사 이슈: 스위치, `similar_issue_card`(이슈마다 AI 카드와 벡터), `similar_card_cursor`, `similar_issue_run`, `similar_issue_link`. `vector` 확장이 필요하며 `postgres` 계정으로 한 번 만듦([가이드 5I.2](../docs/phases/phase-5i.md#5i2-db-이미지를-pgvector로-바꾸기)) |
 
 마이그레이션에는 구조만 두고 채널 ID, 사이트 주소, 토큰은 넣지 않습니다. 파일럿의 데이터베이스 구성과 복원 검증은 [Phase 2 복원 문서](../docs/phase-2-restore-drill.md#한국어)를 참고하세요. 데이터베이스 덤프는 커밋하지 않습니다.
