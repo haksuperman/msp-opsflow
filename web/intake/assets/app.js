@@ -342,7 +342,7 @@
     not_found: "JSM에서 이 요청을 찾지 못했습니다. 번호를 확인하세요. OpsFlow 계정에 그 JSM 프로젝트 보기 권한이 없을 때도 이렇게 보입니다.",
     moved: "요청이 다른 번호로 옮겨졌습니다.",
     jira_denied: "OpsFlow 계정이 이 JSM 요청을 볼 수 없습니다. OpsFlow 담당자에게 알리세요.",
-    jsm_off: "JSM 불러오기가 아직 켜지지 않았습니다. OpsFlow 담당자에게 알리세요.",
+    jsm_off: "JSM 스페이스가 아직 연결되지 않았습니다. OpsFlow 담당자에게 알리세요.",
     no_intake: "이 계정에는 접수 권한이 없습니다."
   };
   // 최근 요청 목록. 고르면 아래 loadJsm()으로 그 요청 하나를 읽어 온다.
