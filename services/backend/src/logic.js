@@ -375,7 +375,6 @@ SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS aud
 // 요청 번호(예: HELP-123)를 대문자로 맞추고, 허용한 JSM 프로젝트인지 본다.
 const JSM_KEY_RE = /^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/;
 const JSM_MAX_TEXT = 20000;
-const JSM_MAX_COMMENTS = 30;
 
 function jsmProjects(raw) {
   return String(raw || "").split(",").map(v => v.trim().toUpperCase()).filter(v => /^[A-Z][A-Z0-9_]{0,9}$/.test(v));
@@ -438,12 +437,6 @@ function jsmSource(key, issue, siteUrl) {
   const created = kst(f.created);
   const status = clean(f.status?.name, 60);
   const desc = typeof f.description === "string" ? f.description.trim() : adfText(f.description);
-  const all = Array.isArray(f.comment?.comments) ? f.comment.comments : [];
-  const pub = all.filter(c => c && c.jsdPublic !== false);
-  const comments = pub.slice(-JSM_MAX_COMMENTS).map(c => {
-    const body = typeof c.body === "string" ? c.body.trim() : adfText(c.body);
-    return `- ${kst(c.created)} ${clean(c.author?.displayName, 100) || "(이름 없음)"}: ${body.replace(/\n/g, "\n  ")}`;
-  });
   const lines = [
     `[JSM 요청] ${key}`,
     `제목: ${summary}`,
@@ -454,9 +447,6 @@ function jsmSource(key, issue, siteUrl) {
     "요청 내용:",
     desc || "(내용 없음)",
   ].filter((v, i) => v !== "" || i === 5);
-  if (comments.length) {
-    lines.push("", `고객과 주고받은 댓글${pub.length > comments.length ? `(최근 ${comments.length}개)` : ""}:`, ...comments);
-  }
   let text = lines.join("\n");
   const truncated = text.length > JSM_MAX_TEXT;
   if (truncated) text = text.slice(0, JSM_MAX_TEXT) + "\n…(길어서 뒷부분을 잘랐습니다. 필요한 부분은 JSM에서 확인하세요.)";
@@ -469,7 +459,6 @@ function jsmSource(key, issue, siteUrl) {
     url: site ? `${site}/browse/${key}` : "",
     text,
     truncated,
-    comments: { shown: comments.length, internal_skipped: all.length - pub.length },
   };
 }
 
