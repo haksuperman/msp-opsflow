@@ -28,7 +28,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 ### 1. Customer request intake
 
 - **IN-01** An engineer drops a mail file they chose (see [1A](#1a-mail-file-intake)), or pastes selected messenger text or writes call notes, into an internal form. Mail is taken only as a file, so that every mail goes through the duplicate and first-mail checks (ML-02, ML-07); messenger and phone are typed in. OpsFlow does not connect to or monitor mailboxes, forward messages or send replies.
-- **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank.
+- **IN-02** AI drafts a title, the customer and customer contact only when they are explicit in the source, and one to four summary bullets whose labels and number depend on the content. Customer requests focus on the symptom and requested action, OCI notices on schedule and impact, and MSP findings on observations and follow-up. Unknown values stay blank. The Jira title is registered as `[<customer>] <title>`.
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output.
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
 - **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
@@ -173,6 +173,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | IN-02 at the owner's request: the Jira title starts with the customer in brackets, for example `[A고객사] VM 접속 지연 문의`, so the customer shows in Jira lists. |
 | 2026-12-21 | ML-03 step 4 at the owner's request: one mail can carry several requests, so a registered mail or its reply can be registered again as a separate issue, also for the same customer, after the reviewer ticks *별개의 이슈 등록 건임을 직접 확인했습니다*. That issue is left out of the mail records. |
 | 2026-12-20 | Owner request: names follow what each part does. Containers `intake-web` → `frontend` (nginx) and `admin-api` → `backend`; `n8n` stays beside `backend` for automation. Key `OPSFLOW_ADMIN_WEBHOOK_KEY` → `OPSFLOW_BACKEND_KEY`, database accounts `opsflow_admin` → `opsflow_backend` and `opsflow_app` → `opsflow_n8n` with their password variables, browser paths `/api/admin/v1/…` → `/api/backend/v1/…`. The settings page `/admin/` and the role `admin` keep their names. |
 | 2026-12-20 | PX-04 at the owner's request: the JSM route shows the recent requests of the JSM project (last 30 days, up to 50) and the engineer ticks the one to register; registered requests are greyed out with the internal issue key; typing a key stays for older requests (Phase 5H). |
@@ -244,7 +245,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 #### 1. 고객 요청 접수
 
 - **IN-01** 엔지니어가 직접 고른 메일 파일을 끌어다 놓거나([1A](#1a-메일-파일-접수) 참고), 선택한 메신저 내용이나 통화 메모를 내부 폼에 붙여넣습니다. 모든 메일이 중복·첫 메일 확인(ML-02, ML-07)을 거치도록 메일은 파일로만 받고, 메신저·유선은 직접 입력합니다. 메일함 연결·자동 수집, 전달, 자동 답장은 하지 않습니다.
-- **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다.
+- **IN-02** AI는 제목, 원문에 명시된 경우에만 고객사·고객담당자, 내용에 맞춰 이름과 개수(1~4개)가 바뀌는 요약 불릿을 제안합니다. 고객 요청은 현상과 조치 요청, OCI 공지는 일정과 영향, MSP 자체 발견은 관찰과 후속 조치 중심입니다. 모르는 값은 비워 둡니다. Jira 제목은 `[<고객사>] <제목>`으로 등록합니다.
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다.
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
 - **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
@@ -389,6 +390,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-21 | 소유자 요청으로 IN-02 변경: Jira 목록에서 고객사가 보이도록 Jira 제목 앞에 고객사를 대괄호로 붙임(예: `[A고객사] VM 접속 지연 문의`). |
 | 2026-12-21 | 소유자 요청으로 ML-03 4단계 변경: 한 메일에 요청이 여러 건일 수 있어, 등록된 메일이나 그 회신도 검토자가 *별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하면 같은 고객사로도 별개의 이슈로 다시 등록할 수 있음. 그 이슈는 메일 기록에 남기지 않음. |
 | 2026-12-20 | 소유자 요청으로 이름을 하는 일에 맞춤: 컨테이너 `intake-web` → `frontend`(nginx), `admin-api` → `backend`. `n8n`은 `backend` 옆에서 자동화를 맡습니다. 키 `OPSFLOW_ADMIN_WEBHOOK_KEY` → `OPSFLOW_BACKEND_KEY`, DB 계정 `opsflow_admin` → `opsflow_backend`, `opsflow_app` → `opsflow_n8n`(비밀번호 변수도 함께), 브라우저 경로 `/api/admin/v1/…` → `/api/backend/v1/…`. 설정 화면 `/admin/`과 역할 `admin`은 그대로입니다. |
 | 2026-12-20 | 소유자 요청으로 PX-04 수정: JSM 경로에서 JSM 프로젝트의 최근 요청(30일, 최대 50건)을 목록으로 보여 주고 엔지니어가 등록할 요청을 체크합니다. 등록된 요청은 흐리게 내부 이슈 키와 함께 보이고, 오래된 요청은 번호 입력으로 불러옵니다(Phase 5H). |

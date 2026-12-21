@@ -51,10 +51,14 @@ const jsmLine = req.jsm ? [bullet({
     : { type: "text", text: req.jsm.key }]
 })] : [];
 
+// Jira 제목은 "[고객사] 제목". 검토자가 이미 같은 머리말을 붙였으면 두 번 붙이지 않는다. Jira 제목 한도는 255자.
+const customerTag = "[" + req.customer + "]";
+const summary = req.title.startsWith(customerTag) ? req.title.slice(0, 255) : (customerTag + " " + req.title).slice(0, 255);
+
 const payload = {
   project: { key: "<JIRA_PROJECT_KEY>" },
   issuetype: { id: "<ISSUE_TYPE_ID>" },
-  summary: req.title,
+  summary,
   description: {
     type: "doc",
     version: 1,
