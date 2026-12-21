@@ -18,6 +18,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); uploading the mail's files to the new issue written and checked locally (2026-12-18); candidates, GenAI, linking and mail fields not built |
 | 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
+| 2B. Similar issues and past fixes | 5I | Added 2026-12-21 at the owner's request: code, migration and guide written and checked locally with synthetic data; not on the operations VM; Jira comments off until 5I.6 |
 | 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
 | 4. Pilot and expansion | 7–8 | Not started |
 | 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) read-only overview (5F.3) and customer and owner forms (5F.4) written and checked locally (2026-12-19), not on the pilot |
@@ -68,7 +69,7 @@ Added 2026-12-15. The goal: register only the **first mail** of a conversation, 
 - **FU-08** The request side is built and verified first, without the SR space. *Revised 2026-12-20:* SR next-action clocks and grouped notifications (FU-01, FU-04) are not planned in OpsFlow.
 - **FU-09** The request side raises two rules: an open request with no assignee, and an open request with no Jira update for three business days.
 - **FU-10** Requests whose customer has no route, channels the bot cannot post to, and send failures are not posted to Slack. Each run records them in the private database and in n8n's execution list.
-- **FU-11** While n8n writes to Jira only when creating issues and alerts write only to Slack, Jira's `updated` value counts as the last update. If n8n starts writing to Jira (comments, sync), switch to the issue changelog and exclude writes that n8n recorded. A dedicated integration account is not available, so Jira calls use one person's API tokens and the account cannot tell people from automation.
+- **FU-11** While n8n writes to Jira only when creating issues and alerts write only to Slack, Jira's `updated` value counts as the last update. If n8n starts writing to Jira (comments, sync), switch to the issue changelog and exclude writes that n8n recorded. Since 2026-12-19 Jira calls use the service account `opsflow-bot`, so its comments can be told apart from people's by account ID; the similar-issue comments (SG-05) are excluded this way (SG-07).
 
 ### 2A. AI briefing and signals
 
@@ -78,7 +79,7 @@ Added 2026-12-15. The rule-only briefing (FU-09) caught neglected issues but sai
 
 - **AI-01** When AI is on, the weekday briefing lists every open request of each routed customer, not only rule hits. Each line adds a one-line status and the next action, and lines are grouped by whose turn it is: *MSP's turn*, *can close*, *waiting for the customer*, *waiting for Oracle*, *unclear*. The no-assignee and three-business-day rules (FU-09) stay as markers on the line.
 - **AI-02** All Jira text is written by MSP engineers, so the model infers the customer's or Oracle's turn from what engineers recorded. Day counts and the rules are computed by code, not by the model. The model also returns the evidence (which comment) for each judgement; it is stored, not posted.
-- **AI-03** AI never changes Jira status, assignee or fields and never writes comments, so FU-11 stays valid. The Slack message says that status lines are AI suggestions.
+- **AI-03** AI never changes Jira status, assignee or fields and never writes comments, so FU-11 stays valid. The Slack message says that status lines are AI suggestions. *Planned exception (2026-12-21, SG-05):* the similar-issue suggestion and its one follow-up may be written as comments by `opsflow-bot`, only after the rule changes of SG-07 are in place; status and fields are still never changed.
 - **AI-04** *(revised 2026-12-20)* Every open issue of a connected customer is analysed again each morning; a judgement from an earlier run is not reused, even if the issue did not change. Each judgement is stored in the private database (`ai_issue_insight`), without description or comment text, for the 14:00 check. At most 60 issues are analysed per run; the rest are listed without a judgement that day.
 - **AI-05** AI has its own switch (`alert_setting.ai_enabled`, off by default). Off, the briefing is exactly the rule-only briefing. Only issues of routed customers are analysed. Only the issue's title, status, whether it has an assignee, dates, description and the ten latest comments are sent. Customer names and comment authors are not sent. People mentioned in Jira are replaced with role labels (`@MSP담당1`, `@MSP담당2`, the same person always the same label within an issue), and so are their names where they are typed as plain text (2026-12-17). Names that were never mentioned, such as a customer's or Oracle engineer's name typed as text, cannot be recognised and may still be sent. Real data needs PR-04 approval first.
 - **AI-06** If AI fails for an issue, the briefing is still sent and that issue appears under *no AI judgement* with its rule markers. Failures are recorded in `alert_run.detail`.
@@ -102,6 +103,20 @@ The request space is an internal issue log: the assignee records progress as com
 
 - **AI-10** *Withdrawn.* Customer signals appear in Jira only after the assignee records them, so a same-day alert would echo the assignee's own comment. Urgent wording may still order the morning briefing later.
 - **AI-08** (planned work), **AI-11** (same symptom at several customers) and **AI-12** (missing information) stay planned and are not part of the daytime checks.
+
+### 2B. Similar issues and past fixes
+
+Added 2026-12-21 at the owner's request. Status: written and checked locally with synthetic data, not on the operations VM, real data not approved (PR-04). Build guide: [Phase 5I](phases/phase-5i.md).
+
+- **SG-01** *Cards:* every issue in the request space, open or resolved, has a short AI card: request type, target, symptom, error code or message, trigger, cause, action, result and whether the record is enough. The card keeps the customer as the Jira option ID, never the name, and drops the `[customer]` title prefix.
+- **SG-02** *Kept current:* one backfill reads every issue; afterwards a run every 30 minutes redoes only issues whose title, description, status, resolution or engineer comments changed.
+- **SG-03** *Search:* a new issue (created in the last day, still open) is summarised the same way; the 30 nearest cards by vector search go to the AI, which picks at most three; the originals and engineer comments of those are read again from Jira and the AI checks them once more.
+- **SG-04** *What counts as similar:* *same problem* when target and symptom match and the error code or the trigger matches too; *worth a look* when the target matches and the symptom is close, or the error code matches on another target. A shared customer, requester or a few title words alone never count. At most three, weaker ones are not shown.
+- **SG-05** *Delivery:* one Jira comment on the new issue by `opsflow-bot`, headed `[OpsFlow AI 제안]`, split into same-customer and other-customer cases with link, state, grade and reason, the cause and action of resolved cases and the progress of open ones. Other customers' cases show no customer name or original title. No comment when nothing qualifies. When an open case linked in that comment is resolved while the new issue is still open, one follow-up comment gives its cause and action.
+- **SG-06** *Switches:* `similar_enabled` runs both workflows; `similar_comment_enabled` lets the suggestion workflow write. With comments off the comment is only built and shown in the n8n execution (dry run).
+- **SG-07** *Not fed back:* comments by `opsflow-bot` are removed by account ID, in code, from every AI input (cards, suggestion, morning analysis AI-01, daytime checks) and from the record rules (FU-09 three-day rule, AI-15 first record, AI-16 record gap). This is done before `similar_comment_enabled` is turned on.
+- **SG-08** *Stored:* the card and its vector, and only state values for the suggestion (handled or not, and the link for a follow-up). Suggestion text, issue text and comments are not stored.
+- **SG-09** *Store:* pgvector in the existing PostgreSQL 17 container (image `pgvector/pgvector`), no new server or managed service.
 
 ### 3. Oracle SR archive
 
@@ -173,6 +188,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | 2B. Similar issues and past fixes (SG-01 to SG-09) added at the owner's request, Phase 5I: cards for open and resolved issues, vector search plus two AI checks, one Jira comment on the new issue and one follow-up. AI-03 gets a planned exception for these comments; FU-11 updated for the service account. |
 | 2026-12-21 | IN-03 at the owner's request: the review screen adds an optional participant (부) next to the assignee (정), from the same team group, written to the Jira field 참여자 (Phase 5A.5b). |
 | 2026-12-21 | PX-04 at the owner's request: only the files attached when the JSM request was created are copied (attachment time within 60 seconds of the request's creation); files added later with comments stay in JSM to avoid duplicating progress updates (Phase 5H, 5H.7). |
 | 2026-12-21 | PX-04 and IN-06 at the owner's request: a JSM request's attachments are copied to the new issue; 메신저 and 유선 get a field to add files by hand, uploaded after the issue is created (Phase 5H). |
@@ -238,6 +254,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 메일 파일을 새 이슈에 첨부로 올리기 작성, 로컬 확인(2026-12-18). 후보·GenAI·연결·메일 필드 미구축 |
 | 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
+| 2B. 유사 이슈와 조치 제안 | 5I | 2026-12-21 소유자 요청으로 추가. 코드·마이그레이션·가이드 작성, 가상 데이터로 로컬 확인. 운영 VM 반영 전. Jira 댓글은 5I.6까지 꺼 둠 |
 | 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
 | 4. 파일럿과 확장 | 7~8 | 미착수 |
 | 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2), 읽기 전용 현황(5F.3), 고객사·담당자 입력(5F.4) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
@@ -288,7 +305,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **FU-08** SR 스페이스 없이 요청 쪽을 먼저 구축하고 검증합니다. *2026-12-20 수정:* SR 다음 조치 기한과 연결 건 묶음 알림(FU-01, FU-04)은 OpsFlow에서 하지 않습니다.
 - **FU-09** 요청 쪽 규칙은 두 가지입니다. 담당자가 없는 미완료 요청, 3영업일 동안 Jira 업데이트가 없는 미완료 요청.
 - **FU-10** 경로가 등록되지 않은 고객사, 봇이 들어가 있지 않은 채널, 전송 실패는 Slack에 보내지 않고 실행마다 비공개 DB와 n8n 실행 목록에 기록합니다.
-- **FU-11** n8n이 Jira에 쓰는 것이 이슈 생성뿐이고 알림은 Slack에만 쓰는 동안에는 Jira의 `updated` 값을 마지막 업데이트로 봅니다. n8n이 Jira에 댓글·동기화 등을 쓰게 되면 변경 이력을 기준으로 바꾸고 n8n이 기록한 변경을 뺍니다. 전용 연동 계정을 만들 수 없어 Jira 호출은 한 사람의 API 토큰을 쓰며, 계정으로는 사람과 자동화를 구분할 수 없습니다.
+- **FU-11** n8n이 Jira에 쓰는 것이 이슈 생성뿐이고 알림은 Slack에만 쓰는 동안에는 Jira의 `updated` 값을 마지막 업데이트로 봅니다. n8n이 Jira에 댓글·동기화 등을 쓰게 되면 변경 이력을 기준으로 바꾸고 n8n이 기록한 변경을 뺍니다. 2026-12-19부터 Jira 호출은 서비스 계정 `opsflow-bot`으로 하므로, 계정 ID로 이 계정의 댓글을 사람의 댓글과 구분할 수 있습니다. 유사 이슈 댓글(SG-05)은 이 방법으로 뺍니다(SG-07).
 
 #### 2A. AI 브리핑과 신호 알림
 
@@ -298,7 +315,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 - **AI-01** AI를 켜면 평일 브리핑에 규칙에 걸린 건만이 아니라 경로가 있는 고객사의 열린 요청 전체를 보냅니다. 줄마다 지금 상황 한 줄과 다음 조치를 붙이고, 누구 차례인지에 따라 *MSP 차례*, *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*, *판단 어려움*으로 묶습니다. 담당자 없음과 3영업일 규칙(FU-09)은 줄의 표시로 남깁니다.
 - **AI-02** Jira의 글은 모두 MSP 엔지니어가 쓰므로, 고객이나 Oracle 차례인지는 엔지니어가 기록한 내용으로 추론합니다. 경과일과 규칙은 모델이 아니라 코드가 계산합니다. 모델은 판단마다 근거(어느 댓글인지)도 돌려주며, 근거는 저장만 하고 Slack에는 올리지 않습니다.
-- **AI-03** AI는 Jira 상태·담당자·필드를 바꾸지 않고 댓글도 쓰지 않으므로 FU-11은 그대로 유효합니다. Slack 메시지에 상황 문구가 AI 제안이라고 적습니다.
+- **AI-03** AI는 Jira 상태·담당자·필드를 바꾸지 않고 댓글도 쓰지 않으므로 FU-11은 그대로 유효합니다. Slack 메시지에 상황 문구가 AI 제안이라고 적습니다. *예정된 예외(2026-12-21, SG-05):* 유사 이슈 제안과 후속 한 번은 `opsflow-bot`이 댓글로 쓸 수 있습니다. SG-07의 규칙 변경을 마친 뒤에만 켭니다. 상태와 필드는 계속 바꾸지 않습니다.
 - **AI-04** *(2026-12-20 수정)* 연결된 고객사의 열린 이슈를 매일 아침 모두 다시 분석합니다. 이슈가 바뀌지 않았어도 전에 한 판단을 다시 쓰지 않습니다. 판단은 14:00 확인을 위해 비공개 DB(`ai_issue_insight`)에 저장하고 본문·댓글 원문은 저장하지 않습니다. 실행 한 번에 최대 60건을 분석하고, 나머지는 그날 판단 없이 보입니다.
 - **AI-05** AI는 별도 스위치(`alert_setting.ai_enabled`, 기본 꺼짐)로 켭니다. 끄면 기존 규칙 브리핑과 똑같습니다. 경로가 있는 고객사의 이슈만 분석합니다. 이슈 제목, 상태, 담당자 유무, 날짜, 본문, 최신 댓글 10개만 보냅니다. 고객사 이름과 댓글 작성자는 보내지 않습니다. Jira에서 멘션한 사람은 역할 표시(`@MSP담당1`, `@MSP담당2`, 한 이슈 안에서 같은 사람은 늘 같은 표시)로 바꾸고, 그 사람의 이름이 글자로 적힌 곳도 같은 표시로 바꿉니다(2026-12-17). 멘션한 적 없이 글자로만 적은 이름(예: 고객·Oracle 엔지니어 이름)은 코드가 알아볼 수 없어 그대로 갈 수 있습니다. 실데이터는 PR-04 승인이 먼저입니다.
 - **AI-06** 어떤 이슈의 AI 분석이 실패해도 브리핑은 보내고, 그 이슈는 규칙 표시와 함께 *AI 판단 없음*에 둡니다. 실패는 `alert_run.detail`에 기록합니다.
@@ -322,6 +339,20 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 - **AI-10** *폐기.* 고객 신호는 진행자가 기록해야 Jira에 나타나므로, 당일 알림은 진행자 자신의 댓글을 되풀이하게 됩니다. 긴급 표현은 나중에 아침 브리핑 정렬에만 쓸 수 있습니다.
 - **AI-08**(예정 작업), **AI-11**(여러 고객사 같은 증상), **AI-12**(정보 부족)는 예정으로 두고 업무 중 확인에는 넣지 않습니다.
+
+#### 2B. 유사 이슈와 조치 제안
+
+2026-12-21 소유자 요청으로 추가. 상태: 작성하고 가상 데이터로 로컬 확인, 운영 VM 반영 전, 실데이터 사용 미승인(PR-04). 구축 가이드: [Phase 5I](phases/phase-5i.md#한국어).
+
+- **SG-01** *카드:* 요청 스페이스의 모든 이슈(열린 이슈와 해결된 이슈)에 짧은 AI 카드를 둡니다. 요청 종류, 대상, 증상, 오류 코드·메시지, 계기, 원인, 조치, 결과, 기록 충분 여부입니다. 고객사는 이름이 아니라 Jira 옵션 ID로 두고, 제목의 `[고객사]` 머리말은 뗍니다.
+- **SG-02** *최신 유지:* 처음 한 번 모든 이슈를 읽고(백필), 그 뒤 30분마다 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
+- **SG-03** *찾기:* 신규 이슈(하루 안에 만들어지고 열려 있음)를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 AI에 보내 최대 3건을 고릅니다. 고른 건은 Jira에서 원본과 엔지니어 댓글을 다시 읽어 AI가 한 번 더 확인합니다.
+- **SG-04** *비슷함의 기준:* 대상과 증상이 같고 오류 코드나 계기도 같으면 *같은 문제*, 대상이 같고 증상이 비슷하거나 대상은 달라도 오류 코드가 같으면 *참고할 만함*입니다. 고객사, 요청자, 제목 단어 몇 개만 같으면 비슷하다고 보지 않습니다. 최대 3건이고 약한 건은 보여 주지 않습니다.
+- **SG-05** *전달:* `opsflow-bot`이 신규 이슈에 `[OpsFlow AI 제안]` 댓글 하나를 남깁니다. 같은 고객사 사례와 다른 고객사 사례로 나누고 링크, 상태, 등급, 근거, 해결된 건의 원인·조치, 진행 중인 건의 진행 내용을 적습니다. 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않습니다. 맞는 건이 없으면 댓글을 남기지 않습니다. 댓글에 적은 진행 중 건이 해결되고 신규 이슈가 아직 열려 있으면 원인·조치를 담은 후속 댓글을 한 번 남깁니다.
+- **SG-06** *스위치:* `similar_enabled`는 두 워크플로를 켜고, `similar_comment_enabled`는 제안 워크플로가 Jira에 쓰게 합니다. 댓글이 꺼져 있으면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run).
+- **SG-07** *다시 읽지 않기:* `opsflow-bot`이 쓴 댓글은 프롬프트가 아니라 코드에서 계정 ID로 걸러, 모든 AI 입력(카드, 제안, 아침 분석 AI-01, 업무 중 확인)과 기록 규칙(FU-09 3영업일, AI-15 첫 기록, AI-16 기록 공백)에서 뺍니다. `similar_comment_enabled`를 켜기 전에 마칩니다.
+- **SG-08** *저장:* 카드와 벡터, 그리고 제안의 상태값(처리 여부, 후속 댓글용 연결)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
+- **SG-09** *저장소:* 지금 쓰는 PostgreSQL 17 컨테이너에 pgvector(이미지 `pgvector/pgvector`)를 씁니다. 새 서버나 관리형 서비스는 두지 않습니다.
 
 #### 3. Oracle SR 아카이브
 
@@ -393,6 +424,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-21 | 소유자 요청으로 2B. 유사 이슈와 조치 제안(SG-01~09)과 Phase 5I 추가: 열린 이슈와 해결된 이슈의 카드, 벡터 검색과 AI 두 번 확인, 신규 이슈에 Jira 댓글 하나와 후속 한 번. AI-03에 이 댓글의 예외를 예정으로 두고, FU-11을 서비스 계정 기준으로 고침. |
 | 2026-12-21 | 소유자 요청으로 IN-03 변경: 검토 화면에 담당자(정) 옆 선택 항목 참여자(부)를 추가, 같은 팀 그룹에서 고르고 Jira 참여자 필드에 넣음(Phase 5A.5b). |
 | 2026-12-21 | 소유자 요청으로 PX-04 변경: JSM 요청을 만들 때 올린 첨부만 옮김(첨부 시각이 요청 생성 60초 안). 나중에 댓글로 올린 파일은 진행 상황이 겹치지 않도록 JSM에 둠(Phase 5H, 5H.7). |
 | 2026-12-21 | 소유자 요청으로 PX-04, IN-06 변경: JSM 요청의 첨부파일을 새 이슈에 옮기고, 메신저·유선에 파일을 직접 올리는 칸을 추가해 이슈를 만든 뒤 올림(Phase 5H). |

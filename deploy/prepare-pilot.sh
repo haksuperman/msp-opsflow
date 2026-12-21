@@ -20,7 +20,7 @@ cd -- "$1"
 cat > compose.yaml <<'YAML'
 services:
   postgres:
-    image: postgres:17
+    image: pgvector/pgvector:1.0.0-pg17-trixie
     restart: unless-stopped
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?required}

@@ -14,6 +14,8 @@ Only sanitized, inactive n8n exports belong here. No importable workflows are sh
 | `opsflow-intake-mail-check-api` | Tells whether an uploaded mail is already registered (read-only) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | Morning briefing with a fresh AI judgement each day, posted to each customer's Slack channel | Schedule, 09:00 KST business days |
 | `opsflow-followup-checkpoint` | Daytime check, replying under the morning briefing for issues that have not moved | Schedule, 14:00 KST business days |
+| `opsflow-similar-card` | Keeps a short AI card and vector for every issue, open or resolved; only changed issues are redone | Schedule, every 30 minutes |
+| `opsflow-similar-suggest` | Finds similar issues for a new issue and leaves one suggestion comment on it, then one follow-up when a linked open issue is resolved | Schedule, every 10 minutes |
 
 How the admin uses each one is in the [admin guide](../docs/operations-runbook.md#workflows-n8n).
 
@@ -67,6 +69,8 @@ Every n8n **Publish** gets a version name and a change description.
 | `opsflow-intake-mail-check-api` | 올린 메일이 이미 등록됐는지 확인(읽기만) | Webhook `opsflow/intake/v1/mail-check` |
 | `opsflow-followup-alert` | 아침 브리핑. 매일 AI가 새로 판단해 고객사별 Slack 채널에 게시 | 스케줄, 영업일 09:00(KST) |
 | `opsflow-followup-checkpoint` | 업무 중 확인. 움직임 없는 이슈를 아침 브리핑 아래 답글로 알림 | 스케줄, 영업일 14:00(KST) |
+| `opsflow-similar-card` | 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 벡터를 둠. 바뀐 이슈만 다시 만듦 | 스케줄, 30분마다 |
+| `opsflow-similar-suggest` | 신규 이슈의 비슷한 사례를 찾아 그 이슈에 제안 댓글 하나를 남김. 연결된 진행 중 이슈가 해결되면 후속 댓글 하나 | 스케줄, 10분마다 |
 
 관리자가 각 워크플로를 어떻게 다루는지는 [관리자 가이드](../docs/operations-runbook.md#워크플로n8n)에 있습니다.
 
