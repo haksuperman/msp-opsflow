@@ -108,7 +108,7 @@ async function jiraOptions() {
 // JSM 요청 하나를 같은 Jira 사이트에서 읽는다(서비스 계정이 그 JSM 프로젝트를 볼 수 있어야 함).
 async function jsmIssue(key) {
   if (!JIRA.base || !JIRA.email || !JIRA.token) return { error: "jira_not_configured" };
-  const url = `${JIRA.base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,reporter,created,status,comment,project`;
+  const url = `${JIRA.base}/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,description,reporter,created,status,project`;
   const auth = Buffer.from(`${JIRA.email}:${JIRA.token}`).toString("base64");
   try {
     const r = await fetch(url, { headers: { Authorization: `Basic ${auth}`, Accept: "application/json" }, signal: AbortSignal.timeout(15000) });

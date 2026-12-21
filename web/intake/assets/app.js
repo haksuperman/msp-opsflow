@@ -467,8 +467,6 @@
     const notes = [];
     if (j.reporter) notes.push("요청자 " + j.reporter);
     if (j.jsm_status) notes.push("JSM 상태 " + j.jsm_status);
-    if (j.comments && j.comments.shown) notes.push("고객 댓글 " + j.comments.shown + "개");
-    if (j.comments && j.comments.internal_skipped) notes.push("내부 메모 " + j.comments.internal_skipped + "개 제외");
     if (j.truncated) notes.push("길어서 뒷부분은 잘림");
     $("#jsm-card-note").textContent = notes.join(" · ");
     $("#jsm-card").hidden = false;
@@ -1640,8 +1638,8 @@
     if (key === "HELP-404") return { http: 404, data: { status: "jira_error", reason: "not_found" } };
     if (mockJsm.has(key)) return { http: 409, data: { status: "duplicate", key, jira_key: "MOCK-1", intake_id: "opsflow-mock-1" } };
     return { http: 200, data: { status: "ok", key, summary: "가상 VPN 접속이 자주 끊김", reporter: "가상 고객", jsm_status: "대기 중",
-      url: "", truncated: false, comments: { shown: 1, internal_skipped: 1 },
-      text: "[JSM 요청] " + key + "\n제목: 가상 VPN 접속이 자주 끊김\n요청자: 가상 고객\n요청 시각(KST): 2026-12-20 09:30\nJSM 상태: 대기 중\n\n요청 내용:\n어제부터 테스트 VM VPN이 10분마다 끊깁니다.\n\n고객과 주고받은 댓글:\n- 2026-12-20 10:00 가상 상담원: 재부팅해 보셨나요?" } };
+      url: "", truncated: false,
+      text: "[JSM 요청] " + key + "\n제목: 가상 VPN 접속이 자주 끊김\n요청자: 가상 고객\n요청 시각(KST): 2026-12-20 09:30\nJSM 상태: 대기 중\n\n요청 내용:\n어제부터 테스트 VM VPN이 10분마다 끊깁니다." } };
   }
   // 가상 등록 메일 기록(새로고침하면 사라짐). 서버 대조 SQL과 같은 규칙으로 흉내 낸다.
   const mockMails = [];

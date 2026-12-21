@@ -177,9 +177,8 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.match(r.body.text, /^\[JSM 요청\] HELP-12\n제목: 가상 VPN 접속 오류/);
     assert.match(r.body.text, /요청 시각\(KST\): 2026-12-20 09:30/);
     assert.match(r.body.text, /어제부터 VPN이 끊깁니다/);
-    assert.match(r.body.text, /재부팅해 보셨나요/);
-    assert.doesNotMatch(r.body.text, /내부 메모/);
-    assert.deepEqual(r.body.comments, { shown: 1, internal_skipped: 1 });
+    assert.doesNotMatch(r.body.text, /재부팅해 보셨나요|내부 메모|댓글/);
+    assert.equal(r.body.comments, undefined);
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-404", "op-sample")).body.reason, "not_found");
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-7", "op-sample")).body.moved_to, "HELP-8");
     await db.query(`INSERT INTO jsm_request (jsm_key, intake_id, jira_key) VALUES ('HELP-30', 'opsflow-1', 'OPS-9')`);
