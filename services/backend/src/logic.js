@@ -378,11 +378,29 @@ const JSM_MAX_TEXT = 20000;
 // JSM 요청의 첨부파일. 접수 웹이 등록 뒤 새 이슈에 올린다(메일 첨부와 같은 한도 15MB, 최대 30개).
 const JSM_ATTACH_MAX = 15 * 1024 * 1024;
 const JSM_ATTACH_COUNT = 30;
-function jsmAttachments(list) {
-  return (Array.isArray(list) ? list : [])
-    .filter(a => /^\d{1,15}$/.test(String(a?.id ?? "")) && clean(a?.filename, 255))
-    .slice(0, JSM_ATTACH_COUNT)
-    .map(a => ({ id: String(a.id), name: clean(a.filename, 255), size: Number(a.size) || 0, mime: clean(a.mimeType, 100) }));
+// 고객이 처음 요청할 때 올린 첨부만 옮긴다. Jira 이슈의 attachment에는 나중에 댓글로 올린 파일도 함께 오므로,
+// 첨부 시각(created)이 요청 생성 시각에서 이 간격 안에 있는 것만 처음 첨부로 본다(포털·메일로 만든 요청은 첨부가 생성과 함께 붙음).
+// 시각을 읽지 못한 첨부는 처음 첨부인지 알 수 없으므로 옮기지 않는다.
+const JSM_ATTACH_INITIAL_MS = 60 * 1000;
+function jsmInitial(a, issueCreated) {
+  const start = Date.parse(issueCreated || "");
+  const at = Date.parse(a?.created || "");
+  if (Number.isNaN(start) || Number.isNaN(at)) return false;
+  return at - start <= JSM_ATTACH_INITIAL_MS;
+}
+function jsmAttachmentSplit(list, issueCreated) {
+  const valid = (Array.isArray(list) ? list : [])
+    .filter(a => /^\d{1,15}$/.test(String(a?.id ?? "")) && clean(a?.filename, 255));
+  const initial = valid.filter(a => jsmInitial(a, issueCreated));
+  return {
+    files: initial
+      .slice(0, JSM_ATTACH_COUNT)
+      .map(a => ({ id: String(a.id), name: clean(a.filename, 255), size: Number(a.size) || 0, mime: clean(a.mimeType, 100) })),
+    later: valid.length - initial.length,
+  };
+}
+function jsmAttachments(list, issueCreated) {
+  return jsmAttachmentSplit(list, issueCreated).files;
 }
 
 function jsmProjects(raw) {
@@ -460,6 +478,7 @@ function jsmSource(key, issue, siteUrl) {
   const truncated = text.length > JSM_MAX_TEXT;
   if (truncated) text = text.slice(0, JSM_MAX_TEXT) + "\n…(길어서 뒷부분을 잘랐습니다. 필요한 부분은 JSM에서 확인하세요.)";
   const site = JIRA_RE.test(String(siteUrl || "")) ? siteUrl : "";
+  const att = jsmAttachmentSplit(f.attachment, f.created);
   return {
     key,
     summary,
@@ -468,7 +487,9 @@ function jsmSource(key, issue, siteUrl) {
     url: site ? `${site}/browse/${key}` : "",
     text,
     truncated,
-    attachments: jsmAttachments(f.attachment),
+    attachments: att.files,
+    // 댓글 등으로 나중에 올라온 첨부 수(옮기지 않음). 화면에 「JSM에서 확인」 안내로 쓴다.
+    attachments_later: att.later,
   };
 }
 
@@ -507,5 +528,5 @@ module.exports = {
   routeRequest, routeTestAudit, slackResult, settingsRequest,
   slackIds, slackKind, slackName, MAX_NAME_IDS,
   jsmProjects, jsmKey, adfText, jsmSource, jsmList, jsmOrgField, JSM_LIST_MAX,
-  jsmAttachments, JSM_ATTACH_MAX,
+  jsmAttachments, JSM_ATTACH_MAX, JSM_ATTACH_INITIAL_MS,
 };

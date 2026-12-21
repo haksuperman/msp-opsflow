@@ -119,3 +119,18 @@ test("JSM: ADF를 글로, 요청 번호 확인", () => {
   assert.equal(s.truncated, true);
   assert.ok(s.text.length < 20100);
 });
+
+test("JSM 첨부: 처음 요청할 때 올린 파일만 옮긴다", () => {
+  const created = "2026-12-20T00:30:00.000+0000";
+  const list = [
+    { id: "1", filename: "처음.txt", size: 5, created: "2026-12-20T00:30:00.500+0000" },
+    { id: "2", filename: "경계.txt", size: 5, created: "2026-12-20T00:31:00.000+0000" },
+    { id: "3", filename: "댓글.png", size: 5, created: "2026-12-20T00:31:00.001+0000" },
+    { id: "4", filename: "시각없음.txt", size: 5 },
+  ];
+  assert.deepEqual(L.jsmAttachments(list, created).map(a => a.id), ["1", "2"]);
+  const s = L.jsmSource("IT2-5", { fields: { summary: "x", created, attachment: list } }, "");
+  assert.deepEqual(s.attachments.map(a => a.id), ["1", "2"]);
+  assert.equal(s.attachments_later, 2);
+  assert.deepEqual(L.jsmAttachments(list, ""), [], "요청 시각을 모르면 아무것도 옮기지 않는다");
+});

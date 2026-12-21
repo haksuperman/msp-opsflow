@@ -172,7 +172,7 @@
             <span class="label" id="jsm-list-label">OCI-HelpCenter (JSM) 최근 요청</span>
             <button type="button" class="btn ghost sm" id="btn-jsm-refresh"><span>목록 새로 고침</span></button>
           </div>
-          <p class="hint" id="jsm-list-hint">등록할 요청을 하나 고르면 고객이 처음 요청한 본문을 아래 상세 내용에 채웁니다. 댓글과 내부 메모는 넣지 않습니다.</p>
+          <p class="hint" id="jsm-list-hint">등록할 요청을 하나 고르면 고객이 처음 요청한 본문을 아래 상세 내용에 채우고, 처음 요청할 때 올린 첨부만 함께 올립니다. 댓글과 내부 메모, 댓글로 올린 첨부는 넣지 않습니다.</p>
           <div class="jsm-list" id="jsm-list" role="radiogroup" aria-labelledby="jsm-list-label" aria-busy="false"></div>
           <p class="jsm-list-msg" id="jsm-list-msg" hidden></p>
           <details class="jsm-manual" id="jsm-manual">
@@ -191,7 +191,7 @@
           <div class="mailcard-files jsm-files" id="jsm-files-wrap" hidden>
             <p class="mailcard-files-title"><svg class="ico"><use href="#i-clip"/></svg><span id="jsm-files-title"></span></p>
             <ul id="jsm-files" class="mailfiles"></ul>
-            <p class="hint">위 파일은 Jira 이슈를 만든 뒤 그 이슈에 첨부로 모두 올립니다. 파일 하나에 15MB까지 올릴 수 있고, 넘는 파일은 Jira에서 직접 첨부하세요.</p>
+            <p class="hint">위 파일은 Jira 이슈를 만든 뒤 그 이슈에 첨부로 모두 올립니다. 댓글로 나중에 올라온 첨부는 진행 상황이라 옮기지 않습니다. 파일 하나에 15MB까지 올릴 수 있고, 넘는 파일은 Jira에서 직접 첨부하세요.</p>
           </div>
           <p class="error" data-error-for="jsm"></p>
         </div>

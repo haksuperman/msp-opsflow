@@ -100,9 +100,11 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
         summary: "가상 VPN 접속 오류", created: "2026-12-20T00:30:00.000+0000", status: { name: "대기 중" },
         reporter: { displayName: "가상 고객" },
         attachment: [
-          { id: "501", filename: "가상-오류로그.txt", size: 20, mimeType: "text/plain" },
-          { id: "502", filename: "가상-큰파일.zip", size: 20 * 1024 * 1024, mimeType: "application/zip" },
-          { id: "bad", filename: "무시" },
+          { id: "501", filename: "가상-오류로그.txt", size: 20, mimeType: "text/plain", created: "2026-12-20T00:30:02.000+0000" },
+          { id: "502", filename: "가상-큰파일.zip", size: 20 * 1024 * 1024, mimeType: "application/zip", created: "2026-12-20T00:30:03.000+0000" },
+          { id: "503", filename: "가상-댓글첨부.png", size: 30, mimeType: "image/png", created: "2026-12-20T01:00:00.000+0000" },
+          { id: "504", filename: "가상-시각없음.txt", size: 10, mimeType: "text/plain" },
+          { id: "bad", filename: "무시", created: "2026-12-20T00:30:02.000+0000" },
         ],
         description: { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text: "어제부터 VPN이 끊깁니다." }] }] },
         comment: { comments: [
@@ -194,7 +196,8 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.deepEqual(r.body.attachments, [
       { id: "501", name: "가상-오류로그.txt", size: 20, mime: "text/plain" },
       { id: "502", name: "가상-큰파일.zip", size: 20 * 1024 * 1024, mime: "application/zip" },
-    ]);
+    ], "고객이 처음 요청할 때 올린 첨부만 옮긴다");
+    assert.equal(r.body.attachments_later, 2, "댓글로 나중에 올린 첨부와 시각을 모르는 첨부는 옮기지 않고 수만 알린다");
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-404", "op-sample")).body.reason, "not_found");
     assert.equal((await call("GET", "/v1/jsm-request?key=HELP-7", "op-sample")).body.moved_to, "HELP-8");
     await db.query(`INSERT INTO jsm_request (jsm_key, intake_id, jira_key) VALUES ('HELP-30', 'opsflow-1', 'OPS-9')`);
@@ -214,6 +217,7 @@ test("백엔드 통합", { skip: !SUPER && "OPSFLOW_TEST_PG_SUPER 없음" }, asy
     assert.equal((await raw("/v1/jsm-attachment?key=OPS-1&id=501", "op-sample")).status, 400);
     assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=abc", "op-sample")).status, 400);
     assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=999", "op-sample")).status, 404, "그 요청의 첨부가 아니면 내려받지 않는다");
+    assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=503", "op-sample")).status, 404, "댓글로 나중에 올린 첨부는 내려받지 않는다");
     assert.equal((await raw("/v1/jsm-attachment?key=HELP-12&id=502", "op-sample")).status, 413);
     const ok = await raw("/v1/jsm-attachment?key=HELP-12&id=501", "op-sample");
     assert.equal(ok.status, 200);

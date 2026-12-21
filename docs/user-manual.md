@@ -22,7 +22,7 @@ For team members who use OpsFlow every day: registering a customer request in Ji
 
 1. **원문** — pick how the request came in:
    - **메일:** drag the `.eml` (groupware 「원문 받기」) or `.msg` (from Outlook) onto the box, or click to pick the file. If the mail (or the mail it replies to) is already registered, a red note shows the issue; add to that issue. When the same mail holds another request, tick *…와 별개의 이슈 등록 건임을 직접 확인했습니다* and continue.
-   - **OCI-HelpCenter (JSM):** the helpdesk requests of the last 30 days appear as a list. Tick the one to register. The body the customer first wrote fills **상세 내용**; comments and internal notes are left out (read them in JSM if needed). You can edit the text. Requests that already have an internal issue are greyed out with that issue's key. For an older request open **목록에 없으면 요청 번호로 불러오기**, type its key (for example `HELP-123`) and press **불러오기**. The request's attachments are listed under the card and are attached to the new Jira issue automatically (files over 15MB are marked; attach them in Jira yourself).
+   - **OCI-HelpCenter (JSM):** the helpdesk requests of the last 30 days appear as a list. Tick the one to register. The body the customer first wrote fills **상세 내용**; comments and internal notes are left out (read them in JSM if needed). You can edit the text. Requests that already have an internal issue are greyed out with that issue's key. For an older request open **목록에 없으면 요청 번호로 불러오기**, type its key (for example `HELP-123`) and press **불러오기**. The files the customer attached when creating the request are listed under the card and are attached to the new Jira issue automatically (files over 15MB are marked; attach them in Jira yourself). Files added later with comments are progress updates and are not copied; the card says how many were left out.
    - **메신저:** paste only the messages about this request into **상세 내용**.
    - **유선:** write a short note of the call into **상세 내용**.
 
@@ -97,7 +97,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 
 1. **원문** — 요청이 들어온 경로를 고릅니다.
    - **메일:** `.eml`(그룹웨어 「원문 받기」)이나 `.msg`(Outlook에서 끌어낸 파일)를 상자에 끌어다 놓거나, 눌러서 고릅니다. 이미 등록된 메일(또는 그 회신)이면 빨간 안내에 그 이슈가 보이니 그 이슈에 이어서 기록합니다. 같은 메일에 다른 요청이 담겨 있으면 *…와 별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하고 진행합니다.
-   - **OCI-HelpCenter (JSM):** 최근 30일 헬프데스크 요청이 목록으로 나옵니다. 등록할 요청을 체크하면 고객이 처음 쓴 요청 본문이 **상세 내용**에 채워집니다. 댓글과 내부 메모는 넣지 않습니다(필요하면 JSM에서 봅니다). 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청은 **목록에 없으면 요청 번호로 불러오기**를 열어 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다. 요청의 첨부파일은 카드 아래 목록에 보이고, 새 Jira 이슈에 자동으로 첨부됩니다(15MB를 넘는 파일은 표시만 되니 Jira에서 직접 첨부합니다).
+   - **OCI-HelpCenter (JSM):** 최근 30일 헬프데스크 요청이 목록으로 나옵니다. 등록할 요청을 체크하면 고객이 처음 쓴 요청 본문이 **상세 내용**에 채워집니다. 댓글과 내부 메모는 넣지 않습니다(필요하면 JSM에서 봅니다). 내용은 고쳐도 됩니다. 이미 내부 이슈가 있는 요청은 흐리게 보이고 그 이슈 키가 붙습니다. 더 오래된 요청은 **목록에 없으면 요청 번호로 불러오기**를 열어 번호(예: `HELP-123`)를 넣고 **불러오기**를 누릅니다. 고객이 요청을 만들 때 올린 첨부파일은 카드 아래 목록에 보이고, 새 Jira 이슈에 자동으로 첨부됩니다(15MB를 넘는 파일은 표시만 되니 Jira에서 직접 첨부합니다). 나중에 댓글로 올라온 파일은 진행 상황이라 옮기지 않으며, 카드에 뺀 개수가 보입니다.
    - **메신저:** 이 요청과 관련된 대화만 **상세 내용**에 붙여 넣습니다.
    - **유선:** 통화 내용을 **상세 내용**에 짧게 적습니다.
 

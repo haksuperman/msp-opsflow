@@ -9,7 +9,8 @@
 - **Changed (2026-12-21):** at the owner's request only the request body the customer first wrote is loaded. Comments (customer-visible or internal) are no longer read; the conversation stays in JSM and the issue links to it.
 - **Built and checked locally (2026-12-21, attachments):** at the owner's request the request's attachments are listed under the request card and attached to the new issue after it is created, like a mail's files. `backend` downloads each file from Jira (`GET /api/backend/v1/jsm-attachment`, only files of that request, up to 15MB each) and the page uploads it with the existing attach API. **메신저** and **유선** get a field **첨부파일 (선택)** to add files by hand (up to 20, 15MB each), uploaded the same way; they are not sent to the AI draft. Checked with the fake Jira and the intake web's mock mode.
 - **On the operations VM (2026-12-21, owner's screens):** the list of recent requests loads from the JSM project and a request was registered. The submit API there did not yet use 2J and 3J: `jsm_request` was empty, so the same request could be registered twice. Applying 5H.4 fixes this; requests registered before it are not recorded.
-- **Not verified:** the duplicate refusal and the attachments (5H.6) on the operations VM.
+- **Changed (2026-12-21, initial attachments only):** at the owner's request only the files the customer attached when the request was created are copied. Jira's issue `attachment` list also holds files added later with comments (progress updates), so `backend` keeps only files whose `created` time is at most 60 seconds after the request's `created` time; files without a readable time are left out. The request card says how many later files were left out (*댓글 등 나중에 올린 첨부 N개는 옮기지 않음*), and the download route refuses them too. Checked with the fake Jira (files 2 seconds and 1 hour after creation, a file without a time) and unit tests; step 5H.7.
+- **Not verified:** the duplicate refusal and the attachments (5H.6, 5H.7) on the operations VM, including whether a real JSM request's first files fall inside the 60-second window.
 - **On hold:** real customer requests. A JSM request carries real customer data, so requirement PR-04 (approval, processing region, retention, access) comes first. Until then use a test request with made-up content.
 - **Decided (owner, 2026-12-20):** an engineer picks the JSM request from the list (or enters its key); nothing is copied automatically from JSM (PX-04: JSM is an input source only). OpsFlow only reads JSM and never writes to it.
 
@@ -21,7 +22,7 @@
 
 ## How it works
 
-`intake web: JSM` → `GET /api/backend/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/backend/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter and the description the customer first wrote; comments and internal notes are left out) and lists its attachments → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top → the page fetches each attachment through `GET /api/backend/v1/jsm-attachment` and uploads it to the issue with `/api/intake/v1/attach`.
+`intake web: JSM` → `GET /api/backend/v1/jsm-requests` → `backend` searches the JSM projects in `OPSFLOW_JSM_PROJECT_KEYS` (`created >= -30d`, newest first, 50) and marks keys already in `jsm_request` → the engineer ticks one request → `GET /api/backend/v1/jsm-request?key=` → `backend` reads the issue with the `opsflow-bot` token (summary, reporter and the description the customer first wrote; comments and internal notes are left out) and lists the attachments added when the request was created (files added later with comments are left out) → the text fills **상세 내용** → the usual draft and review → `opsflow-intake-submit-api` claims the JSM key in `jsm_request` together with the intake ID → Jira issue with `JSM 요청: <link>` on top → the page fetches each attachment through `GET /api/backend/v1/jsm-attachment` and uploads it to the issue with `/api/intake/v1/attach`.
 
 ## Steps
 
@@ -138,6 +139,30 @@
 - **Success:** both containers are `Up` and the last line is `attachment without sign-in 401`. In step 3 the card shows the file with the tag `JSM 첨부`, and after registering the result screen says the file was attached; the issue in Jira has it. In step 4 the result screen says the file was attached.
 - **If it fails:** `attachment without sign-in 404`: the template was not copied or `frontend` was not recreated. Shift+Reload the page if the new field is missing. A file marked *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend` (a 403 from Jira means the service account cannot see the attachment, 5H.1). A file marked *15MB 초과*: attach it in Jira by hand.
 
+### 5H.7 Copy only the files of the first request (2026-12-21)
+
+- **Where:** JSM (customer portal or agent view), the VM shell, then the browser at `<OPSFLOW_URL>`.
+- **Do:**
+  1. In JSM create a test request with made-up text and one small made-up file (for example `first.txt`).
+  2. A few minutes later add a comment to that request with another made-up file (for example `later.txt`).
+  3. On the VM paste the block. It rebuilds `backend` and copies the intake web files. n8n and nginx do not change.
+  4. In OpsFlow pick **OCI-HelpCenter (JSM)**, press **목록 새로 고침** (Shift+Reload first if the page was open) and tick the test request.
+  5. Make the draft and press **Jira에 등록**.
+- **Paste:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sleep 5; sudo docker compose ps backend
+  ```
+
+- **Success:** `backend` is `Up`. In step 4 the card lists only `first.txt` under *Jira에 올릴 파일 1개 (고객이 처음 요청할 때 올린 첨부)* and the card note ends with *댓글 등 나중에 올린 첨부 1개는 옮기지 않음(JSM에서 확인)*. After step 5 the new Jira issue has only `first.txt`.
+- **If it fails:** both files listed: `backend` was not rebuilt (`sudo docker compose ps backend` shows when it was created). `first.txt` also missing and the note counts 2: the file was attached more than 60 seconds after the request was created (for example added by editing the request); open the request's **History** in JSM to compare the times, and attach it in Jira by hand.
+
 ## Exit check
 
 - A test JSM request becomes one internal issue with a link back; the list then shows it as registered and loading it by key is refused; internal notes never reach the draft.
@@ -158,7 +183,8 @@
 - **변경(2026-12-21):** 소유자 요청으로 고객이 처음 쓴 요청 본문만 불러옵니다. 댓글(고객에게 보이는 댓글, 내부 메모 모두)은 읽지 않습니다. 대화는 JSM에 남아 있고 이슈에 그 링크가 붙습니다.
 - **로컬 구축·확인(2026-12-21, 첨부파일):** 소유자 요청으로 요청의 첨부파일이 요청 카드 아래 목록으로 보이고, 메일 파일처럼 새 이슈를 만든 뒤 그 이슈에 첨부됩니다. `backend`가 Jira에서 파일을 내려받고(`GET /api/backend/v1/jsm-attachment`, 그 요청의 파일만, 파일당 15MB까지) 화면이 기존 첨부 API로 올립니다. **메신저**와 **유선**에는 파일을 직접 올리는 **첨부파일 (선택)** 칸이 생겼습니다(최대 20개, 파일당 15MB). 같은 방법으로 올라가며 AI 초안에는 넣지 않습니다. 가짜 Jira와 접수 웹 모의 모드로 확인했습니다.
 - **운영 VM(2026-12-21, 소유자 화면):** JSM 프로젝트의 최근 요청 목록이 나오고 요청 하나를 등록했습니다. 그때 등록 API는 아직 2J·3J를 쓰지 않아 `jsm_request`가 비어 있었고, 같은 요청을 두 번 등록할 수 있었습니다. 5H.4를 적용하면 막히며, 그 전에 등록한 요청은 기록되지 않습니다.
-- **미검증:** 운영 VM에서 중복 거절과 첨부파일(5H.6).
+- **변경(2026-12-21, 처음 첨부만):** 소유자 요청으로 고객이 요청을 처음 만들 때 올린 파일만 옮깁니다. Jira 이슈의 `attachment` 목록에는 나중에 댓글로 올린 파일(진행 상황)도 함께 오므로, `backend`는 첨부 시각(`created`)이 요청 생성 시각에서 60초 안인 파일만 남깁니다. 시각을 읽지 못한 파일은 뺍니다. 요청 카드에 뺀 파일 수(*댓글 등 나중에 올린 첨부 N개는 옮기지 않음*)가 보이고, 내려받기 경로도 그 파일은 거절합니다. 가짜 Jira(생성 2초 뒤, 1시간 뒤, 시각 없는 파일)와 단위 테스트로 확인했습니다. 5H.7 단계.
+- **미검증:** 운영 VM에서 중복 거절과 첨부파일(5H.6, 5H.7). 실제 JSM 요청의 처음 첨부가 60초 안에 들어오는지 포함.
 - **보류:** 실제 고객 요청. JSM 요청에는 실제 고객 정보가 있으므로 요구사항 PR-04(승인, 처리 리전, 보존, 열람 권한)가 먼저입니다. 그전에는 내용을 지어낸 테스트 요청만 씁니다.
 - **결정(소유자, 2026-12-20):** 엔지니어가 목록에서 JSM 요청을 골라(또는 번호를 넣어) 가져옵니다. JSM에서 자동으로 복제하지 않습니다(PX-04: JSM은 입력 전용). OpsFlow는 JSM을 읽기만 하고 쓰지 않습니다.
 
@@ -170,7 +196,7 @@
 
 ### 동작 흐름
 
-`접수 웹: JSM` → `GET /api/backend/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/backend/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 고객이 처음 쓴 본문. 댓글과 내부 메모는 뺌)과 첨부파일 목록을 읽음 → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈 → 화면이 `GET /api/backend/v1/jsm-attachment`로 첨부파일을 받아 `/api/intake/v1/attach`로 그 이슈에 올림.
+`접수 웹: JSM` → `GET /api/backend/v1/jsm-requests` → `backend`가 `OPSFLOW_JSM_PROJECT_KEYS`의 JSM 프로젝트에서 최근 요청을 검색(`created >= -30d`, 최신순, 50건)하고 `jsm_request`에 이미 있는 번호를 표시 → 엔지니어가 요청 하나를 체크 → `GET /api/backend/v1/jsm-request?key=` → `backend`가 `opsflow-bot` 토큰으로 요청을 읽음(제목, 요청자, 고객이 처음 쓴 본문. 댓글과 내부 메모는 뺌)과 요청을 만들 때 올린 첨부파일 목록을 읽음(댓글로 나중에 올린 파일은 뺌) → **상세 내용** 칸에 채움 → 평소처럼 초안·검토 → `opsflow-intake-submit-api`가 접수 ID와 함께 `jsm_request`에 요청 번호를 선점 → 설명 맨 위에 `JSM 요청: <링크>`가 있는 Jira 이슈 → 화면이 `GET /api/backend/v1/jsm-attachment`로 첨부파일을 받아 `/api/intake/v1/attach`로 그 이슈에 올림.
 
 ### 단계
 
@@ -287,6 +313,30 @@
 - **성공 시:** 두 컨테이너가 `Up`이고 마지막 줄이 `attachment without sign-in 401`입니다. 3에서 카드 아래에 `JSM 첨부` 표시와 함께 파일이 보이고, 등록 뒤 결과 화면에 첨부했다고 나오며 Jira 이슈에 그 파일이 있습니다. 4에서도 결과 화면에 첨부했다고 나옵니다.
 - **실패 시 확인:** `attachment without sign-in 404`: 템플릿을 복사하지 않았거나 `frontend`를 다시 만들지 않았습니다. 새 칸이 안 보이면 Ctrl+Shift+R로 새로고침합니다. 파일에 *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend`(Jira가 403이면 서비스 계정이 첨부를 못 봄, 5H.1). 파일에 *15MB 초과*: Jira에서 직접 첨부합니다.
 
+#### 5H.7 처음 요청의 첨부만 옮기기 (2026-12-21)
+
+- **화면:** JSM(고객 포털 또는 상담원 화면), VM 셸, 그다음 브라우저 `<OPSFLOW_URL>`.
+- **할 일:**
+  1. JSM에서 지어낸 내용과 지어낸 작은 파일 하나(예: `first.txt`)로 테스트 요청을 만듭니다.
+  2. 몇 분 뒤 그 요청에 다른 지어낸 파일(예: `later.txt`)을 붙여 댓글을 답니다.
+  3. VM에서 아래 블록을 붙여 넣습니다. `backend`를 다시 빌드하고 접수 웹 파일을 복사합니다. n8n과 nginx는 바꾸지 않습니다.
+  4. OpsFlow에서 **OCI-HelpCenter (JSM)**을 고르고 **목록 새로 고침**을 누른 뒤(페이지가 열려 있었다면 먼저 Ctrl+Shift+R) 테스트 요청을 체크합니다.
+  5. 초안을 만들고 **Jira에 등록**을 누릅니다.
+- **붙여 넣을 내용:**
+
+  ```bash
+  cd <OPS_DIR>
+  git -C ~/opsflow-repo pull --ff-only
+  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
+  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
+  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
+  sudo docker compose up -d --build backend
+  sleep 5; sudo docker compose ps backend
+  ```
+
+- **성공 시:** `backend`가 `Up`입니다. 4에서 카드 아래 *Jira에 올릴 파일 1개 (고객이 처음 요청할 때 올린 첨부)*에 `first.txt`만 보이고, 카드 설명 끝에 *댓글 등 나중에 올린 첨부 1개는 옮기지 않음(JSM에서 확인)*이 붙습니다. 5 뒤 새 Jira 이슈에는 `first.txt`만 있습니다.
+- **실패 시 확인:** 두 파일이 다 보이면 `backend`를 다시 빌드하지 않은 것입니다(`sudo docker compose ps backend`의 생성 시각 확인). `first.txt`도 빠지고 2개로 세어지면 그 파일이 요청 생성 60초 뒤에 붙은 것입니다(예: 요청을 수정하며 추가). JSM 요청의 **기록(History)**에서 시각을 비교하고, Jira에서 직접 첨부합니다.
+
 ### 완료 확인
 
 - 테스트 JSM 요청이 링크가 있는 내부 이슈 하나가 되고, 그 뒤 목록에서 등록됨으로 보이며 번호로 다시 불러와도 거절되고, 내부 메모는 초안에 들어가지 않습니다.
@@ -302,7 +352,7 @@
 
 - [Atlassian: Collaborate with other Jira teams on Jira Service Management issues](https://confluence.atlassian.com/display/SECURITY/Collaborate+with+other+Jira+teams+on+Jira+Service+Management+issues)
 - [Jira Cloud REST v3: Search for issues using JQL (POST /rest/api/3/search/jql)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/#api-rest-api-3-search-jql-post)
-- [Jira Cloud REST v3: Get issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get), [comment properties such as `jsdPublic`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/)
+- [Jira Cloud REST v3: Get issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-issueidorkey-get), [attachment metadata (`created`)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-attachments/), [comment properties such as `jsdPublic`](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/)
 - [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/), [inlineCard node](https://developer.atlassian.com/cloud/jira/platform/apis/document/nodes/inlineCard/)
 - [Jira Cloud: Edit custom field options](https://support.atlassian.com/jira-cloud-administration/docs/edit-a-custom-fields-options/)
 - [PostgreSQL: data-modifying statements in WITH](https://www.postgresql.org/docs/current/queries-with.html#QUERIES-WITH-MODIFYING), [INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html#SQL-ON-CONFLICT)
