@@ -68,6 +68,8 @@ reqs.forEach((q, i) => {
       next_action: clean(d.next_action),
       ...checkTurn(d), // turn, last_request. 바로잡았으면 status_line, next_action, turn_before_check도 덮어씀
       evidence: clean(d.evidence),
+      // 흐름은 실행 결과에서 판단 과정을 확인할 때만 쓰고 저장하지 않음
+      flow: (Array.isArray(d.flow) ? d.flow : []).slice(0, 20).map(clean).filter(Boolean),
       ...readPromise(d.promise),
       comment_count: Number.isInteger(q.comment_count) ? q.comment_count : null,
       last_comment_at: q.last_comment_at || null,
@@ -80,7 +82,7 @@ reqs.forEach((q, i) => {
   }
 });
 
-const rows = fresh.filter(f => f.comments_ok);
+const rows = fresh.filter(f => f.comments_ok).map(({ flow, ...f }) => f);
 const json = JSON.stringify(rows);
 const TAG = '$opsflow$';
 if (json.includes(TAG)) throw new Error('AI 결과에 예약된 구분자가 들어 있습니다.');
