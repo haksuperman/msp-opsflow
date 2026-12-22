@@ -196,7 +196,7 @@ async function fillSlackNames() {
   if (note) {
     note.hidden = !missing.length;
     note.innerHTML = missing.length
-      ? `Slack 이름을 보려면 봇에 <code>${missing.map(text).join("</code>, <code>")}</code> 권한이 필요합니다. 지금은 ID만 보입니다(<a href="/help/?doc=admin">관리자 가이드</a>의 「Slack 이름 보기 권한 추가」).`
+      ? `Slack 이름을 보려면 봇에 <code>${missing.map(text).join("</code>, <code>")}</code> 권한이 필요합니다. 지금은 ID만 보입니다(<a href="/help/?doc=admin#slack-이름-보기-권한-추가">관리자 가이드</a>의 「Slack 이름 보기 권한 추가」).`
       : "";
   }
 }
@@ -293,7 +293,7 @@ async function loadOverview(useMock) {
       </tr>`).join("");
     section("members", `<div class="panel-tools"><button type="button" class="btn ghost small" data-act="member_new"><svg class="ico"><use href="#i-plus"/></svg><span>회원 추가</span></button></div>
       ${table('<th>이름·로그인 ID</th><th>역할</th><th>상태</th><th><span class="sr">작업</span></th>', mRows)}
-      <p class="note">로그인 비밀번호는 서버에서 <code>opsflow-passwd.py</code>로 따로 만듭니다(<a href="/help/?doc=admin">관리자 가이드</a>의 「사람 추가」). 여기서는 들어온 사람의 역할만 정합니다.</p>`);
+      <p class="note">로그인 비밀번호는 서버에서 <code>opsflow-passwd.py</code>로 따로 만듭니다(<a href="/help/?doc=admin#사람-추가">관리자 가이드</a>의 「사람 추가」). 여기서는 들어온 사람의 역할만 정합니다.</p>`);
   } else {
     document.getElementById("members").hidden = true;
   }
