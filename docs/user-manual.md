@@ -62,6 +62,8 @@ At 14:00 on business days OpsFlow replies **in the thread of the morning briefin
 | 담당자가 배정된 뒤 … 기록이 없어요 | Leave the first comment in Jira |
 | … 약속이 지났는데 … | Do what was promised, or comment with the new date |
 | … 차례인데 … 기록이 없어요 | Leave a comment with the current state |
+| 예정일 대기 중이에요 … | Check the date; if it moved, comment with the new date |
+| … 예정이 다가왔어요 | Check that the work is ready; if the date moved, comment with the new date |
 | 조치가 끝난 것으로 보여 … | Close the issue if it is done |
 
 - OpsFlow reads only Jira. **The fix is always a comment, an assignment or a status change in Jira**, not a Slack reply.
@@ -137,6 +139,8 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 | 담당자가 배정된 뒤 … 기록이 없어요 | Jira에 첫 댓글 |
 | … 약속이 지났는데 … | 약속한 일을 하거나, 새 날짜를 댓글로 |
 | … 차례인데 … 기록이 없어요 | 지금 상태를 댓글로 |
+| 예정일 대기 중이에요 … | 날짜가 맞는지 보고, 바뀌었으면 새 날짜를 댓글로 |
+| … 예정이 다가왔어요 | 준비 상황을 확인하고, 날짜가 바뀌었으면 새 날짜를 댓글로 |
 | 조치가 끝난 것으로 보여 … | 끝났으면 완료 처리 |
 
 - OpsFlow는 Jira만 읽습니다. **대응은 항상 Jira의 댓글, 담당자 지정, 상태 변경**이에요. Slack 답글로는 풀리지 않습니다.

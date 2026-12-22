@@ -84,6 +84,7 @@ Added 2026-12-15. The rule-only briefing (FU-09) caught neglected issues but sai
 - **AI-05** AI has its own switch (`alert_setting.ai_enabled`, off by default). Off, the briefing is exactly the rule-only briefing. Only issues of routed customers are analysed. Only the issue's title, status, whether it has an assignee, dates, description and up to 50 latest comments (ten until 2026-12-22) are sent. Customer names and comment authors are not sent. People mentioned in Jira are replaced with role labels (`@MSP담당1`, `@MSP담당2`, the same person always the same label within an issue), and so are their names where they are typed as plain text (2026-12-17). Names that were never mentioned, such as a customer's or Oracle engineer's name typed as text, cannot be recognised and may still be sent. Real data needs PR-04 approval first.
 - **AI-06** If AI fails for an issue, the briefing is still sent and that issue appears under *no AI judgement* with its rule markers. Failures are recorded in `alert_run.detail`.
 - **AI-20** *(2026-12-22)* The AI reads the whole record in order, from the description to the last comment, and first writes the flow (who asked whom for what, and whether it was handled). The turn follows the latest request that is still open: who asked, and who has to answer. Text pasted from a customer or Oracle counts as their words even though an engineer registered it; without a sign of pasting, a comment is the engineer's own, and a question about the scope or schedule of a customer's request is MSP asking the customer. A customer reply that asks for a review or an answer is *MSP's turn*, and so is a request whose speaker cannot be told. A short comment with no subject, such as `고객 안내 완료`, is the engineer's own record and closes the request before it; what is still open decides the turn. If the AI reads the latest request as MSP's to answer but returns *waiting for the customer* or *can close*, code changes the turn to *MSP's turn*. An issue with a confirmed work date still ahead is not *can close*; if the AI says so, code changes it to *MSP's turn* too. The model runs at temperature 0 so that the same record gives the same judgement as far as possible.
+- **AI-21** *(2026-12-22)* *Date ahead:* for an issue with a work date or promise still ahead, the 14:00 check says that it is waiting for that date instead of *record gap* (AI-16), after the same one or two business days, sends one more reminder on the last business day before it, and uses *promise overdue* (AI-07) if it passes with no new comment. A date with no time counts until 18:00 that day. The morning briefing still lists every open issue with its markers.
 
 **Daytime checks (built, Phase 5E; owner decisions 2026-12-15)**
 
@@ -190,6 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | AI-21 added at the owner's request: the 14:00 check reports an issue with a set date as waiting for it, with a reminder before the date, instead of a record gap; the morning briefing is unchanged. |
 | 2026-12-22 | AI-20 added after the owner found a customer's request listed under *waiting for the customer*: the turn follows the latest open request, with a check in code. |
 | 2026-12-21 | 2B. Similar issues and past fixes (SG-01 to SG-09) added at the owner's request, Phase 5I: cards for open and resolved issues, vector search plus two AI checks, one Jira comment on the new issue and one follow-up. AI-03 gets a planned exception for these comments; FU-11 updated for the service account. |
 | 2026-12-21 | IN-03 at the owner's request: the review screen adds an optional participant (부) next to the assignee (정), from the same team group, written to the Jira field 참여자 (Phase 5A.5b). |
@@ -323,6 +325,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **AI-05** AI는 별도 스위치(`alert_setting.ai_enabled`, 기본 꺼짐)로 켭니다. 끄면 기존 규칙 브리핑과 똑같습니다. 경로가 있는 고객사의 이슈만 분석합니다. 이슈 제목, 상태, 담당자 유무, 날짜, 본문, 최신 댓글 최대 50개(2026-12-22 전에는 10개)만 보냅니다. 고객사 이름과 댓글 작성자는 보내지 않습니다. Jira에서 멘션한 사람은 역할 표시(`@MSP담당1`, `@MSP담당2`, 한 이슈 안에서 같은 사람은 늘 같은 표시)로 바꾸고, 그 사람의 이름이 글자로 적힌 곳도 같은 표시로 바꿉니다(2026-12-17). 멘션한 적 없이 글자로만 적은 이름(예: 고객·Oracle 엔지니어 이름)은 코드가 알아볼 수 없어 그대로 갈 수 있습니다. 실데이터는 PR-04 승인이 먼저입니다.
 - **AI-06** 어떤 이슈의 AI 분석이 실패해도 브리핑은 보내고, 그 이슈는 규칙 표시와 함께 *AI 판단 없음*에 둡니다. 실패는 `alert_run.detail`에 기록합니다.
 - **AI-20** *(2026-12-22)* AI는 본문부터 마지막 댓글까지 순서대로 읽고, 누가 누구에게 무엇을 요청했고 처리됐는지 흐름을 먼저 정리합니다. 차례는 아직 열려 있는 가장 나중의 요청을 누가 했고 누가 답해야 하는지로 정합니다. 엔지니어가 등록했더라도 고객이나 Oracle의 말을 옮겨 적은 글은 그쪽의 말로 봅니다. 옮겨 적은 표시가 없으면 엔지니어가 직접 쓴 말이고, 고객 요청의 범위나 일정을 되묻는 말은 MSP가 고객에게 한 질문으로 봅니다. 고객이 답하면서 검토나 회신을 부탁하면 *MSP 차례*이고, 누가 한 말인지 가릴 수 없는 요청도 *MSP 차례*로 둡니다. `고객 안내 완료`처럼 주어 없는 짧은 댓글은 엔지니어의 처리 기록이고 그 앞의 요청에 답한 것으로 보며, 차례는 남은 일로 정합니다. AI가 가장 나중의 요청을 MSP가 답할 것으로 읽고도 *고객 회신 대기*나 *완료 처리 가능*으로 답하면 코드가 *MSP 차례*로 바로잡습니다. 확정된 작업 날짜가 아직 남은 이슈는 *완료 처리 가능*이 아니며, AI가 그렇게 답하면 역시 코드가 *MSP 차례*로 바로잡습니다. 같은 기록에는 되도록 같은 판단이 나오게 temperature를 0으로 둡니다.
+- **AI-21** *(2026-12-22)* *예정일 기준:* 작업 날짜나 약속이 남은 이슈는 14:00 확인에서 *기록 공백*(AI-16) 대신 같은 1~2영업일 기준으로 *예정일 대기 중*이라고 안내합니다. 직전 영업일에 한 번 더 미리 알리고, 날짜가 지났는데 새 댓글이 없으면 *약속일 경과*(AI-07)로 알립니다. 시각이 없는 날짜는 그날 18:00까지로 봅니다. 아침 브리핑은 지금처럼 열린 이슈를 표시와 함께 모두 보냅니다.
 
 **업무 중 확인 알림 (구현, Phase 5E, 소유자 결정 2026-12-15)**
 
@@ -429,6 +432,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-22 | 소유자 요청으로 AI-21 추가: 14:00 확인은 정해진 날짜가 있으면 기록 공백 대신 예정일 대기 중으로 안내하고 직전에 다시 알림. 아침 브리핑은 그대로. |
 | 2026-12-22 | 고객의 요청이 *고객 회신 대기*로 묶인 것을 소유자가 발견해 AI-20 추가: 차례는 가장 나중의 열린 요청으로 정하고 코드로 한 번 더 점검. |
 | 2026-12-21 | 소유자 요청으로 2B. 유사 이슈와 조치 제안(SG-01~09)과 Phase 5I 추가: 열린 이슈와 해결된 이슈의 카드, 벡터 검색과 AI 두 번 확인, 신규 이슈에 Jira 댓글 하나와 후속 한 번. AI-03에 이 댓글의 예외를 예정으로 두고, FU-11을 서비스 계정 기준으로 고침. |
 | 2026-12-21 | 소유자 요청으로 IN-03 변경: 검토 화면에 담당자(정) 옆 선택 항목 참여자(부)를 추가, 같은 팀 그룹에서 고르고 Jira 참여자 필드에 넣음(Phase 5A.5b). |

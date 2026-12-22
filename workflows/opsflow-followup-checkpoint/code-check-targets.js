@@ -8,6 +8,8 @@
 //  - unassigned_2h:   담당자 없이 생성 후 업무 시간 2시간
 //  - no_first_record: 담당자 지정(변경 이력의 마지막 지정 시각) 후 업무 시간 4시간째 댓글 없음
 //  - record_gap:      마지막 댓글 후 MSP 차례·판단 어려움 1영업일, 고객 회신 대기·Oracle 대기 2영업일
+//                     AI가 읽은 예정일(작업 날짜, 약속)이 남았으면 '기록 없음' 대신 '예정일 대기 중'으로 안내(AI-21).
+//                     같은 시간 기준을 넘으면 대기 중이라고 한 번(basis 'waiting:날짜|마지막 댓글'), 예정일 직전 영업일에 다시 한 번(basis 'planned:날짜')
 //  - promise_overdue: AI가 읽은 약속 기한이 지났고 그 뒤 댓글 없음
 //  - done_candidate:  AI가 완료 처리 가능으로 판단했는데 이슈가 열려 있음
 // 같은 이슈·조건·기준(생성, 지정, 마지막 댓글, 약속 기한)은 alert_sent에 있으면 다시 보내지 않습니다.
@@ -62,6 +64,11 @@ const nextDay = day => {
 const isBusinessDay = day => {
   const wd = new Date(day + 'T00:00:00Z').getUTCDay();
   return wd !== 0 && wd !== 6 && !holidays.has(day);
+};
+const prevBusinessDay = day => {
+  const d = new Date(day + 'T00:00:00Z');
+  do d.setUTCDate(d.getUTCDate() - 1); while (!isBusinessDay(d.toISOString().slice(0, 10)));
+  return d.toISOString().slice(0, 10);
 };
 // from부터 to까지 업무 시간(영업일 09:00~18:00 KST) 합계, 시간 단위
 const businessHours = (from, to) => {
@@ -164,10 +171,21 @@ for (const issue of issues) {
         hits.push({ rule: 'promise_overdue', basis: iso(due), reason: `${md(due)}까지로 한 약속${what}이 지났는데 그 뒤 기록이 없어요.`, hours: businessHours(due, now) });
       }
     }
-    if (lastComment && valid.comment_count > 0 && TURN_LABEL[valid.turn]) {
-      const limit = ['customer', 'oracle'].includes(valid.turn) ? HOURS.record_gap_wait : HOURS.record_gap_us;
-      const h = businessHours(lastComment, now);
-      if (h >= limit) hits.push({ rule: 'record_gap', basis: iso(lastComment), reason: `${TURN_PHRASE[valid.turn]} ${span(h)}째 기록이 없어요.`, hours: h });
+    const planned = valid.promise_due && toDate(valid.promise_due) >= now;
+    const limit = ['customer', 'oracle'].includes(valid.turn) ? HOURS.record_gap_wait : HOURS.record_gap_us;
+    const gap = lastComment && valid.comment_count > 0 && TURN_LABEL[valid.turn] ? businessHours(lastComment, now) : 0;
+    if (planned) {
+      const due = toDate(valid.promise_due);
+      const dueDay = kstDay(due);
+      const what = valid.promise_text ? `(${String(valid.promise_text).slice(0, 30)})` : '';
+      const when = dueDay === today ? '오늘' : `${Number(dueDay.slice(5, 7))}/${Number(dueDay.slice(8, 10))}`;
+      if (today >= prevBusinessDay(dueDay)) {
+        hits.push({ rule: 'record_gap', basis: `planned:${dueDay}`, reason: `${when} 예정${what}이 다가왔어요. 준비 상황을 확인해 주세요.`, hours: 0 });
+      } else if (gap >= limit) {
+        hits.push({ rule: 'record_gap', basis: `waiting:${dueDay}|${iso(lastComment)}`, reason: `예정일 대기 중이에요. ${when} 예정${what}이에요.`, hours: gap });
+      }
+    } else if (gap >= limit) {
+      hits.push({ rule: 'record_gap', basis: iso(lastComment), reason: `${TURN_PHRASE[valid.turn]} ${span(gap)}째 기록이 없어요.`, hours: gap });
     }
     if (valid.turn === 'done_candidate') {
       hits.push({ rule: 'done_candidate', basis: lastComment ? iso(lastComment) : String(f.updated), reason: '조치가 끝난 것으로 보여 완료 처리해도 될 것 같아요.', hours: 0 });
