@@ -75,17 +75,36 @@ AI는 제안만 하고, 고객 응대와 종료는 엔지니어가 합니다. �
 
 ## Documentation / 문서
 
-| Document / 문서 | What it covers / 내용 |
+### 한국어 문서
+
+| 하려는 일 | 문서 |
 | --- | --- |
-| [Requirements / 요구사항](docs/requirements.md) | Goals, scope, principles, and change log / 목표·범위·원칙과 변경 이력 |
-| [OCI rollout plan / 상세 구축 계획](docs/oci-rollout-plan.md) | Phase order, prerequisites, and exit criteria / 구축 순서·선행 조건·완료 기준 |
-| [Phase guides / Phase별 가이드](docs/phases/README.md) | Step-by-step build for each phase / Phase별 단계 구성 가이드 |
-| [Admin manual / 관리자 매뉴얼](docs/operations-runbook.md) | Customers, owners, people, credentials, routine checks, run history / 고객사·담당자·사람·인증 정보·정기 확인·실행 기록 |
-| [User manual / 사용자 매뉴얼](docs/user-manual.md) | Intake web, morning briefing, 14:00 check / 접수 웹·아침 브리핑·14:00 확인 |
-| [MVP design / MVP 설계](docs/mvp-design.md) | Intake, SR sync, follow-up rules, and acceptance checks / 접수·SR·후속 관리 설계와 검증 사례 |
-| [Phase 5B follow-up alerts / 후속 알림 가이드](docs/phases/phase-5b.md) | Step-by-step alert build / 후속 알림 구성 단계 |
-| [Phase 5D AI briefing / AI 아침 브리핑](docs/phases/phase-5d.md) · [Phase 5E daytime checks / 업무 중 확인](docs/phases/phase-5e.md) | AI briefing and 14:00 checks / AI 브리핑과 14:00 확인 구성 단계 |
-| [Phase 7 API Gateway](docs/phases/phase-7.md) | Open OpsFlow to the company network / 회사 네트워크에 OpsFlow 열기 |
-| [Phase 0 preflight / 사전 점검](docs/phase-0-preflight.md) | Initial environment and connectivity checks / 초기 환경·연결 점검 |
-| [Deployment / 배포](deploy/) · [Restore drill / 복원 검증](docs/phase-2-restore-drill.md) | Deployment files and the Phase 2 restore record / 배포 파일과 Phase 2 복원 검증 기록 |
-| [Security / 공개 저장소 보안 기준](SECURITY.md) | What is safe to publish / 공개 산출물과 고객 데이터의 경계 |
+| **사용·운영** | |
+| 요청을 접수하고 브리핑 확인하기 | [사용자 매뉴얼](docs/user-manual.md#한국어) |
+| 고객사·담당자·멤버 관리하고 문제 해결하기 | [관리자 매뉴얼](docs/operations-runbook.md#한국어) |
+| **구축** | |
+| 처음부터 따라 구축하기 | [Phase별 가이드](docs/phases/README.md#한국어) |
+| 배포 파일 준비하기 | [배포](deploy/README.md#한국어) |
+| **설계·기록** | |
+| 목표와 범위 확인하기 | [요구사항](docs/requirements.md#한국어) |
+| 접수와 후속 관리의 설계 보기 | [MVP 설계](docs/mvp-design.md#한국어) |
+| 구축 순서와 검증 결과 확인하기 | [상세 구축 계획](docs/oci-rollout-plan.md#한국어) |
+| Phase 0·2 점검 기록 보기 | [사전 점검](docs/phase-0-preflight.md#한국어) · [복원 검증](docs/phase-2-restore-drill.md#한국어) |
+| 공개해도 되는 정보 확인하기 | [보안 기준](SECURITY.md#한국어) |
+
+### English documents
+
+| To do this | Read |
+| --- | --- |
+| **Use and run** | |
+| Register requests and read the briefings | [User manual](docs/user-manual.md) |
+| Manage customers, owners and members, and fix problems | [Admin manual](docs/operations-runbook.md) |
+| **Build** | |
+| Build it from scratch, step by step | [Phase guides](docs/phases/README.md) |
+| Prepare the deployment files | [Deployment](deploy/README.md) |
+| **Design and records** | |
+| Check the goals and scope | [Requirements](docs/requirements.md) |
+| See how intake and follow-up are designed | [MVP design](docs/mvp-design.md) |
+| Check the build order and verification results | [OCI rollout plan](docs/oci-rollout-plan.md) |
+| See the Phase 0 and 2 checks | [Preflight](docs/phase-0-preflight.md) · [Restore drill](docs/phase-2-restore-drill.md) |
+| Check what is safe to publish | [Security](SECURITY.md) |
