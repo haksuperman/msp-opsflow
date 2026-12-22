@@ -1,5 +1,5 @@
 // 가이드 화면(/help/?doc=user 또는 ?doc=admin). 서버에 같이 올린 매뉴얼(Markdown)의 한국어 부분을 읽어 보여 준다.
-// 원본은 저장소 docs/user-manual.md, docs/operations-runbook.md이며, 파일럿에는 /help/에 복사한다(Phase 5F, 5F.5.2).
+// 원본은 저장소 docs/user-manual.md, docs/operations-runbook.md이며, 서버에는 /help/에 복사한다(Phase 5F, 5F.3.3).
 // 작은 Markdown 변환기: 제목, 문단, 목록(두 단계), 표, 코드 블록, 인용, 굵게·기울임·코드·링크만 다룬다. 글은 모두 이스케이프한다.
 "use strict";
 (() => {

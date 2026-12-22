@@ -6,7 +6,7 @@
 #   OPSFLOW_BACKEND_KEY   백엔드(backend 컨테이너)와 나누는 키(접수 키와 다름). 2026-12-20까지는 n8n 관리자 Webhook 키였음
 #   OPSFLOW_JIRA_BROWSE_BASE    결과 화면 링크용 Jira 주소(https://<사이트>/browse/). 비워도 됨
 #   OPSFLOW_SESSION_SECRET      로그인 쿠키 서명 키(32자 이상). nginx.conf의 env 지시어로 njs에 넘긴다
-#   OPSFLOW_TRUSTED_PROXY       앞단 프록시(API Gateway) 서브넷 CIDR. 파일럿 기본 127.0.0.1/32(효과 없음)
+#   OPSFLOW_TRUSTED_PROXY       앞단 프록시(API Gateway) 서브넷 CIDR. 기본 127.0.0.1/32(효과 없음)
 #   OPSFLOW_COOKIE_SECURE       on이면 로그인 쿠키에 Secure. HTTPS가 앞단(API Gateway)에서 끝나는 운영에서 on
 # 로그인: 로그인 페이지(/login/)에서 ID·비밀번호를 받아 njs(/etc/nginx/njs/opsflow-auth.js)가 확인하고 세션 쿠키를 준다.
 #   계정 파일은 /etc/nginx/opsflow/users (Git에 올리지 않음). 브라우저 기본 로그인 창(Basic 인증)은 쓰지 않는다.

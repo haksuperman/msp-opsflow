@@ -4,7 +4,7 @@
 
 For team members who use OpsFlow every day: registering a customer request in Jira, reading the morning briefing in Slack, and acting on the 14:00 check. Whoever runs OpsFlow (customers, owners, credentials) reads the [admin manual](operations-runbook.md).
 
-- **Status (2026-12-22):** in use on the operations VM as a team PoC since 2026-12-21. Use real customer mail and issues only within the approval of requirement PR-04; ask the admin if you are not sure what it covers.
+- **Status (2026-12-22):** in operation. Use real customer mail and issues only within the approval of requirement PR-04; ask the admin if you are not sure what it covers.
 - **AI proposes only.** The draft and the briefing are written by AI from Jira and the request you paste. Nothing goes into Jira until you press **Jira에 등록**, and the briefing never changes Jira. Check what AI wrote before you rely on it.
 
 ## Sign in
@@ -81,7 +81,7 @@ At 14:00 on business days OpsFlow replies **in the thread of the morning briefin
 
 OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 Jira에 등록하고, Slack 아침 브리핑을 읽고, 14:00 업무 중 확인에 대응하는 방법이에요. OpsFlow를 운영하는 사람(고객사, 담당, 인증 정보)은 [관리자 매뉴얼](operations-runbook.md#한국어)을 봅니다.
 
-- **상태(2026-12-22):** 2026-12-21부터 운영 VM에서 팀 PoC로 쓰고 있습니다. 실제 고객 메일과 이슈는 요구사항 PR-04 승인 범위 안에서만 씁니다. 범위를 모르면 관리자에게 확인합니다.
+- **상태(2026-12-22):** 운영 중입니다. 실제 고객 메일과 이슈는 요구사항 PR-04 승인 범위 안에서만 씁니다. 범위를 모르면 관리자에게 확인합니다.
 - **AI는 제안만 합니다.** 초안과 브리핑은 AI가 Jira와 붙여 넣은 요청을 읽고 씁니다. **Jira에 등록**을 누르기 전에는 Jira에 아무것도 들어가지 않고, 브리핑은 Jira를 바꾸지 않습니다. AI가 쓴 내용은 확인하고 씁니다.
 
 ### 로그인

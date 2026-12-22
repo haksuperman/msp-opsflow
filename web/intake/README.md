@@ -1,6 +1,6 @@
 # Intake web
 
-[English](#frontend) · [한국어](#한국어)
+[English](#intake-web) · [한국어](#한국어)
 
 Static page that replaces the two n8n forms for customer request intake (IN-01 to IN-07). The page holds no secrets and calls only two same-origin paths. nginx (`frontend`) forwards them to n8n webhooks and adds the webhook header; the n8n editor, `/rest` and test webhooks are not served. Since Phase 5F/5G (2026-12-19) the same nginx also serves the admin page at `/admin/`, and both are behind one OpsFlow sign-in; nginx passes the signed-in user to n8n in `X-OpsFlow-User`.
 
@@ -22,7 +22,7 @@ Static page that replaces the two n8n forms for customer request intake (IN-01 t
 - `?mock=1` shows the page with synthetic responses and makes no API call.
 - Fonts are served from this page only: Pretendard Variable (SIL Open Font License 1.1, see `assets/fonts/Pretendard-LICENSE.txt`). No CDN or external font is loaded.
 
-Status (2026-12-22): in operation on the operations VM. See the [rollout plan, Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) for what was verified, what was only checked visually, and what remains.
+Status (2026-12-22): in operation. See the [rollout plan, Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) for what was verified, what was only checked visually, and what remains.
 
 ---
 
@@ -48,4 +48,4 @@ Status (2026-12-22): in operation on the operations VM. See the [rollout plan, P
 - `?mock=1`로 열면 API를 호출하지 않고 가상 응답으로 화면을 확인할 수 있습니다.
 - 글꼴은 이 서버에서만 제공합니다: Pretendard Variable(SIL Open Font License 1.1, `assets/fonts/Pretendard-LICENSE.txt`). CDN이나 외부 글꼴은 불러오지 않습니다.
 
-상태(2026-12-22): 운영 VM에서 운영 중입니다. 확인한 것, 육안으로만 확인한 것, 남은 것은 [구축 계획 Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)를 참고하세요.
+상태(2026-12-22): 운영 중입니다. 확인한 것, 육안으로만 확인한 것, 남은 것은 [구축 계획 Phase 5A](../../docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)를 참고하세요.

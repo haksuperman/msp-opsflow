@@ -1,20 +1,20 @@
-# Phase 5A guide: create test issues after review (submit API and intake web)
+# Phase 5A guide: create issues after review (submit API and intake web)
 
-[English](#phase-5a-guide-create-test-issues-after-review-submit-api-and-frontend) · [한국어](#한국어) · [All phases](README.md)
+[English](#phase-5a-guide-create-issues-after-review-submit-api-and-intake-web) · [한국어](#한국어) · [All phases](README.md)
 
 ## Status and scope
 
 - **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
-- **Changed (2026-12-21), in use on the operations VM:** at the owner's request the Jira title starts with `[<customer>]` (5A.5). Uses the new `Code - Jira 등록 데이터 구성` and the new intake web files.
-- **Added (2026-12-21), checked locally in mock mode; registering with it on the operations VM is not yet confirmed:** at the owner's request **참여자 (부)** next to **담당자 (정)** (5A.5b).
+- **Checked locally only:** **참여자 (부)** next to **담당자 (정)** (5A.5b). Registering an issue with a participant is not yet confirmed.
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
 - **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
 - **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
-- Node names, settings and code below are the ones built on the pilot, with real values replaced by placeholders. The guard table DDL, the `Jira - 이슈 생성` request and the If conditions are reconstructed; each step says so.
+- Node names, settings and code below come from the working workflow, with real values replaced by placeholders. The guard table DDL, the `Jira - 이슈 생성` request and the If conditions are reconstructed; each step says so.
 
 ## Before you start
 
 - [Phase 4](phase-4.md) is complete: the draft API answers from the VM, and the credentials from [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials) exist.
+- Steps 2.6 and 2.7 of [Phase 2](phase-2.md#27-create-every-table) created every table.
 - The page files in [`web/intake/`](../../web/intake/), the [nginx template](../../deploy/nginx/templates/frontend.conf.template) and the [Compose override](../../deploy/compose/compose.override.yaml).
 
 ## Workflow at a glance
@@ -28,28 +28,19 @@
 
 ## Steps
 
-### 5A.1 Create the intake guard table
+### 5A.1 Check the intake guard table
 
-- **Where:** VM shell in `<PILOT_DIR>`.
-- **Do:** on the pilot the table already exists, so only compare its structure. On a new build, run part 1) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql) once.
-- **Paste (compare):**
+- **Where:** VM shell in `<OPS_DIR>`.
+- **Do:** the table was made in [Phase 2, step 2.7](phase-2.md#27-create-every-table). Check its structure.
+- **Paste:**
 
   ```bash
   sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
   ```
 
-- **Paste (new build only):**
-
-  ```bash
-  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
-  ```
-
-- **Success:** `\d` lists `submission_id` as the primary key, plus `status`, `jira_key`, `created_at` and `updated_at`.
-- **If it fails:** `Did not find any relation`: the table is missing; the submit API cannot stop duplicates until it exists. If the pilot's columns differ from the file, keep the pilot table and fix the file in a separate change.
-- **Source:** Reconstructed (DDL). The table name and its role are recorded.
-
-> **Placeholder** `<PILOT_DIR>`: the folder of the original Compose project, found in [Phase 3, step 3.1](phase-3.md#31-identify-the-original-compose-project) (`sudo docker compose ls -a`, column *CONFIG FILES*).
+- **Success:** `submission_id` is the primary key, plus `status`, `jira_key`, `created_at` and `updated_at`.
+- **If it fails:** `Did not find any relation`: run the `sed … jira-submission-guard.sql` command of step 2.7. Without this table every submission fails.
+- **Source:** Recorded (2026-12-22, PostgreSQL 17 container).
 
 ### 5A.2 Create the workflow and webhook
 
@@ -78,35 +69,31 @@
 
      **Options** → **Response Code** `400`.
 - **Success:** a test event with an empty title goes to the false output and returns `{"status":"invalid","errors":{"title":...}}`.
-- **If it fails:** HTTP 500 with a fixed (non-Expression) **Response Body**: switch the field to **Expression**. This happened on the pilot.
+- **If it fails:** HTTP 500 with a fixed (non-Expression) **Response Body**: switch the field to **Expression**. This happened in a real run.
 - **Source:** Recorded (code and response); the If condition is reconstructed from the code's `ok` output.
 
 ### 5A.5 Build the Jira payload
 
 - **Do:**
   1. On the **true** output of `If - 요청 검증 통과`, copy `Jira - 생성 메타데이터 조회` from the draft workflow ([Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata)).
-  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the six `<CF_*>` values. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block; the intake ID goes into the `OpsFlow 접수 ID` field. The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. Under the **제목** field the review screen always says the prefix is added on registration and the title field should hold the title only; once a customer is chosen it also shows *Jira 제목: …*. The reporter is the account that owns the API token.
+  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the five `<CF_*>` values of the callout below. Leave `<CF_PARTICIPANTS>` for 5A.5b and the two mail values (`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`) as they are; the code skips a value that still has angle brackets. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block. The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. Under the **제목** field the review screen always says the prefix is added on registration and the title field should hold the title only; once a customer is chosen it also shows *Jira 제목: …*. The reporter is the account that owns the API token.
 - **Success:** the node outputs one item `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }`.
 - **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
 - **Source:** Recorded (code, with IDs replaced by placeholders).
 
-> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-test-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
+> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
 
-### 5A.5b Add the participant (2026-12-21)
+### 5A.5b Add the participant
 
-At the owner's request the review screen has **담당자 (정)** and next to it **참여자 (부)**, picked from the same team group. 참여자 is optional (default **없음**) and must differ from the assignee.
+The review screen has **담당자 (정)** and next to it **참여자 (부)**, picked from the same team group. 참여자 is optional (default **없음**) and must differ from the assignee.
 
-- **Where:** Jira, then n8n → `opsflow-intake-submit-api`.
-- **Do:**
-  1. In Jira open the space's **Space settings → Work types → 작업** and check that the **참여자** field is on the create screen. Note its field ID: in n8n open the last run of `Jira - 생성 메타데이터 조회` and find the field named `참여자`; its `fieldId` looks like `customfield_12345`.
-  2. `Code - 등록 요청 검증`: replace the code with [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js).
-  3. `Code - Jira 등록 데이터 구성`: replace the code with [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js), put back your values and set `participants: "<CF_PARTICIPANTS>"` to the field ID. The code sends a list for a multi-user field and one user for a single-user field.
-  4. Copy the intake web files to the VM (`index.html`, `assets/`) and reload the page.
-  5. **Publish** with a minor version, for example `v1.5.0 - 참여자(부) 선택 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 참여자 필드 추가`.
-- **Success:** register a test request with a 참여자; the issue's **참여자** field shows that person. Picking the assignee again as 참여자 shows *참여자는 담당자와 다른 사람을 고르세요*.
+- **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
+- **Do:** set `participants: "<CF_PARTICIPANTS>"` to the field ID. The code sends a list for a multi-user field and one user for a single-user field.
+- **Success:** checked after 5A.10: register a synthetic request with a 참여자, and the issue's **참여자** field shows that person. Picking the assignee again shows *참여자는 담당자와 다른 사람을 고르세요*.
 - **If it fails:** *Jira 필드를 찾지 못했습니다: customfield_…*: the field is not on the create screen of `작업`. *고른 참여자를 Jira에 넣을 수 없습니다*: the person left the team group; reload and pick again. The field stays empty: `<CF_PARTICIPANTS>` was left as is.
+- **Source:** Reconstructed; the page was checked in mock mode.
 
-> **Placeholder** `<CF_PARTICIPANTS>`: the `fieldId` of the Jira field **참여자** (step 1).
+> **Placeholder** `<CF_PARTICIPANTS>`: the `fieldId` of the Jira field **참여자** from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids).
 
 ### 5A.6 Claim the intake ID
 
@@ -160,7 +147,7 @@ At the owner's request the review screen has **담당자 (정)** and next to it 
 
 ### 5A.8 Publish and check 403, 400, 200 and 409 from the VM
 
-- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
+- **Where:** n8n editor → **Publish**, then VM shell in `<OPS_DIR>`.
 - **Do:** check the last version in the Publish timeline and publish, for example **Version name** `v1.0.0 - 등록 API 최초 구성` and **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성` ([publish rules](../../workflows/README.md#publish-versions)). Get a fresh draft (Phase 4, step 4.9) and copy its `intake_id`, a name from `options.customers`, a name from `options.origins`, and an `account_id` from `options.assignees` (or `""` for 「미배정」). The valid body creates **one test issue**.
 - **Paste:**
 
@@ -190,35 +177,19 @@ At the owner's request the review screen has **담당자 (정)** and next to it 
 
 ### 5A.9 Serve the intake web
 
-- **Where:** VM shell.
-- **Do:** get the repository, copy the page and template into `<PILOT_DIR>/frontend/`, add the [Compose override](../../deploy/compose/compose.override.yaml) next to `compose.yaml`, and start only `frontend`. Set `OPSFLOW_JIRA_BROWSE_BASE` in `.env` so the result screen links to the issue.
+- **Where:** VM shell in `<OPS_DIR>`.
+- **Do:** the intake web, the sign-in page, the settings page and the guides are served by one nginx entry, `frontend`, together with `backend`. Set the address that the result screen links to, then do [Phase 5F](phase-5f.md) steps [5F.2.1](phase-5f.md#5f21-add-the-backend-key-to-env) to [5F.3.5](phase-5f.md#5f35-read-the-settings-page), and come back for 5A.10.
 - **Paste:**
 
   ```bash
-  cd ~ && { [ -d opsflow-repo ] && git -C opsflow-repo pull --ff-only || git clone https://github.com/haksuperman/opsflow-repo.git; }
-  cd <PILOT_DIR>
-  sudo mkdir -p frontend/html frontend/templates
-  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -f frontend/html/README.md
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
-  sudo cp -p compose.yaml compose.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo ss -ltn | grep ':8080 ' || echo '8080 free'
-  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
+  cd <OPS_DIR>
   sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
-  sudo docker compose config --services
-  sudo docker compose up -d --no-deps frontend
-  for p in / /assets/app.js /rest/login /webhook-test/x; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
-  sudo ss -ltnp | grep ':8080'
-  curl -s http://127.0.0.1:8080/assets/config.js
+  sudo grep '^OPSFLOW_JIRA_BROWSE_BASE=' .env
   ```
 
-- **Success:** `8080 free`; `config --services` lists `n8n`, `postgres` and `frontend`; `/` and `/assets/app.js` return `200`, `/rest/login` and `/webhook-test/x` return `404`; the only listener is `127.0.0.1:8080`; `config.js` shows the browse base.
-- **If it fails:**
-  - `OPSFLOW_INTAKE_WEBHOOK_KEY is required`: step 4.1 was skipped.
-  - A listener on `0.0.0.0:8080`: the page is exposed beyond the VM; fix `ports` before continuing.
-  - 404 on the API paths with an empty request: the workflows are not published. 502: nginx cannot reach `n8n` on the Compose network.
-- **Updates later:** `git -C ~/opsflow-repo pull --ff-only`, repeat the two `cp` lines, `sudo docker compose restart frontend`, then reload the browser with Ctrl+Shift+R. The pilot also has `deploy-frontend.sh` for this; its content was not recorded.
-- **Changed later (2026-12-19, Phase 5F and 5G):** the repository template and override now put the intake web and the admin page behind one sign-in, and need `OPSFLOW_BACKEND_KEY` and `OPSFLOW_SESSION_SECRET` in `.env` and the sign-in file `frontend/auth/users`. Before copying them (on a new build or an update), do [Phase 5F guide](phase-5f.md) steps 5F.2.1, 5F.2.2 and 5F.2.6; step 5F.2.7 then replaces this step's copy and restart. Without sign-in `/` then goes to the sign-in page `/login/`; check with the signed-in curl of step 5F.2.8.
-- **Source:** Recorded (commands, override and results).
+- **Success:** the line shows your Jira address and ends with `/browse/`. After Phase 5F, `http://127.0.0.1:8080/` answers only after sign-in.
+- **If it fails:** nothing is printed: the line is missing; run the block of [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential) again.
+- **Source:** Recorded.
 
 > **Placeholder** `<JIRA_SITE>`: the Jira host from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), for example `<name>.atlassian.net`.
 
@@ -234,7 +205,7 @@ At the owner's request the review screen has **담당자 (정)** and next to it 
 
 ### 5A.11 Recover after an uncertain create (on hold)
 
-- **Do (when resumed):** keep the original intake ID; search Jira by the title and creation time (the `OpsFlow 접수 ID` field was dropped on 2026-12-20); attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
+- **Do (when resumed):** keep the original intake ID; search Jira by the title and creation time; attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
 - **Source:** Design only; see the [rollout plan](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 
 ## Exit check
@@ -248,16 +219,16 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 ### 상태와 범위
 
 - **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
-- **변경(2026-12-21), 운영 VM에서 사용 중:** 소유자 요청으로 Jira 제목 앞에 `[<고객사>]`를 붙임(5A.5). 새 `Code - Jira 등록 데이터 구성`과 새 접수 웹 파일이 필요.
-- **추가(2026-12-21), 모의 모드로 로컬 확인, 운영 VM에서 등록까지는 확인 전:** 소유자 요청으로 **담당자 (정)** 옆에 **참여자 (부)** 선택(5A.5b).
+- **로컬 확인만:** **담당자 (정)** 옆의 **참여자 (부)** 선택(5A.5b). 참여자를 넣은 실제 등록은 확인 전입니다.
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
 - **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).
-- 아래 노드 이름, 설정, 코드는 파일럿에서 만든 그대로이고 실제 값만 자리표시자로 바꿨습니다. 선점 테이블 DDL, `Jira - 이슈 생성` 요청, If 조건은 재구성이며 단계마다 표시합니다.
+- 아래 노드 이름, 설정, 코드는 실제로 동작하는 워크플로에서 가져왔고 실제 값만 자리표시자로 바꿨습니다. 선점 테이블 DDL, `Jira - 이슈 생성` 요청, If 조건은 재구성이며 단계마다 표시합니다.
 
 ### 시작 전에
 
 - [Phase 4](phase-4.md#한국어)를 마쳐 VM에서 초안 API가 응답하고, [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 자격 증명이 있습니다.
+- [Phase 2의 2.6·2.7](phase-2.md#27-테이블-모두-만들기)에서 테이블을 모두 만들었습니다.
 - [`web/intake/`](../../web/intake/)의 페이지 파일, [nginx 템플릿](../../deploy/nginx/templates/frontend.conf.template), [Compose override](../../deploy/compose/compose.override.yaml).
 
 ### 워크플로 한눈에 보기
@@ -271,28 +242,19 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 ### 단계
 
-#### 5A.1 접수 선점 테이블 만들기
+#### 5A.1 접수 선점 테이블 확인
 
-- **화면:** VM 셸, `<PILOT_DIR>`.
-- **할 일:** 파일럿에는 테이블이 이미 있으므로 구조만 비교합니다. 새로 구축할 때만 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 1)을 한 번 실행합니다.
-- **붙여 넣을 내용(비교):**
+- **화면:** `<OPS_DIR>`의 VM 셸.
+- **할 일:** 테이블은 [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)에서 만들었습니다. 구조만 확인합니다.
+- **붙여 넣을 내용:**
 
   ```bash
   sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
   ```
 
-- **붙여 넣을 내용(새로 구축할 때만):**
-
-  ```bash
-  sed -n '/^-- 1)/,/^);/p' ~/opsflow-repo/workflows/opsflow-intake-submit-api/jira-submission-guard.sql \
-    | sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1
-  ```
-
-- **성공 시:** `\d`에 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
-- **실패 시 확인:** `Did not find any relation`: 테이블이 없습니다. 테이블이 생기기 전에는 등록 API가 중복을 막지 못합니다. 파일럿의 열이 파일과 다르면 파일럿 테이블을 그대로 두고 별도 변경에서 파일을 고칩니다.
-- **근거:** 재구성(DDL). 테이블 이름과 역할은 기록됨.
-
-> **자리표시자** `<PILOT_DIR>`: 원본 Compose 프로젝트 폴더. [Phase 3의 3.1](phase-3.md#31-원본-compose-프로젝트-확인)에서 `sudo docker compose ls -a`의 *CONFIG FILES* 열로 확인합니다.
+- **성공 시:** 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
+- **실패 시 확인:** `Did not find any relation`: 2.7의 `sed … jira-submission-guard.sql` 명령을 실행합니다. 이 테이블이 없으면 등록이 모두 실패합니다.
+- **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
 
 #### 5A.2 워크플로와 Webhook 만들기
 
@@ -321,35 +283,31 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
      **Options** → **Response Code** `400`.
 - **성공 시:** 제목이 빈 테스트 이벤트가 false 출력으로 가서 `{"status":"invalid","errors":{"title":...}}`를 돌려줍니다.
-- **실패 시 확인:** **Response Body**가 Fixed(Expression 아님)이면 HTTP 500이 납니다. **Expression**으로 바꿉니다. 파일럿에서 실제로 겪은 문제입니다.
+- **실패 시 확인:** **Response Body**가 Fixed(Expression 아님)이면 HTTP 500이 납니다. **Expression**으로 바꿉니다. 실제로 겪은 문제입니다.
 - **근거:** 기록됨(코드와 응답). If 조건은 코드의 `ok` 출력을 바탕으로 재구성.
 
 #### 5A.5 Jira 등록 데이터 만들기
 
 - **할 일:**
   1. `If - 요청 검증 통과`의 **true** 출력에 초안 워크플로의 `Jira - 생성 메타데이터 조회`([Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회))를 복사해 붙입니다.
-  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_*>` 여섯 개를 바꿉니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 오고, 접수 ID는 `OpsFlow 접수 ID` 필드에 들어갑니다. 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 등록할 때 머리말이 붙으니 제목 칸에는 제목만 적으라는 안내가 늘 보이고, 고객사를 고르면 *Jira 제목: …*도 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
+  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 아래 콜아웃의 `<CF_*>` 다섯 개를 바꿉니다. `<CF_PARTICIPANTS>`는 5A.5b에서 바꾸고, 메일 값 두 개(`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`)는 그대로 둡니다. 꺾쇠가 남은 값은 코드가 건너뜁니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 옵니다. 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 등록할 때 머리말이 붙으니 제목 칸에는 제목만 적으라는 안내가 늘 보이고, 고객사를 고르면 *Jira 제목: …*도 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
 - **성공 시:** `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }` 항목 1개가 나옵니다.
 - **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
 - **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).
 
-> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-테스트-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
+> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
 
-#### 5A.5b 참여자 추가 (2026-12-21)
+#### 5A.5b 참여자 추가
 
-소유자 요청으로 검토 화면에 **담당자 (정)**과 그 옆 **참여자 (부)**가 있습니다. 둘 다 같은 팀 그룹에서 고릅니다. 참여자는 선택 사항(기본값 **없음**)이고 담당자와 달라야 합니다.
+검토 화면에는 **담당자 (정)**과 그 옆 **참여자 (부)**가 있습니다. 둘 다 같은 팀 그룹에서 고릅니다. 참여자는 선택 사항(기본값 **없음**)이고 담당자와 달라야 합니다.
 
-- **화면:** Jira, 그다음 n8n → `opsflow-intake-submit-api`.
-- **할 일:**
-  1. Jira에서 스페이스의 **스페이스 설정 → 업무 유형 → 작업**을 열어 **참여자** 필드가 생성 화면에 있는지 확인합니다. 필드 ID는 n8n에서 `Jira - 생성 메타데이터 조회`의 마지막 실행 결과를 열고 이름이 `참여자`인 필드의 `fieldId`(예: `customfield_12345`)를 봅니다.
-  2. `Code - 등록 요청 검증`: [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 코드를 바꿉니다.
-  3. `Code - Jira 등록 데이터 구성`: [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 기존 값을 다시 넣은 뒤 `participants: "<CF_PARTICIPANTS>"`를 그 필드 ID로 바꿉니다. 여러 명 필드면 목록으로, 한 명 필드면 한 사람으로 보냅니다.
-  4. 접수 웹 파일(`index.html`, `assets/`)을 VM에 복사하고 화면을 새로고침합니다.
-  5. **Publish**: 예: `v1.5.0 - 참여자(부) 선택 추가`, **Describe changes** `등록 요청 검증·Jira 등록 데이터 구성 코드 교체, 참여자 필드 추가`.
-- **성공 시:** 참여자를 고르고 테스트 요청을 등록하면 이슈의 **참여자** 필드에 그 사람이 들어갑니다. 담당자와 같은 사람을 고르면 *참여자는 담당자와 다른 사람을 고르세요*가 나옵니다.
+- **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
+- **할 일:** `participants: "<CF_PARTICIPANTS>"`를 필드 ID로 바꿉니다. 여러 명 필드면 목록으로, 한 명 필드면 한 사람으로 보냅니다.
+- **성공 시:** 5A.10 뒤에 확인합니다. 참여자를 고르고 가상 요청을 등록하면 이슈의 **참여자** 필드에 그 사람이 들어갑니다. 담당자와 같은 사람을 고르면 *참여자는 담당자와 다른 사람을 고르세요*가 나옵니다.
 - **실패 시 확인:** *Jira 필드를 찾지 못했습니다: customfield_…*: `작업` 생성 화면에 필드가 없습니다. *고른 참여자를 Jira에 넣을 수 없습니다*: 그 사람이 팀 그룹에서 빠졌습니다. 새로고침 후 다시 고릅니다. 필드가 비어 있음: `<CF_PARTICIPANTS>`를 바꾸지 않았습니다.
+- **근거:** 재구성. 화면은 모의 모드로 확인.
 
-> **참고** `<CF_PARTICIPANTS>`: Jira **참여자** 필드의 `fieldId`(1단계에서 확인).
+> **참고** `<CF_PARTICIPANTS>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 적은 Jira **참여자** 필드의 `fieldId`.
 
 #### 5A.6 접수 ID 선점
 
@@ -403,7 +361,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 #### 5A.8 Publish하고 VM에서 403·400·200·409 확인
 
-- **화면:** n8n 편집기 → **Publish**, 이어서 VM 셸 `<PILOT_DIR>`.
+- **화면:** n8n 편집기 → **Publish**, 이어서 VM 셸 `<OPS_DIR>`.
 - **할 일:** Publish 타임라인에서 직전 버전을 확인하고 Publish합니다. 예: **Version name** `v1.0.0 - 등록 API 최초 구성`, **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성`([Publish 규칙](../../workflows/README.md#publish-버전)). 새 초안(Phase 4의 4.9)을 받아 `intake_id`, `options.customers`의 이름 하나, `options.origins`의 이름 하나, `options.assignees`의 `account_id` 하나(「미배정」이면 `""`)를 복사합니다. 정상 본문은 **테스트 이슈 1건**을 만듭니다.
 - **붙여 넣을 내용:**
 
@@ -433,37 +391,21 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 #### 5A.9 접수 웹 띄우기
 
-- **화면:** VM 셸.
-- **할 일:** 저장소를 받고, 페이지와 템플릿을 `<PILOT_DIR>/frontend/`에 복사하고, [Compose override](../../deploy/compose/compose.override.yaml)를 `compose.yaml` 옆에 둔 뒤 `frontend`만 시작합니다. 결과 화면이 이슈로 연결되도록 `.env`의 `OPSFLOW_JIRA_BROWSE_BASE`를 채웁니다.
+- **화면:** `<OPS_DIR>`의 VM 셸.
+- **할 일:** 접수 웹, 로그인 페이지, 설정 화면, 가이드는 nginx 입구 `frontend` 하나가 `backend`와 함께 제공합니다. 결과 화면이 연결할 Jira 주소를 넣고, [Phase 5F](phase-5f.md#한국어)의 [5F.2.1](phase-5f.md#5f21-env에-백엔드-키-추가)부터 [5F.3.5](phase-5f.md#5f35-설정-화면-읽기)까지 한 뒤 5A.10으로 돌아옵니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  cd ~ && { [ -d opsflow-repo ] && git -C opsflow-repo pull --ff-only || git clone https://github.com/haksuperman/opsflow-repo.git; }
-  cd <PILOT_DIR>
-  sudo mkdir -p frontend/html frontend/templates
-  sudo cp -r ~/opsflow-repo/web/intake/. frontend/html/ && sudo rm -f frontend/html/README.md
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
-  sudo cp -p compose.yaml compose.yaml.bak-$(date +%Y%m%d-%H%M)
-  sudo ss -ltn | grep ':8080 ' || echo '8080 free'
-  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
+  cd <OPS_DIR>
   sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
-  sudo docker compose config --services
-  sudo docker compose up -d --no-deps frontend
-  for p in / /assets/app.js /rest/login /webhook-test/x; do printf '%s ' "$p"; curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:8080$p"; done
-  sudo ss -ltnp | grep ':8080'
-  curl -s http://127.0.0.1:8080/assets/config.js
+  sudo grep '^OPSFLOW_JIRA_BROWSE_BASE=' .env
   ```
 
-- **성공 시:** `8080 free`. `config --services`에 `n8n`, `postgres`, `frontend`. `/`, `/assets/app.js`는 `200`, `/rest/login`, `/webhook-test/x`는 `404`. 수신 주소는 `127.0.0.1:8080`뿐. `config.js`에 browse 주소가 보입니다.
-- **실패 시 확인:**
-  - `OPSFLOW_INTAKE_WEBHOOK_KEY is required`: 4.1을 건너뛰었습니다.
-  - `0.0.0.0:8080`에서 수신: VM 밖으로 페이지가 열립니다. 계속하기 전에 `ports`를 고칩니다.
-  - 빈 요청에 API 경로 404: 워크플로를 Publish하지 않았습니다. 502: nginx가 Compose 네트워크의 `n8n`에 닿지 못합니다.
-- **나중에 갱신:** `git -C ~/opsflow-repo pull --ff-only`, 위의 `cp` 두 줄 반복, `sudo docker compose restart frontend`, 브라우저에서 Ctrl+Shift+R. 파일럿에는 이를 묶은 `deploy-frontend.sh`도 있지만 내용은 기록하지 않았습니다.
-- **이후 바뀐 점(2026-12-19, Phase 5F·5G):** 저장소의 템플릿과 override는 이제 접수 웹과 관리자 페이지를 로그인 하나 뒤에 두고, `.env`의 `OPSFLOW_BACKEND_KEY`, `OPSFLOW_SESSION_SECRET`과 로그인 파일 `frontend/auth/users`가 필요합니다. 새로 구축하거나 갱신할 때 복사하기 전에 [Phase 5F 가이드](phase-5f.md#한국어)의 5F.2.1, 5F.2.2, 5F.2.6을 먼저 하고, 이 단계의 복사와 재시작은 5F.2.7로 대신합니다. 이후 로그인 없이 `/`를 열면 로그인 페이지 `/login/`으로 가므로, 5F.2.8의 로그인한 curl로 확인합니다.
-- **근거:** 기록됨(명령, override, 결과).
+- **성공 시:** 줄에 내 Jira 주소가 보이고 `/browse/`로 끝납니다. Phase 5F를 마치면 `http://127.0.0.1:8080/`은 로그인한 뒤에만 열립니다.
+- **실패 시 확인:** 아무것도 안 나옴: 줄이 없습니다. [Phase 4의 4.1](phase-4.md#41-webhook-키와-자격-증명-만들기) 블록을 다시 실행합니다.
+- **근거:** 기록됨.
 
-> **자리표시자** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<name>.atlassian.net`.
+> **참고** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<이름>.atlassian.net`.
 
 #### 5A.10 브라우저에서 등록
 
@@ -477,7 +419,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 #### 5A.11 생성 결과 미확정 시 복구 (보류)
 
-- **할 일(재개할 때):** 원래 접수 ID를 유지하고, Jira를 제목과 만든 시각으로 검색해(`OpsFlow 접수 ID` 필드는 2026-12-20에 없앰) 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
+- **할 일(재개할 때):** 원래 접수 ID를 유지하고, Jira를 제목과 만든 시각으로 검색해 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
 - **근거:** 설계만 있음. [구축 계획](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)을 참고하세요.
 
 ### 완료 확인

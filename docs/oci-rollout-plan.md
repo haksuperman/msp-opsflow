@@ -2,7 +2,9 @@
 
 [English](#opsflow-phased-oci-rollout) · [한국어](#한국어)
 
-**Current stage (2026-12-22):** OpsFlow runs on the operations VM ([Phase 7](#phase-7-approve-a-limited-live-pilot)) and the team has used it as a PoC since 2026-12-21. The phases below keep the earlier pilot records as they were; the [phase list](phases/README.md#phases) has the current state of each phase.
+**Current stage (2026-12-22):** in operation. This document is the verification record: entries keep the names, places and step numbers of their date. To build a new setup, follow the [phase guides](phases/README.md#build-order-for-a-new-setup); the [phase list](phases/README.md#phases) has the current state of each phase.
+
+**New-build check (2026-12-22):** the shell steps of the guides were run in order in empty containers built from the repository (PostgreSQL 17 with pgvector, n8n 3.4.4, `backend`, `frontend`): Phase 2 steps 2.1, 2.2, 2.6 and 2.7 (17 tables), 4.1, 5F.2.1 to 5F.3.4, 5H.3, 5I.2, 5I.3 and 7.2, and the queries of 5D.2 and 5E.5. All gave the expected results. A dump taken after step 2.6 restores only where the role `opsflow_backend` exists. Jira and Slack values were stand-ins, so `"jira_error":""` was not seen. Not run: OCI, Jira, Slack and n8n screen steps, and the workflows themselves.
 
 This plan distinguishes confirmed checks from remaining work. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
 
@@ -199,12 +201,12 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | Steps 5D.1 to 5D.10 in n8n (2026-12-16) | Verified by the operator: with AI off the briefing kept the 5B format; with AI on, 17 open A고객사 issues were analysed and the briefing was grouped by turn. |
 | Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. |
 | Customer request listed as *waiting for the customer* (AI-20, 2026-12-22) | Prompt and code check changed. Partly verified: one step run in n8n on 2026-12-22 judged all 10 open issues and put the misjudged one under *MSP's turn*; after further changes for work dates and speakers, a third run judged all 10 as expected; a fourth run gave the same turns; the synthetic comments are still to do ([step 5D.14](phases/phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer)). |
-| Issue waiting for a set date reported as a record gap (AI-21, 2026-12-22) | Partly verified: locally with synthetic issues (Node.js), and one step run in n8n on 2026-12-22 gave the expected reminders; both workflows published the same day. The scheduled 14:00 run and the second reminder are still to do ([step 5E.12](phases/phase-5e.md#5e12-check-issues-that-wait-for-a-date-by-that-date)). |
+| Issue waiting for a set date reported as a record gap (AI-21, 2026-12-22) | Partly verified: locally with synthetic issues (Node.js), and one step run in n8n on 2026-12-22 gave the expected reminders; both workflows published the same day. The scheduled 14:00 run and the second reminder are still to do ([step 5E.12](phases/phase-5e.md#5e11-check-issues-that-wait-for-a-date-by-that-date)). |
 | Prompt change: situation → follow-up with who acts (2026-12-16) | Verified by the operator: after `TRUNCATE ai_issue_insight;` all 17 issues were re-analysed and lines read like `조치: MSP가 … 확인하고 결과 회신`. |
 | Message format in Slack (2026-12-16) | Verified by the operator, step by step: bullets with "MSP 차례"; one table per group was rejected with `invalid_blocks` (Slack allows one table per message), so the list format was kept; date in the header, counts-only line, `이슈 키: 제목` with badge flags, `상황:`/`조치:` bullets and a blank line between groups shown as designed. A line break placed before an issue line was dropped by Slack; the fix (a separate zero-width line between issues) is merged but not yet seen in Slack. |
 | Second run calls no GenAI | Partly verified: after the cache was filled, the operator's runs took the **false** branch of `If - AI 분석할 이슈 있음`; a clean run with the GenAI node checked is still to do. |
 | Publish (5D.11) | Done by the operator as `v1.1.0 - AI 아침 브리핑 추가` (2026-12-16 08:13 KST); the 09:00 KST briefing of 2026-12-22 arrived from the operations VM. |
-| Later publishes of `opsflow-followup-alert` | Operator, 2026-12-17 (Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장` (step 5E.2); 01:16 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)` with the code of PRs 42 to 45. The 01:16 publish was a fix and should have been `v1.2.1`; the timeline cannot be edited, so it counts as v1.2.1 and the next fix is `v1.2.2` ([step 5D.12](phases/phase-5d.md#5d12-mask-people-names-v122)). |
+| Later publishes of `opsflow-followup-alert` | Operator, 2026-12-17 (Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장` (step 5E.2); 01:16 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)` with the code of PRs 42 to 45. The 01:16 publish was a fix and should have been `v1.2.1`; the timeline cannot be edited, so it counts as v1.2.1 and the next fix is `v1.2.2` ([step 5D.12](phases/phase-5d.md#5d12-check-that-peoples-names-are-masked)). |
 | Role labels instead of names (AI-05, 2026-12-17) | Verified locally with Node and synthetic comments: two mentioned people became `@MSP담당1` and `@MSP담당2`, a mentioned name typed as text was replaced, an unmentioned customer name stayed. In n8n since 2026-12-22 with the current code file. |
 | Real customer data | Falls under PR-04; the approval is not recorded in this repository (2026-12-22). |
 
@@ -257,7 +259,7 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
 | Morning briefing update (5E.2) | Verified by the operator 2026-12-17: today's message ID stored in `alert_message`, comment facts filled, an issue whose description promised a date was marked `약속일 경과`. |
 | Check run and Slack thread (5E.8) | Verified by the operator 2026-12-17: one thread reply under the briefing, the owner mentioned once at the top, seven issues as sentences with the AI's next action (first shown with `↳`; since PRs 42 to 45 each issue is `key: summary` with an indented 💬 reason line and 👉🏻 next-action line). A second run with nothing new and the promise rule in the check are still to do. |
-| Publish (5E.9) | Done by the operator 2026-12-17 00:23 KST as `v1.0.0 - 업무 중 확인 최초 배포`, then 01:16 `v1.0.1 - 답글 표시 정리` with the code of PRs 42 to 45. The next fix is `v1.0.2` ([step 5E.10](phases/phase-5e.md#5e10-mask-people-names-v102)). On the operations VM the current code was published on 2026-12-22; its scheduled 14:00 KST run is still to be checked. |
+| Publish (5E.9) | Done by the operator 2026-12-17 00:23 KST as `v1.0.0 - 업무 중 확인 최초 배포`, then 01:16 `v1.0.1 - 답글 표시 정리` with the code of PRs 42 to 45. The next fix is `v1.0.2` ([step 5E.10](phases/phase-5e.md#5e10-check-the-copied-ai-nodes)). On the operations VM the current code was published on 2026-12-22; its scheduled 14:00 KST run is still to be checked. |
 | Real customer data | Falls under PR-04; the approval is not recorded in this repository (2026-12-22). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
@@ -406,7 +408,9 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 고객 요청과 실제 고객 응대는 *내부 Jira 요청 스페이스*에 기록합니다. Oracle SR은 승인된 테넌시에서 읽어 *별도 내부 Jira SR 스페이스*에 동기화합니다. 둘 다 자체적으로 관리하고 관련 건만 Jira에서 연결합니다. 연결했다고 해서 양쪽 상태나 후속 기한이 같이 바뀌지는 않습니다.
 
-**현재 단계(2026-12-22):** OpsFlow는 운영 VM에서 돌고([Phase 7–8](#phase-78-한-고객사-검증-후-확장)), 2026-12-21부터 팀이 PoC로 쓰고 있습니다. 아래 Phase에는 앞선 파일럿 기록을 그대로 남겨 두었고, Phase별 현재 상태는 [Phase 목록](phases/README.md#phase-목록)에 있습니다.
+**현재 단계(2026-12-22):** 운영 중입니다. 이 문서는 검증 기록이라 각 항목의 이름, 장소, 단계 번호는 기록한 날짜 기준입니다. 새로 구축할 때는 [Phase별 가이드](phases/README.md#신규-구축-순서)를 따르고, Phase별 현재 상태는 [Phase 목록](phases/README.md#phase-목록)에서 봅니다.
+
+**신규 구축 확인(2026-12-22):** 저장소로 띄운 빈 컨테이너(pgvector가 있는 PostgreSQL 17, n8n 3.4.4, `backend`, `frontend`)에서 가이드의 셸 단계를 순서대로 실행했습니다. Phase 2의 2.1, 2.2, 2.6, 2.7(테이블 17개), 4.1, 5F.2.1~5F.3.4, 5H.3, 5I.2, 5I.3, 7.2와 5D.2, 5E.5의 쿼리입니다. 모두 예상한 결과가 나왔습니다. 2.6 뒤에 만든 덤프는 `opsflow_backend` 계정이 있는 곳에서만 복원됩니다. Jira와 Slack 값은 가상이라 `"jira_error":""`는 보지 못했습니다. 실행하지 않은 것: OCI, Jira, Slack, n8n 화면 단계와 워크플로 자체.
 
 이 문서는 순서, 완료 기준, 검증 결과를 기록합니다. Phase별 단계 구성(화면, 필드, 붙여 넣을 내용, 성공 시 결과)은 [Phase별 가이드](phases/README.md#한국어)에 있습니다.
 
@@ -594,12 +598,12 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | n8n에서 5D.1~5D.10 (2026-12-16) | 운영자 확인: AI 꺼짐에서는 5B 형식 그대로, AI 켬에서는 A고객사 열린 이슈 17건을 분석해 차례별로 묶은 브리핑 도착 |
 | 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단 |
 | 고객의 요청이 *고객 회신 대기*로 묶인 오분류(AI-20, 2026-12-22) | 프롬프트와 코드 점검 변경. 일부 검증: 2026-12-22 n8n 단계 실행 한 번에서 열린 이슈 10건을 모두 판단했고 잘못 묶였던 이슈가 *MSP 차례*로 나옴. 남은 작업 날짜와 말한 쪽 규칙을 보완한 세 번째 실행에서는 10건 모두 기대대로 나옴. 네 번째 실행도 차례가 같음. 가상 댓글 확인은 남음([5D.14](phases/phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)) |
-| 예정일을 기다리는 이슈가 기록 공백으로 알려짐(AI-21, 2026-12-22) | 일부 검증: 가상 이슈로 로컬 확인(Node.js), 2026-12-22 n8n 단계 실행 한 번에서 기대한 알림이 나옴. 같은 날 두 워크플로 Publish. 14:00 예약 실행과 두 번째 알림은 확인 남음([5E.12](phases/phase-5e.md#5e12-예정일을-기다리는-이슈는-예정일로-확인)) |
+| 예정일을 기다리는 이슈가 기록 공백으로 알려짐(AI-21, 2026-12-22) | 일부 검증: 가상 이슈로 로컬 확인(Node.js), 2026-12-22 n8n 단계 실행 한 번에서 기대한 알림이 나옴. 같은 날 두 워크플로 Publish. 14:00 예약 실행과 두 번째 알림은 확인 남음([5E.12](phases/phase-5e.md#5e11-예정일을-기다리는-이슈는-예정일로-확인)) |
 | 프롬프트 변경: 상황 → 할 주체가 있는 후속 조치 (2026-12-16) | 운영자 확인: `TRUNCATE ai_issue_insight;` 뒤 17건을 다시 분석했고 `조치: MSP가 … 확인하고 결과 회신` 같은 문구가 나옴 |
 | Slack 메시지 형식 (2026-12-16) | 운영자가 단계별로 확인: "MSP 차례"와 불릿. 묶음별 표는 `invalid_blocks`로 거부됨(Slack은 메시지당 표 하나) → 목록 형식 유지. 제목 옆 날짜, 건수만 있는 줄, `이슈 키: 제목`과 배지 비고, `상황:`/`조치:` 불릿, 묶음 사이 빈 줄은 설계대로 표시. 이슈 줄 앞에 넣은 줄바꿈은 Slack이 지움. 고친 방식(이슈 사이 폭 없는 공백 줄)은 merge했으나 Slack 미확인 |
 | 2회차 실행에서 GenAI 미호출 | 일부 확인: 캐시가 찬 뒤 운영자 실행이 `If - AI 분석할 이슈 있음`의 **false**로 감. GenAI 노드를 확인한 깨끗한 실행은 남음 |
 | Publish (5D.11) | 운영자 완료, `v1.1.0 - AI 아침 브리핑 추가`(2026-12-16 08:13 KST). 2026-12-22 09:00 KST 브리핑이 운영 VM에서 도착함 |
-| 이후 `opsflow-followup-alert` Publish | 운영자(2026-12-17, Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장`(5E.2), 01:16 PR 42~45 코드로 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)`. 01:16 것은 수정이라 `v1.2.1`이 맞음. Publish 기록은 고칠 수 없어 v1.2.1로 보고, 다음 수정은 `v1.2.2`([5D.12](phases/phase-5d.md#5d12-사람-이름-가리기-v122)) |
+| 이후 `opsflow-followup-alert` Publish | 운영자(2026-12-17, Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장`(5E.2), 01:16 PR 42~45 코드로 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)`. 01:16 것은 수정이라 `v1.2.1`이 맞음. Publish 기록은 고칠 수 없어 v1.2.1로 보고, 다음 수정은 `v1.2.2`([5D.12](phases/phase-5d.md#5d12-사람-이름-가리기-확인)) |
 | 이름 대신 역할 표시(AI-05, 2026-12-17) | Node와 가상 댓글로 로컬 확인: 멘션한 두 사람이 `@MSP담당1`, `@MSP담당2`로, 글자로 적힌 멘션 대상 이름도 바뀌고, 멘션하지 않은 고객 이름은 남음. 2026-12-22 현재 코드 파일로 n8n 반영 |
 | 실제 고객 데이터 | PR-04 대상. 승인은 이 저장소에 기록되어 있지 않음(2026-12-22) |
 
@@ -652,7 +656,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
 | 아침 브리핑 갱신(5E.2) | 운영자 확인(2026-12-17): `alert_message`에 오늘 메시지 ID 저장, 댓글 정보 채워짐, 본문에 날짜 약속이 있는 이슈에 `약속일 경과` 표시. |
 | 확인 실행과 Slack 스레드(5E.8) | 운영자 확인(2026-12-17): 브리핑 스레드에 답글 하나, 맨 위 담당 멘션 한 번, 이슈 7건을 문장과 AI 다음 조치로 표시(처음엔 `↳`, PR 42~45부터 이슈마다 `키: 요약` 아래 들여 쓴 💬 사유 줄과 👉🏻 다음 조치 줄). 새 것이 없는 두 번째 실행과 확인의 약속일 규칙은 남음. |
-| Publish(5E.9) | 운영자 완료(2026-12-17 00:23 KST, `v1.0.0 - 업무 중 확인 최초 배포`), 01:16 PR 42~45 코드로 `v1.0.1 - 답글 표시 정리`. 다음 수정은 `v1.0.2`([5E.10](phases/phase-5e.md#5e10-사람-이름-가리기-v102)). 운영 VM에는 2026-12-22 현재 코드로 Publish했고, 이 코드의 14:00(KST) 예약 실행 확인이 남음. |
+| Publish(5E.9) | 운영자 완료(2026-12-17 00:23 KST, `v1.0.0 - 업무 중 확인 최초 배포`), 01:16 PR 42~45 코드로 `v1.0.1 - 답글 표시 정리`. 다음 수정은 `v1.0.2`([5E.10](phases/phase-5e.md#5e10-복제한-ai-노드-확인)). 운영 VM에는 2026-12-22 현재 코드로 Publish했고, 이 코드의 14:00(KST) 예약 실행 확인이 남음. |
 | 실제 고객 데이터 | PR-04 대상. 승인은 이 저장소에 기록되어 있지 않음(2026-12-22) |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.

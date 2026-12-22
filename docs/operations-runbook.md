@@ -1,12 +1,12 @@
 # OpsFlow admin manual (operations runbook)
 
-[English](#opsflow-operations-runbook) · [한국어](#한국어) · [All phases](phases/README.md)
+[English](#opsflow-admin-manual-operations-runbook) · [한국어](#한국어) · [All phases](phases/README.md)
 
 For whoever runs OpsFlow: customers, owners, people, credentials, routine checks and first response. Team members who only use OpsFlow read the [user manual](user-manual.md). The [phase guides](phases/README.md) explain how each part was built; this page is what to do after that, step by step.
 
 ## Before you use this page
 
-- **Status (2026-12-22):** OpsFlow runs on the operations VM behind the OCI API Gateway ([Phase 7](phases/phase-7.md)); a PoC with the team started on 2026-12-21. Written from the phase guides. The settings page (customers, owners, holidays, members) is in use there since 2026-12-20, and several customers are connected. The `psql` way under each task is kept for when the settings page is down.
+- **Status (2026-12-22):** in operation. People open OpsFlow through the OCI API Gateway ([Phase 7](phases/phase-7.md)), and customers, owners, holidays and members are managed on the settings page. The `psql` way under each task is for when the settings page is down.
 - **Customer data.** Real customer data is used only within the approval of requirement PR-04 (region, retention, access, deletion); that approval is not recorded yet (*Known gaps*). Tests use synthetic data. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
@@ -22,31 +22,31 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 ### Open OpsFlow
 
 - **Where:** the browser on the company network.
-- **Do:** open `https://<OPSFLOW_HOST>/` (intake web) or `https://<OPSFLOW_HOST>/admin/` (settings) and sign in. On the pilot VM, before [Phase 7](phases/phase-7.md), open a bastion session with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)) and use `http://localhost:<INTAKE_LOCAL_PORT>/` instead.
+- **Do:** open `https://<OPSFLOW_HOST>/` (intake web) or `https://<OPSFLOW_HOST>/admin/` (settings) and sign in. Before [Phase 7](phases/phase-7.md) is built, open a bastion session with the port forwards ([Phase 1, step 1.7](phases/phase-1.md#17-open-a-session-and-connect)) and use `http://localhost:<INTAKE_LOCAL_PORT>/` instead.
 - **Success:** the page shows your account name at the top right.
-- **If it fails:** no answer at all: you are outside the company ranges allowed on the API Gateway, or the gateway is down (OCI Console → API Gateway → the deployment's logs). On the pilot, *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
+- **If it fails:** no answer at all: you are outside the company ranges allowed on the API Gateway, or the gateway is down (OCI Console → API Gateway → the deployment's logs). Through the SSH forward, *Connection refused*: the SSH session or the forward is not open. The OpsFlow sign-in page says *로그인 ID 또는 비밀번호가 맞지 않습니다*: wrong password, or your login is not in the sign-in file (*Add a person*). *로그인 시도가 너무 많습니다*: wait a minute. *접근 권한 없음*: you are not in `opsflow_member` or are turned off (*Add a person*).
 
 > **Placeholders**
-> - `<OPSFLOW_HOST>`: the host name of the API Gateway ([Phase 7, step 7.10](phases/phase-7.md#710-create-the-api-gateway)).
-> - `<INTAKE_LOCAL_PORT>`: pilot only; the local port of the `-L …:127.0.0.1:8080` forward, usually `8080`.
+> - `<OPSFLOW_HOST>`: the host name of the API Gateway ([Phase 7, step 7.3](phases/phase-7.md#73-create-the-api-gateway)).
+> - `<INTAKE_LOCAL_PORT>`: the local port of the SSH forward to `127.0.0.1:8080` ([Phase 5F, step 5F.3.5](phases/phase-5f.md#5f35-read-the-settings-page)).
 
 For the `psql` way in the tasks below, open the database shell on the VM through the bastion (the database is never reachable through the gateway):
 
 ```bash
-cd <PILOT_DIR>
+cd <OPS_DIR>
 sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 ```
 
-> **Placeholder** `<PILOT_DIR>`: the folder of the Compose project: on the pilot [Phase 3, step 3.1](phases/phase-3.md#31-identify-the-original-compose-project), on the operations VM `<OPS_DIR>` of [Phase 7, step 7.4](phases/phase-7.md#74-create-the-compose-project-and-the-databases).
+> **Placeholder** `<OPS_DIR>`: the folder of the Compose project ([Phase 2, step 2.1](phases/phase-2.md)).
 
 ## Workflows (n8n)
 
-OpsFlow runs eight n8n workflows. Publish all eight. The old workflow `opsflow-admin-api` was replaced by the `backend` container and deleted on 2026-12-20; delete it too if an older VM still has it. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
+OpsFlow runs eight n8n workflows. Publish all eight. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
 
 | Workflow | What it does | Runs when |
 | --- | --- | --- |
 | `opsflow-intake-draft-api` | Reads the pasted text and drafts the title, summary, customer and origin with AI; returns the team members for the assignee list | **AI 초안** on the intake web (`/api/intake/v1/draft`) |
-| `opsflow-intake-submit-api` | Creates the Jira issue in the operations space (title `[<customer>] …`, assignee and participant); stops a second issue for the same mail (unless the reviewer marks it a separate request) or the same JSM request | **등록** on the intake web (`/api/intake/v1/submit`) |
+| `opsflow-intake-submit-api` | Creates the Jira issue in the Jira space (title `[<customer>] …`, assignee and participant); stops a second issue for the same mail (unless the reviewer marks it a separate request) or the same JSM request | **등록** on the intake web (`/api/intake/v1/submit`) |
 | `opsflow-intake-attach-api` | Uploads files to the issue it just created: mail files, JSM request attachments and files added for 메신저 or 유선; refuses issues OpsFlow did not create | After **등록**, when files are attached (`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | Says whether an uploaded mail file is already registered; reads only | When a mail file is dropped on the intake web (`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | Morning briefing: AI judges every open issue again each day and posts to each customer's Slack channel, mentioning the main and backup owner (no assignee, no update for 3 business days, and so on) | 09:00 KST on business days |
@@ -106,7 +106,7 @@ OpsFlow writes these fields when it creates an issue (type `작업`). They must 
 | 고객사, 발생 경로, 소통 채널 | The chosen option. Option names must match the intake page: 소통 채널 has 메일, OCI-HelpCenter(JSM), 메신저, 유선 |
 | 고객 담당자, 시작일 | Reviewed values |
 | 담당자 | 담당자 (정), or empty for 미배정 |
-| 참여자 | 참여자 (부), optional ([Phase 5A, step 5A.5b](phases/phase-5a.md#5a5b-add-the-participant-2026-12-21)) |
+| 참여자 | 참여자 (부), optional ([Phase 5A, step 5A.5b](phases/phase-5a.md#5a5b-add-the-participant)) |
 | 메일 제목 | The mail's subject, mail intake only |
 | Attachments | Mail files, JSM request attachments, files added for 메신저 or 유선 |
 
@@ -175,7 +175,7 @@ The owners are tagged in the 14:00 check reply. OpsFlow stores Slack member IDs;
 
 ### Pause alerts for one customer
 
-The morning briefing, the AI analysis and the 14:00 check apply to every customer by default and stay on (owner decision 2026-12-20). The settings page has no button to turn them off. Turn alerts off **only for one customer, and only in a special case** such as a paused contract or the customer's request.
+The morning briefing, the AI analysis and the 14:00 check apply to every customer by default and stay on. The settings page has no button to turn them off. Turn alerts off **only for one customer, and only in a special case** such as a paused contract or the customer's request.
 
 - **Where:** settings page → **고객사 연결** → the customer's **수정**.
 - **Do:** clear **이 고객사 알림 받기**, type a reason such as `계약 일시 중지` (optional, but it goes into **변경 기록**), **저장**. To resume, tick it again and save. `admin` and `operator`.
@@ -203,7 +203,7 @@ Weekends are skipped. Public holidays are skipped only when they are registered.
 
 Only JSM projects listed in `OPSFLOW_JSM_PROJECT_KEYS` can be loaded with **OCI-HelpCenter (JSM)** on the intake page ([Phase 5H](phases/phase-5h.md)).
 
-- **Where:** Jira admin, then the VM shell in `<PILOT_DIR>`.
+- **Where:** Jira admin, then the VM shell in `<OPS_DIR>`.
 - **Do:** ask the Jira admin to give the account of the `OPSFLOW_JIRA_API_TOKEN` token **Browse projects** in the new JSM project (5H.1). Then run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, and `sudo docker compose up -d backend`. Type the old keys and the new one together.
 - **Success:** requests of the new project appear in the list on the intake page.
 - **If it fails:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: the key is missing from the list. *볼 수 없습니다* or *찾지 못했습니다*: the permission is missing.
@@ -217,75 +217,13 @@ OpsFlow runs four containers in the Compose project `<OPS_DIR>`:
 - `n8n` (automation, beside `backend`): AI drafts, Jira registration, mail checks, the morning briefing and follow-up alerts. Database account `opsflow_n8n`, which also owns the `opsflow` database and runs the migrations.
 - `postgres`: the `opsflow` database and n8n's own database (account `n8n_app`).
 
-Names changed on 2026-12-20 so each says what it is for:
-
-| Before | Now |
-| --- | --- |
-| container `intake-web` | `frontend` |
-| container `admin-api` | `backend` |
-| `.env` `OPSFLOW_ADMIN_WEBHOOK_KEY` (key nginx adds to every backend call) | `OPSFLOW_BACKEND_KEY` |
-| header `X-OpsFlow-Admin-Key` | `X-OpsFlow-Backend-Key` |
-| `.env` `OPSFLOW_ADMIN_DB_PASSWORD`, account `opsflow_admin` | `OPSFLOW_BACKEND_DB_PASSWORD`, `opsflow_backend` |
-| `.env` `OPSFLOW_DB_PASSWORD`, account `opsflow_app` | `OPSFLOW_N8N_DB_PASSWORD`, `opsflow_n8n` |
-| browser paths `/api/admin/v1/…` | `/api/backend/v1/…` |
-
-The settings page `/admin/`, the folder `web/admin` and the member role `admin` keep their names: they are for administrators.
-
-An Atlassian API token cannot be renamed. A token made earlier as `opsflow-admin-api-read` keeps working; name the next one `opsflow-backend-read` when you rotate it.
-
-### Rename everything on a VM set up before 2026-12-21
-
-- **Where:** VM shell, then n8n.
-- **Do:**
-  1. Paste the block. It stops `intake-web`, `admin-api` and `n8n`, renames the `.env` variables (values stay), renames the folders, copies the new files, then renames the two database accounts and sets their passwords again from `.env` (after the new Compose file is in place, because the old one still asks for the old variable names), and starts everything. Only the variable names change, so no secret is shown.
-  2. In n8n open **Overview → Credentials →** the Postgres credential of the `opsflow` database and change **User** to `opsflow_n8n`. Save; the test must say *Connection tested successfully*.
-- **Paste:**
-
-  ```bash
-  cd <OPS_DIR>
-  git -C ~/opsflow-repo pull --ff-only
-  ts=$(date +%Y%m%d-%H%M)
-  sudo cp -p .env .env.bak-$ts; sudo cp -p compose.yaml compose.yaml.bak-$ts; sudo cp -p compose.override.yaml compose.override.yaml.bak-$ts
-  sudo docker compose stop intake-web admin-api n8n
-  sudo docker compose rm -f intake-web admin-api
-  sudo sed -i 's/^OPSFLOW_ADMIN_WEBHOOK_KEY=/OPSFLOW_BACKEND_KEY=/; s/^OPSFLOW_ADMIN_DB_PASSWORD=/OPSFLOW_BACKEND_DB_PASSWORD=/; s/^OPSFLOW_DB_PASSWORD=/OPSFLOW_N8N_DB_PASSWORD=/' .env
-  sudo sed -i 's/OPSFLOW_DB_PASSWORD/OPSFLOW_N8N_DB_PASSWORD/g' compose.yaml
-  sudo grep -c '^OPSFLOW_\(BACKEND_KEY\|BACKEND_DB_PASSWORD\|N8N_DB_PASSWORD\)=' .env
-  sudo mv intake-web frontend
-  sudo mv admin-api backend
-  sudo rm -f frontend/templates/intake-web.conf.template*
-  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
-  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
-  sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
-  sudo cp -r ~/opsflow-repo/web/login/. frontend/login/
-  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
-  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
-  sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
-  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
-    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
-    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
-  sudo docker compose up -d --build backend
-  sudo docker compose up -d n8n frontend
-  sleep 10; sudo docker compose ps
-  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
-  sudo docker image rm opsflow-admin-api:local; unset ts
-  ```
-
-- **Success:** the `grep -c` line prints `3`; both `ALTER ROLE` lines run without error; `ps` lists `frontend`, `backend`, `n8n` and `postgres` as `Up` and no `intake-web` or `admin-api`; the curl line prints `me without sign-in 401`; after step 2 signing in, the settings page, the intake page and a draft work as before.
-- **If it fails:** `grep -c` prints less than `3`: a variable was missing or already renamed; compare `.env` with `.env.bak-*` (names only, `sudo grep -o '^[A-Z_]*=' .env`). `role "opsflow_admin" does not exist`: already renamed; go on from `sudo docker compose up`. `error while interpolating … OPSFLOW_ADMIN_WEBHOOK_KEY` before the account lines: the old `compose.override.yaml` was still in place, so the account lines did not run; once the new file is copied, run the account lines again and `sudo docker compose restart backend`. `backend` restarting with `password authentication failed`: the password line did not run; run the two `printf … | psql` lines again. Drafts fail with `password authentication failed for user "opsflow_app"`: step 2 is missing. `mv: cannot stat 'intake-web'`: the folder is already renamed; skip that line. `frontend` is `Restarting` with `duplicate location`: an old template is still in `frontend/templates/`; keep only `frontend.conf.template`. To go back: `sudo cp -p .env.bak-<TS> .env`, the same for `compose.yaml` and `compose.override.yaml`, and rename the accounts back with `ALTER ROLE … RENAME`.
-
-> **Placeholder** `<OPS_DIR>`: the Compose folder, for example `~/opsflow-ops` on the operations VM (Phase 7.4). `<TS>`: the date and time in the backup file names.
-
 ## People
 
 ### Add a person
 
-- **Where:** VM shell in `<PILOT_DIR>`, `psql`, Atlassian Administration.
+- **Where:** VM shell in `<OPS_DIR>`, `psql`, Atlassian Administration.
 - **Do:**
-  1. Sign-in account: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set frontend/auth/users` ([5F.2.6](phases/phase-5f.md#5f26-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
+  1. Sign-in account: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set frontend/auth/users` ([5F.2.3](phases/phase-5f.md#5f23-create-the-sign-in-account-and-session-key)). The person types the password themselves on your screen, or you set a temporary one and tell them in person. With one shared team account, skip steps 1 and 2 and just tell the person the shared login.
   2. Member: settings page → **회원** → **회원 추가** (`admin` only, after 5F.5), with the same login ID as in step 1. Before 5F.5, in `psql`: `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. Use `engineer` for engineers who register requests, `operator` for those who also connect customers.
   3. If they will be assigned Jira issues: add them to the Jira group `<JIRA_TEAM_GROUP>` ([Phase 3, step 3.6](phases/phase-3.md#36-create-the-team-group)) so they appear in the intake web's assignee dropdown.
   4. Give them *Open OpsFlow* and the bastion access they need (OCI policy, their SSH key).
@@ -319,7 +257,7 @@ Keep the expiry dates in the team calendar, owned by a role, not a person.
 
 Follow [Phase 3, step 3.11](phases/phase-3.md#311-rotate-the-service-account-tokens): create the new token with the same scopes, replace **Password** in the n8n credential, check a draft and a registration, then delete the old token. Start two weeks before 2027-06-30 and update the date in the table above.
 
-For the settings page token `opsflow-backend-read` (classic `read:jira-work` only): create the new token the same way, then on the VM in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, and `sudo docker compose up -d backend`. **Success:** the settings page shows the Customer options with no yellow Jira note. Then delete the old token.
+For the settings page token `opsflow-backend-read` (classic `read:jira-work` only): create the new token the same way, then on the VM in `<OPS_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, and `sudo docker compose up -d backend`. **Success:** the settings page shows the Customer options with no yellow Jira note. Then delete the old token.
 
 ### Replace the Slack bot token
 
@@ -329,7 +267,7 @@ For the settings page token `opsflow-backend-read` (classic `read:jira-work` onl
   1. If it leaked, revoke the old token first: **OAuth & Permissions** → the bot token is revoked by calling `auth.revoke` with it, or by removing the app from the workspace (**Manage apps**). Alerts stop until step 3.
   2. **OAuth & Permissions** → **Install to Workspace** (or **Reinstall**) → **Allow**. Copy the new **Bot User OAuth Token** (`xoxb-…`) into the password manager only.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → replace **Access Token** → **Save** ("Connection tested successfully").
-  4. The settings page has its own copy: in `<PILOT_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, then `sudo docker compose up -d backend`.
+  4. The settings page has its own copy: in `<OPS_DIR>` run `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, then `sudo docker compose up -d backend`.
   5. If the app was removed, invite it again to every customer channel (`/invite @OpsFlow`); the settings page **테스트 메시지** of each customer tells you which ones are missing.
 - **Success:** a test message from the settings page arrives.
 - **Source:** Reconstructed from the Slack token documentation; not run.
@@ -349,14 +287,13 @@ Added 2026-12-20. The settings page shows `이름(ID)` for Slack members and cha
 
 ### Replace the OCI Generative AI key
 
-- **Gap:** where the key was issued and when it expires are not recorded ([Phase 3](phases/phase-3.md#38-create-the-n8n-credentials)). Record both the next time the key is issued.
-- **Do:** issue the new key in the OCI console where the old one came from; n8n → **Credentials** → `opsflow-genai-api-key` (*Bearer Auth*) → replace **Token** → **Save**; request a synthetic draft in the intake web.
-- **Success:** the draft appears; no 401 in `OCI GenAI - 초안 생성`.
+- **Do:** create a new key and replace **Token** in the n8n credential `opsflow-genai-api-key` as in [Phase 5I, step 5I.0](phases/phase-5i.md#5i0-create-the-genai-api-key-and-policy) (*To replace the key later*).
+- **Success:** a synthetic draft appears in the intake web; no 401 in `OCI GenAI - 초안 생성`.
 
 ### Replace a webhook key
 
-- **Where:** VM shell in `<PILOT_DIR>` (and n8n for the intake key).
-- **Do (admin key, used only by nginx and `backend` since 5F.3; for the intake key use `INTAKE`, then also replace **Value** in the n8n credential `opsflow-frontendhook-key`):**
+- **Where:** VM shell in `<OPS_DIR>` (and n8n for the intake key).
+- **Do (admin key, used only by nginx and `backend`; for the intake key use `INTAKE`, then also replace **Value** in the n8n credential `opsflow-frontendhook-key`):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -370,7 +307,7 @@ Added 2026-12-20. The settings page shows `이름(ID)` for Slack members and cha
 
 ### Change the admin database password
 
-Use the `printf … | psql` pattern of [5F.2.1](phases/phase-5f.md#5f21-add-the-keys-to-env-and-create-the-database-role) with `ALTER ROLE opsflow_backend PASSWORD '%s';`, after writing the new value to `.env`; then run `sudo docker compose up -d backend` and reload the settings page.
+Use the `printf … | psql` pattern of [Phase 2, step 2.6](phases/phase-2.md#26-create-the-database-role-for-backend) with `ALTER ROLE opsflow_backend PASSWORD '%s';`, after writing the new value to `.env`; then run `sudo docker compose up -d backend` and reload the settings page.
 
 ## Routine checks
 
@@ -407,7 +344,7 @@ Check in this order:
 
 ### Look at run history
 
-The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 briefing and 14:00 check is still recorded in the database table `alert_run` and in n8n.
+The settings page no longer shows runs. Every 09:00 briefing and 14:00 check is still recorded in the database table `alert_run` and in n8n.
 
 - **n8n:** browser `http://localhost:5678` → **Overview** → `opsflow-followup-alert` (09:00) or `opsflow-followup-checkpoint` (14:00) → **Executions**. A red run shows the node that failed and its error.
 - **Database (`psql`, *Open OpsFlow*):**
@@ -425,13 +362,13 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
 
 ## Known gaps (review 2026-12-22)
 
-- Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
-- The proof-of-concept OCI Generative AI key was replaced by `opsflow-genai-key` on 2026-12-21 (its two keys expire on 2027-06-30 and 2027-12-31). Deactivating the old key is not yet confirmed ([Phase 5I, step 5I.0](phases/phase-5i.md#5i0-replace-the-genai-api-key)).
-- Not yet confirmed on the operations VM: the 14:00 run with the 2026-12-22 rules, similar-issue comments turned on (5I.9), JSM duplicate refusal and attachments (5H.4, 5H.6, 5H.7), the participant field (5A.5b).
+- Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off.
+- The two secrets of `opsflow-genai-key` expire on 2027-06-30 and 2027-12-31. Deactivating the previous key is not yet confirmed ([Phase 5I, step 5I.0](phases/phase-5i.md#5i0-create-the-genai-api-key-and-policy)).
+- Not yet confirmed: the 14:00 run with the 2026-12-22 rules, similar-issue comments turned on (5I.9), JSM duplicate refusal and attachments (5H.4, 5H.6), the participant field (5A.5b).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
 - A second engineer's access is not verified ([Phase 3, step 3.9](phases/phase-3.md#39-check-a-second-engineers-access-not-verified)).
-- PoC (from 2026-12-21): real customer mails and requests are covered by requirement PR-04. Record the approval (who, which customers, region, retention, access) before or with the PoC; this guide is not that approval.
+- Real customer mails and requests are covered by requirement PR-04, and its approval (who, which customers, region, retention, access) is not recorded yet. This guide is not that approval.
 - A JSM request registered before the submit API used 2J and 3J ([Phase 5H, step 5H.4](phases/phase-5h.md#5h4-accept-jsm-in-the-submit-api)) has no record, so the list does not grey it out. Check Jira before registering an older request again.
 
 ---
@@ -444,7 +381,7 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-22):** OpsFlow는 OCI API Gateway 뒤 운영 VM에서 돕니다([Phase 7](phases/phase-7.md#한국어)). 2026-12-21부터 팀과 PoC 운영을 시작했습니다. Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 운영 VM에서 쓰고 있고, 여러 고객사를 연결했습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
+- **상태(2026-12-22):** 운영 중입니다. OCI API Gateway로 접속하고([Phase 7](phases/phase-7.md#한국어)), 고객사, 담당자, 휴무일, 회원은 설정 화면에서 관리합니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때 씁니다.
 - **고객 데이터.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제) 범위 안에서만 씁니다. 이 승인은 아직 기록되어 있지 않습니다(「알려진 빈틈」). 시험은 가상 데이터로 합니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
@@ -460,31 +397,31 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 #### OpsFlow 열기
 
 - **화면:** 회사 네트워크의 브라우저.
-- **할 일:** `https://<OPSFLOW_HOST>/`(접수 웹)나 `https://<OPSFLOW_HOST>/admin/`(설정)을 열고 로그인합니다. [Phase 7](phases/phase-7.md#한국어) 전의 파일럿 VM은 Bastion 세션을 포트 포워딩과 함께 열고([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)) `http://localhost:<INTAKE_LOCAL_PORT>/`를 씁니다.
+- **할 일:** `https://<OPSFLOW_HOST>/`(접수 웹)나 `https://<OPSFLOW_HOST>/admin/`(설정)을 열고 로그인합니다. [Phase 7](phases/phase-7.md#한국어)을 구축하기 전에는 Bastion 세션을 포트 포워딩과 함께 열고([Phase 1의 1.7](phases/phase-1.md#17-세션-열고-접속하기)) `http://localhost:<INTAKE_LOCAL_PORT>/`를 씁니다.
 - **성공 시:** 오른쪽 위에 계정 이름이 보입니다.
-- **실패 시 확인:** 아무 답이 없음: API Gateway가 허용한 회사 대역 밖이거나 Gateway가 멈췄습니다(OCI 콘솔 → API Gateway → 배포 기록). 파일럿에서 *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
+- **실패 시 확인:** 아무 답이 없음: API Gateway가 허용한 회사 대역 밖이거나 Gateway가 멈췄습니다(OCI 콘솔 → API Gateway → 배포 기록). SSH 포워딩으로 열 때 *Connection refused*: SSH 세션이나 포워딩이 열려 있지 않습니다. OpsFlow 로그인 페이지에 *로그인 ID 또는 비밀번호가 맞지 않습니다*: 비밀번호가 틀렸거나 로그인 파일에 내 로그인이 없습니다(「사람 추가」). *로그인 시도가 너무 많습니다*: 1분 기다립니다. *접근 권한 없음*: `opsflow_member`에 없거나 꺼져 있습니다(「사람 추가」).
 
 > **참고**
-> - `<OPSFLOW_HOST>`: API Gateway의 호스트 이름([Phase 7의 7.10](phases/phase-7.md#710-api-gateway-만들기)).
-> - `<INTAKE_LOCAL_PORT>`: 파일럿만. `-L …:127.0.0.1:8080` 포워딩의 로컬 포트, 보통 `8080`.
+> - `<OPSFLOW_HOST>`: API Gateway의 호스트 이름([Phase 7의 7.3](phases/phase-7.md#73-api-gateway-만들기)).
+> - `<INTAKE_LOCAL_PORT>`: `127.0.0.1:8080`으로 가는 SSH 포워딩의 내 PC 쪽 포트([Phase 5F의 5F.3.5](phases/phase-5f.md#5f35-설정-화면-읽기)).
 
 아래 작업의 `psql` 방법은 Bastion으로 VM에 들어가 DB 셸을 열고 합니다(DB는 Gateway로 열리지 않습니다).
 
 ```bash
-cd <PILOT_DIR>
+cd <OPS_DIR>
 sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 ```
 
-> **참고** `<PILOT_DIR>`: Compose 프로젝트 폴더. 파일럿은 [Phase 3의 3.1](phases/phase-3.md#31-원본-compose-프로젝트-확인), 운영 VM은 [Phase 7의 7.4](phases/phase-7.md#74-compose-프로젝트와-db-만들기)의 `<OPS_DIR>`.
+> **참고** `<OPS_DIR>`: Compose 프로젝트 폴더([Phase 2의 2.1](phases/phase-2.md#한국어)).
 
 ### 워크플로(n8n)
 
-OpsFlow는 n8n 워크플로 8개로 돕니다. 8개 모두 Publish합니다. 옛 워크플로 `opsflow-admin-api`는 `backend` 컨테이너로 바뀌어 2026-12-20에 삭제했습니다. 예전 VM에 남아 있으면 지웁니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
+OpsFlow는 n8n 워크플로 8개로 돕니다. 8개 모두 Publish합니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
 
 | 워크플로 | 하는 일 | 언제 돎 |
 | --- | --- | --- |
 | `opsflow-intake-draft-api` | 붙여 넣은 내용을 읽고 AI가 제목, 요약, 고객사, 발생 경로 초안을 만듭니다. 담당자 목록(팀원)도 돌려줍니다 | 접수 웹의 **AI 초안**(`/api/intake/v1/draft`) |
-| `opsflow-intake-submit-api` | 운영 Jira 스페이스에 이슈를 만듭니다(제목 `[<고객사>] …`, 담당자와 참여자). 같은 메일(검토자가 별개 요청으로 확인한 경우 제외)이나 같은 JSM 요청이 두 번 등록되지 않게 막습니다 | 접수 웹의 **등록**(`/api/intake/v1/submit`) |
+| `opsflow-intake-submit-api` | Jira 스페이스에 이슈를 만듭니다(제목 `[<고객사>] …`, 담당자와 참여자). 같은 메일(검토자가 별개 요청으로 확인한 경우 제외)이나 같은 JSM 요청이 두 번 등록되지 않게 막습니다 | 접수 웹의 **등록**(`/api/intake/v1/submit`) |
 | `opsflow-intake-attach-api` | 방금 만든 이슈에 파일을 올립니다: 메일 파일, JSM 요청 첨부, 메신저·유선에 직접 올린 파일. OpsFlow가 만들지 않은 이슈에는 올리지 않습니다 | **등록** 뒤 첨부가 있을 때(`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | 올린 메일 파일이 이미 등록된 메일인지 알려 줍니다. 읽기만 합니다 | 접수 웹에 메일 파일을 올릴 때(`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | 아침 브리핑. 열린 이슈를 AI가 매일 새로 판단해 고객사별 Slack 채널에 올리고 정·부 담당자를 멘션합니다(담당자 없음, 3영업일 업데이트 없음 등) | 영업일 09:00(KST) |
@@ -544,7 +481,7 @@ OpsFlow는 이슈(유형 `작업`)를 만들 때 아래 필드를 채웁니다. 
 | 고객사, 발생 경로, 소통 채널 | 고른 선택지. 선택지 이름이 접수 화면과 같아야 합니다. 소통 채널: 메일, OCI-HelpCenter(JSM), 메신저, 유선 |
 | 고객 담당자, 시작일 | 검토한 값 |
 | 담당자 | 담당자 (정). 미배정이면 비움 |
-| 참여자 | 참여자 (부), 선택([Phase 5A의 5A.5b](phases/phase-5a.md#5a5b-참여자-추가-2026-12-21)) |
+| 참여자 | 참여자 (부), 선택([Phase 5A의 5A.5b](phases/phase-5a.md#5a5b-참여자-추가)) |
 | 메일 제목 | 메일 접수일 때 메일 제목 |
 | 첨부 | 메일 파일, JSM 요청 첨부, 메신저·유선에 직접 올린 파일 |
 
@@ -613,7 +550,7 @@ OpsFlow는 이슈(유형 `작업`)를 만들 때 아래 필드를 채웁니다. 
 
 #### 고객사 하나만 알림 끄기
 
-아침 브리핑, AI 분석, 14:00 업무 중 확인은 모든 고객사에 기본으로 적용되고 끄지 않습니다(2026-12-20 소유자 결정). 설정 화면에는 이 셋을 끄는 버튼이 없습니다. 알림은 **고객사 하나만, 특수한 경우에만** 끕니다. 예: 계약 일시 중지, 고객 요청.
+아침 브리핑, AI 분석, 14:00 업무 중 확인은 모든 고객사에 기본으로 적용되고 끄지 않습니다. 설정 화면에는 이 셋을 끄는 버튼이 없습니다. 알림은 **고객사 하나만, 특수한 경우에만** 끕니다. 예: 계약 일시 중지, 고객 요청.
 
 - **화면:** 설정 화면 → **고객사 연결** → 그 고객사의 **수정**.
 - **할 일:** **이 고객사 알림 받기** 체크를 풀고, 사유(예: `계약 일시 중지`, 선택이지만 **변경 기록**에 남음)를 적고 **저장**. 다시 받을 때는 체크하고 저장. `admin`과 `operator`.
@@ -641,7 +578,7 @@ OpsFlow는 이슈(유형 `작업`)를 만들 때 아래 필드를 채웁니다. 
 
 접수 웹의 **OCI-HelpCenter (JSM)**으로 불러올 수 있는 것은 `OPSFLOW_JSM_PROJECT_KEYS`에 적은 JSM 프로젝트뿐입니다([Phase 5H](phases/phase-5h.md#한국어)).
 
-- **화면:** Jira 관리자, 그다음 `<PILOT_DIR>`의 VM 셸.
+- **화면:** Jira 관리자, 그다음 `<OPS_DIR>`의 VM 셸.
 - **할 일:** Jira 관리자에게 `OPSFLOW_JIRA_API_TOKEN` 토큰의 계정에 새 JSM 프로젝트의 **프로젝트 찾아보기** 권한을 요청합니다(5H.1). 그다음 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `sudo grep '^OPSFLOW_JSM_PROJECT_KEYS=' .env`, `read -r -p 'all JSM project keys (comma separated): ' k; sudo sed -i '/^OPSFLOW_JSM_PROJECT_KEYS=/d' .env; printf 'OPSFLOW_JSM_PROJECT_KEYS=%s\n' "$k" | sudo tee -a .env >/dev/null; unset k`, `sudo docker compose up -d backend`를 실행합니다. 기존 키와 새 키를 함께 입력합니다.
 - **성공 시:** 접수 화면 목록에 새 프로젝트의 요청이 보입니다.
 - **실패 시 확인:** *OpsFlow에서 불러오도록 정한 JSM 프로젝트가 아닙니다*: 목록에 키가 없습니다. *볼 수 없습니다*나 *찾지 못했습니다*: 권한이 없습니다.
@@ -655,75 +592,13 @@ OpsFlow는 Compose 프로젝트 `<OPS_DIR>`에서 컨테이너 네 개로 돕니
 - `n8n`(자동화, `backend`와 나란히): AI 초안, Jira 등록, 메일 확인, 아침 브리핑과 후속 알림. DB 계정 `opsflow_n8n`이고, 이 계정이 `opsflow` DB의 주인이라 마이그레이션도 이 계정으로 적용합니다.
 - `postgres`: `opsflow` DB와 n8n 자체 DB(계정 `n8n_app`).
 
-2026-12-20에 각 이름이 하는 일을 드러내도록 바꿨습니다.
-
-| 전 | 지금 |
-| --- | --- |
-| 컨테이너 `intake-web` | `frontend` |
-| 컨테이너 `admin-api` | `backend` |
-| `.env` `OPSFLOW_ADMIN_WEBHOOK_KEY`(nginx가 backend 요청마다 붙이는 키) | `OPSFLOW_BACKEND_KEY` |
-| 헤더 `X-OpsFlow-Admin-Key` | `X-OpsFlow-Backend-Key` |
-| `.env` `OPSFLOW_ADMIN_DB_PASSWORD`, 계정 `opsflow_admin` | `OPSFLOW_BACKEND_DB_PASSWORD`, `opsflow_backend` |
-| `.env` `OPSFLOW_DB_PASSWORD`, 계정 `opsflow_app` | `OPSFLOW_N8N_DB_PASSWORD`, `opsflow_n8n` |
-| 브라우저 경로 `/api/admin/v1/…` | `/api/backend/v1/…` |
-
-설정 화면 `/admin/`, 폴더 `web/admin`, 회원 역할 `admin`은 관리자용이라 이름을 그대로 둡니다.
-
-Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-admin-api-read`로 만든 토큰은 그대로 쓰고, 다음 교체 때 `opsflow-backend-read`로 만듭니다.
-
-#### 2026-12-21 전에 구축한 VM에서 이름 모두 바꾸기
-
-- **화면:** VM 셸, 그다음 n8n.
-- **할 일:**
-  1. 아래를 붙여 넣습니다. `intake-web`, `admin-api`, `n8n`을 멈추고, `.env` 변수 이름을 바꾸고(값은 그대로), 폴더 이름을 바꾸고 새 파일을 복사한 뒤, DB 계정 두 개의 이름을 바꾸고 `.env`의 비밀번호를 다시 넣고(옛 Compose 파일은 옛 변수 이름을 찾으므로 새 파일을 복사한 뒤에 합니다), 모두 다시 띄웁니다. 변수 이름만 바꾸므로 비밀값은 화면에 나오지 않습니다.
-  2. n8n에서 **Overview → Credentials →** `opsflow` DB용 Postgres 자격 증명을 열고 **User**를 `opsflow_n8n`으로 바꿉니다. 저장하면 *Connection tested successfully*가 나와야 합니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  cd <OPS_DIR>
-  git -C ~/opsflow-repo pull --ff-only
-  ts=$(date +%Y%m%d-%H%M)
-  sudo cp -p .env .env.bak-$ts; sudo cp -p compose.yaml compose.yaml.bak-$ts; sudo cp -p compose.override.yaml compose.override.yaml.bak-$ts
-  sudo docker compose stop intake-web admin-api n8n
-  sudo docker compose rm -f intake-web admin-api
-  sudo sed -i 's/^OPSFLOW_ADMIN_WEBHOOK_KEY=/OPSFLOW_BACKEND_KEY=/; s/^OPSFLOW_ADMIN_DB_PASSWORD=/OPSFLOW_BACKEND_DB_PASSWORD=/; s/^OPSFLOW_DB_PASSWORD=/OPSFLOW_N8N_DB_PASSWORD=/' .env
-  sudo sed -i 's/OPSFLOW_DB_PASSWORD/OPSFLOW_N8N_DB_PASSWORD/g' compose.yaml
-  sudo grep -c '^OPSFLOW_\(BACKEND_KEY\|BACKEND_DB_PASSWORD\|N8N_DB_PASSWORD\)=' .env
-  sudo mv intake-web frontend
-  sudo mv admin-api backend
-  sudo rm -f frontend/templates/intake-web.conf.template*
-  sudo cp ~/opsflow-repo/deploy/compose/compose.override.yaml compose.override.yaml
-  sudo cp ~/opsflow-repo/deploy/nginx/templates/frontend.conf.template frontend/templates/
-  sudo rm -rf backend && sudo cp -r ~/opsflow-repo/services/backend backend && sudo rm -rf backend/node_modules backend/test
-  sudo cp -r ~/opsflow-repo/web/admin/. frontend/admin/
-  sudo cp -r ~/opsflow-repo/web/login/. frontend/login/
-  sudo cp ~/opsflow-repo/web/intake/index.html frontend/html/index.html
-  sudo cp -r ~/opsflow-repo/web/intake/assets/. frontend/html/assets/
-  sudo cp -r ~/opsflow-repo/web/help/. frontend/html/help/
-  sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 \
-    -c 'ALTER ROLE opsflow_admin RENAME TO opsflow_backend' -c 'ALTER ROLE opsflow_app RENAME TO opsflow_n8n'
-  { printf "ALTER ROLE opsflow_backend PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_BACKEND_DB_PASSWORD=\K.*' .env)"
-    printf "ALTER ROLE opsflow_n8n PASSWORD '%s';\n" "$(sudo grep -oP '^OPSFLOW_N8N_DB_PASSWORD=\K.*' .env)"; } \
-    | sudo docker compose exec -T postgres psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q
-  sudo docker compose up -d --build backend
-  sudo docker compose up -d n8n frontend
-  sleep 10; sudo docker compose ps
-  curl -s -o /dev/null -w 'me without sign-in %{http_code}\n' "http://$(sudo grep -oP '^OPSFLOW_WEB_BIND=\K.*' .env || echo 127.0.0.1):8080/api/backend/v1/me"
-  sudo docker image rm opsflow-admin-api:local; unset ts
-  ```
-
-- **성공 시:** `grep -c` 줄이 `3`을 출력합니다. `ALTER ROLE` 두 줄이 오류 없이 끝납니다. `ps`에 `frontend`, `backend`, `n8n`, `postgres`가 `Up`이고 `intake-web`, `admin-api`는 없습니다. curl 줄이 `me without sign-in 401`을 출력합니다. 2를 마친 뒤 로그인, 설정 화면, 접수 화면, 초안 만들기가 전과 같이 됩니다.
-- **실패 시 확인:** `grep -c`가 `3`보다 작음: 변수가 없거나 이미 바뀌었습니다. 이름만 비교합니다(`sudo grep -o '^[A-Z_]*=' .env`와 `.env.bak-*`). `role "opsflow_admin" does not exist`: 이미 바꿨습니다. `sudo docker compose up`부터 이어서 합니다. 계정 줄 앞에서 `error while interpolating … OPSFLOW_ADMIN_WEBHOOK_KEY`: 옛 `compose.override.yaml`이 남아 있어 계정 줄이 실행되지 않았습니다. 새 파일을 복사한 뒤 계정 줄을 다시 실행하고 `sudo docker compose restart backend`를 합니다. `backend`가 `password authentication failed`로 재시작: 비밀번호 줄이 실행되지 않았습니다. `printf … | psql` 두 줄을 다시 실행합니다. 초안이 `password authentication failed for user "opsflow_app"`으로 실패: 2를 안 했습니다. `mv: cannot stat 'intake-web'`: 이미 바꿨습니다. 그 줄은 건너뜁니다. `frontend`가 `Restarting`이고 `duplicate location`: `frontend/templates/`에 옛 템플릿이 남았습니다. `frontend.conf.template`만 남깁니다. 되돌리기: `sudo cp -p .env.bak-<TS> .env`, `compose.yaml`과 `compose.override.yaml`도 같은 방법으로 되돌리고, 계정 이름은 `ALTER ROLE … RENAME`으로 되돌립니다.
-
-> **참고** `<OPS_DIR>`: Compose 폴더. 운영 VM은 예를 들어 `~/opsflow-ops`(Phase 7의 7.4). `<TS>`: 백업 파일 이름의 날짜와 시각.
-
 ### 사람
 
 #### 사람 추가
 
-- **화면:** `<PILOT_DIR>`의 VM 셸, `psql`, Atlassian Administration.
+- **화면:** `<OPS_DIR>`의 VM 셸, `psql`, Atlassian Administration.
 - **할 일:**
-  1. 로그인 계정: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set frontend/auth/users`([5F.2.6](phases/phase-5f.md#5f26-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
+  1. 로그인 계정: `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py set frontend/auth/users`([5F.2.3](phases/phase-5f.md#5f23-로그인-계정과-세션-키-만들기)). 비밀번호는 본인이 내 화면에서 직접 치거나, 임시 비밀번호를 정해 직접 전합니다. 팀 공용 계정 하나를 쓰면 1과 2는 건너뛰고 공용 로그인만 알려 줍니다.
   2. 회원: 설정 화면 → **회원** → **회원 추가**(`admin`만, 5F.5 후). 1의 로그인 ID와 똑같이 넣습니다. 5F.5 전에는 `psql`에서 `INSERT INTO opsflow_member (login, role, display_name) VALUES ('<LOGIN>', '<ROLE>', '<DISPLAY_NAME>');`. 요청을 등록하는 엔지니어는 `engineer`, 고객사 연결까지 하는 사람은 `operator`.
   3. Jira 이슈를 배정받을 사람이면 Jira 그룹 `<JIRA_TEAM_GROUP>`에 넣습니다([Phase 3의 3.6](phases/phase-3.md#36-팀-그룹-만들기)). 그래야 접수 웹 담당자 목록에 나옵니다.
   4. 「OpsFlow 열기」와 필요한 Bastion 접근(OCI 정책, 본인 SSH 키)을 줍니다.
@@ -757,7 +632,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 [Phase 3의 3.11](phases/phase-3.md#311-서비스-계정-토큰-교체)을 따릅니다. 같은 범위로 새 토큰을 만들고, n8n 자격 증명의 **Password**를 바꾸고, 초안과 등록을 확인한 뒤 옛 토큰을 지웁니다. 2027-06-30 두 주 전에 시작하고 위 표의 날짜를 고칩니다.
 
-설정 화면용 토큰 `opsflow-backend-read`(classic `read:jira-work`만): 같은 방법으로 새 토큰을 만들고, VM의 `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, `sudo docker compose up -d backend`를 실행합니다. **성공 시:** 설정 화면에 고객사 선택지가 보이고 노란 Jira 안내가 없습니다. 그다음 옛 토큰을 지웁니다.
+설정 화면용 토큰 `opsflow-backend-read`(classic `read:jira-work`만): 같은 방법으로 새 토큰을 만들고, VM의 `<OPS_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Jira read token: ' v; echo; sudo sed -i "/^OPSFLOW_JIRA_API_TOKEN=/d" .env; printf 'OPSFLOW_JIRA_API_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, `sudo docker compose up -d backend`를 실행합니다. **성공 시:** 설정 화면에 고객사 선택지가 보이고 노란 Jira 안내가 없습니다. 그다음 옛 토큰을 지웁니다.
 
 #### Slack 봇 토큰 교체
 
@@ -767,7 +642,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
   1. 유출됐다면 먼저 옛 토큰을 폐기합니다. 그 토큰으로 `auth.revoke`를 부르거나, 워크스페이스에서 앱을 제거합니다(**앱 관리**). 3까지 알림이 멈춥니다.
   2. **OAuth & Permissions** → **Install to Workspace**(또는 **Reinstall**) → **허용**. 새 **Bot User OAuth Token**(`xoxb-…`)은 비밀번호 관리자에만 넣습니다.
   3. n8n → **Credentials** → `opsflow-followup-slack-bot` → **Access Token** 교체 → **Save**("Connection tested successfully").
-  4. 설정 화면은 사본을 따로 씁니다. `<PILOT_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, 그다음 `sudo docker compose up -d backend`.
+  4. 설정 화면은 사본을 따로 씁니다. `<OPS_DIR>`에서 `sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)`, `read -r -s -p 'Slack bot token: ' v; echo; sudo sed -i "/^OPSFLOW_SLACK_BOT_TOKEN=/d" .env; printf 'OPSFLOW_SLACK_BOT_TOKEN=%s\n' "$v" | sudo tee -a .env >/dev/null; unset v`, 그다음 `sudo docker compose up -d backend`.
   5. 앱을 제거했었다면 모든 고객사 채널에 다시 초대합니다(`/invite @OpsFlow`). 고객사마다 설정 화면 **테스트 메시지**로 빠진 채널을 찾습니다.
 - **성공 시:** 설정 화면 테스트 메시지가 도착합니다.
 - **근거:** Slack 토큰 문서로 재구성. 실행하지 않았습니다.
@@ -787,14 +662,13 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 #### OCI Generative AI 키 교체
 
-- **빈틈:** 키를 어디서 발급했는지와 만료일이 기록되어 있지 않습니다([Phase 3](phases/phase-3.md#38-n8n-자격-증명-만들기)). 다음 발급 때 둘 다 적습니다.
-- **할 일:** 옛 키를 발급한 OCI 콘솔에서 새 키를 발급 → n8n → **Credentials** → `opsflow-genai-api-key`(*Bearer Auth*) → **Token** 교체 → **Save** → 접수 웹에서 가상 초안을 요청합니다.
-- **성공 시:** 초안이 나오고 `OCI GenAI - 초안 생성`에 401이 없습니다.
+- **할 일:** [Phase 5I의 5I.0](phases/phase-5i.md#5i0-genai-api-키와-정책-만들기)의 *나중에 키를 바꿀 때*대로 새 키를 만들고, n8n 자격 증명 `opsflow-genai-api-key`의 **Token**을 바꿉니다.
+- **성공 시:** 접수 웹에서 가상 초안이 나오고 `OCI GenAI - 초안 생성`에 401이 없습니다.
 
 #### Webhook 키 교체
 
-- **화면:** `<PILOT_DIR>`의 VM 셸(접수 키는 n8n도).
-- **할 일(관리자 키. 5F.3부터 nginx와 `backend`만 씀. 접수 키는 `INTAKE`로 바꾸고 n8n 자격 증명 `opsflow-frontendhook-key`의 **Value**도 바꿈):**
+- **화면:** `<OPS_DIR>`의 VM 셸(접수 키는 n8n도).
+- **할 일(관리자 키. nginx와 `backend`만 씀. 접수 키는 `INTAKE`로 바꾸고 n8n 자격 증명 `opsflow-frontendhook-key`의 **Value**도 바꿈):**
 
   ```bash
   sudo cp -p .env .env.bak-$(date +%Y%m%d-%H%M)
@@ -808,7 +682,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 #### 관리자 DB 비밀번호 변경
 
-새 값을 `.env`에 쓴 뒤 [5F.2.1](phases/phase-5f.md#5f21-env에-키-추가와-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_backend PASSWORD '%s';`를 실행합니다. 그다음 `sudo docker compose up -d backend`를 실행하고 설정 화면을 새로 고칩니다.
+새 값을 `.env`에 쓴 뒤 [Phase 2의 2.6](phases/phase-2.md#26-backend용-db-계정-만들기)의 `printf … | psql` 방식으로 `ALTER ROLE opsflow_backend PASSWORD '%s';`를 실행합니다. 그다음 `sudo docker compose up -d backend`를 실행하고 설정 화면을 새로 고칩니다.
 
 ### 정기 확인
 
@@ -845,7 +719,7 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 #### 실행 기록 보기
 
-설정 화면에는 더 이상 실행 기록을 보이지 않습니다(2026-12-20 소유자 결정). 09:00 브리핑과 14:00 확인은 계속 DB 표 `alert_run`과 n8n에 남습니다.
+설정 화면에는 더 이상 실행 기록을 보이지 않습니다. 09:00 브리핑과 14:00 확인은 계속 DB 표 `alert_run`과 n8n에 남습니다.
 
 - **n8n:** 브라우저 `http://localhost:5678` → **Overview** → `opsflow-followup-alert`(09:00) 또는 `opsflow-followup-checkpoint`(14:00) → **Executions**. 빨간 실행을 열면 실패한 노드와 오류가 보입니다.
 - **DB(`psql`, 「OpsFlow 열기」):**
@@ -863,13 +737,13 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 
 ### 알려진 빈틈(2026-12-22 검토)
 
-- 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
-- PoC용 OCI Generative AI 키는 2026-12-21에 `opsflow-genai-key`로 바꿨습니다(키 두 개의 만료일은 2027-06-30, 2027-12-31). 옛 키 비활성화는 아직 확인하지 않았습니다([Phase 5I의 5I.0](phases/phase-5i.md#5i0-genai-api-키-바꾸기)).
-- 운영 VM에서 아직 확인하지 않은 것: 2026-12-22 규칙으로 도는 14:00 실행, 유사 이슈 댓글 켜기(5I.9), JSM 중복 거절과 첨부(5H.4, 5H.6, 5H.7), 참여자 필드(5A.5b).
+- 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다.
+- `opsflow-genai-key`의 키 두 개는 2027-06-30과 2027-12-31에 만료됩니다. 이전 키 비활성화는 아직 확인하지 않았습니다([Phase 5I의 5I.0](phases/phase-5i.md#5i0-genai-api-키와-정책-만들기)).
+- 아직 확인하지 않은 것: 2026-12-22 규칙으로 도는 14:00 실행, 유사 이슈 댓글 켜기(5I.9), JSM 중복 거절과 첨부(5H.4, 5H.6), 참여자 필드(5A.5b).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).
 - 두 번째 엔지니어 접근 미검증([Phase 3의 3.9](phases/phase-3.md#39-두-번째-엔지니어-접근-확인-미검증)).
-- PoC(2026-12-21부터): 실제 고객 메일과 요청은 요구사항 PR-04 대상입니다. PoC 전이나 함께 승인(누가, 어느 고객사, 처리 리전, 보존, 열람 권한)을 기록합니다. 이 가이드는 그 승인이 아닙니다.
+- 실제 고객 메일과 요청은 요구사항 PR-04 대상이고, 그 승인(누가, 어느 고객사, 처리 리전, 보존, 열람 권한)은 아직 기록되어 있지 않습니다. 이 가이드는 그 승인이 아닙니다.
 - 등록 API가 2J·3J([Phase 5H의 5H.4](phases/phase-5h.md#5h4-등록-api가-jsm을-받게-하기))를 쓰기 전에 등록한 JSM 요청은 기록이 없어 목록에서 흐리게 표시되지 않습니다. 예전 요청을 다시 등록하기 전에 Jira를 확인합니다.
 
 ---

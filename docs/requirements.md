@@ -20,7 +20,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 2A. AI briefing and signals | 5D–5E | In operation: 09:00 briefing and 14:00 check; rules for whose turn it is and for set dates (AI-20, AI-21) published 2026-12-22, scheduled runs still to be checked |
 | 2B. Similar issues and past fixes | 5I | Partly verified: running on the operations VM since 2026-12-21; turning on the Jira comments not yet confirmed |
 | 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
-| 4. Pilot and expansion | 7–8 | Team PoC on the operations VM since 2026-12-21, several customers connected |
+| 4. Pilot and expansion | 7–8 | In operation behind API Gateway, several customers connected |
 | 5. Admin page | 5F | In operation: settings page on the operations VM since 2026-12-20; the quiet-failure alert is optional and off |
 | 6. Sign-in and members | 5G | In operation in part: one sign-in, one member list, one shared team account; single sign-on not built |
 
@@ -116,7 +116,7 @@ Added 2026-12-21 at the owner's request. Status: both workflows run on the opera
 - **SG-04** *What counts as similar:* *same problem* when target and symptom match and the error code or the trigger matches too; *worth a look* when the target matches and the symptom is close, or the error code matches on another target. A shared customer, requester or a few title words alone never count. At most three, weaker ones are not shown.
 - **SG-05** *Delivery:* one Jira comment on the new issue by `opsflow-bot`, headed `[OpsFlow AI 제안]`, split into same-customer and other-customer cases with link, state, grade and reason, the cause and action of resolved cases and the progress of open ones. Other customers' cases show no customer name or original title. No comment when nothing qualifies. When an open case linked in that comment is resolved while the new issue is still open, one follow-up comment gives its cause and action.
 - **SG-06** *Switches:* `similar_enabled` runs both workflows; `similar_comment_enabled` lets the suggestion workflow write. With comments off the comment is only built and shown in the n8n execution (dry run).
-- **SG-07** *Not fed back:* comments by `opsflow-bot` are removed by account ID, in code, from every AI input (cards, suggestion, morning analysis AI-01, daytime checks) and from the record rules (FU-09 three-day rule, AI-15 first record, AI-16 record gap). This is done before `similar_comment_enabled` is turned on. Build step: [Phase 5I, 5I.9](phases/phase-5i.md#5i9-leave-bot-comments-out-sg-07-and-turn-comments-on). When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the time the issue's card last changed (the card ignores bot comments).
+- **SG-07** *Not fed back:* comments by `opsflow-bot` are removed by account ID, in code, from every AI input (cards, suggestion, morning analysis AI-01, daytime checks) and from the record rules (FU-09 three-day rule, AI-15 first record, AI-16 record gap). This is done before `similar_comment_enabled` is turned on. Build step: [Phase 5I, 5I.9](phases/phase-5i.md#5i9-turn-comments-on). When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the time the issue's card last changed (the card ignores bot comments).
 - **SG-10** *Masked before the AI:* mention names become role labels (AI-05) and e-mail addresses, links, phone numbers, IP addresses, OCIDs, registered customer names, OpsFlow member names and names followed by a job title in issue text and comments are replaced in code before any AI call. Names written with no title can remain.
 - **SG-08** *Stored:* the card and its vector, and only state values for the suggestion (handled or not, and the link for a follow-up). Suggestion text, issue text and comments are not stored.
 - **SG-09** *Store:* pgvector in the existing PostgreSQL 17 container (image `pgvector/pgvector`), no new server or managed service.
@@ -142,7 +142,7 @@ Added 2026-12-21 at the owner's request. Status: both workflows run on the opera
 
 ### 4. Pilot and expansion
 
-- **PX-01** Run a limited pilot with one approved customer before expanding. *Changed by the owner on 2026-12-20: the operations VM connects several customers from the start; the team PoC runs from 2026-12-21.*
+- **PX-01** Run a limited pilot with one approved customer before expanding. *Changed by the owner on 2026-12-20: several customers are connected from the start.*
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
 - **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once. The files attached when the request was created are copied to the new issue like a mail's files (2026-12-21, owner's request); files added later with comments are not.
@@ -191,7 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
-| 2026-12-22 | Status of every area brought up to date: OpsFlow runs on the operations VM as a team PoC since 2026-12-21. PX-01 notes that several customers are connected instead of one. |
+| 2026-12-22 | Status of every area brought up to date, and the phase guides rewritten as build documents for a new setup at the owner's request. PX-01 notes that several customers are connected instead of one. |
 | 2026-12-22 | The owner registered Christmas and New Year's Day as holidays, replacing the 2026-12-17 decision to skip only weekends (FU-02, AI-13). |
 | 2026-12-22 | AI-21 added at the owner's request: the 14:00 check reports an issue with a set date as waiting for it, with reminders three business days and one business day before the date, instead of a record gap; the morning briefing is unchanged. |
 | 2026-12-22 | AI-20 added after the owner found a customer's request listed under *waiting for the customer*: the turn follows the latest open request, with a check in code. |
@@ -263,7 +263,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | 운영 중: 09:00 브리핑과 14:00 확인. 차례 판단과 예정일 규칙(AI-20, AI-21)을 2026-12-22 Publish, 예약 실행은 확인 전 |
 | 2B. 유사 이슈와 조치 제안 | 5I | 일부 검증: 2026-12-21부터 운영 VM에서 실행. Jira 댓글 켜기는 확인 전 |
 | 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
-| 4. 파일럿과 확장 | 7~8 | 2026-12-21부터 운영 VM에서 팀 PoC, 여러 고객사 연결 |
+| 4. 파일럿과 확장 | 7~8 | API Gateway 뒤에서 운영 중, 여러 고객사 연결 |
 | 5. 관리자 페이지 | 5F | 운영 중: 2026-12-20부터 운영 VM의 설정 화면. 조용한 실패 알림은 선택이고 꺼 둠 |
 | 6. 로그인과 회원 | 5G | 일부 운영 중: 로그인 하나, 회원 목록 하나, 팀 공용 계정 하나. SSO 미구축 |
 
@@ -359,7 +359,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **SG-04** *비슷함의 기준:* 대상과 증상이 같고 오류 코드나 계기도 같으면 *같은 문제*, 대상이 같고 증상이 비슷하거나 대상은 달라도 오류 코드가 같으면 *참고할 만함*입니다. 고객사, 요청자, 제목 단어 몇 개만 같으면 비슷하다고 보지 않습니다. 최대 3건이고 약한 건은 보여 주지 않습니다.
 - **SG-05** *전달:* `opsflow-bot`이 신규 이슈에 `[OpsFlow AI 제안]` 댓글 하나를 남깁니다. 같은 고객사 사례와 다른 고객사 사례로 나누고 링크, 상태, 등급, 근거, 해결된 건의 원인·조치, 진행 중인 건의 진행 내용을 적습니다. 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않습니다. 맞는 건이 없으면 댓글을 남기지 않습니다. 댓글에 적은 진행 중 건이 해결되고 신규 이슈가 아직 열려 있으면 원인·조치를 담은 후속 댓글을 한 번 남깁니다.
 - **SG-06** *스위치:* `similar_enabled`는 두 워크플로를 켜고, `similar_comment_enabled`는 제안 워크플로가 Jira에 쓰게 합니다. 댓글이 꺼져 있으면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run).
-- **SG-07** *다시 읽지 않기:* `opsflow-bot`이 쓴 댓글은 프롬프트가 아니라 코드에서 계정 ID로 걸러, 모든 AI 입력(카드, 제안, 아침 분석 AI-01, 업무 중 확인)과 기록 규칙(FU-09 3영업일, AI-15 첫 기록, AI-16 기록 공백)에서 뺍니다. `similar_comment_enabled`를 켜기 전에 마칩니다. 구축 단계: [Phase 5I의 5I.9](phases/phase-5i.md#5i9-봇-댓글-빼기sg-07와-댓글-켜기). `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면 3영업일 규칙은 이슈 카드가 마지막으로 바뀐 시각부터 셉니다(카드는 봇 댓글을 보지 않음).
+- **SG-07** *다시 읽지 않기:* `opsflow-bot`이 쓴 댓글은 프롬프트가 아니라 코드에서 계정 ID로 걸러, 모든 AI 입력(카드, 제안, 아침 분석 AI-01, 업무 중 확인)과 기록 규칙(FU-09 3영업일, AI-15 첫 기록, AI-16 기록 공백)에서 뺍니다. `similar_comment_enabled`를 켜기 전에 마칩니다. 구축 단계: [Phase 5I의 5I.9](phases/phase-5i.md#5i9-댓글-켜기). `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면 3영업일 규칙은 이슈 카드가 마지막으로 바뀐 시각부터 셉니다(카드는 봇 댓글을 보지 않음).
 - **SG-10** *AI 전에 가리기:* 멘션 이름은 역할 표시로(AI-05), 이슈 본문과 댓글의 이메일, 링크, 전화번호, IP 주소, OCID, 등록된 고객사 이름, OpsFlow 회원 이름, 직함이 붙은 이름은 AI를 부르기 전에 코드에서 바꿉니다. 직함 없이 적힌 이름은 남을 수 있습니다.
 - **SG-08** *저장:* 카드와 벡터, 그리고 제안의 상태값(처리 여부, 후속 댓글용 연결)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
 - **SG-09** *저장소:* 지금 쓰는 PostgreSQL 17 컨테이너에 pgvector(이미지 `pgvector/pgvector`)를 씁니다. 새 서버나 관리형 서비스는 두지 않습니다.
@@ -385,7 +385,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 4. 파일럿과 확장
 
-- **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다. *2026-12-20 소유자 결정으로 변경: 운영 VM은 처음부터 여러 고객사를 연결하고, 2026-12-21부터 팀 PoC로 운영합니다.*
+- **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다. *2026-12-20 소유자 결정으로 변경: 처음부터 여러 고객사를 연결합니다.*
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
 - **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다. 요청을 만들 때 올린 첨부파일은 메일 파일처럼 새 이슈에 첨부로 옮기고, 나중에 댓글로 올린 파일은 옮기지 않습니다(2026-12-21, 소유자 요청).
@@ -434,7 +434,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
-| 2026-12-22 | 영역별 상태를 현재에 맞춤: 2026-12-21부터 운영 VM에서 팀 PoC로 운영. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |
+| 2026-12-22 | 영역별 상태를 현재에 맞추고, 소유자 요청으로 Phase 가이드를 신규 구축용 기술 문서로 정리. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |
 | 2026-12-22 | 소유자가 성탄절과 신정을 휴일로 등록. 주말만 빼기로 한 2026-12-17 결정을 대신함(FU-02, AI-13). |
 | 2026-12-22 | 소유자 요청으로 AI-21 추가: 14:00 확인은 정해진 날짜가 있으면 기록 공백 대신 예정일 대기 중으로 안내하고 3영업일 전과 직전 영업일에 미리 알림. 아침 브리핑은 그대로. |
 | 2026-12-22 | 고객의 요청이 *고객 회신 대기*로 묶인 것을 소유자가 발견해 AI-20 추가: 차례는 가장 나중의 열린 요청으로 정하고 코드로 한 번 더 점검. |
