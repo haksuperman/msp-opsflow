@@ -24,6 +24,30 @@ const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replac
 // 고객 요청을 놓치는 쪽이 더 위험하므로 MSP 차례로만 옮기고, 반대로는 옮기지 않습니다. 틀린 상황·조치 문구도 함께 바꿉니다.
 // 날짜가 남은 약속·작업이 있는데 완료로 답한 경우도 MSP 차례로 바로잡음
 const PARTIES = ['msp', 'customer', 'oracle'];
+// 앞으로의 작업 날짜(KST, 오늘 포함): work_date와 약속을 먼저 보고, 없으면 상황·조치·근거 문구에 적힌 날짜를 봄
+const upcomingDay = d => {
+  const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const days = [];
+  const add = (y, m, dd) => {
+    const s = `${y}-${String(m).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+    const t = new Date(s + 'T00:00:00Z');
+    if (!isNaN(t) && t.toISOString().slice(0, 10) === s) days.push(s);
+  };
+  const scan = v => {
+    const text = typeof v === 'string' ? v : '';
+    for (const m of text.matchAll(/(\d{4})-(\d{1,2})-(\d{1,2})/g)) add(m[1], m[2], m[3]);
+    for (const m of text.matchAll(/(?:(\d{4})년\s*)?(\d{1,2})월\s*(\d{1,2})일/g)) {
+      // 연도가 없으면 올해, 반년 넘게 지난 날짜면 내년으로 봄(12월에 적은 1월 5일)
+      let y = Number(m[1] || today.slice(0, 4));
+      if (!m[1] && (new Date(today) - new Date(Date.UTC(y, m[2] - 1, m[3]))) / 86400000 > 183) y += 1;
+      add(y, m[2], m[3]);
+    }
+  };
+  scan(d.work_date);
+  scan(d.promise && d.promise.due_date);
+  if (!days.some(s => s >= today)) [d.status_line, d.next_action, readEvidence(d)].forEach(scan);
+  return days.filter(s => s >= today).sort()[0] || null;
+};
 const checkTurn = d => {
   const turn = TURNS.includes(d.turn) ? d.turn : 'unclear';
   const q = d.last_request && typeof d.last_request === 'object' ? d.last_request : {};
@@ -32,9 +56,8 @@ const checkTurn = d => {
     from: PARTIES.includes(q.from) ? q.from : 'unknown',
     to: PARTIES.includes(q.to) ? q.to : 'unknown',
   };
-  const { promise_due } = readPromise(d.promise);
-  if (last_request.to !== 'msp' && turn === 'done_candidate' && promise_due && new Date(promise_due) > new Date()) {
-    const day = new Date(new Date(promise_due).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  const day = upcomingDay(d);
+  if (last_request.to !== 'msp' && turn === 'done_candidate' && day) {
     return { turn: 'us', turn_before_check: turn, next_action: `MSP가 ${day} 일정의 진행 결과를 확인하고 기록`, last_request };
   }
   if (last_request.to !== 'msp' || !['customer', 'done_candidate'].includes(turn)) return { turn, last_request };
