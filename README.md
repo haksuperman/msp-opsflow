@@ -34,10 +34,6 @@ AI only proposes. Engineers answer customers and close issues; OpsFlow does not 
 
 Arrows point from the caller to the system it calls. The dotted line is the operators' path to n8n through the Bastion.
 
-### Status
-
-**The build is complete and OpsFlow is in operation (2026-12-22).** Some features still have checks left; the [phase list](docs/phases/README.md#phases) shows which. Real customer data needs separate approval ([requirement PR-04](docs/requirements.md#principles)), and that approval is not recorded in this repository.
-
 ### Documentation
 
 | To do this | Read |
@@ -73,10 +69,6 @@ AI는 제안만 합니다. 고객 응대와 이슈 종료는 엔지니어가 하
 </picture>
 
 화살표는 호출하는 쪽에서 호출받는 쪽으로 향합니다. 점선은 운영자가 Bastion을 거쳐 n8n에 접속하는 경로입니다.
-
-### 현재 상태
-
-**구축을 마치고 운영 중입니다(2026-12-22).** 일부 기능에 남은 확인 항목은 [Phase 목록](docs/phases/README.md#phase-목록)에 있습니다. 실제 고객 데이터는 별도 승인([요구사항 PR-04](docs/requirements.md#원칙))이 필요하며, 그 승인은 이 저장소에 기록되어 있지 않습니다.
 
 ### 문서
 
