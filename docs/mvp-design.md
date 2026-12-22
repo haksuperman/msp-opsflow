@@ -8,13 +8,13 @@ See the [phased OCI rollout plan](oci-rollout-plan.md) for deployment order, exi
 
 - Reuse the original private n8n/PostgreSQL Compose project, not the restore drill. See the [restore drill](phase-2-restore-drill.md) for how the two deployments differ.
 - Prepare an internal Jira test space for requests and, when testing SR sync, a separate internal SR test space. n8n calls Jira as the Atlassian service account `opsflow-bot` through `api.atlassian.com/ex/jira/<cloudId>` with scoped API tokens, so the reporter is that account rather than a person, and a separate token with granular read scopes lists the assignee group. The tokens expire and are rotated on a schedule ([Phase 3](phases/phase-3.md#311-rotate-the-service-account-tokens)). Limit access through token scopes and space permissions. Confirm create metadata, required fields, reporter, visibility, and notification recipients with test accounts before enabling writes.
-- Keep one configured test destination and one customer in the live pilot scope. Synthetic cases may exercise multiple Customer options from Jira create metadata. A filter is not a permission boundary.
+- Register into one configured Jira space. Several customers can be connected. Synthetic cases may exercise multiple Customer options from Jira create metadata. A filter is not a permission boundary.
 
 ## 2. Engineer-initiated intake
 
-`Internal form → AI draft → Jira metadata → editable review → validate fields → reserve intake ID → test Jira create → save Jira key`
+`Internal form → AI draft → Jira metadata → editable review → validate fields → reserve intake ID → Jira create → save Jira key`
 
-The form is a static [intake web page](../web/intake/README.md) served by an `frontend` nginx service in the pilot Compose project. On the pilot it is bound to the VM's loopback address and engineers reach it through the same approved SSH forwarding as the n8n editor. From Phase 7 an OCI API Gateway limited to company IP ranges takes HTTPS and forwards to nginx on the VM's private address ([Phase 7 guide](phases/phase-7.md)). nginx forwards only `/api/intake/v1/draft` and `/api/intake/v1/submit` to two n8n webhook workflows (`opsflow-intake-draft-api`, `opsflow-intake-submit-api`) and adds a header credential kept in the private `.env`. The draft API returns the AI draft, the current Customer and origin choices, the active members of the team Jira group as assignee choices, the default start date and the intake ID. The submit API validates every field again, checks the chosen assignee against the same group, resolves option IDs from current Jira metadata, reserves the intake ID and creates the issue. The page never resends a submission whose outcome is unknown.
+The form is a static [intake web page](../web/intake/README.md) served by the `frontend` nginx service of the Compose project. At first it is bound to the VM's loopback address and engineers reach it through the same approved SSH forwarding as the n8n editor. From Phase 7 an OCI API Gateway limited to company IP ranges takes HTTPS and forwards to nginx on the VM's private address ([Phase 7 guide](phases/phase-7.md)). nginx forwards only `/api/intake/v1/draft` and `/api/intake/v1/submit` to two n8n webhook workflows (`opsflow-intake-draft-api`, `opsflow-intake-submit-api`) and adds a header credential kept in the private `.env`. The draft API returns the AI draft, the current Customer and origin choices, the active members of the team Jira group as assignee choices, the default start date and the intake ID. The submit API validates every field again, checks the chosen assignee against the same group, resolves option IDs from current Jira metadata, reserves the intake ID and creates the issue. The page never resends a submission whose outcome is unknown.
 
 Input: stable submission ID, source category (`email`, `messaging`, or `phone`), and selected free text or call notes. For `messaging`, an optional platform field can record Google Chat, KakaoTalk, SMS, or another service. All share the same intake path. Exclude attachments, quoted threads, and signatures from the initial workflow. Start with synthetic fixtures and mock inference before testing an approved model. No automatic mailbox or messaging ingestion, forwarding, or JSM writes.
 
@@ -24,7 +24,7 @@ The default dry run never calls Jira create. Only after human approval and when 
 
 ## 2A. Mail-file intake (designed, not built)
 
-Requirements ML-01 to ML-10. *Status (2026-12-18): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-frontend)); exact matching against `mail_message` (same mail, reply headers, quoted blocks) and the submit-time duplicate guard are written ([guide 5C.9 to 5C.13](phases/phase-5c.md#5c9-create-the-mail-table)); uploading attachments and inline images to the new issue is written ([guide 5C.14](phases/phase-5c.md#5c14-upload-the-mail-files-to-the-new-issue)). These are on the pilot and partly verified with real mails. GenAI, candidates, linking and mail fields are not built.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
+Requirements ML-01 to ML-10. *Status (2026-12-18): step 1, reading the file in the browser, is written ([guide 5C.8](phases/phase-5c.md#5c8-read-mail-files-in-the-intake-web)); exact matching against `mail_message` (same mail, reply headers, quoted blocks) and the submit-time duplicate guard are written ([guide 5C.9 to 5C.13](phases/phase-5c.md#5c9-check-the-mail-table)); uploading attachments and inline images to the new issue is written ([guide 5C.14](phases/phase-5c.md#5c14-upload-the-mail-files-to-the-new-issue)). These are in operation (2026-12-22). GenAI, candidates, linking and mail fields are not built.* The engineer drops a saved mail file instead of pasting text; everything after the review screen reuses the intake path above.
 
 `Mail file (.eml/.msg) → parse in browser → header match (code) → structure analysis (GenAI) → quoted-block match (code) → candidate ranking (GenAI, only without an exact match) → draft from the new part (existing GenAI call) → review with verdict and evidence → create, upload attachments, store mail details`
 
@@ -90,13 +90,13 @@ Keep AI provider inputs versioned and limited to approved data. The model has no
 
 - 복원 테스트 프로젝트가 아니라 원본 n8n·PostgreSQL Compose 프로젝트를 사용합니다. 차이는 [복원 검증 문서](phase-2-restore-drill.md#한국어)에 있습니다.
 - 내부 Jira 요청 테스트 스페이스를 준비하고, SR 동기화용 테스트 스페이스는 별도로 둡니다. n8n은 Atlassian 서비스 계정 `opsflow-bot`의 범위 지정 API 토큰으로 `api.atlassian.com/ex/jira/<cloudId>`를 호출하므로 보고자는 사람이 아니라 이 계정이고, 담당자 그룹 조회는 Granular 읽기 범위를 가진 별도 토큰으로 합니다. 토큰은 만료되므로 정해진 주기로 교체합니다([Phase 3](phases/phase-3.md#311-서비스-계정-토큰-교체)). 접근은 토큰 범위와 스페이스 권한으로 제한합니다. 쓰기 전 테스트 계정으로 생성 메타데이터·필수 필드·보고자·열람 범위·알림 수신자를 확인합니다.
-- 테스트 목적지는 하나로 고정하고 실제 파일럿은 고객사 한 곳으로 제한합니다. 가상 시험에서는 Jira 생성 메타데이터에 있는 여러 고객사 옵션을 사용할 수 있습니다. 필터는 접근 권한을 대신하지 않습니다.
+- 등록할 Jira 스페이스는 하나로 고정합니다. 고객사는 여러 곳을 연결할 수 있습니다. 가상 시험에서는 Jira 생성 메타데이터에 있는 여러 고객사 옵션을 사용할 수 있습니다. 필터는 접근 권한을 대신하지 않습니다.
 
 ### 2. 엔지니어가 시작하는 접수
 
-`내부 폼 → AI 초안 → Jira 메타데이터 조회 → 검토 폼 → 등록값 검증 → 접수 ID 선점 → 테스트 Jira 등록 → Jira 키 저장`
+`내부 폼 → AI 초안 → Jira 메타데이터 조회 → 검토 폼 → 등록값 검증 → 접수 ID 선점 → Jira 등록 → Jira 키 저장`
 
-폼은 파일럿 Compose 프로젝트의 `frontend` nginx 서비스가 제공하는 정적 [접수 웹](../web/intake/README.md#한국어)이며, 파일럿에서는 VM의 루프백 주소에만 열리고 엔지니어는 n8n 편집기와 같은 승인된 SSH 포워딩으로 접속합니다. Phase 7부터는 회사 IP 대역만 허용한 OCI API Gateway가 HTTPS로 받아 VM 사설 주소의 nginx로 넘깁니다([Phase 7 가이드](phases/phase-7.md#한국어)). nginx는 `/api/intake/v1/draft`, `/api/intake/v1/submit` 두 경로만 n8n Webhook 워크플로(`opsflow-intake-draft-api`, `opsflow-intake-submit-api`)로 넘기고, 비공개 `.env`에 둔 헤더 인증값을 붙입니다. 초안 API는 AI 초안, 현재 고객사·발생 경로 선택지, 팀 Jira 그룹의 활성 멤버(담당자 선택지), 시작일 기본값, 접수 ID를 돌려줍니다. 등록 API는 모든 값을 다시 검증하고, 고른 담당자가 같은 그룹에 있는지 확인하고, 현재 Jira 메타데이터로 옵션 ID를 찾고, 접수 ID를 선점한 뒤 이슈를 만듭니다. 결과가 불명확한 제출은 웹에서 다시 보내지 않습니다.
+폼은 Compose 프로젝트의 `frontend` nginx 서비스가 제공하는 정적 [접수 웹](../web/intake/README.md#한국어)이며, 처음에는 VM의 루프백 주소에만 열리고 엔지니어는 n8n 편집기와 같은 승인된 SSH 포워딩으로 접속합니다. Phase 7부터는 회사 IP 대역만 허용한 OCI API Gateway가 HTTPS로 받아 VM 사설 주소의 nginx로 넘깁니다([Phase 7 가이드](phases/phase-7.md#한국어)). nginx는 `/api/intake/v1/draft`, `/api/intake/v1/submit` 두 경로만 n8n Webhook 워크플로(`opsflow-intake-draft-api`, `opsflow-intake-submit-api`)로 넘기고, 비공개 `.env`에 둔 헤더 인증값을 붙입니다. 초안 API는 AI 초안, 현재 고객사·발생 경로 선택지, 팀 Jira 그룹의 활성 멤버(담당자 선택지), 시작일 기본값, 접수 ID를 돌려줍니다. 등록 API는 모든 값을 다시 검증하고, 고른 담당자가 같은 그룹에 있는지 확인하고, 현재 Jira 메타데이터로 옵션 ID를 찾고, 접수 ID를 선점한 뒤 이슈를 만듭니다. 결과가 불명확한 제출은 웹에서 다시 보내지 않습니다.
 
 입력은 재시도에도 유지되는 접수 ID, 유입 구분(`email`, `messaging`, `phone`), 선택한 원문 또는 통화 메모입니다. 메신저는 Google Chat·카카오톡·문자 등의 플랫폼을 선택 항목으로 기록할 수 있습니다. 초기에는 첨부, 인용된 이전 대화, 서명을 제외합니다. 가상 입력과 모의 응답으로 시작한 뒤 승인된 모델을 검증합니다. 자동 수집·메일 전달·JSM 쓰기는 하지 않습니다.
 
@@ -106,7 +106,7 @@ AI는 한 번의 구조화된 호출로 제목, 원문에 명시된 고객사·�
 
 ### 2A. 메일 파일 접수 (설계, 미구축)
 
-요구사항 ML-01~10. *상태(2026-12-18): 1단계인 브라우저에서 파일 읽기 작성([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). `mail_message`와의 정확 대조(같은 메일, 회신 헤더, 인용 블록)와 등록 시 중복 방지 작성([가이드 5C.9~5C.13](phases/phase-5c.md#5c9-메일-기록-테이블-만들기)). 새 이슈에 첨부와 본문 이미지 올리기 작성([가이드 5C.14](phases/phase-5c.md#5c14-메일-파일을-새-이슈에-첨부로-올리기)). 이들은 파일럿에 올려 실제 메일로 일부 검증함. GenAI, 후보, 연결, 메일 필드는 미구축.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
+요구사항 ML-01~10. *상태(2026-12-18): 1단계인 브라우저에서 파일 읽기 작성([가이드 5C.8](phases/phase-5c.md#5c8-접수-웹에서-메일-파일-읽기)). `mail_message`와의 정확 대조(같은 메일, 회신 헤더, 인용 블록)와 등록 시 중복 방지 작성([가이드 5C.9~5C.13](phases/phase-5c.md#5c9-메일-기록-테이블-확인)). 새 이슈에 첨부와 본문 이미지 올리기 작성([가이드 5C.14](phases/phase-5c.md#5c14-메일-파일을-새-이슈에-첨부로-올리기)). 이들은 운영 중(2026-12-22). GenAI, 후보, 연결, 메일 필드는 미구축.* 엔지니어가 원문을 붙여넣는 대신 저장한 메일 파일을 끌어다 놓습니다. 검토 화면 이후는 위 접수 경로를 그대로 씁니다.
 
 `메일 파일(.eml/.msg) → 브라우저에서 분석 → 헤더 대조(코드) → 구조 분석(GenAI) → 인용 블록 대조(코드) → 후보 순위(GenAI, 정확히 맞는 건이 없을 때만) → 새로 쓴 부분으로 초안(기존 GenAI 호출) → 판정과 근거를 보여 주는 검토 → 등록, 첨부 업로드, 메일 정보 저장`
 

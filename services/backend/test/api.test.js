@@ -1,7 +1,7 @@
 // 서버 통합 테스트. 실제 PostgreSQL에 새 DB를 만들어 마이그레이션 0001~0010을 적용하고,
 // 가짜 Slack·Jira 서버를 띄운 뒤 서버를 실행해 HTTP로 부른다.
 // OPSFLOW_TEST_PG_SUPER(예: postgres://postgres@localhost:5432/postgres)가 없으면 건너뛴다.
-// 그 PostgreSQL에는 opsflow_n8n, opsflow_backend 역할이 있어야 한다(5F.2.1, Phase 5B).
+// 그 PostgreSQL에는 opsflow_n8n, opsflow_backend 역할이 있어야 한다(Phase 2, 2.6, Phase 5B).
 "use strict";
 const test = require("node:test");
 const assert = require("node:assert/strict");

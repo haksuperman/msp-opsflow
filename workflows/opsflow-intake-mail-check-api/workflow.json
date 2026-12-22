@@ -1,0 +1,217 @@
+{
+  "name": "opsflow-intake-mail-check-api",
+  "nodes": [
+    {
+      "id": "opsflow-intake-mail-check-api-1",
+      "name": "Webhook - 메일 확인 요청 수신",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "opsflow/intake/v1/mail-check",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "opsflow-intake-v1-mail-check",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "opsflow-frontendhook-key"
+        }
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-2",
+      "name": "Code - 메일 확인 요청 검증",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Code - 메일 확인 요청 검증 (opsflow-intake-mail-check-api)\n// Mode: Run Once for All Items, Language: JavaScript\n// 앞 노드: Webhook - 메일 확인 요청 수신 → (이 노드)\n// 접수 웹이 메일 파일에서 꺼낸 값만 받는다: 메일 키, 회신 헤더의 Message-ID 목록, 본문 인용 블록.\n// 본문과 첨부는 받지 않는다(ML-10). 검증 실패는 ok: false로 돌려주고 다음 If가 400으로 보낸다.\nconst body = $(\"Webhook - 메일 확인 요청 수신\").first().json.body ?? {};\nconst str = (v, max) => typeof v === \"string\" ? v.trim().slice(0, max) : \"\";\nconst errors = {};\n\nconst message_key = str(body.message_key, 998);\nif (message_key.length < 3) errors.message_key = \"메일 키가 없습니다.\";\n\nconst references = (Array.isArray(body.references) ? body.references : [])\n  .map(v => str(v, 998)).filter(v => /^<[^<>\\s]+>$/.test(v)).slice(0, 50);\n\nconst quotes = (Array.isArray(body.quotes) ? body.quotes : []).slice(0, 20).map(q => ({\n  sender: str(q?.sender, 320).toLowerCase(),\n  sent_minute: str(q?.sent_minute, 40),\n  subject_norm: str(q?.subject_norm, 255)\n})).filter(q => q.subject_norm && !Number.isNaN(Date.parse(q.sent_minute)));\n\nreturn [{ json: {\n  ok: Object.keys(errors).length === 0, errors,\n  message_key,\n  references_json: JSON.stringify(references),\n  quotes_json: JSON.stringify(quotes),\n  reference_count: references.length,\n  quote_count: quotes.length\n} }];\n"
+      },
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-3",
+      "name": "If - 메일 확인 요청 통과",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-4",
+      "name": "Postgres - 등록 메일 대조",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH refs AS (\n  SELECT jsonb_array_elements_text($2::jsonb) AS k\n), q AS (\n  SELECT * FROM jsonb_to_recordset($3::jsonb) AS x(sender text, sent_minute timestamptz, subject_norm text)\n), hits AS (\n  SELECT 'same_mail' AS match, m.* FROM mail_message m WHERE m.message_key = $1\n  UNION ALL\n  SELECT 'reply_header', m.* FROM mail_message m JOIN refs ON m.message_key = refs.k\n  UNION ALL\n  SELECT 'quoted_mail', m.* FROM mail_message m JOIN q\n      ON m.subject_norm = q.subject_norm\n     AND date_trunc('minute', m.sent_at) = date_trunc('minute', q.sent_minute)\n     AND (q.sender = '' OR m.sender = '' OR m.sender = q.sender)\n)\nSELECT DISTINCT match, jira_key, intake_id, role, customer, (jira_key IS NULL) AS pending\n  FROM hits;",
+        "options": {
+          "queryReplacement": "={{ [ $json.message_key, $json.references_json, $json.quotes_json ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "opsflow-postgres"
+        }
+      },
+      "alwaysOutputData": true,
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-5",
+      "name": "Code - 메일 판정 응답 구성",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Code - 메일 판정 응답 구성 (opsflow-intake-mail-check-api)\n// Mode: Run Once for All Items, Language: JavaScript\n// 앞 노드: Postgres - 등록 메일 대조 (Always Output Data 켜짐: 결과가 없으면 빈 항목 하나)\n// 응답 verdict:\n//   duplicate  같은 메일이 이미 등록됨. 같은 고객사로는 새로 등록하지 않는다(ML-07).\n//   pending    같은 메일의 이전 등록 시도가 결과 미확정. Jira에서 먼저 확인한다(IN-08).\n//   linked     등록된 이슈의 회신·전달. 같은 고객사로는 새 이슈로 만들지 않는다(ML-02).\n//   unknown    등록된 메일을 찾지 못함. 첫 메일인지는 접수 웹의 헤더·인용·제목 신호와 함께 사람이 판단한다.\nconst rows = $input.all().map(it => it.json).filter(r => r && r.match);\nconst pick = m => rows.filter(r => r.match === m);\nconst same = pick(\"same_mail\");\nconst issues = new Map();\nfor (const r of rows.filter(r => r.match !== \"same_mail\")) {\n  const key = r.jira_key || \"\";\n  const cur = issues.get(key) ?? { jira_key: key || null, pending: Boolean(r.pending), matches: [], customers: [] };\n  if (!cur.matches.includes(r.match)) cur.matches.push(r.match);\n  if (!cur.customers.includes(r.customer ?? \"\")) cur.customers.push(r.customer ?? \"\");\n  issues.set(key, cur);\n}\nlet verdict = \"unknown\";\nif (same.length) verdict = same.some(r => r.jira_key) ? \"duplicate\" : \"pending\";\nelse if (issues.size) verdict = \"linked\";\n\n// customers: 그 메일을 등록한 고객사. 빈 값(\"\")은 고객사 없이 기록된 옛 행으로, 모든 고객사와 겹친다.\nreturn [{ json: {\n  status: \"ok\",\n  verdict,\n  same_mail: same.length ? {\n    jira_key: same.find(r => r.jira_key)?.jira_key ?? null,\n    intake_id: same[0].intake_id,\n    pending: same.some(r => !r.jira_key),\n    customers: [...new Set(same.map(r => r.customer ?? \"\"))]\n  } : null,\n  issues: [...issues.values()].slice(0, 5)\n} }];\n"
+      },
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-6",
+      "name": "Respond - 메일 판정",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-mail-check-api-7",
+      "name": "Respond - 메일 확인 검증 실패",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"invalid\", errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "position": [
+        660,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - 메일 확인 요청 수신": {
+      "main": [
+        [
+          {
+            "node": "Code - 메일 확인 요청 검증",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - 메일 확인 요청 검증": {
+      "main": [
+        [
+          {
+            "node": "If - 메일 확인 요청 통과",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - 메일 확인 요청 통과": {
+      "main": [
+        [
+          {
+            "node": "Postgres - 등록 메일 대조",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - 메일 확인 검증 실패",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - 등록 메일 대조": {
+      "main": [
+        [
+          {
+            "node": "Code - 메일 판정 응답 구성",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - 메일 판정 응답 구성": {
+      "main": [
+        [
+          {
+            "node": "Respond - 메일 판정",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul"
+  },
+  "pinData": {},
+  "active": false
+}

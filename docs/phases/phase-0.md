@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Done:** repository scaffold, single-customer pilot scope, public repository rules and the preflight checklist.
+- **Done:** repository scaffold, first scope (one Jira space, synthetic data), public repository rules and the preflight checklist.
 - **Partly verified:** the automatic sensitive data check for pull requests (steps 0.8–0.11). It passed locally on every file and every commit, and on its first GitHub Actions run. The merge ruleset in step 0.9 is not set yet.
 - **Not in scope:** creating cloud resources, testing a connector, or approval to process real customer data.
 - The gate for each check is in the [Phase 0 preflight checklist](../phase-0-preflight.md). This guide is the order to run them in.
@@ -163,7 +163,7 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 
 ### 상태와 범위
 
-- **완료:** 저장소 초기 구조, 한 고객사 파일럿 범위, 공개 저장소 기준, 사전 점검 목록.
+- **완료:** 저장소 초기 구조, 첫 범위(Jira 스페이스 하나, 가상 데이터), 공개 저장소 기준, 사전 점검 목록.
 - **일부 검증:** PR 자동 민감 정보 검사(0.8–0.11). 로컬에서 모든 파일과 모든 커밋에 대해, 그리고 GitHub Actions 첫 실행에서 통과했습니다. 0.9의 머지 규칙 세트는 아직 설정하지 않았습니다.
 - **범위 밖:** 클라우드 리소스 생성, 연동 시험, 실제 고객 데이터 처리 승인.
 - 항목별 통과 기준은 [Phase 0 사전 점검](../phase-0-preflight.md#한국어)에 있습니다. 이 가이드는 점검 순서를 정리합니다.

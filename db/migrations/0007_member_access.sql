@@ -1,7 +1,7 @@
 -- OpsFlow Phase 5F·5G: members, roles and change record (opsflow database, owner opsflow_n8n)
 -- OpsFlow 회원·역할과 변경 기록. 접수 웹과 관리자 페이지가 같은 회원 목록을 씁니다.
 -- 실제 로그인 ID, 이름, 비밀번호는 이 파일에 넣지 않습니다.
--- 먼저 Phase 5F 가이드 5F.2.1에서 postgres 계정으로 opsflow_backend 로그인 역할을 만든 뒤 opsflow_n8n으로 실행합니다.
+-- 먼저 Phase 2 가이드 2.6에서 postgres 계정으로 opsflow_backend 로그인 역할을 만든 뒤 opsflow_n8n으로 실행합니다.
 BEGIN;
 
 -- OpsFlow members. login is the ID that nginx (later the SSO proxy) passes to n8n in X-OpsFlow-User.

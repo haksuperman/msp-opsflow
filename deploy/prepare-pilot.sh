@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generate OpsFlow's pilot Compose files. Does not install or start containers.
+# Generate OpsFlow's Compose files. Does not install or start containers.
 set -euo pipefail
 umask 077
 

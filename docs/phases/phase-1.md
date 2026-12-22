@@ -4,28 +4,28 @@
 
 ## Status and scope
 
-- **Done:** the pilot runs on a private OCI Compute VM (Oracle Linux, user `opc`). The operator reaches it through OCI Bastion and SSH, and reaches n8n and the intake web through local port forwarding, not a published port.
+- **Done:** OpsFlow runs on a private OCI Compute VM (Oracle Linux, user `opc`). The operator reaches it through OCI Bastion and SSH, and reaches n8n and the intake web through local port forwarding, not a published port.
 - **Not verified here:** a second engineer's access and approval of outbound connectivity ([Phase 3](phase-3.md)).
-- The original console screens were not recorded. Steps 1.1 to 1.8 are reconstructed from the design and OCI documentation; confirm each on the real screen. Facts recorded during later work: the OS uses `dnf` and the `opc` user, `opc` runs Docker with `sudo`, and the Compose folder is `opsflow-pilot`.
+- The original console screens were not recorded. Steps 1.1 to 1.8 are reconstructed from the design and OCI documentation; confirm each on the real screen. Facts recorded during later work: the OS uses `dnf` and the `opc` user and `opc` runs Docker with `sudo`.
 
 ## Before you start
 
 - Phase 0 is complete: region, shape and quota are confirmed.
-- You can create networking, compute and bastion resources in the pilot compartment.
+- You can create networking, compute and bastion resources in the target compartment.
 - An SSH key pair on the workstation. The private key stays there.
 
 ## Steps
 
 ### 1.1 Create the VCN
 
-- **Where:** OCI Console → **Networking** → **Virtual cloud networks** → pilot compartment → **Create VCN**.
+- **Where:** OCI Console → **Networking** → **Virtual cloud networks** → your compartment → **Create VCN**.
 - **Do:** Name `<VCN_NAME>`; IPv4 CIDR block `<VCN_CIDR>`; leave DNS resolution on. **Create VCN**.
 - **Success:** the VCN shows *Available*.
 - **If it fails:** a CIDR that overlaps an existing network the VM must reach; choose another range with the network owner.
 - **Source:** Reconstructed.
 
 > **Placeholders**
-> - `<VCN_NAME>`: a name you choose for the pilot network, for example `opsflow-pilot-vcn`.
+> - `<VCN_NAME>`: a name you choose for the network, for example `opsflow-vcn`.
 > - `<VCN_CIDR>`: a private address range agreed with the network owner, for example `10.0.0.0/16`. Check existing ranges in **Networking → Virtual cloud networks**.
 
 ### 1.2 Create the NAT gateway and route table
@@ -52,7 +52,7 @@
 - **Source:** Reconstructed.
 
 > **Placeholders**
-> - `<SUBNET_NAME>`: a name you choose, for example `opsflow-pilot-private`.
+> - `<SUBNET_NAME>`: a name you choose, for example `opsflow-private`.
 > - `<SUBNET_CIDR>`: a range inside `<VCN_CIDR>`, for example `10.0.1.0/24`.
 
 ### 1.5 Create the VM
@@ -64,7 +64,7 @@
 - **Source:** Reconstructed (image family recorded from later work).
 
 > **Placeholders**
-> - `<VM_NAME>`: a name you choose, for example `opsflow-pilot-vm`.
+> - `<VM_NAME>`: a name you choose, for example `opsflow-vm`.
 > - `<VM_PRIVATE_IP>`: shown on the instance page → **Primary VNIC** → *Private IPv4 address*. Used from step 1.7.
 
 ### 1.6 Create the bastion
@@ -93,7 +93,7 @@
 - **Source:** Reconstructed (the `-L` forwards are recorded from the intake web setup).
 
 > **Placeholders**
-> - `<SSH_PRIVATE_KEY>`: path to the private key on the workstation, for example `~/.ssh/opsflow_pilot`.
+> - `<SSH_PRIVATE_KEY>`: path to the private key on the workstation, for example `~/.ssh/opsflow`.
 > - `<BASTION_SESSION_OCID>` and `<REGION>`: both appear inside the command that **Copy SSH command** gives you; the session's details page also shows the OCID.
 
 ### 1.8 Save the connection in Tabby
@@ -117,7 +117,7 @@
   sudo docker compose version
   ```
 
-- **Success:** the last line prints `Docker Compose version v2.x.x`. Keep using `sudo docker ...`; the pilot did not add `opc` to the `docker` group.
+- **Success:** the last line prints `Docker Compose version v2.x.x`. Keep using `sudo docker ...`; these guides do not add `opc` to the `docker` group.
 - **If it fails:** a timeout on `download.docker.com` means NAT or egress approval is missing (1.2, 1.3).
 - **Source:** Reconstructed (the `sudo` and `dnf install git` steps are recorded).
 
@@ -131,28 +131,28 @@ The operator reaches the VM shell and the forwarded local ports with no public I
 
 ### 상태와 범위
 
-- **완료:** 파일럿은 사설 OCI Compute VM(Oracle Linux, 사용자 `opc`)에서 실행됩니다. 운영자는 OCI Bastion과 SSH로 접속하고, n8n과 접수 웹은 포트를 공개하지 않고 로컬 포트 포워딩으로 엽니다.
+- **완료:** OpsFlow는 사설 OCI Compute VM(Oracle Linux, 사용자 `opc`)에서 실행됩니다. 운영자는 OCI Bastion과 SSH로 접속하고, n8n과 접수 웹은 포트를 공개하지 않고 로컬 포트 포워딩으로 엽니다.
 - **여기서 미검증:** 두 번째 엔지니어 접근, 외부 연결 승인([Phase 3](phase-3.md#한국어)).
-- 최초 콘솔 화면은 기록하지 않았습니다. 1.1~1.8은 설계와 OCI 문서를 바탕으로 재구성했으니 실제 화면에서 확인하세요. 이후 작업에서 기록된 사실: OS는 `dnf`와 `opc` 사용자를 쓰고, `opc`는 `sudo`로 Docker를 실행하며, Compose 폴더는 `opsflow-pilot`입니다.
+- 최초 콘솔 화면은 기록하지 않았습니다. 1.1~1.8은 설계와 OCI 문서를 바탕으로 재구성했으니 실제 화면에서 확인하세요. 이후 작업에서 기록된 사실: OS는 `dnf`와 `opc` 사용자를 쓰고, `opc`는 `sudo`로 Docker를 실행합니다.
 
 ### 시작 전에
 
 - Phase 0을 마쳐 리전, Shape, 할당량을 확인했습니다.
-- 파일럿 컴파트먼트에서 네트워크·Compute·Bastion 리소스를 만들 권한이 있습니다.
+- 대상 컴파트먼트에서 네트워크·Compute·Bastion 리소스를 만들 권한이 있습니다.
 - 작업 PC에 SSH 키 쌍이 있습니다. 개인 키는 PC에만 둡니다.
 
 ### 단계
 
 #### 1.1 VCN 만들기
 
-- **화면:** OCI 콘솔 → **Networking** → **Virtual cloud networks** → 파일럿 컴파트먼트 → **Create VCN**.
+- **화면:** OCI 콘솔 → **Networking** → **Virtual cloud networks** → 대상 컴파트먼트 → **Create VCN**.
 - **할 일:** Name `<VCN_NAME>`, IPv4 CIDR block `<VCN_CIDR>`, DNS 확인은 켠 채로 두고 **Create VCN**을 누릅니다.
 - **성공 시:** VCN이 *Available*로 보입니다.
 - **실패 시 확인:** VM이 닿아야 하는 기존 네트워크와 CIDR이 겹치면 네트워크 담당자와 다른 대역을 정합니다.
 - **근거:** 재구성.
 
 > **자리표시자**
-> - `<VCN_NAME>`: 파일럿 네트워크에 붙일 이름. 예: `opsflow-pilot-vcn`.
+> - `<VCN_NAME>`: 네트워크에 붙일 이름. 예: `opsflow-vcn`.
 > - `<VCN_CIDR>`: 네트워크 담당자와 정한 사설 주소 대역. 예: `10.0.0.0/16`. 기존 대역은 **Networking → Virtual cloud networks**에서 확인합니다.
 
 #### 1.2 NAT 게이트웨이와 라우트 테이블 만들기
@@ -179,7 +179,7 @@ The operator reaches the VM shell and the forwarded local ports with no public I
 - **근거:** 재구성.
 
 > **자리표시자**
-> - `<SUBNET_NAME>`: 직접 정하는 이름. 예: `opsflow-pilot-private`.
+> - `<SUBNET_NAME>`: 직접 정하는 이름. 예: `opsflow-private`.
 > - `<SUBNET_CIDR>`: `<VCN_CIDR>` 안의 대역. 예: `10.0.1.0/24`.
 
 #### 1.5 VM 만들기
@@ -191,7 +191,7 @@ The operator reaches the VM shell and the forwarded local ports with no public I
 - **근거:** 재구성(이미지 계열은 이후 작업에서 기록됨).
 
 > **자리표시자**
-> - `<VM_NAME>`: 직접 정하는 이름. 예: `opsflow-pilot-vm`.
+> - `<VM_NAME>`: 직접 정하는 이름. 예: `opsflow-vm`.
 > - `<VM_PRIVATE_IP>`: 인스턴스 화면 → **Primary VNIC** → *Private IPv4 address*. 1.7부터 씁니다.
 
 #### 1.6 Bastion 만들기
@@ -220,7 +220,7 @@ The operator reaches the VM shell and the forwarded local ports with no public I
 - **근거:** 재구성(`-L` 포워딩은 접수 웹 구성 때 기록됨).
 
 > **자리표시자**
-> - `<SSH_PRIVATE_KEY>`: 작업 PC의 개인 키 경로. 예: `~/.ssh/opsflow_pilot`.
+> - `<SSH_PRIVATE_KEY>`: 작업 PC의 개인 키 경로. 예: `~/.ssh/opsflow`.
 > - `<BASTION_SESSION_OCID>`, `<REGION>`: **Copy SSH command**로 받은 명령 안에 둘 다 들어 있습니다. OCID는 세션 상세 화면에도 보입니다.
 
 #### 1.8 Tabby에 접속 저장하기
@@ -244,7 +244,7 @@ The operator reaches the VM shell and the forwarded local ports with no public I
   sudo docker compose version
   ```
 
-- **성공 시:** 마지막 줄에 `Docker Compose version v2.x.x`가 나옵니다. 파일럿은 `opc`를 `docker` 그룹에 넣지 않았으므로 계속 `sudo docker ...`로 실행합니다.
+- **성공 시:** 마지막 줄에 `Docker Compose version v2.x.x`가 나옵니다. 이 가이드는 `opc`를 `docker` 그룹에 넣지 않으므로 계속 `sudo docker ...`로 실행합니다.
 - **실패 시 확인:** `download.docker.com`에서 시간 초과가 나면 NAT나 송신 승인이 빠진 것입니다(1.2, 1.3).
 - **근거:** 재구성(`sudo` 사용과 `dnf install git`은 기록됨).
 

@@ -7,11 +7,11 @@
 - **Verified (synthetic):** the draft API returns a title, one to four bullets, Customer and origin options from Jira, the team assignee list, the contact (the sender, not the greeting's addressee) and a start date only when the source states it; 403 without the webhook header, 200 with it.
 - **Not verified:** the 15–20 synthetic input suite; model error or timeout handling.
 - The draft API makes no Jira write. Writing is [Phase 5A](phase-5a.md).
-- Node names, settings and code below are the ones built on the pilot, with real values replaced by placeholders. `Code - 초안 파싱` and two Jira URLs are reconstructed; each step says so.
+- Node names, settings and code below come from the working workflow, with real values replaced by placeholders. `Code - 초안 파싱` and two Jira URLs are reconstructed; each step says so.
 
 ## Before you start
 
-- Phase 3 is complete: the test space, fields, group, tokens and n8n credentials exist, and you have the IDs from steps 3.4 and 3.5.
+- Phase 3 is complete: the request space, fields, group, tokens and n8n credentials exist, and you have the IDs from steps 3.4 and 3.5.
 - Contract with the web page: [intake web README](../../web/intake/README.md).
 
 ## Workflow at a glance
@@ -22,7 +22,7 @@
 
 ### 4.1 Create the webhook key and credential
 
-- **Where:** VM shell in `<PILOT_DIR>`, then n8n → **Create Credential** → *Header Auth*.
+- **Where:** VM shell in `<OPS_DIR>`, then n8n → **Create Credential** → *Header Auth*.
 - **Do:** add the key to `.env` without printing it, then create the credential `opsflow-frontendhook-key` with **Name** `X-OpsFlow-Intake-Key` and **Value** `<WEBHOOK_KEY>`.
 - **Paste:**
 
@@ -36,6 +36,14 @@
 - **Source:** Recorded.
 
 > **Placeholder** `<WEBHOOK_KEY>`: show it only on your own screen with `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-` and copy it into the credential. Do not paste it into chat or files.
+
+### 4.1b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-intake-draft-api`, then go to **4.9**. Steps 4.2 to 4.8 explain each node; use them to build by hand or to change a node.
+- **Success:** 8 nodes, no red warning.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
 
 ### 4.2 Create the workflow and webhook
 
@@ -63,10 +71,12 @@
 - **Do:** add **HTTP Request**, named `OCI GenAI - 초안 생성`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `opsflow-genai-api-key`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**. Paste the whole content of [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt). It asks `openai.gpt-oss-120b` for `title`, `customer_company`, `customer_contact` (the writer or sender, never the addressee in the greeting, CC or MSP staff), `start_date` (only when the source states the first-contact day) and one to four `bullet_points`.
 - **Success:** the preview under the field is not red, and a test run returns a chat completion whose message content is a JSON object with those keys.
 - **If it fails:** a red preview is an Expression syntax error. A 401 or 404 points to the URL or credential.
-- **Source:** Recorded (body); URL and authentication not recorded.
+- **Source:** Recorded (body). The URL is from the OCI documentation (checked 2026-12-22), not from the original node.
 
 > **Placeholders**
-> - `<OCI_GENAI_CHAT_URL>`: the chat endpoint in the existing node's **URL** field. The request body uses the OpenAI-compatible shape (`model`, `messages`), so the URL is the OCI Generative AI endpoint for that API in your inference region; see References.
+> - `<OCI_GENAI_CHAT_URL>`: `https://inference.generativeai.<OCI_REGION>.oci.oraclecloud.com/openai/v1/chat/completions`, the OpenAI-compatible chat endpoint.
+> - `<OCI_REGION>`: the region identifier where you made the GenAI key, for example `us-chicago-1`. The model must be offered there ([Phase 0, step 0.5](phase-0.md#05-check-the-genai-model)).
+>
 > **Note** `opsflow-genai-api-key` is the *Bearer Auth* credential for the model endpoint ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
 
 ### 4.5 Parse the model response
@@ -87,7 +97,7 @@
 
 ### 4.7 Read the team group
 
-- **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`; credential `Atlassian-read:group`. **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
+- **Do:** add **HTTP Request**, named `Jira - 담당자 그룹 조회`: **Method** `GET`; **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`; credential `opsflow-jira-bot-group-read` (*Basic Auth*). **Settings** tab: **Always Output Data** on, **On Error** *Continue*.
 - **Success:** **Execute step** shows a `values` list with each member's `accountId` and `displayName`.
 - **If it fails:** 401 "scope does not match": the token needs the granular scopes in [Phase 3, step 3.7](phase-3.md#37-create-the-service-account-and-its-api-tokens). 404: the group name is wrong. A failure here does not stop the draft; the page then offers only 「미배정」.
 - **Source:** Recorded.
@@ -103,7 +113,7 @@
 
 ### 4.9 Publish and call it from the VM
 
-- **Where:** n8n editor → **Publish**, then VM shell in `<PILOT_DIR>`.
+- **Where:** n8n editor → **Publish**, then VM shell in `<OPS_DIR>`.
 - **Do:** check the last version in the Publish timeline and publish, for example `v1.0.0 - 초안 API 최초 구성` ([publish rules](../../workflows/README.md#publish-versions)). Then call the production webhook without and with the header.
 - **Paste:**
 
@@ -139,11 +149,11 @@ The production draft webhook answers 403 without the header and a complete draft
 - **검증(가상 데이터):** 초안 API가 제목, 불릿 1~4개, Jira의 고객사·발생 경로 선택지, 팀 담당자 목록, 고객담당자(인사말의 받는 사람이 아니라 발신자), 원문에 적힌 경우에만 시작일을 돌려줍니다. 헤더 없으면 403, 있으면 200.
 - **미검증:** 가상 입력 15~20건 검증, 모델 오류·시간 초과 처리.
 - 초안 API는 Jira에 쓰지 않습니다. 쓰기는 [Phase 5A](phase-5a.md#한국어)입니다.
-- 아래 노드 이름, 설정, 코드는 파일럿에 실제로 만든 것이고 실제 값만 자리표시자로 바꿨습니다. `Code - 초안 파싱`과 Jira URL 두 개는 재구성이며 각 단계에 표시했습니다.
+- 아래 노드 이름, 설정, 코드는 실제로 동작하는 워크플로에서 가져왔고 실제 값만 자리표시자로 바꿨습니다. `Code - 초안 파싱`과 Jira URL 두 개는 재구성이며 각 단계에 표시했습니다.
 
 ### 시작 전에
 
-- Phase 3을 마쳐 테스트 스페이스, 필드, 그룹, 토큰, n8n 자격 증명이 있고 3.4·3.5에서 ID를 적어 두었습니다.
+- Phase 3을 마쳐 요청 스페이스, 필드, 그룹, 토큰, n8n 자격 증명이 있고 3.4·3.5에서 ID를 적어 두었습니다.
 - 웹 페이지와의 계약: [접수 웹 README](../../web/intake/README.md#한국어).
 
 ### 워크플로 한눈에 보기
@@ -154,7 +164,7 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.1 Webhook 키와 자격 증명 만들기
 
-- **화면:** `<PILOT_DIR>`의 VM 셸, 이어서 n8n → **Create Credential** → *Header Auth*.
+- **화면:** `<OPS_DIR>`의 VM 셸, 이어서 n8n → **Create Credential** → *Header Auth*.
 - **할 일:** 화면에 출력하지 않고 `.env`에 키를 추가한 뒤, 자격 증명 `opsflow-frontendhook-key`를 **Name** `X-OpsFlow-Intake-Key`, **Value** `<WEBHOOK_KEY>`로 만듭니다.
 - **붙여 넣을 내용:**
 
@@ -168,6 +178,14 @@ The production draft webhook answers 403 without the header and a complete draft
 - **근거:** 기록됨.
 
 > **자리표시자** `<WEBHOOK_KEY>`: `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-`로 내 화면에서만 확인해 자격 증명에 복사합니다. 채팅이나 파일에 붙이지 않습니다.
+
+#### 4.1b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-intake-draft-api`를 붙여 넣고 **4.9**로 갑니다. 4.2~4.8은 노드별 설명입니다. 직접 만들거나 노드를 고칠 때 봅니다.
+- **성공 시:** 노드 8개, 빨간 경고 없음.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 4.2 워크플로와 Webhook 만들기
 
@@ -195,10 +213,12 @@ The production draft webhook answers 403 without the header and a complete draft
 - **할 일:** **HTTP Request**를 `OCI GenAI - 초안 생성`이라는 이름으로 추가합니다: **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `opsflow-genai-api-key`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드. [`genai-body.expression.txt`](../../workflows/opsflow-intake-draft-api/genai-body.expression.txt) 전체를 붙여 넣습니다. `openai.gpt-oss-120b`에 `title`, `customer_company`, `customer_contact`(원문을 쓴 사람·발신자. 인사말의 받는 사람, 참조, MSP 직원은 제외), `start_date`(원문에 첫 연락일이 적힌 경우만), `bullet_points` 1~4개를 요청합니다.
 - **성공 시:** 칸 아래 미리보기가 빨간색이 아니고, 실행하면 메시지 내용이 위 키를 가진 JSON 객체인 채팅 응답이 나옵니다.
 - **실패 시 확인:** 미리보기가 빨간색이면 Expression 문법 오류입니다. 401·404는 URL이나 자격 증명 문제입니다.
-- **근거:** 기록됨(본문). URL과 인증은 기록하지 않았습니다.
+- **근거:** 기록됨(본문). URL은 OCI 문서에서 확인한 것이고(2026-12-22), 원래 노드의 값을 옮긴 것이 아닙니다.
 
 > **자리표시자**
-> - `<OCI_GENAI_CHAT_URL>`: 기존 노드의 **URL** 칸에 있는 채팅 엔드포인트. 본문이 OpenAI 호환 형식(`model`, `messages`)이므로 추론 리전의 OCI Generative AI 해당 API 주소입니다. 참고 문서를 보세요.
+> - `<OCI_GENAI_CHAT_URL>`: `https://inference.generativeai.<OCI_REGION>.oci.oraclecloud.com/openai/v1/chat/completions`. OpenAI 호환 채팅 엔드포인트입니다.
+> - `<OCI_REGION>`: GenAI 키를 만든 리전의 식별자. 예: `us-chicago-1`. 그 리전에서 모델을 제공해야 합니다([Phase 0의 0.5](phase-0.md#05-genai-모델-확인)).
+>
 > **참고** `opsflow-genai-api-key`는 모델 엔드포인트용 *Bearer Auth* 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
 
 #### 4.5 모델 응답 파싱
@@ -219,7 +239,7 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.7 팀 그룹 조회
 
-- **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`, 자격 증명 `Atlassian-read:group`. **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
+- **할 일:** **HTTP Request**를 `Jira - 담당자 그룹 조회`라는 이름으로 추가합니다: **Method** `GET`, **URL** `<JIRA_API_BASE>/rest/api/3/group/member?groupname=<JIRA_TEAM_GROUP>&includeInactiveUsers=false&maxResults=50`, 자격 증명 `opsflow-jira-bot-group-read`(*Basic Auth*). **Settings** 탭에서 **Always Output Data** 켬, **On Error** *Continue*.
 - **성공 시:** **Execute step**을 누르면 `values` 목록에 멤버마다 `accountId`, `displayName`이 보입니다.
 - **실패 시 확인:** 401 "scope does not match": [Phase 3의 3.7](phase-3.md#37-서비스-계정과-api-토큰-만들기)의 Granular 범위가 필요합니다. 404: 그룹 이름이 틀렸습니다. 여기서 실패해도 초안은 만들어지고, 화면에는 「미배정」만 보입니다.
 - **근거:** 기록됨.
@@ -235,7 +255,7 @@ The production draft webhook answers 403 without the header and a complete draft
 
 #### 4.9 Publish하고 VM에서 호출
 
-- **화면:** n8n 편집기 → **Publish**, 이어서 `<PILOT_DIR>`의 VM 셸.
+- **화면:** n8n 편집기 → **Publish**, 이어서 `<OPS_DIR>`의 VM 셸.
 - **할 일:** Publish 타임라인에서 직전 버전을 확인하고 `v1.0.0 - 초안 API 최초 구성`처럼 Publish합니다([Publish 규칙](../../workflows/README.md#publish-버전)). 그다음 Production Webhook을 헤더 없이, 헤더와 함께 호출합니다.
 - **붙여 넣을 내용:**
 
