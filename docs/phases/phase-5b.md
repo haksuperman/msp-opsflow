@@ -112,6 +112,20 @@
 
 > **Placeholders** `<ISSUE_KEY>`: any issue in the space that has `고객사` on its edit screen, for example one created in Phase 5A. The customer option ID is the `id` (digits) in `allowedValues` of `고객사`; the channel ID is from step 5B.2.
 
+### 5B.5b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:**
+  1. Paste `opsflow-followup-alert`. It already contains the AI briefing of Phase 5D, which stays off until 5D.10.
+  2. Run the `UPDATE` of 5B.9, item 4, to turn the alert on.
+  3. Press **Execute workflow**. This posts to the channel you routed in 5B.5.
+  4. **Publish** as in 5B.9, item 5.
+
+  Steps 5B.6 to 5B.9 explain each node.
+- **Success:** 18 nodes, no red warning. The briefing arrives in the routed channel, grouped by unassigned and not updated.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 5B.6 Check delivery to the routed channel
 
 - **Where:** n8n → **Overview** → **Create Workflow**.
@@ -308,6 +322,20 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 - **근거:** 기록됨(A고객사 경로. B고객사는 경로 없음 확인용으로 일부러 등록하지 않음). 고객사를 추가할 때 이 단계를 반복합니다. 주말과 `alert_holiday`에 있는 날을 뺍니다. 쉬는 날을 넣으려면 `INSERT INTO alert_holiday (holiday, name) VALUES ('<YYYY-MM-DD>', '<NAME>');`로 넣습니다.
 
 > **참고** `<ISSUE_KEY>`: 편집 화면에 `고객사`가 있는 스페이스의 이슈 아무거나(예: Phase 5A에서 만든 이슈). 고객사 옵션 ID는 `고객사`의 `allowedValues` 안 `id`(숫자), 채널 ID는 5B.2에서 확인합니다.
+
+#### 5B.5b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:**
+  1. `opsflow-followup-alert`를 붙여 넣습니다. Phase 5D의 AI 브리핑도 이미 들어 있고, 5D.10에서 켤 때까지 꺼져 있습니다.
+  2. 5B.9의 4번 `UPDATE`로 알림을 켭니다.
+  3. **Execute workflow**를 누릅니다. 5B.5에서 등록한 채널로 메시지가 갑니다.
+  4. 5B.9의 5번처럼 **Publish**합니다.
+
+  5B.6~5B.9는 노드별 설명입니다.
+- **성공 시:** 노드 18개, 빨간 경고 없음. 등록한 채널에 담당자 미배정, 미업데이트로 묶인 브리핑이 옵니다.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5B.6 등록한 채널로 전송 확인
 

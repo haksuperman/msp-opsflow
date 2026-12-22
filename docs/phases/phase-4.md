@@ -37,6 +37,14 @@
 
 > **Placeholder** `<WEBHOOK_KEY>`: show it only on your own screen with `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-` and copy it into the credential. Do not paste it into chat or files.
 
+### 4.1b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-intake-draft-api`, then go to **4.9**. Steps 4.2 to 4.8 explain each node; use them to build by hand or to change a node.
+- **Success:** 8 nodes, no red warning.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 4.2 Create the workflow and webhook
 
 - **Where:** n8n → **Overview** → **Create workflow**.
@@ -170,6 +178,14 @@ The production draft webhook answers 403 without the header and a complete draft
 - **근거:** 기록됨.
 
 > **자리표시자** `<WEBHOOK_KEY>`: `sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-`로 내 화면에서만 확인해 자격 증명에 복사합니다. 채팅이나 파일에 붙이지 않습니다.
+
+#### 4.1b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-intake-draft-api`를 붙여 넣고 **4.9**로 갑니다. 4.2~4.8은 노드별 설명입니다. 직접 만들거나 노드를 고칠 때 봅니다.
+- **성공 시:** 노드 8개, 빨간 경고 없음.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 4.2 워크플로와 Webhook 만들기
 

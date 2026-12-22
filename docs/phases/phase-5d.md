@@ -46,6 +46,8 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 ### 5D.2 Read the switch
 
+> **Pasted workflow** If you pasted `opsflow-followup-alert` in [5B.5b](phase-5b.md#5b5b-paste-the-workflow-quick-way), 5D.2 to 5D.9 are already in it. Go to **5D.10**. Without node changes, 5D.11 needs no new Publish.
+
 - **Where:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
 - **Do:** replace **Query** (fixed text) with the query below.
 - **Paste:**
@@ -315,6 +317,8 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 - **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
 
 #### 5D.2 스위치 읽기
+
+> **붙여 넣었다면** [5B.5b](phase-5b.md#5b5b-워크플로-붙여-넣기-빠른-방법)에서 `opsflow-followup-alert`를 붙여 넣었다면 5D.2~5D.9가 이미 들어 있습니다. **5D.10**으로 갑니다. 노드를 바꾸지 않았으면 5D.11의 Publish도 다시 하지 않습니다.
 
 - **화면:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
 - **할 일:** **Query**(고정 값)를 아래 쿼리로 바꿉니다.

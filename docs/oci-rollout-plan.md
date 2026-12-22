@@ -40,6 +40,8 @@ These phases record what was done before the intake workflow was built. They des
 
 **Jira service account (done, verified 2026-12-19):** every Jira call moved from one person's API tokens to the Atlassian service account `opsflow-bot`, so the integration does not depend on a person's employment. It has the Jira **User** role, the member role in the request test space and *Browse users and groups* through the default users group. Two scoped tokens (`opsflow-jira-bot-work`, `opsflow-jira-bot-group-read`) replace the personal ones in the six published workflows; the old credentials, the personal tokens and the unpublished early experiment workflows were removed. Verified with synthetic data: assignee group lookup, issue creation and attachment upload, with `opsflow-bot` as reporter and uploader. The tokens expire on 2027-06-30 and must be rotated before then ([guide, steps 3.7, 3.8 and 3.11](phases/phase-3.md#37-create-the-service-account-and-its-api-tokens)).
 
+**Paste-ready workflows (partly verified, 2026-12-22):** `workflows/setup.html` fills a company's values into the 8 workflows. In an empty n8n 3.4.4 and PostgreSQL 17 from `deploy/prepare-pilot.sh`, all 8 were pasted from the page in a browser: credentials linked by name, no node warnings, all published. Against mock Jira, GenAI and Slack servers, the draft, submit (200, 400, 409 for the same intake ID, mail and JSM request), mail-check and attach (200, 400, 403) APIs and one manual run of each scheduled workflow gave the expected results, with AI on and, for the briefing, off. Not verified: the real services, a scheduled start, the Jira mail fields. `Code - 초안 파싱` is reconstructed, because the original code of that node was never recorded.
+
 **Exit:** the original pilot is identified, sandbox and private access are confirmed, and no production writes or live alerts are enabled. Mock development can start while provider and SR permissions are pending.
 
 ## Phase 4: build a no-write intake preview
@@ -443,6 +445,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 4. 가상 텍스트로 성공·강제 실패·승인 대기를 시험해 실행 기록과 DB·백업에 무엇이 남는지 확인합니다. 실제 고객 데이터는 처리 리전·저장·보존·권한이 승인된 뒤에만 사용합니다.
 
 **Jira 서비스 계정 (완료, 2026-12-19 검증):** 모든 Jira 호출을 한 사람의 API 토큰에서 Atlassian 서비스 계정 `opsflow-bot`으로 옮겨, 연동이 특정 사람의 재직 여부에 묶이지 않게 했습니다. 이 계정은 Jira **User** 역할, 요청 테스트 스페이스의 구성원 역할, 기본 사용자 그룹을 통한 *사용자와 그룹 찾아보기* 권한을 가집니다. 범위 지정 토큰 두 개(`opsflow-jira-bot-work`, `opsflow-jira-bot-group-read`)가 Publish된 워크플로 6개의 개인 토큰을 대체했고, 기존 자격 증명·개인 토큰·Publish되지 않은 초기 실험 워크플로는 정리했습니다. 가상 데이터로 담당자 그룹 조회, 이슈 생성, 첨부 업로드를 확인했고 보고자와 첨부 올린 사람은 `opsflow-bot`입니다. 토큰은 2027-06-30에 만료되므로 그 전에 교체해야 합니다([가이드 3.7·3.8·3.11](phases/phase-3.md#37-서비스-계정과-api-토큰-만들기)).
+
+**붙여 넣기용 워크플로 (일부 검증, 2026-12-22):** `workflows/setup.html`이 워크플로 8개에 회사 값을 채웁니다. `deploy/prepare-pilot.sh`로 띄운 빈 n8n 3.4.4와 PostgreSQL 17에서, 브라우저로 이 화면에서 복사해 8개를 모두 붙여 넣었습니다. 자격 증명은 이름으로 연결됐고, 노드 경고 없이 모두 Publish됐습니다. 가짜 Jira·GenAI·Slack 서버를 상대로 초안, 등록(200, 400, 같은 접수 ID·메일·JSM 요청의 409), 메일 확인, 첨부(200, 400, 403) API와 예약 워크플로별 수동 실행 한 번이 기대한 결과를 냈습니다. AI를 켠 상태로 확인했고 브리핑은 끈 상태도 확인했습니다. 미검증: 실제 서비스, 예약 시각의 자동 시작, Jira 메일 필드. `Code - 초안 파싱`은 원본 노드 코드가 기록된 적이 없어 재구성한 것입니다.
 
 **완료 기준:** 원본 파일럿과 테스트 대상이 식별되고 사설 접근이 확인됩니다. GenAI·SR 승인을 기다리는 동안 가상 입력으로 다음 단계를 진행할 수 있습니다.
 

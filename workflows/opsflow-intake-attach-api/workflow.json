@@ -1,0 +1,364 @@
+{
+  "name": "opsflow-intake-attach-api",
+  "nodes": [
+    {
+      "id": "opsflow-intake-attach-api-1",
+      "name": "Webhook - 첨부 요청 수신",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "opsflow/intake/v1/attach",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "opsflow-intake-v1-attach",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": null,
+          "name": "opsflow-frontendhook-key"
+        }
+      },
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-2",
+      "name": "Code - 첨부 요청 검증",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Code - 첨부 요청 검증 (opsflow-intake-attach-api)\n// Mode: Run Once for All Items, Language: JavaScript\n// 앞 노드: Webhook - 첨부 요청 수신 → (이 노드)\n// 접수 웹이 Jira 이슈를 만든 뒤 파일 하나씩 multipart로 보낸다: intake_id, jira_key, file.\n// 파일은 저장하지 않고 Jira 첨부로만 넘긴다(ML-10). 여기서는 값만 확인하고, 파일은 뒤의 노드가 Webhook에서 다시 꺼낸다.\nconst item = $(\"Webhook - 첨부 요청 수신\").first();\nconst body = item.json.body ?? {};\nconst str = v => typeof v === \"string\" ? v.trim() : \"\";\nconst errors = {};\n\nconst intake_id = str(body.intake_id);\nif (!/^opsflow-\\d+$/.test(intake_id)) errors.intake_id = \"접수 ID 형식이 올바르지 않습니다.\";\nconst jira_key = str(body.jira_key);\nif (!/^[A-Z][A-Z0-9_]{0,19}-\\d{1,9}$/.test(jira_key)) errors.jira_key = \"Jira 이슈 키 형식이 올바르지 않습니다.\";\n\n// multipart 파일 필드 이름은 n8n 버전에 따라 file, file0 등으로 들어온다. 첫 파일 하나만 쓴다.\nconst keys = Object.keys(item.binary ?? {});\nif (keys.length !== 1) errors.file = \"파일은 요청마다 하나씩 보내야 합니다.\";\nconst file = keys.length ? item.binary[keys[0]] : null;\n\nreturn [{ json: {\n  ok: Object.keys(errors).length === 0, errors,\n  intake_id, jira_key,\n  binary_key: keys[0] ?? \"\",\n  file_name: file?.fileName ?? \"\"\n} }];\n"
+      },
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-3",
+      "name": "If - 첨부 요청 통과",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.ok }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        440,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-4",
+      "name": "Postgres - 첨부 대상 확인",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT EXISTS (\n  SELECT 1 FROM jira_submission_guard\n   WHERE submission_id = $1 AND jira_key = $2 AND status = 'succeeded'\n) AS allowed;",
+        "options": {
+          "queryReplacement": "={{ [ $json.intake_id, $json.jira_key ] }}"
+        }
+      },
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "opsflow-postgres"
+        }
+      },
+      "position": [
+        660,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-5",
+      "name": "If - 첨부 대상 맞음",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "position": [
+        880,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-6",
+      "name": "Code - 첨부 파일 꺼내기",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "parameters": {
+        "jsCode": "// Code - 첨부 파일 꺼내기 (opsflow-intake-attach-api)\n// Mode: Run Once for All Items, Language: JavaScript\n// 앞 노드: If - 첨부 대상 맞음(true) → (이 노드) → Jira - 첨부 추가\n// Postgres 노드를 지나면 파일(binary)이 떨어지므로 Webhook에서 다시 꺼내 이름을 data로 맞춘다.\nconst v = $(\"Code - 첨부 요청 검증\").first().json;\nconst file = $(\"Webhook - 첨부 요청 수신\").first().binary[v.binary_key];\nreturn [{ json: { jira_key: v.jira_key, intake_id: v.intake_id, file_name: file.fileName ?? \"\" }, binary: { data: file } }];\n"
+      },
+      "position": [
+        1100,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-7",
+      "name": "Jira - 첨부 추가",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "parameters": {
+        "method": "POST",
+        "url": "=<JIRA_API_BASE>/rest/api/3/issue/{{ $json.jira_key }}/attachments",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Atlassian-Token",
+              "value": "no-check"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "httpBasicAuth": {
+          "id": null,
+          "name": "opsflow-jira-bot-work"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "position": [
+        1320,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-8",
+      "name": "Respond - 첨부 완료",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"ok\", jira_key: $('Code - 첨부 파일 꺼내기').first().json.jira_key, file_name: $('Code - 첨부 파일 꺼내기').first().json.file_name }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "position": [
+        1540,
+        0
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-9",
+      "name": "Respond - 첨부 검증 실패",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"invalid\", errors: $json.errors }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      },
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-10",
+      "name": "Respond - 첨부 대상 아님",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"forbidden\" }) }}",
+        "options": {
+          "responseCode": 403
+        }
+      },
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "id": "opsflow-intake-attach-api-11",
+      "name": "Respond - 첨부 실패",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ status: \"jira_error\" }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      },
+      "position": [
+        1540,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook - 첨부 요청 수신": {
+      "main": [
+        [
+          {
+            "node": "Code - 첨부 요청 검증",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - 첨부 요청 검증": {
+      "main": [
+        [
+          {
+            "node": "If - 첨부 요청 통과",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - 첨부 요청 통과": {
+      "main": [
+        [
+          {
+            "node": "Postgres - 첨부 대상 확인",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - 첨부 검증 실패",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Postgres - 첨부 대상 확인": {
+      "main": [
+        [
+          {
+            "node": "If - 첨부 대상 맞음",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If - 첨부 대상 맞음": {
+      "main": [
+        [
+          {
+            "node": "Code - 첨부 파일 꺼내기",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - 첨부 대상 아님",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code - 첨부 파일 꺼내기": {
+      "main": [
+        [
+          {
+            "node": "Jira - 첨부 추가",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jira - 첨부 추가": {
+      "main": [
+        [
+          {
+            "node": "Respond - 첨부 완료",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - 첨부 실패",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Seoul"
+  },
+  "pinData": {},
+  "active": false
+}

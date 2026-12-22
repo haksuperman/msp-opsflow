@@ -192,6 +192,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | Date | Change |
 | --- | --- |
 | 2026-12-22 | Status of every area brought up to date, and the phase guides rewritten as build documents for a new setup at the owner's request. PX-01 notes that several customers are connected instead of one. |
+| 2026-12-22 | At the owner's request the 8 n8n workflows can be built by pasting: `workflows/setup.html` takes the company's values and copies each workflow (Phase 3, step 3.8b). |
 | 2026-12-22 | The owner registered Christmas and New Year's Day as holidays, replacing the 2026-12-17 decision to skip only weekends (FU-02, AI-13). |
 | 2026-12-22 | AI-21 added at the owner's request: the 14:00 check reports an issue with a set date as waiting for it, with reminders three business days and one business day before the date, instead of a record gap; the morning briefing is unchanged. |
 | 2026-12-22 | AI-20 added after the owner found a customer's request listed under *waiting for the customer*: the turn follows the latest open request, with a check in code. |
@@ -434,6 +435,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-22 | 소유자 요청으로 n8n 워크플로 8개를 붙여 넣어 만들 수 있게 함: `workflows/setup.html`에 회사 값을 넣고 워크플로마다 복사(Phase 3의 3.8b). |
 | 2026-12-22 | 영역별 상태를 현재에 맞추고, 소유자 요청으로 Phase 가이드를 신규 구축용 기술 문서로 정리. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |
 | 2026-12-22 | 소유자가 성탄절과 신정을 휴일로 등록. 주말만 빼기로 한 2026-12-17 결정을 대신함(FU-02, AI-13). |
 | 2026-12-22 | 소유자 요청으로 AI-21 추가: 14:00 확인은 정해진 날짜가 있으면 기록 공백 대신 예정일 대기 중으로 안내하고 3영업일 전과 직전 영업일에 미리 알림. 아침 브리핑은 그대로. |

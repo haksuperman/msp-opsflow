@@ -153,6 +153,29 @@
 > - `<WEBHOOK_KEY>`: the `OPSFLOW_INTAKE_WEBHOOK_KEY` line in `<OPS_DIR>/.env`, created in [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential).
 > - `<OCI_GENAI_API_KEY>`: the key for the OCI Generative AI endpoint of [Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft). Make it with [Phase 5I, step 5I.0](phase-5i.md#5i0-create-the-genai-api-key-and-policy): the key in the OCI console and the policy that lets it call the models. One key serves the draft, the briefing and the similar-issue search.
 
+### 3.8b Enter your values and copy the workflows
+
+- **Where:** your PC browser. Open [`workflows/setup.html`](../../workflows/setup.html) on GitHub → **Download raw file** (the arrow icon), then double-click the downloaded file. The page is in Korean.
+- **Do:** enter the values once. The page says where to find each one, and nothing you enter leaves the browser. Do not enter passwords or tokens; those stay in the n8n credentials of step 3.8. A closed page forgets the values, so keep it open or keep your private note.
+
+  | On the page | Where to find it |
+  | --- | --- |
+  | Jira Cloud ID | Step 3.5 |
+  | Jira 스페이스 키, 업무 유형 「작업」 ID | Steps 3.2 and 3.4 |
+  | 필드 목록 붙여 넣기 | All text of the second page of step 3.4. It fills the field IDs |
+  | 담당자 그룹 이름 | Step 3.6 |
+  | OCI GenAI 리전, OCI 컴파트먼트 OCID | [Phase 5I, step 5I.0](phase-5i.md#5i0-create-the-genai-api-key-and-policy) |
+
+  When a later Phase says to paste a workflow, do this:
+
+  1. On the page, press **복사** next to the workflow.
+  2. n8n → **Overview** → **Create workflow**. Click the empty canvas and press **Ctrl+V** (**⌘V** on a Mac).
+  3. If *Pasting this from an AI tool?* appears, press **Skip**.
+  4. Press **이름 복사** on the page and replace the workflow name at the top left. Reload the browser once it is saved.
+- **Success:** the page shows *모두 넣었습니다. 복사할 수 있습니다.* In n8n every node is connected and none has a red warning.
+- **If it fails:** a node with a red warning: its credential is missing or has another name than in step 3.8 (`opsflow-frontendhook-key` is made in 4.1, `opsflow-followup-slack-bot` in 5B.3). Open the node and pick the credential. Nothing appears on paste: click the empty canvas first, then paste again. *목록에 없는 필드*: the field is not on the create screen of `작업` (step 3.3).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 3.9 Check a second engineer's access (not verified)
 
 - **Do:** with a second engineer's own account and the approved private path, open the intake web. Do not share the Owner account.
@@ -337,6 +360,29 @@ The `작업` type and the fields of step 3.3 are readable in create metadata, th
 > - `<OPSFLOW_N8N_DB_PASSWORD>`: `<OPS_DIR>/.env`의 `OPSFLOW_N8N_DB_PASSWORD` 줄. 내 화면에서만 확인합니다: `sudo grep '^OPSFLOW_N8N_DB_PASSWORD=' .env | cut -d= -f2-`.
 > - `<WEBHOOK_KEY>`: `<OPS_DIR>/.env`의 `OPSFLOW_INTAKE_WEBHOOK_KEY` 줄. [Phase 4의 4.1](phase-4.md#41-webhook-키와-자격-증명-만들기)에서 만듭니다.
 > - `<OCI_GENAI_API_KEY>`: [Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기) OCI Generative AI 엔드포인트용 키. [Phase 5I의 5I.0](phase-5i.md#5i0-genai-api-키와-정책-만들기)대로 OCI 콘솔에서 키를 만들고, 그 키가 모델을 부를 수 있게 정책을 넣습니다. 키 하나를 초안, 브리핑, 유사 이슈 검색에 같이 씁니다.
+
+#### 3.8b 값을 넣고 워크플로 복사하기
+
+- **화면:** 내 PC 브라우저. GitHub에서 [`workflows/setup.html`](../../workflows/setup.html)을 열고 **Download raw file**(화살표 아이콘)로 내려받은 뒤 두 번 눌러 엽니다.
+- **할 일:** 값을 한 번 넣습니다. 값마다 찾는 곳이 화면에 있고, 넣은 값은 브라우저 밖으로 나가지 않습니다. 비밀번호와 토큰은 넣지 않습니다. 3.8의 n8n 자격 증명에만 둡니다. 창을 닫으면 값이 사라지니 열어 두거나 비공개 메모를 남깁니다.
+
+  | 화면의 칸 | 찾는 곳 |
+  | --- | --- |
+  | Jira Cloud ID | 3.5 |
+  | Jira 스페이스 키, 업무 유형 「작업」 ID | 3.2, 3.4 |
+  | 필드 목록 붙여 넣기 | 3.4의 두 번째 페이지 글자 전체. 필드 ID가 자동으로 채워집니다 |
+  | 담당자 그룹 이름 | 3.6 |
+  | OCI GenAI 리전, OCI 컴파트먼트 OCID | [Phase 5I의 5I.0](phase-5i.md#5i0-genai-api-키와-정책-만들기) |
+
+  뒤 Phase에서 워크플로를 붙여 넣으라고 하면 이렇게 합니다.
+
+  1. 화면에서 그 워크플로의 **복사**를 누릅니다.
+  2. n8n → **Overview** → **Create workflow**. 빈 캔버스를 한 번 누르고 **Ctrl+V**(Mac은 **⌘V**)를 누릅니다.
+  3. *Pasting this from an AI tool?* 창이 뜨면 **Skip**을 누릅니다.
+  4. 화면의 **이름 복사**를 눌러 왼쪽 위 워크플로 이름을 바꿉니다. 저장되면 브라우저를 새로 고칩니다.
+- **성공 시:** 화면에 *모두 넣었습니다. 복사할 수 있습니다.*가 보입니다. n8n에서는 노드가 모두 이어져 있고 빨간 경고가 없습니다.
+- **실패 시 확인:** 빨간 경고가 있는 노드: 자격 증명이 없거나 이름이 3.8과 다릅니다(`opsflow-frontendhook-key`는 4.1, `opsflow-followup-slack-bot`은 5B.3에서 만듭니다). 노드를 열어 자격 증명을 고릅니다. 붙여 넣어도 아무것도 안 나옴: 빈 캔버스를 먼저 누르고 다시 붙여 넣습니다. *목록에 없는 필드*: 그 필드가 `작업`의 생성 화면에 없습니다(3.3).
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 3.9 두 번째 엔지니어 접근 확인 (미검증)
 

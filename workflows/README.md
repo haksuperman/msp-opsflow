@@ -2,7 +2,14 @@
 
 [English](#workflows) · [한국어](#한국어)
 
-Only sanitized, inactive n8n exports belong here. No importable workflows are shipped yet. Code node sources may also live here, one folder per workflow, for example [`opsflow-followup-alert/code-alert-targets.js`](opsflow-followup-alert/code-alert-targets.js). The node-by-node build order is in the [phase guides](../docs/phases/README.md). See the [MVP design](../docs/mvp-design.md) for workflow requirements and acceptance checks.
+Everything needed to build the 8 n8n workflows. No real values, keys or tokens belong here.
+
+- **To build:** open [`setup.html`](setup.html) in a browser, enter your values and paste each workflow into n8n ([Phase 3, step 3.8b](../docs/phases/phase-3.md#38b-enter-your-values-and-copy-the-workflows)).
+- **`<workflow>/workflow.json`:** the same workflow with `<...>` placeholders. Do not paste it directly; `setup.html` fills the values in.
+- **`<workflow>/*.js`, `*.sql`:** the source of each Code and Postgres node.
+- **After changing a Code file, a query or a node:** run `node workflows/build.js` and commit the result. `node workflows/build.js --check` tells whether the files are up to date. Nodes and connections are in [`build.js`](build.js), the page is [`setup.template.html`](setup.template.html).
+
+The node-by-node explanation is in the [phase guides](../docs/phases/README.md). See the [MVP design](../docs/mvp-design.md) for workflow requirements and acceptance checks.
 
 ## Workflows in use
 
@@ -57,7 +64,14 @@ Every n8n **Publish** gets a version name and a change description.
 
 ## 한국어
 
-이 디렉터리에는 민감 정보를 제거하고 비활성화한 n8n 워크플로 내보내기 파일만 둡니다. 현재 저장소에는 가져와 실행할 수 있는 워크플로 파일이 없습니다. 워크플로별 폴더에 Code 노드 소스를 둘 수 있습니다. 예: [`opsflow-followup-alert/code-alert-targets.js`](opsflow-followup-alert/code-alert-targets.js). 노드별 구성 순서는 [Phase 가이드](../docs/phases/README.md#한국어)에 있습니다. 설계와 검증 기준은 [MVP 설계](../docs/mvp-design.md#한국어)를 참고하세요.
+n8n 워크플로 8개를 만드는 데 필요한 파일입니다. 실제 값, 키, 토큰은 넣지 않습니다.
+
+- **만들 때:** 브라우저로 [`setup.html`](setup.html)을 열어 우리 회사 값을 넣고, 워크플로를 하나씩 n8n에 붙여 넣습니다([Phase 3의 3.8b](../docs/phases/phase-3.md#38b-값을-넣고-워크플로-복사하기)).
+- **`<워크플로>/workflow.json`:** 값 자리가 `<...>`인 같은 워크플로입니다. 바로 붙여 넣지 않습니다. `setup.html`이 값을 채웁니다.
+- **`<워크플로>/*.js`, `*.sql`:** Code 노드와 Postgres 노드의 원본입니다.
+- **Code, 쿼리, 노드를 바꾼 뒤:** `node workflows/build.js`를 실행하고 결과도 함께 커밋합니다. `node workflows/build.js --check`는 파일이 최신인지 알려 줍니다. 노드와 연결은 [`build.js`](build.js), 화면은 [`setup.template.html`](setup.template.html)에 있습니다.
+
+노드별 설명은 [Phase 가이드](../docs/phases/README.md#한국어)에 있습니다. 설계와 검증 기준은 [MVP 설계](../docs/mvp-design.md#한국어)를 참고하세요.
 
 ### 사용 중인 워크플로
 

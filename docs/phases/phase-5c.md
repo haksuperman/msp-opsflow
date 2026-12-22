@@ -167,6 +167,14 @@
 - **If it fails:** `Did not find any relation`: do step 2.7.
 - **Source:** Recorded (2026-12-22, PostgreSQL 17 container).
 
+### 5C.9b Paste the workflows (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-intake-mail-check-api` and `opsflow-intake-attach-api` as two workflows and **Publish** both with **Version name** `v1.0.0 - 최초 배포`. If you pasted the submit API in 5A.1b, 5C.11 is already done. Go to **5C.12**, and in 5C.14 start from item 2.
+- **Success:** 7 and 11 nodes, no red warning, both published.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 5C.10 Build the mail-check API
 
 - **Where:** n8n → **Overview** → **Create workflow**.
@@ -507,6 +515,14 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **성공 시:** 열 `customer`, `(message_key, customer)`의 기본 키 `mail_message_pkey`, 인덱스 `mail_message_subject_idx`, `mail_message_intake_idx`가 보입니다.
 - **실패 시 확인:** `Did not find any relation`: 2.7을 먼저 합니다.
 - **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
+
+#### 5C.9b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-intake-mail-check-api`와 `opsflow-intake-attach-api`를 워크플로 두 개로 붙여 넣고 각각 **Version name** `v1.0.0 - 최초 배포`로 **Publish**합니다. 5A.1b에서 등록 API를 붙여 넣었다면 5C.11은 이미 되어 있습니다. **5C.12**로 가고, 5C.14는 2번부터 합니다.
+- **성공 시:** 노드 7개와 11개, 빨간 경고 없음, 둘 다 Publish됨.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5C.10 메일 확인 API 만들기
 

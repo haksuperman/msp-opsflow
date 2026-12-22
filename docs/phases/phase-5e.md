@@ -94,6 +94,14 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 > - `<CUSTOMER_OPTION_ID>`: `customer_option_id` from the `SELECT` above.
 > These values stay in the database; do not commit them.
 
+### 5E.3b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-followup-checkpoint`, then go to **5E.8**. Steps 5E.4 to 5E.7 explain how it differs from the morning workflow.
+- **Success:** 18 nodes, no red warning. The schedule is `0 14 * * 1-5`.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 5E.4 Copy the workflow and set the schedule
 
 - **Where:** n8n → **Overview**.
@@ -323,6 +331,14 @@ On synthetic data, each of the five conditions is reported once in the thread of
 > - `<OWNER_SLACK_MEMBER_ID>`, `<BACKUP_SLACK_MEMBER_ID>`: 고객사 정 담당과 부 담당의 Slack 프로필 → **⋮** → **멤버 ID 복사**.
 > - `<CUSTOMER_OPTION_ID>`: 위 `SELECT`의 `customer_option_id`.
 > 이 값들은 DB에만 두고 저장소에 넣지 않습니다.
+
+#### 5E.3b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-followup-checkpoint`를 붙여 넣고 **5E.8**로 갑니다. 5E.4~5E.7은 아침 워크플로와 무엇이 다른지 설명합니다.
+- **성공 시:** 노드 18개, 빨간 경고 없음. 예약은 `0 14 * * 1-5`.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5E.4 워크플로 복제와 예약
 

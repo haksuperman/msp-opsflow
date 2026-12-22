@@ -58,6 +58,14 @@ Do this step at [Phase 3](phase-3.md), before creating the n8n credentials: ever
 > - `<COMPARTMENT_NAME>`: the compartment whose OCID the calls send. OCI Console → **Identity & Security** → **Compartments**. For a nested compartment write the path, for example `parent:child`, or use `compartment id <OCID>` instead of `compartment <COMPARTMENT_NAME>`.
 > - `<GENAI_KEY_OCID>`: the OCID copied in sub-step 2.
 
+### 5I.0b Paste the workflows (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-similar-card` and `opsflow-similar-suggest` as two workflows. Then do 5I.2, 5I.3, 5I.5, 5I.7 and the steps after it. Skip 5I.1, 5I.4 and 5I.6: the first run in 5I.5 also shows whether the embedding model answers, and the failure notes of 5I.1 apply there.
+- **Success:** 17 and 27 nodes, no red warning.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 5I.1 Check the embedding model and the API key
 
 - **Where:** OCI Console, then n8n.
@@ -327,6 +335,14 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 > **참고**
 > - `<COMPARTMENT_NAME>`: 호출에 넣는 OCID의 컴파트먼트. OCI 콘솔 → **Identity & Security** → **Compartments**. 하위 컴파트먼트는 `parent:child`처럼 경로로 쓰거나, `compartment <COMPARTMENT_NAME>` 대신 `compartment id <OCID>`를 씁니다.
 > - `<GENAI_KEY_OCID>`: 2번에서 복사한 OCID.
+
+#### 5I.0b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-similar-card`와 `opsflow-similar-suggest`를 워크플로 두 개로 붙여 넣습니다. 이어서 5I.2, 5I.3, 5I.5, 5I.7과 그 뒤 단계를 합니다. 5I.1, 5I.4, 5I.6은 건너뜁니다. 임베딩 모델이 답하는지는 5I.5의 첫 실행에서 함께 확인되고, 실패하면 5I.1의 실패 설명을 봅니다.
+- **성공 시:** 노드 17개와 27개, 빨간 경고 없음.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5I.1 임베딩 모델과 API 키 확인
 

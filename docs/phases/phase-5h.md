@@ -66,6 +66,8 @@
 
 ### 5H.4 Accept JSM in the submit API
 
+> **Pasted workflow** If you pasted the submit API in [5A.1b](phase-5a.md#5a1b-paste-the-workflow-quick-way), this step is already done. Go to the next step.
+
 - **Where:** n8n → `opsflow-intake-submit-api`.
 - **Do:**
   1. `Code - 등록 요청 검증`: replace the code with [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js).
@@ -186,6 +188,8 @@
 > **참고** `<OPS_DIR>`: Compose 프로젝트 폴더([Phase 2의 2.1](phase-2.md#한국어)).
 
 #### 5H.4 등록 API가 JSM을 받게 하기
+
+> **붙여 넣었다면** [5A.1b](phase-5a.md#5a1b-워크플로-붙여-넣기-빠른-방법)에서 등록 API를 붙여 넣었다면 이 단계는 이미 되어 있습니다. 다음 단계로 갑니다.
 
 - **화면:** n8n → `opsflow-intake-submit-api`.
 - **할 일:**

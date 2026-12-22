@@ -42,6 +42,14 @@
 - **If it fails:** `Did not find any relation`: run the `sed … jira-submission-guard.sql` command of step 2.7. Without this table every submission fails.
 - **Source:** Recorded (2026-12-22, PostgreSQL 17 container).
 
+### 5A.1b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:** paste `opsflow-intake-submit-api`, then go to **5A.8**. It already contains the mail (5C.11) and JSM (5H.4) changes. Steps 5A.2 to 5A.7 explain each node.
+- **Success:** 13 nodes, no red warning.
+- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
+
 ### 5A.2 Create the workflow and webhook
 
 - **Where:** n8n → **Overview** → **Create workflow**.
@@ -255,6 +263,14 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **성공 시:** 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
 - **실패 시 확인:** `Did not find any relation`: 2.7의 `sed … jira-submission-guard.sql` 명령을 실행합니다. 이 테이블이 없으면 등록이 모두 실패합니다.
 - **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
+
+#### 5A.1b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:** `opsflow-intake-submit-api`를 붙여 넣고 **5A.8**로 갑니다. 메일(5C.11)과 JSM(5H.4) 변경도 이미 들어 있습니다. 5A.2~5A.7은 노드별 설명입니다.
+- **성공 시:** 노드 13개, 빨간 경고 없음.
+- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5A.2 워크플로와 Webhook 만들기
 

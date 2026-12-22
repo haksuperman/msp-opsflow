@@ -19,11 +19,11 @@ Follow the guides in this order, not strictly by number: the web entry of 5F is 
 | 7 | [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser) | First issue registered from the browser |
 | 8 | [Phase 5B](phase-5b.md), [5C](phase-5c.md), [5D](phase-5d.md), [5E](phase-5e.md) | Slack app and briefing, mail files, AI briefing, 14:00 check |
 | 9 | [Phase 5F](phase-5f.md), steps 5F.4.1 to 5F.5.2 | Customers, holidays and members on the settings page |
-| 10 | [Phase 5H](phase-5h.md) (optional), [Phase 5I](phase-5i.md) from 5I.1 | JSM requests, similar issues |
+| 10 | [Phase 5H](phase-5h.md) (optional), [Phase 5I](phase-5i.md) from 5I.0b | JSM requests, similar issues |
 | 11 | [Phase 7](phase-7.md) | OpsFlow opens on the company network |
 
-- **n8n workflows are built by hand.** The repository holds the Code, SQL and prompts of every node, but no workflow export file, so nodes and connections are made on the n8n screen as each guide says.
-- **What has been run from scratch (2026-12-22):** the shell steps of Phases 2, 5F, 5H and 7.2 and the database checks, in empty containers built from this repository. OCI, Jira, Slack and n8n screen steps have not been repeated from scratch as one run.
+- **n8n workflows are pasted.** Enter your company's values once on the page of [Phase 3, step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then copy each of the 8 workflows into n8n. The node-by-node steps stay in the guides for changing a node.
+- **What has been run from scratch (2026-12-22):** the shell steps of Phases 2, 5F, 5H and 7.2 and the database checks, in empty containers built from this repository. The 8 workflows were pasted into an empty n8n 3.4.4, published and run against mock Jira, GenAI and Slack servers. The OCI, Jira and Slack screens have not been repeated from scratch as one run.
 
 ## Phases
 
@@ -104,11 +104,11 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 | 7 | [Phase 5A의 5A.10](phase-5a.md#한국어) | 브라우저에서 첫 이슈 등록 |
 | 8 | [Phase 5B](phase-5b.md#한국어), [5C](phase-5c.md#한국어), [5D](phase-5d.md#한국어), [5E](phase-5e.md#한국어) | Slack 앱과 브리핑, 메일 파일, AI 브리핑, 14:00 확인 |
 | 9 | [Phase 5F](phase-5f.md#한국어)의 5F.4.1~5F.5.2 | 설정 화면에서 고객사, 휴무일, 회원 관리 |
-| 10 | [Phase 5H](phase-5h.md#한국어)(선택), [Phase 5I](phase-5i.md#한국어)의 5I.1부터 | JSM 요청, 유사 이슈 |
+| 10 | [Phase 5H](phase-5h.md#한국어)(선택), [Phase 5I](phase-5i.md#한국어)의 5I.0b부터 | JSM 요청, 유사 이슈 |
 | 11 | [Phase 7](phase-7.md#한국어) | 회사 네트워크에서 OpsFlow 열기 |
 
-- **n8n 워크플로는 손으로 만듭니다.** 저장소에는 노드에 넣을 Code, SQL, 프롬프트가 있고 워크플로 내보내기 파일은 없습니다. 노드와 연결은 가이드대로 n8n 화면에서 만듭니다.
-- **처음부터 실행해 본 범위(2026-12-22):** Phase 2, 5F, 5H, 7.2의 셸 단계와 DB 확인을 이 저장소로 띄운 빈 컨테이너에서 실행했습니다. OCI, Jira, Slack, n8n 화면 단계는 한 번에 이어서 처음부터 다시 해 보지 않았습니다.
+- **n8n 워크플로는 붙여 넣습니다.** [Phase 3의 3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기) 화면에 우리 회사 값을 한 번 넣고, 워크플로 8개를 하나씩 복사해 n8n에 붙여 넣습니다. 노드별 단계는 노드를 고칠 때 보도록 가이드에 남겨 두었습니다.
+- **처음부터 실행해 본 범위(2026-12-22):** Phase 2, 5F, 5H, 7.2의 셸 단계와 DB 확인을 이 저장소로 띄운 빈 컨테이너에서 실행했습니다. 워크플로 8개는 빈 n8n 3.4.4에 붙여 넣어 Publish하고 가짜 Jira·GenAI·Slack 서버로 실행했습니다. OCI, Jira, Slack 화면 단계는 한 번에 이어서 처음부터 다시 해 보지 않았습니다.
 
 ### Phase 목록
 
