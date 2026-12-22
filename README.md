@@ -17,56 +17,12 @@ An engineer picks a mail file or an existing helpdesk (JSM) request, pastes mess
 
 ### Architecture
 
-```mermaid
-flowchart TB
-    user["<b>Team browser</b><br/>Company network"]
-    ops["<b>Operator PC</b><br/>n8n editor, server admin"]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark.svg">
+  <img alt="OpsFlow architecture: team browser to API Gateway to frontend on a private OCI VM; backend and n8n call Jira Cloud, OCI Generative AI and Slack and share PostgreSQL" src="docs/images/architecture-en-light.svg">
+</picture>
 
-    subgraph vcn["OCI VCN"]
-        gw["<b>API Gateway</b><br/>Company IP ranges only"]
-        bastion["<b>OCI Bastion</b><br/>SSH port forwarding"]
-
-        subgraph vm["Private VM · Docker Compose"]
-            fe["<b>frontend</b> · nginx<br/>Sign-in, intake web,<br/>settings page, guides"]
-            be["<b>backend</b> · Node.js<br/>Member roles, settings,<br/>JSM request lookup"]
-            subgraph n8n["n8n · 8 workflows"]
-                intake["<b>4 intake APIs</b><br/>AI draft, mail check,<br/>submit, attach"]
-                similar["<b>2 similar-issue jobs</b><br/>Issue cards every 30 min,<br/>search every 10 min"]
-                alert["<b>2 alerts</b><br/>Business days: 09:00<br/>briefing, 14:00 check"]
-            end
-            db[("<b>PostgreSQL</b> · pgvector<br/>Intake and alert records,<br/>settings, AI judgements,<br/>issue vectors")]
-        end
-    end
-
-    jira["<b>Jira Cloud</b><br/>Operations space, JSM"]
-    genai["<b>OCI Generative AI</b><br/>Drafts, judgements,<br/>embeddings"]
-    slack["<b>Slack</b><br/>One channel per customer"]
-
-    user -->|HTTPS| gw --> fe
-    ops -.->|SSH| bastion -.-> n8n
-    fe -->|Settings, JSM| be
-    fe -->|Intake| intake
-    be ----> jira
-    be --> db
-    n8n --> db
-    n8n ----> jira
-    n8n ----> genai
-    alert ----> slack
-
-    classDef person fill:#fff4d6,stroke:#b7791f,color:#1f2328
-    classDef app fill:#ddeeff,stroke:#2f6fb2,color:#1f2328
-    classDef store fill:#e6e1fa,stroke:#6b54b8,color:#1f2328
-    classDef ext fill:#dff3e4,stroke:#2e7d4f,color:#1f2328
-    class user,ops person
-    class gw,bastion,fe,be,intake,similar,alert app
-    class db store
-    class jira,genai,slack ext
-    style vcn fill:transparent,stroke:#8b949e
-    style vm fill:transparent,stroke:#8b949e
-    style n8n fill:transparent,stroke:#8b949e,stroke-dasharray:4 3
-```
-
-Each arrow points from the caller to the system it calls. n8n and PostgreSQL are never published: operators reach the n8n editor through the Bastion (dotted line). `backend` also calls Slack for channel and member names and for test messages. Oracle SRs are outside this diagram because SRFlow handles them. To build each part, see the [phase guides](docs/phases/README.md#build-order-for-a-new-setup).
+Each arrow points from the caller to the system it calls. n8n and PostgreSQL are never published: operators reach the n8n editor through the Bastion (dotted line). `backend` also calls Slack for channel and member names and for test messages. Oracle SRs are outside this diagram because SRFlow handles them. To change the picture, edit and run `python3 scripts/diagram/build-architecture.py`. To build each part, see the [phase guides](docs/phases/README.md#build-order-for-a-new-setup).
 
 ### Current status (2026-12-22)
 
@@ -93,56 +49,12 @@ AI only proposes; engineers answer customers and close issues. OpsFlow does not 
 
 ### 구성도
 
-```mermaid
-flowchart TB
-    user["<b>팀원 브라우저</b><br/>회사 네트워크"]
-    ops["<b>운영자 PC</b><br/>n8n 편집, 서버 관리"]
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-ko-dark.svg">
+  <img alt="OpsFlow 구성도: 팀원 브라우저에서 API Gateway를 거쳐 OCI 사설 VM의 frontend로 들어오고, backend와 n8n이 Jira Cloud, OCI Generative AI, Slack을 호출하며 PostgreSQL을 함께 씀" src="docs/images/architecture-ko-light.svg">
+</picture>
 
-    subgraph vcn["OCI VCN"]
-        gw["<b>API Gateway</b><br/>회사 IP 대역만 허용"]
-        bastion["<b>OCI Bastion</b><br/>SSH 포트 포워딩"]
-
-        subgraph vm["사설 VM · Docker Compose"]
-            fe["<b>frontend</b> · nginx<br/>로그인, 접수 웹,<br/>설정 화면, 가이드"]
-            be["<b>backend</b> · Node.js<br/>회원 역할, 설정,<br/>JSM 요청 조회"]
-            subgraph n8n["n8n · 워크플로 8개"]
-                intake["<b>접수 API 4개</b><br/>AI 초안, 메일 확인,<br/>등록, 첨부"]
-                similar["<b>유사 이슈 2개</b><br/>30분마다 이슈 정리,<br/>10분마다 사례 검색"]
-                alert["<b>알림 2개</b><br/>영업일 09:00 브리핑,<br/>14:00 확인"]
-            end
-            db[("<b>PostgreSQL</b> · pgvector<br/>접수·발송 기록, 설정,<br/>AI 판단, 이슈 벡터")]
-        end
-    end
-
-    jira["<b>Jira Cloud</b><br/>운영 스페이스, JSM"]
-    genai["<b>OCI Generative AI</b><br/>초안, 판단, 임베딩"]
-    slack["<b>Slack</b><br/>고객사별 채널"]
-
-    user -->|HTTPS| gw --> fe
-    ops -.->|SSH| bastion -.-> n8n
-    fe -->|설정, JSM| be
-    fe -->|접수| intake
-    be ----> jira
-    be --> db
-    n8n --> db
-    n8n ----> jira
-    n8n ----> genai
-    alert ----> slack
-
-    classDef person fill:#fff4d6,stroke:#b7791f,color:#1f2328
-    classDef app fill:#ddeeff,stroke:#2f6fb2,color:#1f2328
-    classDef store fill:#e6e1fa,stroke:#6b54b8,color:#1f2328
-    classDef ext fill:#dff3e4,stroke:#2e7d4f,color:#1f2328
-    class user,ops person
-    class gw,bastion,fe,be,intake,similar,alert app
-    class db store
-    class jira,genai,slack ext
-    style vcn fill:transparent,stroke:#8b949e
-    style vm fill:transparent,stroke:#8b949e
-    style n8n fill:transparent,stroke:#8b949e,stroke-dasharray:4 3
-```
-
-화살표는 호출하는 쪽에서 호출받는 쪽으로 향합니다. n8n과 PostgreSQL은 외부에 열지 않으며, 운영자는 Bastion을 거쳐 n8n 편집기에 접속합니다(점선). `backend`는 채널·멤버 이름 조회와 테스트 메시지 전송 때 Slack도 호출합니다. Oracle SR은 별도 앱 SRFlow가 맡으므로 그림에 없습니다. 각 부분을 만드는 방법은 [Phase별 가이드](docs/phases/README.md#신규-구축-순서)에 있습니다.
+화살표는 호출하는 쪽에서 호출받는 쪽으로 향합니다. n8n과 PostgreSQL은 외부에 열지 않으며, 운영자는 Bastion을 거쳐 n8n 편집기에 접속합니다(점선). `backend`는 채널·멤버 이름 조회와 테스트 메시지 전송 때 Slack도 호출합니다. Oracle SR은 별도 앱 SRFlow가 맡으므로 그림에 없습니다. 그림을 고칠 때는 `scripts/diagram/build-architecture.py`를 고쳐 다시 실행합니다. 각 부분을 만드는 방법은 [Phase별 가이드](docs/phases/README.md#신규-구축-순서)에 있습니다.
 
 ### 현재 상태 (2026-12-22)
 
