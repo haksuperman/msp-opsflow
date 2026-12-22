@@ -3,6 +3,7 @@
 // - ai_enabled = false: 기존 규칙 브리핑(담당자 미배정, 미업데이트 3영업일)만 보냅니다.
 // - ai_enabled = true: 경로가 있는 고객사의 열린 이슈 전체를 AI 판단(누구 차례인지)으로 묶어 보냅니다.
 //   두 규칙은 각 줄의 표시로 남깁니다. alert_sent에는 지금처럼 규칙에 걸린 건만 기록합니다.
+// - AI가 읽은 예정일(작업 날짜, 약속)이 남은 이슈는 그날까지 미업데이트로 세지 않고 'M/D 예정'으로 표시합니다(AI-21).
 // - 서비스 계정(opsflow-bot)의 후속 댓글(Phase 5I)이 마지막 수정이면, 미업데이트는 그 전 기록 시각부터 셉니다(SG-07).
 //   설정 쿼리의 bot_touch가 없으면 지금처럼 Jira 수정 시각만 씁니다.
 const STALE_BUSINESS_DAYS = 3;
@@ -111,9 +112,15 @@ for (const issue of issues) {
   const updatedDay = kstDay(lu.date);
   const idle = businessDaysBetween(updatedDay, today);
 
+  // 예정일이 남은 이슈는 방치가 아니라 그날을 기다리는 중(AI-21). AI 판단이 없으면 지금처럼 3영업일 규칙을 씀
+  const ins = aiEnabled ? insights.get(issue.key) : undefined;
+  const valid = ins && String(ins.issue_updated) === String(f.updated);
+  const planned = valid && ins.promise_due && new Date(ins.promise_due) >= now ? new Date(ins.promise_due) : null;
+  const stale = idle >= STALE_BUSINESS_DAYS && !planned;
+
   const hits = [];
   if (!f.assignee) hits.push({ rule: 'unassigned', basis: String(f.created) });
-  if (idle >= STALE_BUSINESS_DAYS) hits.push({ rule: 'stale_3bd', basis: lu.basis });
+  if (stale) hits.push({ rule: 'stale_3bd', basis: lu.basis });
   if (hits.length) candidates++;
 
   const route = optionId ? routes.get(optionId) : undefined;
@@ -132,7 +139,11 @@ for (const issue of issues) {
   // 한 이슈 = { key, url, summary, tags, status, action }
   const entry = { key: issue.key, url: `${site}/browse/${issue.key}`, summary: String(f.summary ?? ''), tags: [], status: '', action: '', idle };
   if (!f.assignee) entry.tags.push('미배정');
-  if (idle >= STALE_BUSINESS_DAYS) entry.tags.push(`${idle}영업일 경과`);
+  if (stale) entry.tags.push(`${idle}영업일 경과`);
+  if (planned) {
+    const [, m, d] = kstDay(planned).split('-');
+    entry.tags.push(`${Number(m)}/${Number(d)} 예정`);
+  }
   if (!aiEnabled) {
     // 두 조건에 모두 걸리면 두 묶음에 각각 넣음
     for (const h of hits) c[h.rule].push(entry);
@@ -140,8 +151,6 @@ for (const issue of issues) {
   }
 
   listed++;
-  const ins = insights.get(issue.key);
-  const valid = ins && String(ins.issue_updated) === String(f.updated);
   // AI가 읽은 지금 상황과 그에 따른 다음 조치를 함께 보여 줌
   if (valid) {
     entry.status = String(ins.status_line || '');

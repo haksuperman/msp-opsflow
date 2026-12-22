@@ -25,7 +25,7 @@ const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replac
 // 날짜가 남은 약속·작업이 있는데 완료로 답한 경우도 MSP 차례로 바로잡음
 const PARTIES = ['msp', 'customer', 'oracle'];
 // 앞으로의 작업 날짜(KST, 오늘 포함): work_date와 약속을 먼저 보고, 없으면 상황·조치·근거 문구에 적힌 날짜를 봄
-const upcomingDay = d => {
+const upcomingDay = (d, useText = true) => {
   const today = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
   const days = [];
   const add = (y, m, dd) => {
@@ -45,7 +45,7 @@ const upcomingDay = d => {
   };
   scan(d.work_date);
   scan(d.promise && d.promise.due_date);
-  if (!days.some(s => s >= today)) [d.status_line, d.next_action, readEvidence(d)].forEach(scan);
+  if (useText && !days.some(s => s >= today)) [d.status_line, d.next_action, readEvidence(d)].forEach(scan);
   return days.filter(s => s >= today).sort()[0] || null;
 };
 const checkTurn = d => {
@@ -76,6 +76,13 @@ const readEvidence = d => {
   const flow = Array.isArray(d.flow) ? d.flow : [];
   return clean(text) || clean(d.last_request && d.last_request.record) || clean(flow[flow.length - 1]);
 };
+// 약속이 없고 앞으로의 작업 날짜만 있으면 그 날짜를 약속으로 저장(AI-21). 그날까지는 방치로 세지 않고, 지나면 약속일 경과로 알림
+// 문구에서 찾은 날짜는 MSP나 Oracle이 움직일 차례일 때만 씀(고객에게 물은 후보 날짜를 예정으로 보지 않게)
+const withWorkDate = (d, turn) => {
+  const p = readPromise(d.promise);
+  const day = p.promise_due ? null : upcomingDay(d, turn === 'us' || turn === 'oracle');
+  return day ? readPromise({ text: '예정된 작업', due_date: day, due_time: null }) : p;
+};
 const fresh = [];
 const failed = [];
 
@@ -97,16 +104,17 @@ reqs.forEach((q, i) => {
     }
     const statusLine = clean(d.status_line);
     if (!statusLine) throw new Error('AI 응답에 status_line이 없습니다.');
+    const checked = checkTurn(d);
     fresh.push({
       issue_key: q.issue_key,
       issue_updated: q.issue_updated,
       status_line: statusLine,
       next_action: clean(d.next_action),
-      ...checkTurn(d), // turn, last_request. 바로잡았으면 status_line, next_action, turn_before_check도 덮어씀
+      ...checked, // turn, last_request. 바로잡았으면 status_line, next_action, turn_before_check도 덮어씀
       evidence: readEvidence(d),
       // 흐름은 실행 결과에서 판단 과정을 확인할 때만 쓰고 저장하지 않음
       flow: (Array.isArray(d.flow) ? d.flow : []).slice(0, 20).map(clean).filter(Boolean),
-      ...readPromise(d.promise),
+      ...withWorkDate(d, checked.turn),
       comment_count: Number.isInteger(q.comment_count) ? q.comment_count : null,
       last_comment_at: q.last_comment_at || null,
       input_truncated: Boolean(q.input_truncated),

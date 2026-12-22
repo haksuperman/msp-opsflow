@@ -229,6 +229,20 @@ The checkpoint workflow has its own copies of the two Code nodes. Give them the 
 - **If it fails:** see [step 5D.14](phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer).
 - **Source:** Reconstructed.
 
+### 5E.12 Do not count an issue waiting for its date as neglected
+
+*Record gap* is not raised until the date the AI read has passed (AI-21, [step 5D.15](phase-5d.md#5d15-do-not-count-an-issue-waiting-for-its-date-as-neglected)); after it, *promise overdue* applies.
+
+- **Where:** *n8n editor → `opsflow-followup-checkpoint`*.
+- **Do:**
+  1. Open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
+  2. Open `Code - 확인 대상 계산`, select all and paste the current [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js).
+  3. Select **Execute step** inside `Code - 확인 대상 계산`; nothing is sent to Slack.
+  4. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일까지 방치로 세지 않기`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 전에는 기록 공백 제외`.
+- **Success:** the output has no `record_gap` for an issue whose date is still ahead.
+- **If it fails:** it is still there: do step 5D.15 first so that the stored judgement has the date, then run this step again.
+- **Source:** Reconstructed. Checked locally with Node and synthetic issues.
+
 ## Exit check
 
 On synthetic data, each of the five conditions is reported once in the thread of the morning briefing with the right mention, a second run sends nothing new, and the morning briefing marks an overdue promise with `약속일 경과`.
@@ -471,6 +485,20 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **성공 시:** 이번 실행에서 분석한 이슈의 `fresh`에 `last_request`가 있고 `failed`가 비어 있습니다. 이번에 분석할 이슈가 없으면 AI 노드가 실행되지 않아 여기서 확인할 것이 없습니다.
 - **실패 시 확인:** [5D.14](phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)를 봅니다.
 - **근거:** 재구성.
+
+#### 5E.12 예정일을 기다리는 이슈를 방치로 세지 않기
+
+AI가 읽은 날짜가 지날 때까지 *기록 공백*을 알리지 않습니다(AI-21, [5D.15](phase-5d.md#5d15-예정일을-기다리는-이슈를-방치로-세지-않기)). 날짜가 지나면 *약속일 경과*로 알립니다.
+
+- **화면:** *n8n 편집기 → `opsflow-followup-checkpoint`*.
+- **할 일:**
+  1. `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
+  2. `Code - 확인 대상 계산`을 열고 전체 선택 후 현재 [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js)를 붙여 넣습니다.
+  3. `Code - 확인 대상 계산` 안의 **Execute step**을 누릅니다. Slack으로는 보내지 않습니다.
+  4. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일까지 방치로 세지 않기`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 전에는 기록 공백 제외`.
+- **성공 시:** 출력에서 날짜가 남은 이슈에 `record_gap`이 없습니다.
+- **실패 시 확인:** 그대로 나오면 5D.15를 먼저 해서 저장된 판단에 날짜가 들어가게 한 뒤 다시 실행합니다.
+- **근거:** 재구성. Node와 가상 이슈로 로컬 확인했습니다.
 
 ### 완료 확인
 

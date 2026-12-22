@@ -8,6 +8,7 @@
 //  - unassigned_2h:   담당자 없이 생성 후 업무 시간 2시간
 //  - no_first_record: 담당자 지정(변경 이력의 마지막 지정 시각) 후 업무 시간 4시간째 댓글 없음
 //  - record_gap:      마지막 댓글 후 MSP 차례·판단 어려움 1영업일, 고객 회신 대기·Oracle 대기 2영업일
+//                     AI가 읽은 예정일(작업 날짜, 약속)이 남았으면 그날까지 세지 않음(AI-21)
 //  - promise_overdue: AI가 읽은 약속 기한이 지났고 그 뒤 댓글 없음
 //  - done_candidate:  AI가 완료 처리 가능으로 판단했는데 이슈가 열려 있음
 // 같은 이슈·조건·기준(생성, 지정, 마지막 댓글, 약속 기한)은 alert_sent에 있으면 다시 보내지 않습니다.
@@ -164,7 +165,8 @@ for (const issue of issues) {
         hits.push({ rule: 'promise_overdue', basis: iso(due), reason: `${md(due)}까지로 한 약속${what}이 지났는데 그 뒤 기록이 없어요.`, hours: businessHours(due, now) });
       }
     }
-    if (lastComment && valid.comment_count > 0 && TURN_LABEL[valid.turn]) {
+    const planned = valid.promise_due && toDate(valid.promise_due) >= now;
+    if (!planned && lastComment && valid.comment_count > 0 && TURN_LABEL[valid.turn]) {
       const limit = ['customer', 'oracle'].includes(valid.turn) ? HOURS.record_gap_wait : HOURS.record_gap_us;
       const h = businessHours(lastComment, now);
       if (h >= limit) hits.push({ rule: 'record_gap', basis: iso(lastComment), reason: `${TURN_PHRASE[valid.turn]} ${span(h)}째 기록이 없어요.`, hours: h });
