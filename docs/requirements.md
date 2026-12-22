@@ -60,7 +60,7 @@ Added 2026-12-15. The goal: register only the **first mail** of a conversation, 
 ### 2. Follow-up reminders
 
 - **FU-01** Customer-response due dates and SR next-action due dates are calculated separately. *SR part withdrawn 2026-12-20: OpsFlow tracks only the request space; SR due dates belong to the separate SR application.*
-- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side (2026-12-14): three business days with no Jira update, excluding weekends. Public holidays are not listed (owner decision, 2026-12-17), so only Saturdays and Sundays are skipped.
+- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side (2026-12-14): three business days with no Jira update, excluding weekends and the holidays registered in `alert_holiday` (since 2026-12-22: Christmas and New Year's Day).
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
 - **FU-04** *Withdrawn 2026-12-20:* OpsFlow does not read the SR space, so it no longer groups a request and its linked SR into one notification.
 - **FU-05** Repeated runs do not send duplicate reminders for the same open action. *Exception (2026-12-14): the request-side alert is a daily morning briefing that intentionally lists every matching issue on each weekday run; `alert_sent` keeps the history.*
@@ -90,7 +90,7 @@ Added 2026-12-15. The rule-only briefing (FU-09) caught neglected issues but sai
 
 The request space is an internal issue log: the assignee records progress as comments, and customers never write in it. A missing comment therefore means a missing record, and daytime checks remind the assignee to keep the record, not to react to customer messages. Customer channels also carry event and threshold alarms, so these checks stay few and quiet.
 
-- **AI-13** The check runs once a day at 14:00 KST on business days (weekends excluded; public holidays are not listed, owner decision 2026-12-17), after the 09:00 briefing has shown every open issue. Business hours are 09:00 to 18:00 KST; one business day is nine business hours.
+- **AI-13** The check runs once a day at 14:00 KST on business days (weekends and registered holidays excluded, 2026-12-22), after the 09:00 briefing has shown every open issue. Business hours are 09:00 to 18:00 KST; one business day is nine business hours.
 - **AI-14** *Unassigned:* an open request still has no assignee two business hours after it was created. Rule only.
 - **AI-15** *No first record:* an assignee was set and no comment exists four business hours after the assignment (time taken from the issue changelog). Rule only.
 - **AI-16** *Record gap:* no comment for one business day when the AI turn is *MSP's turn* or *unclear*, and for two business days when it is *waiting for the customer* or *waiting for Oracle*. Measured from the last comment, not from Jira `updated`, because field edits are not progress records. The turn comes from the AI-01 judgement.
@@ -191,6 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | The owner registered Christmas and New Year's Day as holidays, replacing the 2026-12-17 decision to skip only weekends (FU-02, AI-13). |
 | 2026-12-22 | AI-21 added at the owner's request: the 14:00 check reports an issue with a set date as waiting for it, with reminders three business days and one business day before the date, instead of a record gap; the morning briefing is unchanged. |
 | 2026-12-22 | AI-20 added after the owner found a customer's request listed under *waiting for the customer*: the turn follows the latest open request, with a check in code. |
 | 2026-12-21 | 2B. Similar issues and past fixes (SG-01 to SG-09) added at the owner's request, Phase 5I: cards for open and resolved issues, vector search plus two AI checks, one Jira comment on the new issue and one follow-up. AI-03 gets a planned exception for these comments; FU-11 updated for the service account. |
@@ -301,7 +302,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 #### 2. 지연 알림
 
 - **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다. *SR 부분 폐기(2026-12-20): OpsFlow는 요청 스페이스만 추적하고, SR 기한은 별도 SR 앱이 맡습니다.*
-- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽(2026-12-14): 주말을 뺀 3영업일 동안 Jira 업데이트가 없을 때. 공휴일은 따로 등록하지 않으므로(소유자 결정, 2026-12-17) 토·일만 뺍니다.
+- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽(2026-12-14): 주말을 뺀 3영업일 동안 Jira 업데이트가 없을 때. `alert_holiday`에 등록한 휴일도 뺍니다(2026-12-22부터 성탄절과 신정).
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
 - **FU-04** *폐기(2026-12-20):* OpsFlow는 SR 스페이스를 읽지 않으므로 요청과 연결된 SR을 한 알림으로 묶지 않습니다.
 - **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다. *예외(2026-12-14): 요청 쪽 알림은 평일 아침 브리핑으로, 실행마다 조건에 걸린 이슈 전체를 일부러 다시 보냅니다. `alert_sent`에 이력을 남깁니다.*
@@ -331,7 +332,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 요청 스페이스는 내부 이슈 기록용입니다. 진행자가 진행 상황을 댓글로 남기고 고객은 직접 쓰지 않습니다. 그래서 댓글이 없다는 건 기록이 빠졌다는 뜻이고, 업무 중 확인은 고객 반응을 쫓는 대신 진행자가 기록을 챙기도록 짚어 줍니다. 고객사 채널에는 이벤트·임계치 알람도 오므로 횟수와 소리를 최소로 둡니다.
 
-- **AI-13** 09:00 브리핑으로 열린 이슈 전체를 본 뒤, 영업일 14:00(KST)에 하루 한 번 확인합니다(주말 제외. 공휴일은 따로 등록하지 않음, 소유자 결정 2026-12-17). 업무 시간은 09:00~18:00(KST)이고, 1영업일은 업무 시간 9시간입니다.
+- **AI-13** 09:00 브리핑으로 열린 이슈 전체를 본 뒤, 영업일 14:00(KST)에 하루 한 번 확인합니다(주말과 등록한 휴일 제외, 2026-12-22). 업무 시간은 09:00~18:00(KST)이고, 1영업일은 업무 시간 9시간입니다.
 - **AI-14** *미배정:* 열린 요청이 생성 후 업무 시간 2시간이 지나도록 담당자가 없음. 규칙만 사용.
 - **AI-15** *첫 기록 없음:* 담당자가 정해지고(변경 이력의 지정 시각) 업무 시간 4시간이 지나도록 댓글이 없음. 규칙만 사용.
 - **AI-16** *기록 공백:* AI 판단이 *MSP 차례*나 *판단 어려움*이면 1영업일, *고객 회신 대기*나 *Oracle 대기*면 2영업일 동안 댓글이 없음. 필드 수정은 진행 기록이 아니므로 Jira `updated`가 아니라 마지막 댓글 시각으로 셉니다. 차례는 AI-01 판단을 씁니다.
@@ -432,6 +433,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-22 | 소유자가 성탄절과 신정을 휴일로 등록. 주말만 빼기로 한 2026-12-17 결정을 대신함(FU-02, AI-13). |
 | 2026-12-22 | 소유자 요청으로 AI-21 추가: 14:00 확인은 정해진 날짜가 있으면 기록 공백 대신 예정일 대기 중으로 안내하고 3영업일 전과 직전 영업일에 미리 알림. 아침 브리핑은 그대로. |
 | 2026-12-22 | 고객의 요청이 *고객 회신 대기*로 묶인 것을 소유자가 발견해 AI-20 추가: 차례는 가장 나중의 열린 요청으로 정하고 코드로 한 번 더 점검. |
 | 2026-12-21 | 소유자 요청으로 2B. 유사 이슈와 조치 제안(SG-01~09)과 Phase 5I 추가: 열린 이슈와 해결된 이슈의 카드, 벡터 검색과 AI 두 번 확인, 신규 이슈에 Jira 댓글 하나와 후속 한 번. AI-03에 이 댓글의 예외를 예정으로 두고, FU-11을 서비스 계정 기준으로 고침. |

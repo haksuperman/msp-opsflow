@@ -98,7 +98,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 
 **Request-side decisions (2026-12-14)**
 
-- **Rules:** an open request with no assignee, and an open request with no Jira update for three business days (weekends excluded; public holidays are not listed, owner decision 2026-12-17). Next check dates are not normally used, so there is no passed-check rule. A two-business-day stage was considered and dropped.
+- **Rules:** an open request with no assignee, and an open request with no Jira update for three business days (weekends and registered holidays excluded, 2026-12-22). Next check dates are not normally used, so there is no passed-check rule. A two-business-day stage was considered and dropped.
 - **Daily briefing:** each weekday run posts every matching issue again, like a morning briefing (owner decision, 2026-12-14). Repeat filtering was dropped.
 - **Delivery:** a dedicated Slack app, `OpsFlow`, posts with a `chat:write` bot token. Each run sends at most one message per customer to that customer's internal channel, looked up by channel ID; each section lists up to ten issues. There is no shared fallback channel. Unrouted customers, channels without the bot and send failures are recorded in the database and n8n executions only.
 - **Storage:** tables in the private OpsFlow database ([migration](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting` (on/off switch and Jira site for links), `alert_route` (customer option ID to channel ID), `alert_sent` (send history per run), `alert_run` (per-run counts) and `alert_holiday`.
@@ -124,7 +124,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Enable switch and Publish | Verified: `If - 알림 켜짐` passed with `enabled = true`, the full run succeeded, and the workflow was published with a weekday 09:00 schedule. |
 | First scheduled run (2026-12-15 09:00 KST) | Verified by the operator: the briefing arrived in the routed Slack channel at 09:00. |
 | More than 100 results | Not verified. |
-| Holidays | Not needed: the owner decided on 2026-12-17 not to list public holidays, so only weekends are skipped and `alert_holiday` stays empty. |
+| Holidays | Christmas and New Year's Day registered by the owner on 2026-12-22 (before that, weekends only). A step run counted the registered day out of the business days; a run on a holiday itself is not yet verified. |
 
 Open decision: the intake start date is a date only (the day the customer contacted us or we first contacted them). If the customer-side clock must count in hours rather than days, a separate first-contact date-time field is needed before this phase.
 
@@ -197,7 +197,7 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | Steps 5D.1 to 5D.10 in n8n (2026-12-16) | Verified by the operator: with AI off the briefing kept the 5B format; with AI on, 17 open A고객사 issues were analysed and the briefing was grouped by turn. |
 | Judgement quality on synthetic issues | Partly verified: the three test comments landed in *can close*, *waiting for the customer* and *waiting for Oracle* as expected; issues without comments were judged *MSP's turn*. |
 | Customer request listed as *waiting for the customer* (AI-20, 2026-12-22) | Prompt and code check changed. Partly verified: one step run in n8n on 2026-12-22 judged all 10 open issues and put the misjudged one under *MSP's turn*; after further changes for work dates and speakers, a third run judged all 10 as expected; a fourth run gave the same turns; the synthetic comments are still to do ([step 5D.14](phases/phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer)). |
-| Issue waiting for a set date reported as a record gap (AI-21, 2026-12-22) | Verified locally with synthetic issues (Node.js); not yet in n8n ([step 5E.12](phases/phase-5e.md#5e12-check-issues-that-wait-for-a-date-by-that-date)). |
+| Issue waiting for a set date reported as a record gap (AI-21, 2026-12-22) | Partly verified: locally with synthetic issues (Node.js), and one step run in n8n on 2026-12-22 gave the expected reminders; both workflows published the same day. The scheduled 14:00 run and the second reminder are still to do ([step 5E.12](phases/phase-5e.md#5e12-check-issues-that-wait-for-a-date-by-that-date)). |
 | Prompt change: situation → follow-up with who acts (2026-12-16) | Verified by the operator: after `TRUNCATE ai_issue_insight;` all 17 issues were re-analysed and lines read like `조치: MSP가 … 확인하고 결과 회신`. |
 | Message format in Slack (2026-12-16) | Verified by the operator, step by step: bullets with "MSP 차례"; one table per group was rejected with `invalid_blocks` (Slack allows one table per message), so the list format was kept; date in the header, counts-only line, `이슈 키: 제목` with badge flags, `상황:`/`조치:` bullets and a blank line between groups shown as designed. A line break placed before an issue line was dropped by Slack; the fix (a separate zero-width line between issues) is merged but not yet seen in Slack. |
 | Second run calls no GenAI | Partly verified: after the cache was filled, the operator's runs took the **false** branch of `If - AI 분석할 이슈 있음`; a clean run with the GenAI node checked is still to do. |
@@ -489,7 +489,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 **요청 쪽 결정 (2026-12-14)**
 
-- **규칙:** 담당자가 없는 미완료 요청, 3영업일(주말 제외. 공휴일은 따로 등록하지 않음, 소유자 결정 2026-12-17) 동안 Jira 업데이트가 없는 미완료 요청. 다음 확인일은 평소 쓰지 않아 확인일 경과 규칙은 두지 않습니다. 2영업일 단계도 검토했지만 뺐습니다.
+- **규칙:** 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 휴일 제외, 2026-12-22) 동안 Jira 업데이트가 없는 미완료 요청. 다음 확인일은 평소 쓰지 않아 확인일 경과 규칙은 두지 않습니다. 2영업일 단계도 검토했지만 뺐습니다.
 - **아침 브리핑:** 평일 실행마다 조건에 걸린 이슈 전체를 다시 보냅니다(소유자 결정, 2026-12-14). 재발송 방지는 뺐습니다.
 - **전송:** 전용 Slack 앱 `OpsFlow`가 `chat:write` 봇 토큰으로 보냅니다. 실행마다 고객사별 내부 채널(채널 ID로 찾음)에 메시지를 최대 하나 보내고, 구역마다 최대 10건을 적습니다. 공통 채널은 두지 않습니다. 경로가 없는 고객사, 봇이 없는 채널, 전송 실패는 DB와 n8n 실행 기록에만 남깁니다.
 - **저장:** 비공개 OpsFlow DB의 테이블([마이그레이션](../db/migrations/0001_followup_alert.sql), [0002](../db/migrations/0002_followup_alert_history.sql)): `alert_setting`(켜기 스위치, 링크용 Jira 사이트), `alert_route`(고객사 옵션 ID와 채널 ID), `alert_sent`(실행별 발송 이력), `alert_run`(실행별 건수), `alert_holiday`.
@@ -515,7 +515,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 켜기 스위치와 Publish | 확인: `enabled = true`로 `If - 알림 켜짐`을 통과해 전체 실행이 성공했고, 평일 9시 예약으로 Publish함 |
 | 첫 예약 실행(2026-12-15 09:00 KST) | 운영자 확인: 09시에 등록된 Slack 채널로 브리핑 도착 |
 | 100건 초과 | 미검증 |
-| 공휴일 | 해당 없음: 2026-12-17 소유자 결정으로 공휴일을 등록하지 않고 주말만 뺌. `alert_holiday`는 비워 둠 |
+| 공휴일 | 2026-12-22 소유자가 성탄절과 신정을 등록(그전에는 주말만 뺌). 단계 실행에서 등록한 날이 영업일 계산에서 빠진 것을 확인. 휴일 당일 실행은 미검증 |
 
 결정 대기: 접수 시작일은 날짜만 기록합니다(고객이 연락했거나 우리가 먼저 연락한 날). 고객 응대 기한을 일 단위가 아니라 시간 단위로 계산해야 한다면, 이 단계 전에 첫 연락 일시를 담을 별도 필드가 필요합니다.
 
@@ -588,7 +588,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | n8n에서 5D.1~5D.10 (2026-12-16) | 운영자 확인: AI 꺼짐에서는 5B 형식 그대로, AI 켬에서는 A고객사 열린 이슈 17건을 분석해 차례별로 묶은 브리핑 도착 |
 | 가상 이슈에 대한 판단 품질 | 일부 확인: 시험 댓글 세 건이 예상대로 *완료 처리 가능*, *고객 회신 대기*, *Oracle 대기*에 들어감. 댓글 없는 이슈는 *MSP 차례*로 판단 |
 | 고객의 요청이 *고객 회신 대기*로 묶인 오분류(AI-20, 2026-12-22) | 프롬프트와 코드 점검 변경. 일부 검증: 2026-12-22 n8n 단계 실행 한 번에서 열린 이슈 10건을 모두 판단했고 잘못 묶였던 이슈가 *MSP 차례*로 나옴. 남은 작업 날짜와 말한 쪽 규칙을 보완한 세 번째 실행에서는 10건 모두 기대대로 나옴. 네 번째 실행도 차례가 같음. 가상 댓글 확인은 남음([5D.14](phases/phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)) |
-| 예정일을 기다리는 이슈가 기록 공백으로 알려짐(AI-21, 2026-12-22) | 가상 이슈로 로컬 확인(Node.js), n8n 반영 전([5E.12](phases/phase-5e.md#5e12-예정일을-기다리는-이슈는-예정일로-확인)) |
+| 예정일을 기다리는 이슈가 기록 공백으로 알려짐(AI-21, 2026-12-22) | 일부 검증: 가상 이슈로 로컬 확인(Node.js), 2026-12-22 n8n 단계 실행 한 번에서 기대한 알림이 나옴. 같은 날 두 워크플로 Publish. 14:00 예약 실행과 두 번째 알림은 확인 남음([5E.12](phases/phase-5e.md#5e12-예정일을-기다리는-이슈는-예정일로-확인)) |
 | 프롬프트 변경: 상황 → 할 주체가 있는 후속 조치 (2026-12-16) | 운영자 확인: `TRUNCATE ai_issue_insight;` 뒤 17건을 다시 분석했고 `조치: MSP가 … 확인하고 결과 회신` 같은 문구가 나옴 |
 | Slack 메시지 형식 (2026-12-16) | 운영자가 단계별로 확인: "MSP 차례"와 불릿. 묶음별 표는 `invalid_blocks`로 거부됨(Slack은 메시지당 표 하나) → 목록 형식 유지. 제목 옆 날짜, 건수만 있는 줄, `이슈 키: 제목`과 배지 비고, `상황:`/`조치:` 불릿, 묶음 사이 빈 줄은 설계대로 표시. 이슈 줄 앞에 넣은 줄바꿈은 Slack이 지움. 고친 방식(이슈 사이 폭 없는 공백 줄)은 merge했으나 Slack 미확인 |
 | 2회차 실행에서 GenAI 미호출 | 일부 확인: 캐시가 찬 뒤 운영자 실행이 `If - AI 분석할 이슈 있음`의 **false**로 감. GenAI 노드를 확인한 깨끗한 실행은 남음 |

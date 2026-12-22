@@ -243,7 +243,7 @@ Added 2026-12-22 (AI-21). An issue whose work date is set (for example a patch o
   6. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일 대기 중 안내 추가`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 대기 중 안내, 3영업일 전과 직전 영업일에 미리 알림`.
 - **Success:** sub-step 2 returns `saved` equal to the number of analysed issues. In sub-step 5 an issue whose date is the next business day has `예정…이 다가왔어요`, and one with a later date has `예정일 대기 중이에요` (or no line yet) and no `기록이 없어요`.
 - **If it fails:** an issue with a later date still has `기록이 없어요`: its `promise_due` in the output of `Code - AI 결과 정리` is empty, so the AI did not read a date. Check that the date is written in a comment.
-- **Source:** Reconstructed. Checked locally with Node and synthetic issues.
+- **Source:** Recorded in part (2026-12-22). Checked locally with Node and synthetic issues. On the operations n8n, sub-step 5 returned two issues: one with a date the same day (`오늘 예정…이 다가왔어요`) and one three business days ahead (`예정일 대기 중이에요 … 3영업일 안으로 다가왔어요`); an issue with a later date had no line. Both workflows were published the same day (version names to be recorded). Still to do: the scheduled 14:00 run, the second reminder and the waiting notice.
 
 ## Exit check
 
@@ -254,7 +254,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **Turn checks off:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` The morning briefing is not affected.
 - **First run after turning on:** every condition that is already true is sent once, ten lines per customer and day. Turn it on before 14:00 on a day you can review the first reply.
 - **Checks need AI:** with `ai_enabled = false` only *unassigned* is checked, because comment facts come from the AI analysis.
-- **Holidays:** the check skips days in `alert_holiday`; business hours also skip them. The owner decided on 2026-12-17 not to list public holidays, so the table stays empty and only weekends are skipped.
+- **Holidays:** the check skips days in `alert_holiday`; business hours also skip them. Christmas and New Year's Day are registered (2026-12-22). A holiday moves the reminders of step 5E.12 earlier: for a date on Sunday 2026-12-27 they come on Tuesday 22 and Thursday 24, not on Wednesday 23 and Friday 25.
 - **Thresholds** (2, 4, 9 and 18 business hours) and the ten-line limit are at the top of `code-check-targets.js`; a change there is a `Z` version bump.
 
 ---
@@ -502,7 +502,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   6. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일 대기 중 안내 추가`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 대기 중 안내, 3영업일 전과 직전 영업일에 미리 알림`.
 - **성공 시:** 2번에서 `saved`가 분석한 이슈 수와 같습니다. 5번에서 예정일이 다음 영업일인 이슈에는 `예정…이 다가왔어요`가 있고, 예정일이 더 남은 이슈에는 `예정일 대기 중이에요`가 있거나 아직 줄이 없고, `기록이 없어요`는 없습니다.
 - **실패 시 확인:** 예정일이 더 남은 이슈에 `기록이 없어요`가 나오면 `Code - AI 결과 정리` 출력의 `promise_due`가 비어 있는 것입니다. AI가 날짜를 읽지 못했으니 댓글에 날짜가 적혀 있는지 확인합니다.
-- **근거:** 재구성. Node와 가상 이슈로 로컬 확인했습니다.
+- **근거:** 일부 기록(2026-12-22). Node와 가상 이슈로 로컬 확인했습니다. 운영 n8n의 5번에서 두 건이 나왔습니다. 당일 예정인 이슈는 `오늘 예정…이 다가왔어요`, 3영업일 앞인 이슈는 `예정일 대기 중이에요 … 3영업일 안으로 다가왔어요`였고, 예정일이 더 남은 이슈는 줄이 없었습니다. 같은 날 두 워크플로를 Publish했습니다(버전 이름은 기록 예정). 14:00 예약 실행, 두 번째 알림, 대기 중 안내는 확인이 남아 있습니다.
 
 ### 완료 확인
 
@@ -513,7 +513,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **확인 끄기:** `UPDATE alert_setting SET check_enabled = false, updated_at = now();` 아침 브리핑에는 영향이 없습니다.
 - **켠 뒤 첫 실행:** 이미 참인 조건이 모두 한 번씩 나갑니다(고객사마다 하루 10줄). 첫 답글을 살펴볼 수 있는 날 14:00 전에 켜세요.
 - **AI가 필요함:** `ai_enabled = false`면 댓글 정보가 없어 *미배정*만 확인합니다.
-- **공휴일:** `alert_holiday`에 있는 날은 확인하지 않고, 업무 시간 계산에서도 뺍니다. 2026-12-17 소유자 결정으로 공휴일은 등록하지 않아 표는 비어 있고 주말만 뺍니다.
+- **공휴일:** `alert_holiday`에 있는 날은 확인하지 않고, 업무 시간 계산에서도 뺍니다. 성탄절과 신정을 등록했습니다(2026-12-22). 휴일이 끼면 5E.12의 미리 알림이 앞당겨집니다. 예정일이 2026-12-27(일)이면 23일(수)과 25일(금)이 아니라 22일(화)과 24일(목)에 알립니다.
 - **기준값**(업무 시간 2, 4, 9, 18시간)과 10줄 제한은 `code-check-targets.js` 맨 위에 있습니다. 바꾸면 `Z` 버전을 올립니다.
 
 ---

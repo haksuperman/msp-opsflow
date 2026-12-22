@@ -182,7 +182,7 @@ The morning briefing, the AI analysis and the 14:00 check apply to every custome
 
 ### Add a holiday
 
-Weekends are skipped. Public holidays are not listed (owner decision 2026-12-17); add a day here to skip it.
+Weekends are skipped. Public holidays are skipped only when they are registered. Christmas (2026-12-25) and New Year's Day (2027-01-01) are registered (2026-12-22); add other days here.
 
 - **Settings page (after 5F.5):** **휴무일** → type the date (for example `2027-02-08` or `2.8`) or pick it with the calendar button (days already registered have a red dot), type the name, **추가**. **삭제** removes one. `admin` and `operator`.
 - **`psql` way (before 5F.5):**
@@ -617,7 +617,7 @@ OpsFlow는 이슈(유형 `작업`)를 만들 때 아래 필드를 채웁니다. 
 
 #### 휴무일 추가
 
-주말은 건너뜁니다. 공휴일은 등록하지 않았습니다(2026-12-17 소유자 결정). 건너뛸 날을 여기에 넣습니다.
+주말은 건너뜁니다. 공휴일은 등록한 날만 건너뜁니다. 성탄절(2026-12-25)과 신정(2027-01-01)을 등록했습니다(2026-12-22). 다른 날은 여기에 넣습니다.
 
 - **설정 화면(5F.5 후):** **휴무일** → 날짜를 입력하거나(예: `2027-02-08`, `2.8`) 달력 버튼으로 고르고(이미 넣은 날은 빨간 점), 이름 입력, **추가**. **삭제**로 지웁니다. `admin`과 `operator`.
 - **`psql` 방법(5F.5 전):**
