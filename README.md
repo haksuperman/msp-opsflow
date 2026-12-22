@@ -15,6 +15,15 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 
 An engineer picks a mail file or an existing helpdesk (JSM) request, pastes messenger text, or types call notes. OpsFlow drafts a Jira issue, and a person reviews it before it is registered. Oracle support requests (SRs) are handled by SRFlow, a separate application. A new Oracle reply does not count as an update to the customer.
 
+### Architecture
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-en-dark.svg">
+  <img alt="OpsFlow architecture: team browser to API Gateway to frontend on a private OCI VM; backend and n8n call Jira Cloud, OCI Generative AI and Slack and share PostgreSQL" src="docs/images/architecture-en-light.svg">
+</picture>
+
+Each arrow points from the caller to the system it calls. n8n and PostgreSQL are never published: operators reach the n8n editor through the Bastion (dotted line). `backend` also calls Slack for channel and member names and for test messages. Oracle SRs are outside this diagram because SRFlow handles them. To change the picture, edit and run `python3 scripts/diagram/build-architecture.py`. To build each part, see the [phase guides](docs/phases/README.md#build-order-for-a-new-setup).
+
 ### Current status (2026-12-22)
 
 **In operation.** OpsFlow runs on a private OCI VM. The team opens it through an API Gateway limited to company IP ranges, requests go to an internal Jira space, and several customers are connected.
@@ -37,6 +46,15 @@ AI only proposes; engineers answer customers and close issues. OpsFlow does not 
 고객 문의와 답변이 개인 메일함·메신저·통화 메모에 흩어져 있으면, 담당자가 자리를 비웠을 때 누가 무엇을 답해야 하는지 놓치기 쉽습니다. OpsFlow는 고객 요청부터 실제 응대와 다음 조치까지 내부 Jira Cloud에서 팀이 이어받을 수 있게 설계한 프로젝트입니다.
 
 엔지니어가 메일 파일이나 기존 헬프데스크(JSM) 요청을 고르거나, 메신저 내용을 붙여넣거나, 통화 메모를 입력하면 Jira 이슈 초안을 만들고, 사람이 검토한 뒤 등록합니다. Oracle SR은 별도 앱 SRFlow가 맡습니다. Oracle에 새 답변이 올라와도 고객에게 진행 상황을 안내한 것으로 보지는 않습니다.
+
+### 구성도
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/architecture-ko-dark.svg">
+  <img alt="OpsFlow 구성도: 팀원 브라우저에서 API Gateway를 거쳐 OCI 사설 VM의 frontend로 들어오고, backend와 n8n이 Jira Cloud, OCI Generative AI, Slack을 호출하며 PostgreSQL을 함께 씀" src="docs/images/architecture-ko-light.svg">
+</picture>
+
+화살표는 호출하는 쪽에서 호출받는 쪽으로 향합니다. n8n과 PostgreSQL은 외부에 열지 않으며, 운영자는 Bastion을 거쳐 n8n 편집기에 접속합니다(점선). `backend`는 채널·멤버 이름 조회와 테스트 메시지 전송 때 Slack도 호출합니다. Oracle SR은 별도 앱 SRFlow가 맡으므로 그림에 없습니다. 그림을 고칠 때는 `scripts/diagram/build-architecture.py`를 고쳐 다시 실행합니다. 각 부분을 만드는 방법은 [Phase별 가이드](docs/phases/README.md#신규-구축-순서)에 있습니다.
 
 ### 현재 상태 (2026-12-22)
 
