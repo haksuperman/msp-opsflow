@@ -215,6 +215,20 @@ The checkpoint workflow was copied from the morning workflow, so it has its own 
 - **If it fails:** see [step 5D.12](phase-5d.md#5d12-mask-people-names-v122).
 - **Source:** Reconstructed.
 
+### 5E.11 Tell a customer's request from a wait for the customer
+
+The checkpoint workflow has its own copies of the two Code nodes. Give them the same change as [Phase 5D step 5D.14](phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer), after that step has passed.
+
+- **Where:** *n8n editor → `opsflow-followup-checkpoint`*.
+- **Do:**
+  1. Open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
+  2. Open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js), then select **Execute step**. Nothing is sent to Slack or saved.
+  3. Open `Jira - 최근 댓글 조회` and in **URL** change only the end, `maxResults=10`, to `maxResults=50`.
+  4. Check the latest version in **Publish Timeline** and **Publish**: **Version name** `vX.Y.(Z+1) - 고객 회신 대기 오분류 수정`, **Describe changes** `Code - AI 요청 구성: 옮겨 적은 고객 말과 가장 나중의 요청 구분 규칙 추가 / Code - AI 결과 정리: 차례 점검 추가 / Jira - 최근 댓글 조회: 50개`.
+- **Success:** the issues analysed in this run have `last_request` in `fresh`, and `failed` is empty. If this workflow found nothing to analyse, the AI nodes do not run and there is nothing to check here.
+- **If it fails:** see [step 5D.14](phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer).
+- **Source:** Reconstructed.
+
 ## Exit check
 
 On synthetic data, each of the five conditions is reported once in the thread of the morning briefing with the right mention, a second run sends nothing new, and the morning briefing marks an overdue promise with `약속일 경과`.
@@ -442,6 +456,20 @@ On synthetic data, each of the five conditions is reported once in the thread of
   3. **Publish Timeline**에서 마지막이 `v1.0.1`인지 확인하고, **Version name** `v1.0.2 - GenAI 입력의 사람 이름을 역할 표시로`, **Describe changes** `Code - AI 요청 구성: 멘션과 멘션된 이름을 @MSP담당N으로 바꾸고, 프롬프트에 표시를 조치 문구에 쓰지 않도록 추가`로 **Publish**합니다.
 - **성공 시:** 단계 출력에서 팀원을 멘션하거나 이름을 적은 곳이 `@MSP담당1`로 보이고, 그 항목 어디에도 이름이 없습니다. Timeline에 `v1.0.2`가 보이고, 다음 14:00 답글의 `👉🏻 다음 조치` 줄에 `@MSP담당` 표시가 없습니다.
 - **실패 시 확인:** [5D.12](phase-5d.md#5d12-사람-이름-가리기-v122)를 봅니다.
+- **근거:** 재구성.
+
+#### 5E.11 고객의 요청과 고객 회신 대기 구분
+
+확인 워크플로에는 두 Code 노드가 따로 있습니다. [Phase 5D의 5D.14](phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)를 통과한 뒤 같은 변경을 넣습니다.
+
+- **화면:** *n8n 편집기 → `opsflow-followup-checkpoint`*.
+- **할 일:**
+  1. `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
+  2. `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣은 다음 **Execute step**을 누릅니다. Slack 전송과 DB 저장은 하지 않습니다.
+  3. `Jira - 최근 댓글 조회`를 열고 **URL** 맨 끝의 `maxResults=10`만 `maxResults=50`으로 바꿉니다.
+  4. **Publish Timeline**에서 직전 버전을 확인하고 **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 고객 회신 대기 오분류 수정`, **Describe changes**는 `Code - AI 요청 구성: 옮겨 적은 고객 말과 가장 나중의 요청 구분 규칙 추가 / Code - AI 결과 정리: 차례 점검 추가 / Jira - 최근 댓글 조회: 50개`.
+- **성공 시:** 이번 실행에서 분석한 이슈의 `fresh`에 `last_request`가 있고 `failed`가 비어 있습니다. 이번에 분석할 이슈가 없으면 AI 노드가 실행되지 않아 여기서 확인할 것이 없습니다.
+- **실패 시 확인:** [5D.14](phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)를 봅니다.
 - **근거:** 재구성.
 
 ### 완료 확인
