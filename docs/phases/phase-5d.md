@@ -234,9 +234,11 @@ Added 2026-12-20 (owner decision): the AI judges every open issue again each mor
 
 Added 2026-12-22 (AI-20). An issue whose last comment was a customer's message pasted by an engineer, ending with "please review and reply", was listed under *waiting for the customer*. The old prompt said that every comment is written by MSP engineers, so such a request could be read as MSP asking the customer. The prompt now separates who registered a comment from who is speaking, asks for the latest open request (`last_request`: from whom, to whom) before the turn, and marks the latest comment. In code, if the AI says that request is for MSP to answer but still returns *waiting for the customer* or *can close*, the turn becomes *MSP's turn* and the two lines are replaced. The model is unchanged.
 
+Short comments with no subject are read as the engineer's own record: `고객 안내 완료 및 작업 일정 회신 대기` is *waiting for the customer*; `고객 안내 완료` alone depends on what the earlier records leave open (customer's answer: *waiting for the customer*; MSP work: *MSP's turn*; nothing: *can close*).
+
 - **Where:** Jira test space, then *n8n editor → `opsflow-followup-alert`*.
 - **Do:**
-  1. In Jira, add the two synthetic comments below, in this order, to one open test issue (issue 1) of a routed customer. On another open test issue (issue 2) add only: `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`.
+  1. In Jira, add the two synthetic comments below, in this order, to one open test issue (issue 1) of a routed customer. On another open test issue (issue 2) add only: `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`. On two more open test issues whose description is a simple question, add only `고객 안내 완료 및 작업 일정 회신 대기` (issue 3) and only `고객 안내 완료` (issue 4).
   2. In n8n, open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
   3. Open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
   4. With `Code - AI 결과 정리` open, select **Execute step**. n8n runs the nodes before it only (GenAI is called once per open issue); nothing is sent to Slack or saved.
@@ -255,7 +257,7 @@ Added 2026-12-22 (AI-20). An issue whose last comment was a customer's message p
   내부적으로 검토 후 회신 부탁드립니다.
   ```
 
-- **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issue 2, and `failed` is empty. `turn_before_check` appears only where the code corrected the AI's answer.
+- **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issues 2 and 3, `turn: done_candidate` for issue 4, and `failed` is empty. `turn_before_check` appears only where the code corrected the AI's answer.
 - **If it fails:** no `last_request` in the output: `Code - AI 결과 정리` still has the old code. Its `to` is always `unknown`: `Code - AI 요청 구성` still has the old code. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
 - **Source:** Reconstructed. The two Code files were checked locally with Node and synthetic answers; the model's own judgement with the new prompt is not verified yet.
 
@@ -508,9 +510,11 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 2026-12-22 추가(AI-20). 엔지니어가 옮겨 적은 고객의 말이 마지막 댓글이고 "검토 후 회신 부탁"으로 끝나는 이슈가 *고객 회신 대기*로 묶였습니다. 이전 프롬프트에는 댓글을 모두 MSP 엔지니어가 썼다고만 적혀 있어, 이런 요청을 MSP가 고객에게 한 부탁으로 읽을 수 있었습니다. 이제 프롬프트가 등록한 사람과 실제로 말한 쪽을 구분하고, 차례보다 먼저 가장 나중의 열린 요청(`last_request`: 누가 누구에게)을 답하게 하며, 가장 최근 댓글을 표시합니다. 코드는 AI가 그 요청을 MSP가 답할 것으로 읽고도 *고객 회신 대기*나 *완료 처리 가능*으로 답하면 *MSP 차례*로 바로잡고 상황·조치 문구를 바꿉니다. 모델은 그대로입니다.
 
+주어 없이 짧게 적은 댓글은 엔지니어가 자기 처리 결과를 적은 것으로 읽습니다. `고객 안내 완료 및 작업 일정 회신 대기`는 *고객 회신 대기*입니다. `고객 안내 완료`만 있으면 앞 기록에 남은 일로 정합니다(고객 답이 남으면 *고객 회신 대기*, MSP 작업이 남으면 *MSP 차례*, 남은 일이 없으면 *완료 처리 가능*).
+
 - **화면:** Jira 테스트 스페이스, 이어서 *n8n 편집기 → `opsflow-followup-alert`*.
 - **할 일:**
-  1. Jira에서 경로가 있는 고객사의 열린 테스트 이슈 하나(이슈 1)에 아래 가상 댓글 두 개를 순서대로 답니다. 다른 열린 테스트 이슈(이슈 2)에는 `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`만 답니다.
+  1. Jira에서 경로가 있는 고객사의 열린 테스트 이슈 하나(이슈 1)에 아래 가상 댓글 두 개를 순서대로 답니다. 다른 열린 테스트 이슈(이슈 2)에는 `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`만 답니다. 본문이 단순 문의인 열린 테스트 이슈 두 개에는 각각 `고객 안내 완료 및 작업 일정 회신 대기`(이슈 3), `고객 안내 완료`(이슈 4)만 답니다.
   2. n8n에서 `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
   3. `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
   4. `Code - AI 결과 정리`를 연 채로 **Execute step**을 누릅니다. 앞 노드까지만 실행되고(열린 이슈마다 GenAI 호출 1회) Slack 전송과 DB 저장은 하지 않습니다.
@@ -529,7 +533,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   내부적으로 검토 후 회신 부탁드립니다.
   ```
 
-- **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2는 `turn: customer`이며, `failed`가 비어 있습니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
+- **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2와 3은 `turn: customer`, 이슈 4는 `turn: done_candidate`이며, `failed`가 비어 있습니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
 - **실패 시 확인:** 출력에 `last_request`가 없으면 `Code - AI 결과 정리`에 예전 코드가 남아 있습니다. `to`가 모두 `unknown`이면 `Code - AI 요청 구성`에 예전 코드가 남아 있습니다. 이슈 1이 `customer`면 `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
 - **근거:** 재구성. 두 Code 파일은 Node와 가상 응답으로 로컬 확인했습니다. 새 프롬프트로 모델이 실제로 어떻게 판단하는지는 아직 미검증입니다.
 
