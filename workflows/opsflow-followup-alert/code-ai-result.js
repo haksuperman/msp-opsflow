@@ -12,7 +12,7 @@ const res = $input.all().map(i => i.json);
 const readPromise = p => {
   if (!p || typeof p !== 'object') return { promise_text: null, promise_due: null };
   const date = String(p.due_date || '');
-  const time = p.due_time == null || p.due_time === '' ? '18:00' : String(p.due_time);
+  const time = p.due_time == null || p.due_time === '' ? '18:00' : String(p.due_time).replace(/^(\d):/, '0$1:').replace(/^(\d{2}:\d{2}):\d{2}$/, '$1');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return { promise_text: null, promise_due: null };
   const due = new Date(`${date}T${time}:00+09:00`);
   if (isNaN(due)) return { promise_text: null, promise_due: null };
@@ -22,6 +22,7 @@ const readPromise = p => {
 const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replace(/[.。]$/, '').slice(0, 80) : '');
 // 차례 점검(AI-20): AI가 가장 나중의 열린 요청을 'MSP가 답할 것'으로 읽고도 고객 회신 대기나 완료로 답하면 MSP 차례로 바로잡음
 // 고객 요청을 놓치는 쪽이 더 위험하므로 MSP 차례로만 옮기고, 반대로는 옮기지 않습니다. 틀린 상황·조치 문구도 함께 바꿉니다.
+// 날짜가 남은 약속·작업이 있는데 완료로 답한 경우도 MSP 차례로 바로잡음
 const PARTIES = ['msp', 'customer', 'oracle'];
 const checkTurn = d => {
   const turn = TURNS.includes(d.turn) ? d.turn : 'unclear';
@@ -31,6 +32,11 @@ const checkTurn = d => {
     from: PARTIES.includes(q.from) ? q.from : 'unknown',
     to: PARTIES.includes(q.to) ? q.to : 'unknown',
   };
+  const { promise_due } = readPromise(d.promise);
+  if (last_request.to !== 'msp' && turn === 'done_candidate' && promise_due && new Date(promise_due) > new Date()) {
+    const day = new Date(new Date(promise_due).getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    return { turn: 'us', turn_before_check: turn, next_action: `MSP가 ${day} 일정의 진행 결과를 확인하고 기록`, last_request };
+  }
   if (last_request.to !== 'msp' || !['customer', 'done_candidate'].includes(turn)) return { turn, last_request };
   return {
     turn: 'us',
@@ -39,6 +45,13 @@ const checkTurn = d => {
     next_action: `MSP가 ${last_request.record || '마지막 기록'}의 요청을 검토하고 회신`,
     last_request,
   };
+};
+// 근거: 배열이나 객체로 답해도 글자로 합치고, 비어 있으면 마지막 요청이나 흐름의 마지막 줄을 씀
+const readEvidence = d => {
+  const e = d.evidence;
+  const text = e && typeof e === 'object' ? Object.values(e).filter(v => typeof v === 'string' || typeof v === 'number').join(' ') : e;
+  const flow = Array.isArray(d.flow) ? d.flow : [];
+  return clean(text) || clean(d.last_request && d.last_request.record) || clean(flow[flow.length - 1]);
 };
 const fresh = [];
 const failed = [];
@@ -67,7 +80,7 @@ reqs.forEach((q, i) => {
       status_line: statusLine,
       next_action: clean(d.next_action),
       ...checkTurn(d), // turn, last_request. 바로잡았으면 status_line, next_action, turn_before_check도 덮어씀
-      evidence: clean(d.evidence),
+      evidence: readEvidence(d),
       // 흐름은 실행 결과에서 판단 과정을 확인할 때만 쓰고 저장하지 않음
       flow: (Array.isArray(d.flow) ? d.flow : []).slice(0, 20).map(clean).filter(Boolean),
       ...readPromise(d.promise),

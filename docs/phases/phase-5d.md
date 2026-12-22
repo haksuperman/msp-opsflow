@@ -6,7 +6,7 @@
 
 - **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; later publishes on 2026-12-17 are `v1.2.0` (00:03, step 5E.2) and the display fix at 01:16, mistakenly named `v1.2.0` and counted as v1.2.1. Step 5D.12 (people names as role labels, `v1.2.2`) is written and checked locally, not yet in n8n.
 - **Change (2026-12-20):** step 5D.13 makes the AI analyse every open issue each morning (up to 60); stored judgements are no longer reused. Verified locally; not yet on the pilot.
-- **Change (2026-12-22):** step 5D.14 separates a customer's request from a wait for the customer. Code verified locally; the model's judgement is not yet verified in n8n.
+- **Change (2026-12-22):** step 5D.14 separates a customer's request from a wait for the customer. Partly verified in n8n on 2026-12-22; not yet published.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](phase-5e.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - **Building from scratch after 2026-12-16:** the current code files also store promise and comment facts and the message ID, which need migration 0004. Run [Phase 5E step 5E.1](phase-5e.md#5e1-add-the-tables-and-switch) right after 5D.1, and in step 5D.4 use the query of [step 5E.2](phase-5e.md#5e2-update-the-morning-briefing).
@@ -241,9 +241,11 @@ Short comments with no subject are read as the engineer's own record: `고객 �
 - **Where:** Jira test space, then *n8n editor → `opsflow-followup-alert`*.
 - **Do:**
   1. In Jira, add the two synthetic comments below, in this order, to one open test issue (issue 1) of a routed customer. On another open test issue (issue 2) add only: `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`. On two more open test issues whose description is a simple question, add only `고객 안내 완료 및 작업 일정 회신 대기` (issue 3) and only `고객 안내 완료` (issue 4).
-  2. In n8n, open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
+  2. In n8n, check that `Code - AI 분석 대상 고르기` has the code of step 5D.13 (searching the node for `cached` finds nothing); if not, paste [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js). Then open `Code - AI 요청 구성`, select all and paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
   3. Open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
   4. Open `Jira - 최근 댓글 조회` and in **URL** change only the end, `maxResults=10`, to `maxResults=50`. Then open `Code - AI 결과 정리` and select **Execute step**. n8n runs the nodes before it only (GenAI is called once per open issue); nothing is sent to Slack or saved.
+     > **Note:** use **Execute step** inside the node. **Execute workflow** under the canvas runs everything and posts to every routed Slack channel.
+
   5. Repeat **Execute step** twice more, because the model's answer can vary between runs.
   6. Check the latest version in **Publish** ▾ → **Publish Timeline** and **Publish**: **Version name** `vX.Y.(Z+1) - 고객 회신 대기 오분류 수정` (the last number of the latest version plus one), **Describe changes** `Code - AI 요청 구성: 옮겨 적은 고객 말과 가장 나중의 요청 구분 규칙 추가 / Code - AI 결과 정리: 차례 점검 추가 / Jira - 최근 댓글 조회: 50개`.
 - **Paste** (two Jira comments, fixed text):
@@ -260,8 +262,8 @@ Short comments with no subject are read as the engineer's own record: `고객 �
   ```
 
 - **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issues 2 and 3, `turn: done_candidate` for issue 4, and `failed` is empty. `flow` lists the records in order with who asked whom. `turn_before_check` appears only where the code corrected the AI's answer.
-- **If it fails:** no `last_request` in the output: `Code - AI 결과 정리` still has the old code. Its `to` is always `unknown`: `Code - AI 요청 구성` still has the old code. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
-- **Source:** Reconstructed. The two Code files were checked locally with Node and synthetic answers; the model's own judgement with the new prompt is not verified yet.
+- **If it fails:** the AI nodes did not run and every issue is under *AI 판단 없음*: `Code - AI 분석 대상 고르기` has the code from before 5D.13 (`reason: no_changes`). No `last_request` in the output: `Code - AI 결과 정리` still has the old code. Its `to` is always `unknown`: `Code - AI 요청 구성` still has the old code. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
+- **Source:** Recorded in part (2026-12-22): one **Execute step** on the operations n8n analysed all 10 open issues with `failed` empty, and the misjudged issue came out as `us`. Two issues with a work date still ahead were judged *can close* and `evidence` was mostly empty; the prompt and code were changed for that afterwards, checked locally only. Still to do: the synthetic comments of sub-step 1 and the repeated runs.
 
 ## Exit check
 
@@ -284,7 +286,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 - **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤습니다. 2026-12-17에는 `v1.2.0`(00:03, 5E.2)과 표시 수정(01:16)을 Publish했는데, 01:16 것은 `v1.2.0`으로 잘못 적어 v1.2.1로 봅니다. 5D.12(사람 이름을 역할 표시로, `v1.2.2`)는 작성하고 로컬 확인했으며 n8n 반영 전입니다.
 - **변경 (2026-12-20):** 5D.13부터 AI가 매일 아침 열린 이슈를 모두 분석합니다(최대 60건). 저장된 판단을 다시 쓰지 않습니다. 로컬 확인, 파일럿 미반영.
-- **변경 (2026-12-22):** 5D.14에서 고객의 요청과 고객 회신 대기를 구분합니다. 코드는 로컬 확인, 모델 판단은 n8n에서 미검증.
+- **변경 (2026-12-22):** 5D.14에서 고객의 요청과 고객 회신 대기를 구분합니다. 2026-12-22 n8n에서 일부 확인, Publish 전.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](phase-5e.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - **2026-12-16 이후 처음부터 구축할 때:** 현재 코드 파일은 약속·댓글 정보와 메시지 ID도 저장하므로 마이그레이션 0004가 필요합니다. 5D.1 바로 뒤에 [Phase 5E의 5E.1](phase-5e.md#5e1-테이블과-스위치-추가)을 실행하고, 5D.4에서는 [5E.2](phase-5e.md#5e2-아침-브리핑-갱신)의 쿼리를 씁니다.
@@ -519,9 +521,11 @@ AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `fl
 - **화면:** Jira 테스트 스페이스, 이어서 *n8n 편집기 → `opsflow-followup-alert`*.
 - **할 일:**
   1. Jira에서 경로가 있는 고객사의 열린 테스트 이슈 하나(이슈 1)에 아래 가상 댓글 두 개를 순서대로 답니다. 다른 열린 테스트 이슈(이슈 2)에는 `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`만 답니다. 본문이 단순 문의인 열린 테스트 이슈 두 개에는 각각 `고객 안내 완료 및 작업 일정 회신 대기`(이슈 3), `고객 안내 완료`(이슈 4)만 답니다.
-  2. n8n에서 `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
+  2. n8n에서 `Code - AI 분석 대상 고르기`에 5D.13 코드가 있는지 봅니다(노드에서 `cached`를 찾으면 나오지 않아야 함). 아니면 [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js)를 붙여 넣습니다. 이어서 `Code - AI 요청 구성`을 열고 전체 선택 후 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
   3. `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
   4. `Jira - 최근 댓글 조회`를 열고 **URL** 맨 끝의 `maxResults=10`만 `maxResults=50`으로 바꿉니다. 이어서 `Code - AI 결과 정리`를 열고 **Execute step**을 누릅니다. 앞 노드까지만 실행되고(열린 이슈마다 GenAI 호출 1회) Slack 전송과 DB 저장은 하지 않습니다.
+     > **참고:** 노드 안의 **Execute step**을 씁니다. 캔버스 아래의 **Execute workflow**는 전체를 실행해 연결된 모든 Slack 채널에 발송합니다.
+
   5. 모델 답은 실행마다 달라질 수 있으므로 **Execute step**을 두 번 더 누릅니다.
   6. **Publish** ▾ → **Publish Timeline**에서 직전 버전을 확인하고 **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 고객 회신 대기 오분류 수정`(직전 버전의 마지막 숫자에 1을 더함), **Describe changes**는 `Code - AI 요청 구성: 옮겨 적은 고객 말과 가장 나중의 요청 구분 규칙 추가 / Code - AI 결과 정리: 차례 점검 추가 / Jira - 최근 댓글 조회: 50개`.
 - **붙여 넣을 내용**(Jira 댓글 두 개, 고정 값):
@@ -538,8 +542,8 @@ AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `fl
   ```
 
 - **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2와 3은 `turn: customer`, 이슈 4는 `turn: done_candidate`이며, `failed`가 비어 있습니다. `flow`에는 기록이 순서대로, 누가 누구에게 요청했는지와 함께 보입니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
-- **실패 시 확인:** 출력에 `last_request`가 없으면 `Code - AI 결과 정리`에 예전 코드가 남아 있습니다. `to`가 모두 `unknown`이면 `Code - AI 요청 구성`에 예전 코드가 남아 있습니다. 이슈 1이 `customer`면 `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
-- **근거:** 재구성. 두 Code 파일은 Node와 가상 응답으로 로컬 확인했습니다. 새 프롬프트로 모델이 실제로 어떻게 판단하는지는 아직 미검증입니다.
+- **실패 시 확인:** AI 노드가 실행되지 않고 모두 *AI 판단 없음*이면 `Code - AI 분석 대상 고르기`가 5D.13 이전 코드입니다(`reason: no_changes`). 출력에 `last_request`가 없으면 `Code - AI 결과 정리`에 예전 코드가 남아 있습니다. `to`가 모두 `unknown`이면 `Code - AI 요청 구성`에 예전 코드가 남아 있습니다. 이슈 1이 `customer`면 `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
+- **근거:** 일부 기록(2026-12-22): 운영 n8n에서 **Execute step** 한 번으로 열린 이슈 10건을 모두 분석했고 `failed`는 비어 있었으며, 잘못 묶였던 이슈가 `us`로 나왔습니다. 작업 날짜가 남은 두 건이 *완료 처리 가능*으로 나오고 `evidence`가 대부분 비어 있어 프롬프트와 코드를 다시 고쳤고, 이 보완은 로컬 확인만 했습니다. 1번의 가상 댓글과 반복 실행 확인은 남아 있습니다.
 
 ### 완료 확인
 
