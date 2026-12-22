@@ -231,7 +231,7 @@ The checkpoint workflow has its own copies of the two Code nodes. Give them the 
 
 ### 5E.12 Check issues that wait for a date by that date
 
-Added 2026-12-22 (AI-21). An issue whose work date is set (for example a patch on Sunday) normally has no new comment until then, so *record gap* reported it as neglected. For an issue with a date ahead (work date or promise), the check now says `예정일 대기 중이에요` with the date instead of `기록이 없어요`, sends one reminder on the last business day before it, and then uses *promise overdue* if the date passes with no new comment. The waiting notice comes after the same one or two business days as *record gap*, once per last comment. The morning briefing still lists every open issue as before. The reminder is stored as `record_gap` with the basis `planned:<date>` (the waiting notice with `waiting:<date>|<last comment>`), and the date in the existing `promise_due`, so no migration is needed.
+Added 2026-12-22 (AI-21). An issue whose work date is set (for example a patch on Sunday) normally has no new comment until then, so *record gap* reported it as neglected. For an issue with a date ahead (work date or promise), the check now says `예정일 대기 중이에요` with the date instead of `기록이 없어요`, sends a reminder three business days before it and another on the last business day before it, and then uses *promise overdue* if the date passes with no new comment. The waiting notice comes after the same one or two business days as *record gap*, once per last comment. The morning briefing still lists every open issue as before. The reminder is stored as `record_gap` with the basis `planned3:<date>` or `planned:<date>` (the waiting notice with `waiting:<date>|<last comment>`), and the date in the existing `promise_due`, so no migration is needed.
 
 - **Where:** *n8n editor → `opsflow-followup-alert`*, then *`opsflow-followup-checkpoint`*.
 - **Do:**
@@ -240,7 +240,7 @@ Added 2026-12-22 (AI-21). An issue whose work date is set (for example a patch o
   3. **Publish**: **Version name** `vX.Y.(Z+1) - 작업 예정일 저장`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장`.
   4. In `opsflow-followup-checkpoint`, paste the same [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js) into `Code - AI 결과 정리` and the current [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js) into `Code - 확인 대상 계산`.
   5. Select **Execute step** inside `Code - 확인 대상 계산`; nothing is sent to Slack.
-  6. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일 기준 추가`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일이 있으면 직전 영업일에 미리 알림`.
+  6. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일 대기 중 안내 추가`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 대기 중 안내, 3영업일 전과 직전 영업일에 미리 알림`.
 - **Success:** sub-step 2 returns `saved` equal to the number of analysed issues. In sub-step 5 an issue whose date is the next business day has `예정…이 다가왔어요`, and one with a later date has `예정일 대기 중이에요` (or no line yet) and no `기록이 없어요`.
 - **If it fails:** an issue with a later date still has `기록이 없어요`: its `promise_due` in the output of `Code - AI 결과 정리` is empty, so the AI did not read a date. Check that the date is written in a comment.
 - **Source:** Reconstructed. Checked locally with Node and synthetic issues.
@@ -490,7 +490,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 #### 5E.12 예정일을 기다리는 이슈는 예정일로 확인
 
-2026-12-22 추가(AI-21). 작업 날짜가 정해진 이슈(예: 일요일 패치)는 그날까지 새 댓글이 없는 것이 보통인데, *기록 공백*이 방치된 이슈로 알렸습니다. 이제 앞으로의 날짜(작업 날짜나 약속)가 있는 이슈는 `기록이 없어요` 대신 날짜와 함께 `예정일 대기 중이에요`로 안내합니다. 대기 중 안내는 *기록 공백*과 같은 1~2영업일 기준으로, 마지막 댓글마다 한 번 보냅니다. 직전 영업일에 한 번 더 미리 알리고, 날짜가 지났는데 새 댓글이 없으면 *약속일 경과*로 알립니다. 아침 브리핑은 지금처럼 열린 이슈를 모두 보냅니다. 미리 알림은 `record_gap`에 기준 `planned:<날짜>`(대기 중 안내는 `waiting:<날짜>|<마지막 댓글>`)로, 날짜는 이미 있는 `promise_due`에 저장하므로 마이그레이션은 없습니다.
+2026-12-22 추가(AI-21). 작업 날짜가 정해진 이슈(예: 일요일 패치)는 그날까지 새 댓글이 없는 것이 보통인데, *기록 공백*이 방치된 이슈로 알렸습니다. 이제 앞으로의 날짜(작업 날짜나 약속)가 있는 이슈는 `기록이 없어요` 대신 날짜와 함께 `예정일 대기 중이에요`로 안내합니다. 대기 중 안내는 *기록 공백*과 같은 1~2영업일 기준으로, 마지막 댓글마다 한 번 보냅니다. 예정일 3영업일 전과 직전 영업일에 한 번씩 미리 알리고, 날짜가 지났는데 새 댓글이 없으면 *약속일 경과*로 알립니다. 아침 브리핑은 지금처럼 열린 이슈를 모두 보냅니다. 미리 알림은 `record_gap`에 기준 `planned3:<날짜>`, `planned:<날짜>`(대기 중 안내는 `waiting:<날짜>|<마지막 댓글>`)로, 날짜는 이미 있는 `promise_due`에 저장하므로 마이그레이션은 없습니다.
 
 - **화면:** *n8n 편집기 → `opsflow-followup-alert`*, 이어서 *`opsflow-followup-checkpoint`*.
 - **할 일:**
@@ -499,7 +499,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   3. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 작업 예정일 저장`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장`.
   4. `opsflow-followup-checkpoint`에서 `Code - AI 결과 정리`에 같은 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를, `Code - 확인 대상 계산`에 현재 [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js)를 붙여 넣습니다.
   5. `Code - 확인 대상 계산` 안의 **Execute step**을 누릅니다. Slack으로는 보내지 않습니다.
-  6. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일 기준 추가`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일이 있으면 직전 영업일에 미리 알림`.
+  6. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일 대기 중 안내 추가`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 대기 중 안내, 3영업일 전과 직전 영업일에 미리 알림`.
 - **성공 시:** 2번에서 `saved`가 분석한 이슈 수와 같습니다. 5번에서 예정일이 다음 영업일인 이슈에는 `예정…이 다가왔어요`가 있고, 예정일이 더 남은 이슈에는 `예정일 대기 중이에요`가 있거나 아직 줄이 없고, `기록이 없어요`는 없습니다.
 - **실패 시 확인:** 예정일이 더 남은 이슈에 `기록이 없어요`가 나오면 `Code - AI 결과 정리` 출력의 `promise_due`가 비어 있는 것입니다. AI가 날짜를 읽지 못했으니 댓글에 날짜가 적혀 있는지 확인합니다.
 - **근거:** 재구성. Node와 가상 이슈로 로컬 확인했습니다.
