@@ -4,7 +4,8 @@
 
 ## Status and scope
 
-- **Status (2026-12-17):** built on the pilot with synthetic data. Steps 5E.1 to 5E.9 done on 2026-12-17 00:00–00:23 KST: migration applied, morning briefing updated, owners set, the checkpoint workflow ran once and posted a thread reply, and it was published. Not yet verified: a second run with nothing new, the promise rule in the check, and the first scheduled 14:00 KST run.
+- **Status (2026-12-22):** in operation on the operations VM; the current code, with steps 5E.10 to 5E.12, was published that day. The scheduled 14:00 KST run with it is still to be checked.
+- **Pilot record (2026-12-17):** built on the pilot with synthetic data. Steps 5E.1 to 5E.9 done on 2026-12-17 00:00–00:23 KST: migration applied, morning briefing updated, owners set, the checkpoint workflow ran once and posted a thread reply, and it was published. Not yet verified: a second run with nothing new, the promise rule in the check, and the first scheduled 14:00 KST run.
 - **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs once a day at 14:00 KST on business days. After the 09:00 briefing has shown every open issue, it replies in that briefing's thread with the issues still left without a record or an assignee, and mentions the person who has to act. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals); design in the [rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks).
 - **Conditions** (business hours are 09:00–18:00 KST on business days; one business day is nine business hours):
 
@@ -19,7 +20,7 @@
 - **Who is tagged:** each customer's main owner and backup owner, set once in `alert_route`. The reply starts with one line `@main, @backup`, then the title and, for each issue, `이슈 키: 제목` (the key a plain link), below it lines indented by one em space: `💬 “<reason sentence>”` and, when the AI judgement from the morning analysis is current, `👉🏻 다음 조치: …`. A blank line separates issues, sent as a Slack rich-text block with a line holding one zero-width space between issues, as in the morning briefing, because Slack shrinks blank lines in mrkdwn. (Until 2026-12-17 the key was bold and the lines started with `↳`; a bullet version was tried the same day and replaced.) With no owner set, the reply is also shown in the channel.
 - Each condition is sent once per issue, rule and basis (creation, assignment, last comment or promise due time). A new comment or a new assignment is a new basis.
 - The morning briefing also changes: it stores its Slack message ID for the thread replies and marks overdue promises with the badge `약속일 경과`.
-- AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval.
+- AI proposes only: nothing is written to Jira. Real customer issues fall under PR-04 approval.
 
 ## Before you start
 
@@ -263,7 +264,8 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 ### 상태와 범위
 
-- **상태 (2026-12-17):** 가상 데이터로 파일럿에 구축. 2026-12-17 00:00~00:23 KST에 5E.1~5E.9 완료: 마이그레이션 적용, 아침 브리핑 갱신, 담당 지정, 확인 워크플로 1회 실행으로 스레드 답글 확인, Publish. 미검증: 새 것이 없는 두 번째 실행, 확인의 약속일 규칙, 첫 정기 실행(14:00 KST).
+- **상태 (2026-12-22):** 운영 VM에서 운영 중. 같은 날 5E.10~5E.12를 포함한 현재 코드로 Publish했습니다. 이 코드의 14:00(KST) 예약 실행은 확인 전입니다.
+- **파일럿 기록 (2026-12-17):** 가상 데이터로 파일럿에 구축. 2026-12-17 00:00~00:23 KST에 5E.1~5E.9 완료: 마이그레이션 적용, 아침 브리핑 갱신, 담당 지정, 확인 워크플로 1회 실행으로 스레드 답글 확인, Publish. 미검증: 새 것이 없는 두 번째 실행, 확인의 약속일 규칙, 첫 정기 실행(14:00 KST).
 - **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 14:00(KST)에 하루 한 번 돕니다. 09:00 브리핑으로 열린 이슈 전체를 먼저 본 뒤, 그때까지 기록이나 담당자 없이 남은 이슈를 그 브리핑의 스레드에 답글로 달고 해야 할 사람을 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19, 설계는 [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)에 있습니다.
 - **조건**(업무 시간은 영업일 09:00~18:00 KST, 1영업일 = 업무 시간 9시간):
 
@@ -278,7 +280,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **태그 대상:** 고객사마다 `alert_route`에 한 번 정해 둔 정 담당과 부 담당입니다. 답글 맨 위에 `@정담당, @부담당` 한 줄을 달고, 그 아래에 제목을 쓰고, 이슈마다 `이슈 키: 제목` 한 줄(이슈 키는 링크), 그 아래 넓은 공백(em space) 한 칸 들여쓴 `💬 “사유 문장”`과, AI 판단이 최신이면 `👉🏻 다음 조치: …` 줄을 씁니다. 이슈 목록은 아침 브리핑과 같은 Slack rich_text 블록으로 보내고, 이슈 사이에 폭 없는 공백 한 글자 줄을 넣어 한 줄 띄웁니다. mrkdwn의 빈 줄은 Slack이 좁게 줄입니다. (2026-12-17 전에는 이슈 키가 굵었고 줄 앞이 `↳`였으며, 같은 날 불릿 방식을 시험한 뒤 바꿨습니다.) 담당을 정하지 않았으면 답글을 채널에도 표시합니다.
 - 조건마다 이슈·규칙·기준(생성, 지정, 마지막 댓글, 약속 기한)별로 한 번만 보냅니다. 새 댓글이나 새 지정은 새 기준입니다.
 - 아침 브리핑도 바뀝니다. 스레드 답글을 달 수 있게 Slack 메시지 ID를 저장하고, 기한이 지난 약속에 `약속일 경과` 배지를 붙입니다.
-- AI는 제안만 합니다. Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이고, 실제 고객 이슈는 PR-04 승인이 필요합니다.
+- AI는 제안만 합니다. Jira에는 아무것도 쓰지 않습니다. 실제 고객 이슈는 PR-04 승인 대상입니다.
 
 ### 시작 전에
 

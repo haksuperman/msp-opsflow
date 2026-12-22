@@ -12,17 +12,17 @@ Customer requests and next actions are scattered across individual inboxes, mess
 
 ## Scope
 
-| Area | Phases | Current priority |
+| Area | Phases | Status (2026-12-22) |
 | --- | --- | --- |
-| 1. Customer request intake | 4–5A | Create path verified with synthetic data; recovery after an uncertain create is on hold |
-| 1A. Mail-file intake | 5C | Designed (2026-12-15); reading `.eml`/`.msg` in the intake web written and checked locally (2026-12-16); refusing a registered mail and spotting replies and forwards of registered mails (ML-03 steps 1, 2 and 4, ML-07) written and checked locally (2026-12-17); uploading the mail's files to the new issue written and checked locally (2026-12-18); candidates, GenAI, linking and mail fields not built |
-| 2. Follow-up reminders | 5B | Request side running on a weekday schedule; more than 100 results not verified |
-| 2A. AI briefing and signals | 5D–5E | **Current priority** (2026-12-15): morning briefing (AI-01 to AI-06) built and run in n8n with synthetic data; daytime checks (AI-07, AI-09, AI-13 to AI-19) built on the pilot with synthetic data and published 2026-12-17 |
-| 2B. Similar issues and past fixes | 5I | Added 2026-12-21 at the owner's request: code, migration and guide written and checked locally with synthetic data; not on the operations VM; Jira comments off until 5I.6 |
+| 1. Customer request intake | 4–5A | In operation; linking an issue by hand after an uncertain create is on hold |
+| 1A. Mail-file intake | 5C | In operation: reading mail files, refusing registered mails, spotting replies, uploading files; candidates, GenAI help, linking and mail fields not built |
+| 2. Follow-up reminders | 5B | In operation on a weekday schedule; more than 100 results not verified |
+| 2A. AI briefing and signals | 5D–5E | In operation: 09:00 briefing and 14:00 check; rules for whose turn it is and for set dates (AI-20, AI-21) published 2026-12-22, scheduled runs still to be checked |
+| 2B. Similar issues and past fixes | 5I | Partly verified: running on the operations VM since 2026-12-21; turning on the Jira comments not yet confirmed |
 | 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
-| 4. Pilot and expansion | 7–8 | Not started |
-| 5. Admin page | 5F | Planned (2026-12-18) with the recommended options; sign-in, roles and change record skeleton (5F.2) read-only overview (5F.3) and customer and owner forms (5F.4) written and checked locally (2026-12-19), not on the pilot |
-| 6. Sign-in and members | 5G | Added 2026-12-19: one sign-in and one member list for the intake web and the admin page; member table and one entry (5G.1) written and checked locally, not on the pilot |
+| 4. Pilot and expansion | 7–8 | Team PoC on the operations VM since 2026-12-21, several customers connected |
+| 5. Admin page | 5F | In operation: settings page on the operations VM since 2026-12-20; the quiet-failure alert is optional and off |
+| 6. Sign-in and members | 5G | In operation in part: one sign-in, one member list, one shared team account; single sign-on not built |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
 
@@ -108,7 +108,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 ### 2B. Similar issues and past fixes
 
-Added 2026-12-21 at the owner's request. Status: written and checked locally with synthetic data, not on the operations VM, real data not approved (PR-04). Build guide: [Phase 5I](phases/phase-5i.md).
+Added 2026-12-21 at the owner's request. Status: both workflows run on the operations VM since 2026-12-21; turning on the Jira comments is not yet confirmed. Real data falls under PR-04. Build guide: [Phase 5I](phases/phase-5i.md).
 
 - **SG-01** *Cards:* every issue in the request space, open or resolved, has a short AI card: request type, target, symptom, error code or message, trigger, cause, action, result and whether the record is enough. The card keeps the customer as the Jira option ID, never the name, and drops the `[customer]` title prefix.
 - **SG-02** *Kept current:* one backfill reads every issue; afterwards a run every 30 minutes redoes only issues whose title, description, status, resolution or engineer comments changed.
@@ -142,7 +142,7 @@ Added 2026-12-21 at the owner's request. Status: written and checked locally wit
 
 ### 4. Pilot and expansion
 
-- **PX-01** Run a limited pilot with one approved customer before expanding.
+- **PX-01** Run a limited pilot with one approved customer before expanding. *Changed by the owner on 2026-12-20: the operations VM connects several customers from the start; the team PoC runs from 2026-12-21.*
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
 - **PX-03** Jira creation, SR sync and notifications can each be paused independently.
 - **PX-04** Expansion may add customers and use existing JSM requests as an input source only, deduplicated by source ID. Built in Phase 5H (2026-12-20): an engineer picks a JSM request from the list of recent requests on the intake page (or loads it by key); OpsFlow reads only the summary, reporter and description (comments are left out since 2026-12-21), never writes to JSM, and registers one JSM key once. The files attached when the request was created are copied to the new issue like a mail's files (2026-12-21, owner's request); files added later with comments are not.
@@ -191,6 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Status of every area brought up to date: OpsFlow runs on the operations VM as a team PoC since 2026-12-21. PX-01 notes that several customers are connected instead of one. |
 | 2026-12-22 | The owner registered Christmas and New Year's Day as holidays, replacing the 2026-12-17 decision to skip only weekends (FU-02, AI-13). |
 | 2026-12-22 | AI-21 added at the owner's request: the 14:00 check reports an issue with a set date as waiting for it, with reminders three business days and one business day before the date, instead of a record gap; the morning briefing is unchanged. |
 | 2026-12-22 | AI-20 added after the owner found a customer's request listed under *waiting for the customer*: the turn follows the latest open request, with a check in code. |
@@ -254,17 +255,17 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 ### 범위
 
-| 영역 | Phase | 현재 우선순위 |
+| 영역 | Phase | 상태(2026-12-22) |
 | --- | --- | --- |
-| 1. 고객 요청 접수 | 4~5A | 가상 데이터로 생성 경로 확인, 생성 결과 미확정 시 복구는 보류 |
-| 1A. 메일 파일 접수 | 5C | 설계(2026-12-15). 접수 웹의 `.eml`·`.msg` 읽기 작성, 로컬 확인(2026-12-16). 등록된 메일 거절과 등록된 메일의 회신·전달 알아보기(ML-03의 1·2·4, ML-07) 작성, 로컬 확인(2026-12-17). 메일 파일을 새 이슈에 첨부로 올리기 작성, 로컬 확인(2026-12-18). 후보·GenAI·연결·메일 필드 미구축 |
-| 2. 지연 알림 | 5B | 요청 쪽 평일 예약 운영 중. 100건 초과 미검증 |
-| 2A. AI 브리핑과 신호 알림 | 5D~5E | **현재 우선순위**(2026-12-15): 아침 브리핑(AI-01~06) 구현, 가상 데이터로 n8n 실행 확인. 업무 중 확인(AI-07, AI-09, AI-13~19)은 2026-12-17 가상 데이터로 파일럿 구축·Publish |
-| 2B. 유사 이슈와 조치 제안 | 5I | 2026-12-21 소유자 요청으로 추가. 코드·마이그레이션·가이드 작성, 가상 데이터로 로컬 확인. 운영 VM 반영 전. Jira 댓글은 5I.6까지 꺼 둠 |
+| 1. 고객 요청 접수 | 4~5A | 운영 중. 생성 결과 미확정 때 직접 연결하는 복구는 보류 |
+| 1A. 메일 파일 접수 | 5C | 운영 중: 메일 파일 읽기, 등록된 메일 거절, 회신 알아보기, 첨부 올리기. 후보·GenAI 보조·연결·메일 필드 미구축 |
+| 2. 지연 알림 | 5B | 평일 예약 운영 중. 100건 초과 미검증 |
+| 2A. AI 브리핑과 신호 알림 | 5D~5E | 운영 중: 09:00 브리핑과 14:00 확인. 차례 판단과 예정일 규칙(AI-20, AI-21)을 2026-12-22 Publish, 예약 실행은 확인 전 |
+| 2B. 유사 이슈와 조치 제안 | 5I | 일부 검증: 2026-12-21부터 운영 VM에서 실행. Jira 댓글 켜기는 확인 전 |
 | 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
-| 4. 파일럿과 확장 | 7~8 | 미착수 |
-| 5. 관리자 페이지 | 5F | 계획(2026-12-18), 권장안으로 진행. 로그인·역할·변경 기록 뼈대(5F.2), 읽기 전용 현황(5F.3), 고객사·담당자 입력(5F.4) 작성, 로컬 확인(2026-12-19). 파일럿 반영 전 |
-| 6. 로그인과 회원 | 5G | 2026-12-19 추가: 접수 웹과 관리자 페이지가 로그인 하나와 회원 목록 하나를 씀. 회원 테이블과 입구 하나(5G.1) 작성, 로컬 확인. 파일럿 반영 전 |
+| 4. 파일럿과 확장 | 7~8 | 2026-12-21부터 운영 VM에서 팀 PoC, 여러 고객사 연결 |
+| 5. 관리자 페이지 | 5F | 운영 중: 2026-12-20부터 운영 VM의 설정 화면. 조용한 실패 알림은 선택이고 꺼 둠 |
+| 6. 로그인과 회원 | 5G | 일부 운영 중: 로그인 하나, 회원 목록 하나, 팀 공용 계정 하나. SSO 미구축 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
 
@@ -350,7 +351,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 2B. 유사 이슈와 조치 제안
 
-2026-12-21 소유자 요청으로 추가. 상태: 작성하고 가상 데이터로 로컬 확인, 운영 VM 반영 전, 실데이터 사용 미승인(PR-04). 구축 가이드: [Phase 5I](phases/phase-5i.md#한국어).
+2026-12-21 소유자 요청으로 추가. 상태: 2026-12-21부터 두 워크플로가 운영 VM에서 실행 중. Jira 댓글 켜기는 확인 전. 실데이터는 PR-04 대상. 구축 가이드: [Phase 5I](phases/phase-5i.md#한국어).
 
 - **SG-01** *카드:* 요청 스페이스의 모든 이슈(열린 이슈와 해결된 이슈)에 짧은 AI 카드를 둡니다. 요청 종류, 대상, 증상, 오류 코드·메시지, 계기, 원인, 조치, 결과, 기록 충분 여부입니다. 고객사는 이름이 아니라 Jira 옵션 ID로 두고, 제목의 `[고객사]` 머리말은 뗍니다.
 - **SG-02** *최신 유지:* 처음 한 번 모든 이슈를 읽고(백필), 그 뒤 30분마다 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
@@ -384,7 +385,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 4. 파일럿과 확장
 
-- **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다.
+- **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다. *2026-12-20 소유자 결정으로 변경: 운영 VM은 처음부터 여러 고객사를 연결하고, 2026-12-21부터 팀 PoC로 운영합니다.*
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
 - **PX-03** Jira 등록, SR 동기화, 알림은 각각 독립적으로 멈출 수 있어야 합니다.
 - **PX-04** 확장 시 고객사를 추가하고, 기존 JSM 요청은 원본 ID로 중복을 막는 입력 전용으로만 연동합니다. Phase 5H(2026-12-20)로 구현: 엔지니어가 접수 웹의 최근 요청 목록에서 JSM 요청을 고릅니다(또는 번호로 불러옵니다). OpsFlow는 제목, 요청자, 내용만 읽고(2026-12-21부터 댓글은 읽지 않음) JSM에 쓰지 않으며, JSM 요청 번호 하나는 한 번만 등록합니다. 요청을 만들 때 올린 첨부파일은 메일 파일처럼 새 이슈에 첨부로 옮기고, 나중에 댓글로 올린 파일은 옮기지 않습니다(2026-12-21, 소유자 요청).
@@ -433,6 +434,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-22 | 영역별 상태를 현재에 맞춤: 2026-12-21부터 운영 VM에서 팀 PoC로 운영. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |
 | 2026-12-22 | 소유자가 성탄절과 신정을 휴일로 등록. 주말만 빼기로 한 2026-12-17 결정을 대신함(FU-02, AI-13). |
 | 2026-12-22 | 소유자 요청으로 AI-21 추가: 14:00 확인은 정해진 날짜가 있으면 기록 공백 대신 예정일 대기 중으로 안내하고 3영업일 전과 직전 영업일에 미리 알림. 아침 브리핑은 그대로. |
 | 2026-12-22 | 고객의 요청이 *고객 회신 대기*로 묶인 것을 소유자가 발견해 AI-20 추가: 차례는 가장 나중의 열린 요청으로 정하고 코드로 한 번 더 점검. |

@@ -13,21 +13,47 @@
 
 When requests and replies live in individual inboxes, chats, and call notes, it is easy to miss who owes the next update. OpsFlow is designed to bring that work into internal Jira Cloud so another engineer can pick it up.
 
-**Pilot scope: one customer.** An engineer pastes selected email or messenger text, or types call notes. OpsFlow drafts a Jira issue for human review. Customer requests and Oracle support requests (SRs) live in separate Jira spaces and can be linked when relevant. A new Oracle reply does not count as an update to the customer.
+An engineer picks a mail file or an existing helpdesk (JSM) request, pastes messenger text, or types call notes. OpsFlow drafts a Jira issue, and a person reviews it before it is registered. Oracle support requests (SRs) are handled by SRFlow, a separate application. A new Oracle reply does not count as an update to the customer.
 
-**Status:** Synthetic requests have passed through OCI Generative AI, editable review, and creation in test Jira (Phase 5A). The form uses Jira's current customer options, proposes case-specific summary bullets, and keeps the pasted text separate. PostgreSQL blocks a repeated intake ID and records the Jira key on success. Recovery after an uncertain create and Oracle SR sync are not yet verified. Request-side follow-up runs as a weekday 09:00 Slack briefing (Phase 5B). Current priority is AI on top of it, with synthetic data on the pilot: the morning briefing groups every open request by whose turn it is with a one-line status and next action (Phase 5D), and a 14:00 daytime check replies in that briefing's thread about issues left without an assignee or a record (Phase 5E). Both are published; their first scheduled runs are still to be checked. People names are sent to the model as role labels. Real customer data is not approved. The pilot does not monitor inboxes or send customer or vendor replies.
+### Current status (2026-12-22)
 
-**Start here:** Open the [OCI rollout plan](docs/oci-rollout-plan.md), review Phases 0–2 for a fresh setup, or resume at [Phase 5A](docs/oci-rollout-plan.md#phase-5a-create-test-issues-after-review) to verify recovery without creating a duplicate.
+**In operation as a team PoC since 2026-12-21.** OpsFlow moved from the pilot VM to an operations VM. The team opens it through an OCI API Gateway limited to company IP ranges, requests go to the operations Jira space, and several customers are connected.
+
+| Area | State |
+| --- | --- |
+| Intake: mail file, JSM request, messenger, phone (Phases 4, 5A, 5C, 5H) | In operation. JSM duplicate refusal and JSM attachments not yet confirmed on the operations VM |
+| Morning briefing, weekdays 09:00 (5B, 5D) | In operation. Every open issue is judged by AI each morning; rules for whose turn it is refined on 2026-12-22 |
+| Daytime check, weekdays 14:00 (5E) | In operation. The scheduled run with the 2026-12-22 rules is still to be checked |
+| Settings page, one sign-in, guides inside OpsFlow (5F, part of 5G) | In operation with one shared team account. Single sign-on not built |
+| Similar issues and past fixes (5I) | Finding matches since 2026-12-21. Turning on the Jira comments is not yet confirmed |
+| On hold or not built | Linking an issue by hand after an uncertain create, Jira mail fields (5C.4 to 5C.7), quiet-failure alert (optional, off) |
+
+AI only proposes; engineers answer customers and close issues. OpsFlow does not monitor inboxes or send customer or vendor replies. Real customer data falls under requirement PR-04 (approval of region, storage, retention and access); that approval is not recorded in this repository. Details per phase: [phase list](docs/phases/README.md#phases).
+
+**Start here:** To use OpsFlow, read the [user manual](docs/user-manual.md). To run it, read the [admin manual](docs/operations-runbook.md). To build it from scratch, follow the [phase guides](docs/phases/README.md) from Phase 0; [Phase 7](docs/phases/phase-7.md) builds the operations VM.
 
 ## 한국어
 
 고객 문의와 답변이 개인 메일함·메신저·통화 메모에 흩어져 있으면, 담당자가 자리를 비웠을 때 누가 무엇을 답해야 하는지 놓치기 쉽습니다. OpsFlow는 고객 요청부터 실제 응대와 다음 조치까지 내부 Jira Cloud에서 팀이 이어받을 수 있게 설계한 프로젝트입니다.
 
-**파일럿 범위: 고객사 한 곳.** 엔지니어가 메일·메신저 내용을 붙여넣거나 통화 메모를 입력하면 Jira 이슈 초안을 만들고, 사람이 검토합니다. 고객 요청과 Oracle SR은 별도 Jira 스페이스에서 관리하고 관련 건만 연결합니다. Oracle에 새 답변이 올라와도 고객에게 진행 상황을 안내한 것으로 보지는 않습니다.
+엔지니어가 메일 파일이나 기존 헬프데스크(JSM) 요청을 고르거나, 메신저 내용을 붙여넣거나, 통화 메모를 입력하면 Jira 이슈 초안을 만들고, 사람이 검토한 뒤 등록합니다. Oracle SR은 별도 앱 SRFlow가 맡습니다. Oracle에 새 답변이 올라와도 고객에게 진행 상황을 안내한 것으로 보지는 않습니다.
 
-**현재 상태:** 가상 요청을 OCI GenAI로 분석하고 사람이 검토한 뒤 테스트 Jira에 등록하는 흐름을 확인했습니다(Phase 5A). 고객사 선택지는 Jira에서 읽고, 요청에 맞는 요약 불릿과 붙여넣은 원문을 구분합니다. PostgreSQL에서 동일 접수 ID의 중복 등록을 막고 성공 시 Jira 이슈 키를 저장합니다. 생성 결과 유실 후 복구와 Oracle SR 동기화는 아직 검증하지 않았습니다. 요청 쪽 후속 알림은 평일 09:00 Slack 브리핑으로 돌고 있습니다(Phase 5B). 현재 우선순위는 그 위에 AI를 더하는 일이며 파일럿에서 가상 데이터로 진행합니다. 아침 브리핑은 열린 요청 전체를 누구 차례인지로 묶어 지금 상황과 다음 조치를 한 줄씩 붙이고(Phase 5D), 14:00 업무 중 확인은 담당자나 기록 없이 남은 이슈를 그 브리핑 스레드에 답글로 짚습니다(Phase 5E). 둘 다 Publish했고 첫 정기 실행 확인이 남았습니다. 사람 이름은 역할 표시로 바꿔 모델에 보냅니다. 실제 고객 데이터 사용은 승인 전입니다. 메일함을 감시하거나 고객·벤더에게 자동으로 답장하지 않습니다.
+### 현재 상태 (2026-12-22)
 
-**시작하기:** 새로 구축한다면 [OCI 구축 계획 한국어판](docs/oci-rollout-plan.md#한국어)에서 Phase 0~2부터 확인합니다. 기존 파일럿에서 이어가려면 [Phase 5A](docs/oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에서 가상 데이터로 생성 결과 유실 시 중복 없이 복구하는지 확인합니다.
+**2026-12-21부터 팀 PoC로 운영 중입니다.** 파일럿 VM에서 운영 VM으로 옮겼습니다. 팀은 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 운영 Jira 스페이스에 쌓이며, 여러 고객사를 연결해 씁니다.
+
+| 영역 | 상태 |
+| --- | --- |
+| 접수: 메일 파일, JSM 요청, 메신저, 유선(Phase 4, 5A, 5C, 5H) | 운영 중. JSM 중복 거절과 JSM 첨부는 운영 VM 확인 전 |
+| 아침 브리핑, 평일 09:00(5B, 5D) | 운영 중. 매일 아침 AI가 열린 이슈를 모두 판단. 누구 차례인지 가리는 규칙을 2026-12-22 보완 |
+| 업무 중 확인, 평일 14:00(5E) | 운영 중. 2026-12-22 규칙으로 도는 예약 실행은 확인 전 |
+| 설정 화면, 로그인 하나, OpsFlow 안의 가이드(5F, 5G 일부) | 운영 중, 팀 공용 계정 하나. SSO 미구축 |
+| 유사 이슈와 조치 제안(5I) | 2026-12-21부터 유사 사례 검색 중. Jira 댓글 켜기는 확인 전 |
+| 보류·미구축 | 생성 결과 미확정 때 이슈를 직접 연결하는 복구, Jira 메일 필드(5C.4~5C.7), 조용한 실패 알림(선택, 꺼 둠) |
+
+AI는 제안만 하고, 고객 응대와 종료는 엔지니어가 합니다. 메일함을 감시하거나 고객·벤더에게 자동으로 답장하지 않습니다. 실제 고객 데이터는 요구사항 PR-04(처리 리전, 저장, 보존, 열람 권한 승인) 대상이며, 그 승인은 이 저장소에 기록되어 있지 않습니다. Phase별 자세한 상태는 [Phase 목록](docs/phases/README.md#phase-목록)에 있습니다.
+
+**시작하기:** 쓰는 분은 [사용자 매뉴얼](docs/user-manual.md#한국어), 운영하는 분은 [관리자 매뉴얼](docs/operations-runbook.md#한국어)을 봅니다. 처음부터 구축한다면 [Phase별 가이드](docs/phases/README.md#한국어)를 Phase 0부터 따라 합니다. 운영 VM 구축은 [Phase 7](docs/phases/phase-7.md#한국어)입니다.
 
 ## Documentation / 문서
 
@@ -41,6 +67,7 @@ When requests and replies live in individual inboxes, chats, and call notes, it 
 | [MVP design / MVP 설계](docs/mvp-design.md) | Intake, SR sync, follow-up rules, and acceptance checks / 접수·SR·후속 관리 설계와 검증 사례 |
 | [Phase 5B follow-up alerts / 후속 알림 가이드](docs/phases/phase-5b.md) | Step-by-step alert build / 후속 알림 구성 단계 |
 | [Phase 5D AI briefing / AI 아침 브리핑](docs/phases/phase-5d.md) · [Phase 5E daytime checks / 업무 중 확인](docs/phases/phase-5e.md) | AI briefing and 14:00 checks / AI 브리핑과 14:00 확인 구성 단계 |
+| [Phase 7 operations VM / 운영 VM](docs/phases/phase-7.md) | Move to the operations VM behind API Gateway / API Gateway 뒤 운영 VM 구축 |
 | [Phase 0 preflight / 사전 점검](docs/phase-0-preflight.md) | Initial environment and connectivity checks / 초기 환경·연결 점검 |
-| [Deployment / 배포](deploy/) · [Restore drill / 복원 검증](docs/phase-2-restore-drill.md) | Pilot deployment files and the Phase 2 restore record / 파일럿 배포 파일과 복원 검증 기록 |
+| [Deployment / 배포](deploy/) · [Restore drill / 복원 검증](docs/phase-2-restore-drill.md) | Deployment files and the Phase 2 restore record / 배포 파일과 Phase 2 복원 검증 기록 |
 | [Security / 공개 저장소 보안 기준](SECURITY.md) | What is safe to publish / 공개 산출물과 고객 데이터의 경계 |

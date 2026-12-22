@@ -2,13 +2,15 @@
 
 [English](#opsflow-phased-oci-rollout) · [한국어](#한국어)
 
-This plan distinguishes confirmed synthetic checks from remaining work; it is not evidence of a production rollout. Start with one pilot customer and the existing private OCI Compute instance. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
+**Current stage (2026-12-22):** OpsFlow runs on the operations VM ([Phase 7](#phase-7-approve-a-limited-live-pilot)) and the team has used it as a PoC since 2026-12-21. The phases below keep the earlier pilot records as they were; the [phase list](phases/README.md#phases) has the current state of each phase.
+
+This plan distinguishes confirmed checks from remaining work. Jira is the record of customer requests and responses. Oracle Support is the record of SR activity. Two internal Jira spaces expose those records separately; links are optional and do not change either record's state.
 
 This plan records order, exit criteria and verification results. The step-by-step build for each phase (screens, fields, text to paste, expected results) is in the [phase guides](phases/README.md).
 
 ## Phase 0–2: retain the verified baseline
 
-These phases record what was done before the intake workflow was built. Reuse the existing pilot; do not repeat provisioning or restore just to continue.
+These phases record what was done before the intake workflow was built. They describe the first (pilot) VM. The operations VM was built separately in [Phase 7](phases/phase-7.md).
 
 ### Phase 0: repository and preflight
 
@@ -94,7 +96,7 @@ Start from two mock Jira datasets; this phase does not depend on Oracle access. 
 | Yes | Yes | Both actions, grouped if linked |
 | No | No | No notification |
 
-**Order (2026-12-14):** at the owner's request, this phase now comes before Phase 6 and starts with the request side only. The SR-side rows and linked grouping in the table above follow once the SR Jira space exists. Status: building.
+**Order (2026-12-14):** at the owner's request, this phase now comes before Phase 6 and starts with the request side only. The SR-side rows and linked grouping in the table above follow once the SR Jira space exists. Status: request side in operation; the SR side moved to SRFlow (2026-12-20).
 
 **Request-side decisions (2026-12-14)**
 
@@ -132,7 +134,7 @@ Open decision: the intake start date is a date only (the day the customer contac
 
 ## Phase 5C: register the first mail from a mail file
 
-**Status (2026-12-19):** partly built. Requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web, and on 2026-12-17 to check that a dropped mail is not already registered and is a first mail, building on the existing intake guard. On 2026-12-18 the duplicate check, reply warning and attachment upload were put on the pilot and tried with real mails (records below); the original mail file is no longer uploaded, at the owner's request. On 2026-12-19 the attachment upload was checked again under the service account `opsflow-bot`, and two screen changes (quote hint, upload status) were checked locally. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
+**Status (2026-12-22):** in operation on the operations VM for mail files, the duplicate and reply check and attachments; the rest is not built. Earlier record: requested by the owner on 2026-12-15; on 2026-12-16 the owner asked to start with reading dropped `.eml`/`.msg` files (subject, body, attachments) in the intake web, and on 2026-12-17 to check that a dropped mail is not already registered and is a first mail, building on the existing intake guard. On 2026-12-18 the duplicate check, reply warning and attachment upload were put on the pilot and tried with real mails (records below); the original mail file is no longer uploaded, at the owner's request. On 2026-12-19 the attachment upload was checked again under the service account `opsflow-bot`, and two screen changes (quote hint, upload status) were checked locally. When to build the rest relative to Phase 6 is not yet decided. Requirements ML-01 to ML-10, design in [MVP design, 2A](mvp-design.md#2a-mail-file-intake-designed-not-built), build guide draft in [Phase 5C](phases/phase-5c.md).
 
 The company mail runs on its own groupware server, not Gmail or Microsoft 365, so the design uses mail files the engineer drops on the intake web rather than a mailbox connection. A later IMAP-based list view is possible if the server offers IMAP and OCI is allowed to reach it; neither is checked.
 
@@ -157,13 +159,13 @@ Real header values were not copied into this repository; only formats are record
 | Stricter reply rule and file-only mail (2026-12-17, owner's request, local Chromium with `?mock=1`) | Verified locally: **메일** shows only the mail-file area; a groupware reply of a registered mail is refused with no tick box; a reply whose original is not registered still needs the tick; first mail, duplicate, messenger and phone flows unchanged. |
 | Customer-scoped mail records and re-check at submit (2026-12-17, local PostgreSQL 16, n8n-style harness, local Chromium with `?mock=1`) | Verified locally: migration 0006 (safe to repeat) makes the primary key mail plus customer. Claim 2C: same mail for the same customer → `mail_duplicate`; reply header or quoted block → `mail_linked`; another customer → created; an old row without a customer refuses every customer; two claims at once → one created and no stray intake row (21 SQL checks). Browser: same mail → after the other-customer tick the same customer is refused on the review screen and another customer is created; a reply shows both customers and refuses both. Not run on the pilot. |
 | Mail attachment upload and intake screen tidy-up (2026-12-18, local n8n-style harness, PostgreSQL 16, Chromium with `?mock=1`) | Verified locally: attach API Code nodes (valid, bad key, no file or two files, file taken back) and the target SQL (before and after the key is stored, another key, a quote). Page: file checkboxes ticked by default, unticked files skipped, per-file uploaded or failed on the result screen. Verdict moved above the mail details, *첫 메일로 보입니다* hidden on an overlap, the tick box inside the warning, *초안 만들기* disabled with the reason while blocked, Jira keys in notes linked. The Jira upload itself is not run on the pilot. |
-| Intake screen wording and layout (2026-12-18, owner's request after the pilot screen, local Chromium with `?mock=1`) | Verified locally: file rows without checkboxes, type label first, all three files uploaded; the red warning outside and right below the mail card with the new wording and the tick box naming the issue and customer; *초안 만들기* note asks to tick when the mail is separate, then to review the draft; **파일 빼기 (이전으로)** resets the note. Messenger and phone flows unchanged. Not yet on the pilot. |
-| Intake screen merged verdict and spacing (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: **초안 만들기** disabled before a file with the reason, enabled after; first mail → one blue note; groupware reply → one yellow note with *근거* and the new tick, enabled after the tick with the review reminder; duplicate flow and three-file upload unchanged; phone flow unchanged. Not yet on the pilot. |
-| Draft button gate for every channel (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: disabled with no channel, with **메신저**/**유선** and empty or blank text, enabled after text, disabled again when cleared and after *새 접수*; a phone request is drafted and registered; mail flows (first, duplicate, tick, three-file upload) unchanged. Not yet on the pilot. |
-| Mail drop only on the drop area (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: a file dropped with no channel or outside the area is ignored, a file dropped on the area after **메일** is read; the first screen opens with **메일** selected, the short lead and one grey note, also after *새 접수*; channel cards turn green-bordered on hover; mail and phone flows unchanged. Not yet on the pilot. |
-| One-line quote headers (2026-12-18, after a real Outlook reply on the pilot, Node and local Chromium with `?mock=1`) | Verified locally: Korean *…님이 작성:* (also wrapped over three lines and with spaces in the date), English *On … wrote:*, the Outlook From/Sent/Subject block unchanged, a date inside a sentence not taken as a quote; new synthetic `reply-gmail.synthetic.eml` → only the new text in the draft, and after registering the first mail it is shown as a reply of that issue. Not yet on the pilot. |
-| Quote tick hint (2026-12-19, owner's request, local Chromium with `?mock=1`) | Verified locally on PC (1280 px) and mobile (390 px) with a synthetic forwarded mail: under **이전 메일 인용도 AI 초안 분석에 넣기** a grey hint explains that only the received body is analysed unless ticked, with two examples (*OCI 공지를 전달한 신규 메일*, *고객이 포워딩 메일을 포함해 요청한 신규 메일*). Behaviour unchanged. Not yet on the pilot. |
-| Attachment upload status display (2026-12-19, owner's request after the pilot result screen, local Chromium with `?mock=1`) | Verified locally: a synthetic mail with two files shows *Jira 이슈에 파일을 첨부하고 있습니다*, a progress bar and per-file labels *대기* → *올리는 중* → *✓ 첨부됨*, then *파일 2개를 Jira 이슈에 첨부했습니다* with a check. *실패* and the yellow *직접 첨부 필요* label (reason next to the size) checked only on a synthetic screen. Not yet on the pilot. |
+| Intake screen wording and layout (2026-12-18, owner's request after the pilot screen, local Chromium with `?mock=1`) | Verified locally: file rows without checkboxes, type label first, all three files uploaded; the red warning outside and right below the mail card with the new wording and the tick box naming the issue and customer; *초안 만들기* note asks to tick when the mail is separate, then to review the draft; **파일 빼기 (이전으로)** resets the note. Messenger and phone flows unchanged. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| Intake screen merged verdict and spacing (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: **초안 만들기** disabled before a file with the reason, enabled after; first mail → one blue note; groupware reply → one yellow note with *근거* and the new tick, enabled after the tick with the review reminder; duplicate flow and three-file upload unchanged; phone flow unchanged. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| Draft button gate for every channel (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: disabled with no channel, with **메신저**/**유선** and empty or blank text, enabled after text, disabled again when cleared and after *새 접수*; a phone request is drafted and registered; mail flows (first, duplicate, tick, three-file upload) unchanged. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| Mail drop only on the drop area (2026-12-18, owner's request, local Chromium with `?mock=1`) | Verified locally: a file dropped with no channel or outside the area is ignored, a file dropped on the area after **메일** is read; the first screen opens with **메일** selected, the short lead and one grey note, also after *새 접수*; channel cards turn green-bordered on hover; mail and phone flows unchanged. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| One-line quote headers (2026-12-18, after a real Outlook reply on the pilot, Node and local Chromium with `?mock=1`) | Verified locally: Korean *…님이 작성:* (also wrapped over three lines and with spaces in the date), English *On … wrote:*, the Outlook From/Sent/Subject block unchanged, a date inside a sentence not taken as a quote; new synthetic `reply-gmail.synthetic.eml` → only the new text in the draft, and after registering the first mail it is shown as a reply of that issue. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| Quote tick hint (2026-12-19, owner's request, local Chromium with `?mock=1`) | Verified locally on PC (1280 px) and mobile (390 px) with a synthetic forwarded mail: under **이전 메일 인용도 AI 초안 분석에 넣기** a grey hint explains that only the received body is analysed unless ticked, with two examples (*OCI 공지를 전달한 신규 메일*, *고객이 포워딩 메일을 포함해 요청한 신규 메일*). Behaviour unchanged. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
+| Attachment upload status display (2026-12-19, owner's request after the pilot result screen, local Chromium with `?mock=1`) | Verified locally: a synthetic mail with two files shows *Jira 이슈에 파일을 첨부하고 있습니다*, a progress bar and per-file labels *대기* → *올리는 중* → *✓ 첨부됨*, then *파일 2개를 Jira 이슈에 첨부했습니다* with a check. *실패* and the yellow *직접 첨부 필요* label (reason next to the size) checked only on a synthetic screen. On the operations VM since 2026-12-21 (current page files copied); not re-checked there case by case. |
 | Mail duplicate check on the pilot (2026-12-17 to 18, real and synthetic mails, pilot Jira project) | Partly verified: migrations 0005 and 0006 applied; mail-check API returns `200`; submit API v1.3.1 stores the Jira key (first try failed on a missing `updated_at` column, fixed in the node query and the test row corrected by hand); dropping an already registered mail shows the block and registers nothing; a real reply shows the reply warning; attach API answers `403` without the webhook header. Registering for another customer not yet tried |
 | Jira attachment upload on the pilot (2026-12-18, real mail, pilot token) | Verified: first try failed with HTTP 502 because Jira returned 400 *Required part 'file' is not present* (body row was *Form Data*); after switching it to *n8n Binary File* (attach API v1.0.1) the upload succeeded; the owner checked the files in Jira and marked it done; checked again on 2026-12-19 with synthetic data under the service account `opsflow-bot` (uploader shown as `opsflow-bot`) |
 | Intake web on the pilot (steps 5C.8 to 5C.13), a real Outlook `.msg` in the page | Partly verified (2026-12-18): real `.msg` files from Korean-language classic Outlook are read; duplicate block and reply warning seen (rows above). The one-line quote header fix and the screen changes of 2026-12-18 to 19 are not yet re-tried on the pilot. |
@@ -173,7 +175,7 @@ The test files were shared as pasted text cut at about 100 KB; headers and the t
 **Exit:** with synthetic mails, an inbound and an outbound first mail each create one issue with `메일 제목`, `메일 Message-ID`, every file including inline images (the original mail file itself is not uploaded); replies and forwards from both clients are recognised as the existing issue and create nothing; dropping the same file again creates nothing; a `.msg` file gives the same result as its `.eml`.
 ## Phase 5D: AI morning briefing
 
-Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16 as `v1.1.0 - AI 아침 브리핑 추가`.
+Added 2026-12-15 at the owner's request and ahead of the open mail-file intake work (Phase 5C). Requirements AI-01 to AI-06 in [2A](requirements.md#2a-ai-briefing-and-signals). Status (2026-12-22): in operation on the operations VM. Pilot record: built and run in n8n with synthetic data (2026-12-16); message format revised with the owner in Slack the same night; published by the operator on 2026-12-16 as `v1.1.0 - AI 아침 브리핑 추가`.
 
 **Decisions (2026-12-15)**
 
@@ -201,10 +203,10 @@ Added 2026-12-15 at the owner's request and ahead of the open mail-file intake w
 | Prompt change: situation → follow-up with who acts (2026-12-16) | Verified by the operator: after `TRUNCATE ai_issue_insight;` all 17 issues were re-analysed and lines read like `조치: MSP가 … 확인하고 결과 회신`. |
 | Message format in Slack (2026-12-16) | Verified by the operator, step by step: bullets with "MSP 차례"; one table per group was rejected with `invalid_blocks` (Slack allows one table per message), so the list format was kept; date in the header, counts-only line, `이슈 키: 제목` with badge flags, `상황:`/`조치:` bullets and a blank line between groups shown as designed. A line break placed before an issue line was dropped by Slack; the fix (a separate zero-width line between issues) is merged but not yet seen in Slack. |
 | Second run calls no GenAI | Partly verified: after the cache was filled, the operator's runs took the **false** branch of `If - AI 분석할 이슈 있음`; a clean run with the GenAI node checked is still to do. |
-| Publish (5D.11) | Done by the operator as `v1.1.0 - AI 아침 브리핑 추가` (2026-12-16 08:13 KST); the first scheduled 09:00 KST briefing is still to be checked. |
+| Publish (5D.11) | Done by the operator as `v1.1.0 - AI 아침 브리핑 추가` (2026-12-16 08:13 KST); the 09:00 KST briefing of 2026-12-22 arrived from the operations VM. |
 | Later publishes of `opsflow-followup-alert` | Operator, 2026-12-17 (Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장` (step 5E.2); 01:16 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)` with the code of PRs 42 to 45. The 01:16 publish was a fix and should have been `v1.2.1`; the timeline cannot be edited, so it counts as v1.2.1 and the next fix is `v1.2.2` ([step 5D.12](phases/phase-5d.md#5d12-mask-people-names-v122)). |
-| Role labels instead of names (AI-05, 2026-12-17) | Verified locally with Node and synthetic comments: two mentioned people became `@MSP담당1` and `@MSP담당2`, a mentioned name typed as text was replaced, an unmentioned customer name stayed. Not yet pasted into n8n. |
-| Real customer data | Not approved (PR-04). |
+| Role labels instead of names (AI-05, 2026-12-17) | Verified locally with Node and synthetic comments: two mentioned people became `@MSP담당1` and `@MSP담당2`, a mentioned name typed as text was replaced, an unmentioned customer name stayed. In n8n since 2026-12-22 with the current code file. |
+| Real customer data | Falls under PR-04; the approval is not recorded in this repository (2026-12-22). |
 
 **Exit:** with `ai_enabled = true` on the pilot, a manual run posts a grouped briefing for A고객사, a second run calls GenAI only for issues that changed, and turning the switch off restores the 5B briefing.
 
@@ -255,14 +257,16 @@ Designed 2026-12-15 (owner decisions). Code, migration 0004 and the [Phase 5E gu
 | Code with synthetic data | Verified locally with Node: the five rules, the customer's main and backup owner mentioned once at the top, or a channel broadcast with none set, thread reply or channel fallback, a second run sending only what is new, Slack failure kept as `failed`; the morning briefing stores the message ID and marks an overdue promise. |
 | Morning briefing update (5E.2) | Verified by the operator 2026-12-17: today's message ID stored in `alert_message`, comment facts filled, an issue whose description promised a date was marked `약속일 경과`. |
 | Check run and Slack thread (5E.8) | Verified by the operator 2026-12-17: one thread reply under the briefing, the owner mentioned once at the top, seven issues as sentences with the AI's next action (first shown with `↳`; since PRs 42 to 45 each issue is `key: summary` with an indented 💬 reason line and 👉🏻 next-action line). A second run with nothing new and the promise rule in the check are still to do. |
-| Publish (5E.9) | Done by the operator 2026-12-17 00:23 KST as `v1.0.0 - 업무 중 확인 최초 배포`, then 01:16 `v1.0.1 - 답글 표시 정리` with the code of PRs 42 to 45. The next fix is `v1.0.2` ([step 5E.10](phases/phase-5e.md#5e10-mask-people-names-v102)). The first scheduled 14:00 KST run is still to be checked. |
-| Real customer data | Not approved (PR-04). |
+| Publish (5E.9) | Done by the operator 2026-12-17 00:23 KST as `v1.0.0 - 업무 중 확인 최초 배포`, then 01:16 `v1.0.1 - 답글 표시 정리` with the code of PRs 42 to 45. The next fix is `v1.0.2` ([step 5E.10](phases/phase-5e.md#5e10-mask-people-names-v102)). On the operations VM the current code was published on 2026-12-22; its scheduled 14:00 KST run is still to be checked. |
+| Real customer data | Falls under PR-04; the approval is not recorded in this repository (2026-12-22). |
 
 **Exit:** on synthetic data, each of the five conditions is reported once in the right thread with the right mention, nothing is sent outside check times or when nothing matched, and the morning briefing marks overdue promises.
 
 ## Phase 5F: admin page
 
-Planned 2026-12-18 at the owner's request. Stages 5F.2 (access skeleton), 5F.3 (read-only overview) and 5F.4 (customer and owner forms) written and checked locally 2026-12-19; stage 5F.2 applied on the pilot 2026-12-19 (n8n `opsflow-admin-api` `v1.0.2`, OpsFlow sign-in page, one shared team account; the pilot fixes are in the guide's *If it fails*), 5F.3 and 5F.4 not yet; day-to-day tasks in the [operations runbook](operations-runbook.md); build steps in the [Phase 5F guide](phases/phase-5f.md). Requirements AD-01 to AD-10 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first. **Revised 2026-12-19 (owner decision):** sign-in and members are OpsFlow-wide ([Phase 5G](#phase-5g-sign-in-and-members)): the admin page moved behind the intake web's entry at `/admin/`, accounts are members in `opsflow_member` with four roles, and the member screen and single sign-on moved to 5G. **Revised 2026-12-20 (owner decision):** stages 5F.3 to 5F.5 run in a separate backend container `backend` ([`services/backend/`](../services/backend/)) instead of n8n, because the settings keep changing and the n8n node work broke on small mistakes; the n8n rows below for 5F.3 to 5F.5 are kept as history of the first version.
+**Status (2026-12-22):** in operation on the operations VM since 2026-12-20 (stages 5F.2 to 5F.5).
+
+Pilot record: planned 2026-12-18 at the owner's request. Stages 5F.2 (access skeleton), 5F.3 (read-only overview) and 5F.4 (customer and owner forms) written and checked locally 2026-12-19; stage 5F.2 applied on the pilot 2026-12-19 (n8n `opsflow-admin-api` `v1.0.2`, OpsFlow sign-in page, one shared team account; the pilot fixes are in the guide's *If it fails*), 5F.3 and 5F.4 not yet; day-to-day tasks in the [operations runbook](operations-runbook.md); build steps in the [Phase 5F guide](phases/phase-5f.md). Requirements AD-01 to AD-10 in [5. Admin page](requirements.md#5-admin-page). The owner approved the plan without choosing among the open options, so it proceeds with the recommended ones: nginx Basic authentication in the pilot, single sign-on for team access later, three roles, and no new Slack scope at first. **Revised 2026-12-19 (owner decision):** sign-in and members are OpsFlow-wide ([Phase 5G](#phase-5g-sign-in-and-members)): the admin page moved behind the intake web's entry at `/admin/`, accounts are members in `opsflow_member` with four roles, and the member screen and single sign-on moved to 5G. **Revised 2026-12-20 (owner decision):** stages 5F.3 to 5F.5 run in a separate backend container `backend` ([`services/backend/`](../services/backend/)) instead of n8n, because the settings keep changing and the n8n node work broke on small mistakes; the n8n rows below for 5F.3 to 5F.5 are kept as history of the first version.
 
 **Why:** customers will grow beyond the pilot's one. Today every customer route, channel, main and backup owner and switch is changed with `psql` in the VM shell, and nothing records who changed what. The admin page moves those changes to forms with sign-in, roles and a change record, and leaves the alert workflows unchanged.
 
@@ -303,17 +307,17 @@ Planned 2026-12-18 at the owner's request. Stages 5F.2 (access skeleton), 5F.3 (
 | 5F.3 on the pilot | Done 2026-12-20 14:30–14:37 KST by the owner (guide steps 5F.3.1 to 5F.3.5): eight `.env` keys present once each, migration 0008, `backend` `healthz` ok, through nginx sign-in `200`, `/me` `200`, `/overview` `200` with no Jira error, settings without the request header `403`; the n8n workflow `opsflow-admin-api` unpublished (old webhook `404`); the page reads correctly. |
 | 5F.4 route API | Checked locally 2026-12-19: the three Code files and the generated SQL ran on PostgreSQL 16 as `opsflow_backend` for fourteen cases (viewer and unregistered refused; channel name, wrong member ID and the same main and backup person rejected per field; create; update with quotes and `$$` in the name; test sent; test to a channel without the bot gives `not_in_channel`; disconnect without a reason rejected; disconnect; second disconnect rejected; a channel change needs a reason, an owner change does not); each save, disconnect and test left one `admin_audit` row with previous and new values. Not built in n8n. |
 | 5F.4 nginx and panel | Checked locally 2026-12-19 with nginx 1.24 and a stand-in for n8n: `/api/backend/v1/route` `GET` `403`, `POST` without `X-OpsFlow-Request` `403`, a form body `415`, over 8 KB `413`, without sign-in `401`, the client user header replaced; in Chromium the panel connected, tested and saved B고객사 through nginx, refused a channel name per field, required a reason to disconnect, and showed no edit buttons to a viewer. |
-| 5F.4 on the pilot | Not done ([guide step 5F.4.1](phases/phase-5f.md)); needs 5F.3 first. |
+| 5F.4 in use | Not tried on the pilot. On the operations VM (2026-12-20 to 12-22) customers are connected and their briefings are posted. |
 | 5F.5 backend | Checked locally 2026-12-20: migration 0008 on PostgreSQL 16 after 0001 to 0007, and the Code file and its SQL as `opsflow_backend` for 24 cases (switches, Jira address, AI reset, holidays, members, refusals by role, the last admin kept); each change left one `admin_audit` row with previous and new values; `ai_issue_insight` still not readable. Not built in n8n. |
 | 5F.5 screen | Checked locally 2026-12-20 in Chromium with the mock responses: switches, Jira address and AI reset (admin only), holiday add and delete (admin and operator), member add and change with the last-admin refusal; no switch buttons or members for an operator, no holiday form for a viewer; no page errors. |
-| 5F.5 on the pilot | Not done ([guide step 5F.5.1](phases/phase-5f.md)): also brings the 2026-12-20 changes below (migration 0010, `backend`, pages, n8n step 5D.13). |
+| 5F.5 in use | On the operations VM since 2026-12-20, with the 2026-12-20 changes below; holidays registered by the owner (2026-12-22); n8n step 5D.13 applied 2026-12-22. |
 | 2026-12-20 changes | Owner decisions, checked locally: AI judges every open issue each morning (n8n Code harness: unchanged issues are selected again, yesterday's judgement unused, limit 60); AI reset removed (migration 0010); global switches cannot be turned off (API refuses, page shows *기본 적용*); per-customer switch for special cases; run list removed from the page (admin manual *Look at run history*); top-left page name not a link, gear not highlighted, account button name only; 5F.8 optional and off. `backend` tests 19 of 19 on PostgreSQL 16; page checked in Chromium at desktop and phone width. |
-| Guide menus | Owner request 2026-12-20, checked locally with `nginx:stable-alpine`: `/help/` behind the sign-in shows the Korean part of the user and admin manuals; top bar no longer shifts on the long settings page ([guide step 5F.5.2](phases/phase-5f.md)). Not on the pilot. |
-| Top bar flicker, guide titles | Owner request 2026-12-20, checked locally with `nginx:stable-alpine`: the top menu is static markup in each page and the account name is cached, so moving between pages shows 0 frames without the menu; the manuals use task titles instead of R/U codes and the guide page adds a table of contents. Not on the pilot yet (step 5F.5.3). |
-| Slack names next to IDs | Owner request 2026-12-20, reverses the 2026-12-19 choice of IDs only. `backend` adds `GET /v1/slack-names` (Slack `users.info`, `conversations.info`, 10-minute cache) and the settings page shows `이름(ID)`. Needs the Slack scopes `users:read`, `channels:read`, `groups:read`. Checked locally with a fake Slack server and `nginx:stable-alpine`; not on the pilot yet (step 5F.5.4). |
-| 5F.8 quiet-failure alert | Checked locally 2026-12-20: five unit tests of the rules and one integration test as `opsflow_backend` with migrations 0001 to 0009, on PostgreSQL 16 and on `postgres:17` (17.12, the pilot's image tag); `npm test` 19 of 19. Not on the pilot ([guide step 5F.8.1](phases/phase-5f.md)). |
+| Guide menus | Owner request 2026-12-20, checked locally with `nginx:stable-alpine`: `/help/` behind the sign-in shows the Korean part of the user and admin manuals; top bar no longer shifts on the long settings page ([guide step 5F.5.2](phases/phase-5f.md)). On the operations VM since 2026-12-20. |
+| Top bar flicker, guide titles | Owner request 2026-12-20, checked locally with `nginx:stable-alpine`: the top menu is static markup in each page and the account name is cached, so moving between pages shows 0 frames without the menu; the manuals use task titles instead of R/U codes and the guide page adds a table of contents. On the operations VM since 2026-12-20 (step 5F.5.3). |
+| Slack names next to IDs | Owner request 2026-12-20, reverses the 2026-12-19 choice of IDs only. `backend` adds `GET /v1/slack-names` (Slack `users.info`, `conversations.info`, 10-minute cache) and the settings page shows `이름(ID)`. Needs the Slack scopes `users:read`, `channels:read`, `groups:read`. Checked locally with a fake Slack server and `nginx:stable-alpine`; on the operations VM since 2026-12-20; the names shown there are not yet recorded (step 5F.5.4). |
+| 5F.8 quiet-failure alert | Checked locally 2026-12-20: five unit tests of the rules and one integration test as `opsflow_backend` with migrations 0001 to 0009, on PostgreSQL 16 and on `postgres:17` (17.12, the pilot's image tag); `npm test` 19 of 19. Off on the operations VM (no operations channel set; [guide step 5F.8.1](phases/phase-5f.md)). |
 | 5F.7 | Not built. |
-| Real customer data | Not approved (PR-04). |
+| Real customer data | Falls under PR-04; the approval is not recorded in this repository (2026-12-22). |
 
 **Exit:** with synthetic data, every setting that operators changed with `psql` can be changed from the admin page by the right role only, each change is recorded with who and why, and the alert workflows pick up the change on their next run.
 
@@ -344,8 +348,8 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Check | Result |
 | --- | --- |
-| 5G.1 | Checked locally 2026-12-19 (rows *5F.2 migration 0007*, *5F.2 admin API Code nodes* and *5F.2 one entry* above). Not on the pilot. |
-| 5G.4 | Written and checked locally 2026-12-20 with 5F.5 (rows *5F.5 backend* and *5F.5 screen* above). Not on the pilot. |
+| 5G.1 | Checked locally 2026-12-19 (rows *5F.2 migration 0007*, *5F.2 admin API Code nodes* and *5F.2 one entry* above). On the operations VM since 2026-12-20. |
+| 5G.4 | Written and checked locally 2026-12-20 with 5F.5 (rows *5F.5 backend* and *5F.5 screen* above). On the operations VM since 2026-12-20. |
 | 5G.2, 5G.3, 5G.5 | Not built. |
 
 ## Phase 5H: JSM intake
@@ -354,7 +358,7 @@ Added 2026-12-20 at the owner's request: the helpdesk's JSM requests become a ne
 
 | Step | Scope | Status |
 | --- | --- | --- |
-| 5H.1–5H.2 | Service account can browse the JSM project; channel option `OCI-HelpCenter (JSM)` | Not done (Jira admin) |
+| 5H.1–5H.2 | Service account can browse the JSM project; channel option `OCI-HelpCenter (JSM)` | Service account access done 2026-12-21 (viewer role in the JSM project, no agent license); the channel option is not separately recorded |
 | 5H.3 | Migration 0011, `backend` list and request, nginx routes, intake web route **OCI-HelpCenter (JSM)** | Checked locally (fake Jira, preview mode); on the operations VM the list loads and a request was registered (2026-12-21) |
 | 5H.4 | Submit API codes, claim 2J and save 3J | Checked locally 2026-12-20 (incl. two sessions claiming the same key at once); not yet on the operations VM on 2026-12-21 (`jsm_request` empty), being applied |
 | 5H.6 | JSM attachments, files added by hand for 메신저 and 유선 | Checked locally 2026-12-21 (25 API tests, preview mode); not yet confirmed on the operations VM |
@@ -369,12 +373,12 @@ Added 2026-12-21 at the owner's request: a new issue in the request space gets o
 | --- | --- | --- |
 | 5I.0 | Replace the proof-of-concept GenAI API key with `opsflow-genai-key` in `opsflow-genai-api-key` | Done 2026-12-21 ~21:00 KST: key `opsflow-genai-key` (keys `opsflow-key-1` to 2027-06-30 and `opsflow-key-2` to 2027-12-31, 23:59 KST), policy statements for the new key (chat and text embedding, by compartment OCID), n8n token swapped, AI draft works. Proof-of-concept key to be deactivated after the next morning briefing |
 | 5I.1 | Embedding model in the region and the API key on the embedding API | Done 2026-12-21 ~21:04 KST: `embedText` with `cohere.embed-v4.0`, 1024 dimensions, called from n8n with the new API key (Bearer) in us-chicago-1; the console playground shows only Chat |
-| 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | 5I.2 done 2026-12-21 ~21:06 KST on the operations VM: dump taken and listed (75 entries), server 17.12 on trixie, image `pgvector/pgvector:1.0.0-pg17-trixie`, `postgres` healthy after about 10 s, extension `vector` 1.0.0. Migration 0012 checked locally; on the operations VM next |
+| 5I.2–5I.3 | Image `pgvector/pgvector:1.0.0-pg17-*` (same PostgreSQL 17.12), extension, migration 0012 | 5I.2 done 2026-12-21 ~21:06 KST on the operations VM: dump taken and listed (75 entries), server 17.12 on trixie, image `pgvector/pgvector:1.0.0-pg17-trixie`, `postgres` healthy after about 10 s, extension `vector` 1.0.0. Migration 0012: see the next row |
 | 5I.3 | Migration 0012 on the operations VM; migration 0013 and the bot account ID | 0012 applied 2026-12-21 ~21:08 KST. `/rest/api/3/myself` answered 401 *scope does not match* with both Jira tokens, so the workflows no longer call it: 0013 stores the account ID and the card search uses relative JQL time (checked locally) |
 | 5I.4–5I.5 | Card workflow and backfill | Done 2026-12-21 on the operations VM: 20 cards (10 resolved, 10 open), `failed` empty; a second run made no AI call (`saved: 0`). The owner chose to mask contacts before GenAI and to keep `openai.gpt-oss-120b` in OCI rather than an externally hosted model. Masking was widened after real output (links, registered customer and member names, names with a job title and a particle). English customer names (for example compartment names) can remain in cards |
 | 5I.6–5I.7 | Suggestion workflow, comments off (dry run) | Built 2026-12-21 on the operations VM and run end to end: 5 new issues, 2 previews (`dry_run`), 3 `no_match`, recorded in `similar_issue_run`. After the first run the grade is now checked in code and progress comes only from the candidate's record. Borderline cases change between runs. No test with virtual issues yet |
-| 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Not started |
-| Next | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Not started; separate change |
+| 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Both workflows published 2026-12-21 with comments off. The match check with known answers was not done: the owner chose to go straight to live comments (2026-12-22) |
+| 5I.9 | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Both workflows changed and published 2026-12-22; `opsflow-bot` is a member of the space. Turning the comments on (`UPDATE`) and the first real comment are not yet confirmed |
 
 ## Phase 6: sync one approved Oracle tenancy
 
@@ -390,7 +394,7 @@ Verify timestamps against known events. Oracle author type alone does not distin
 
 Validate a single customer using approved data and access. Turn on rule-based reminders first, then have AI suggest next actor, action, source evidence and next check using only approved excerpts. AI proposes; engineers decide. No automatic customer/vendor reply, Oracle update, Jira closure, or cross-space status propagation. Keep independent pause controls for Jira creation, SR sync and notifications. The request pilot may proceed without SR if SR permissions are delayed.
 
-**Operations VM (owner request 2026-12-20):** the move from the pilot VM to a new operations VM is written as the [Phase 7 guide](phases/phase-7.md): an OCI API Gateway limited to company IP ranges replaces SSH forwarding, requests go to a new Jira space, and several customers are connected from the settings page. Repository changes for the gateway: `frontend` listens on `OPSFLOW_WEB_BIND`, trusts `X-Forwarded-For` only from `OPSFLOW_TRUSTED_PROXY`, and marks the sign-in cookie `Secure` with `OPSFLOW_COOKIE_SECURE=on`; checked locally with `nginx:stable-alpine` (Secure cookie, per-address sign-in limit, forwarded address in the access log). Run on OCI on 2026-12-20 and 12-21: OpsFlow is reached through the gateway and registers requests into the new space; a PoC with the team started on 2026-12-21. Real customer data is covered by PR-04: record the approval for the PoC. JSM intake is built (Phase 5H).
+**Operations VM (owner request 2026-12-20):** the move from the pilot VM to a new operations VM is written as the [Phase 7 guide](phases/phase-7.md): an OCI API Gateway limited to company IP ranges replaces SSH forwarding, requests go to a new Jira space, and several customers are connected from the settings page. Repository changes for the gateway: `frontend` listens on `OPSFLOW_WEB_BIND`, trusts `X-Forwarded-For` only from `OPSFLOW_TRUSTED_PROXY`, and marks the sign-in cookie `Secure` with `OPSFLOW_COOKIE_SECURE=on`; checked locally with `nginx:stable-alpine` (Secure cookie, per-address sign-in limit, forwarded address in the access log). Run on OCI on 2026-12-20 and 12-21: OpsFlow is reached through the gateway and registers requests into the new space; a PoC with the team started on 2026-12-21. Several customers are connected (owner decision 2026-12-20), which goes beyond the single customer planned above. The 09:00 briefing of 2026-12-22 arrived from this VM. Real customer data is covered by PR-04: record the approval for the PoC. JSM intake is in use (Phase 5H).
 
 ## Phase 8: expand after the pilot
 
@@ -402,11 +406,13 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 고객 요청과 실제 고객 응대는 *내부 Jira 요청 스페이스*에 기록합니다. Oracle SR은 승인된 테넌시에서 읽어 *별도 내부 Jira SR 스페이스*에 동기화합니다. 둘 다 자체적으로 관리하고 관련 건만 Jira에서 연결합니다. 연결했다고 해서 양쪽 상태나 후속 기한이 같이 바뀌지는 않습니다.
 
+**현재 단계(2026-12-22):** OpsFlow는 운영 VM에서 돌고([Phase 7–8](#phase-78-한-고객사-검증-후-확장)), 2026-12-21부터 팀이 PoC로 쓰고 있습니다. 아래 Phase에는 앞선 파일럿 기록을 그대로 남겨 두었고, Phase별 현재 상태는 [Phase 목록](phases/README.md#phase-목록)에 있습니다.
+
 이 문서는 순서, 완료 기준, 검증 결과를 기록합니다. Phase별 단계 구성(화면, 필드, 붙여 넣을 내용, 성공 시 결과)은 [Phase별 가이드](phases/README.md#한국어)에 있습니다.
 
 ### Phase 0–2: 완료된 기반 유지
 
-요청 접수 워크플로를 만들기 전에 완료한 작업입니다. 다음 단계를 진행하기 위해 기존 파일럿을 재구축하거나 복원할 필요는 없습니다.
+요청 접수 워크플로를 만들기 전에 완료한 작업입니다. 첫 VM(파일럿)의 기록이며, 운영 VM은 [Phase 7](phases/phase-7.md#한국어)에서 따로 구축했습니다.
 
 #### Phase 0: 저장소와 사전 점검
 
@@ -485,7 +491,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 고객 응대 기한과 SR의 다음 조치 기한을 별도로 계산합니다. 약속한 기한을 우선하며, 필요 시 초기 기본값으로 7일을 적용합니다. Oracle이 오늘 답변했더라도 고객에게 답한 지 오래됐다면 고객 응대만 알립니다. 반대로 고객 안내는 했지만 벤더 약속이 지났다면 SR 쪽만 알립니다. 둘 다 늦으면 연결된 건에 한해 알림 하나에 조치 두 개를 표시하고 둘 다 정상이면 보내지 않습니다. 연결되지 않은 건도 추적합니다.
 
-**진행 순서 (2026-12-14):** 소유자 요청으로 이 단계를 Phase 6보다 먼저 진행하고, 요청 쪽부터 시작합니다. SR 쪽 기한과 연결 건 묶음 알림은 SR Jira 스페이스가 생긴 뒤 진행합니다. 상태: 구축 중.
+**진행 순서 (2026-12-14):** 소유자 요청으로 이 단계를 Phase 6보다 먼저 진행하고, 요청 쪽부터 시작합니다. SR 쪽 기한과 연결 건 묶음 알림은 SR Jira 스페이스가 생긴 뒤 진행합니다. 상태: 요청 쪽 운영 중. SR 쪽은 SRFlow로 옮김(2026-12-20).
 
 **요청 쪽 결정 (2026-12-14)**
 
@@ -523,7 +529,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 ### Phase 5C: 메일 파일에서 첫 메일만 등록
 
-**상태 (2026-12-19):** 일부 구축. 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했으며, 2026-12-17에 기존 접수 중복 방지 위에 놓은 메일이 이미 등록됐는지, 첫 메일이 맞는지 확인하기로 했습니다. 2026-12-18에 중복 확인, 회신 경고, 첨부 업로드를 파일럿에 올려 실제 메일로 써 봤고(아래 기록), 소유자 요청으로 원본 메일 파일은 더 이상 올리지 않습니다. 2026-12-19에 서비스 계정 `opsflow-bot`으로 첨부 업로드를 다시 확인했고, 화면 변경 두 가지(인용 안내, 업로드 상태 표시)는 로컬에서 확인했습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
+**상태 (2026-12-22):** 메일 파일, 중복·회신 확인, 첨부는 운영 VM에서 운영 중이고 나머지는 미구축입니다. 앞선 기록: 소유자가 2026-12-15에 요청했고, 2026-12-16에 접수 웹에서 끌어다 놓은 `.eml`·`.msg`의 제목·본문·첨부를 읽는 것부터 하기로 했으며, 2026-12-17에 기존 접수 중복 방지 위에 놓은 메일이 이미 등록됐는지, 첫 메일이 맞는지 확인하기로 했습니다. 2026-12-18에 중복 확인, 회신 경고, 첨부 업로드를 파일럿에 올려 실제 메일로 써 봤고(아래 기록), 소유자 요청으로 원본 메일 파일은 더 이상 올리지 않습니다. 2026-12-19에 서비스 계정 `opsflow-bot`으로 첨부 업로드를 다시 확인했고, 화면 변경 두 가지(인용 안내, 업로드 상태 표시)는 로컬에서 확인했습니다. 나머지를 Phase 6과 어떤 순서로 할지는 아직 정하지 않았습니다. 요구사항 ML-01~10, 설계는 [MVP 설계 2A](mvp-design.md#2a-메일-파일-접수-설계-미구축), 구축 가이드 초안은 [Phase 5C](phases/phase-5c.md#한국어)에 있습니다.
 
 회사 메일은 Gmail이나 Microsoft 365가 아닌 자체 그룹웨어 서버라서, 메일함을 연결하지 않고 엔지니어가 접수 웹에 메일 파일을 끌어다 놓는 방식으로 설계했습니다. 서버가 IMAP을 제공하고 OCI에서 접속이 허용되면 나중에 IMAP 기반 목록 화면도 가능하지만, 둘 다 확인하지 않았습니다.
 
@@ -548,13 +554,13 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 회신 규칙 강화와 메일 파일 전용(2026-12-17, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: **메일**은 메일 파일 영역만 보임. 등록된 메일의 그룹웨어 회신은 체크박스 없이 거절. 원래 메일이 등록되지 않은 회신은 여전히 체크해야 진행. 첫 메일·중복·메신저·유선 흐름은 그대로 |
 | 고객사별 메일 기록과 등록 시 재확인(2026-12-17, 로컬 PostgreSQL 16, n8n 형식 시험 코드, 로컬 Chromium `?mock=1`) | 로컬 확인: 마이그레이션 0006(두 번 실행 가능)으로 기본 키가 메일·고객사. 2C는 같은 고객사의 같은 메일 → `mail_duplicate`, 회신 헤더·본문 인용 → `mail_linked`, 다른 고객사 → 등록, 고객사 없는 옛 행 → 모든 고객사 거절, 동시 선점 → 하나만 등록·남는 선점 행 없음(SQL 시험 21개). 브라우저: 같은 메일 → 다른 고객사 체크 뒤 같은 고객사는 검토 화면에서 거절, 다른 고객사는 등록. 회신 → 두 고객사를 보여 주고 둘 다 거절. 파일럿 미실행 |
 | 메일 첨부 업로드와 접수 화면 정리(2026-12-18, 로컬 n8n 형식 시험 코드·PostgreSQL 16·Chromium `?mock=1`) | 로컬 확인: 첨부 API Code 노드(정상, 잘못된 키, 파일 없음·두 개, 파일 다시 꺼내기)와 대상 확인 SQL(키 저장 전후, 다른 키, 따옴표). 페이지: 파일 체크박스 기본 전체, 체크 뺀 파일은 건너뜀, 결과 화면에 파일별 올림·실패. 판정 안내를 메일 정보 위로 올리고, 겹치면 *첫 메일로 보입니다*를 숨기고, 체크박스를 경고 안으로, 막힌 동안 *초안 만들기* 비활성화와 이유 표시, 안내 속 Jira 키 링크. Jira 업로드 자체는 파일럿 미실행 |
-| 접수 화면 문구와 배치(2026-12-18, 파일럿 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 줄에 체크박스 없이 종류 딱지를 앞에 두고 3개 모두 올림. 빨간 경고를 메일 카드 밖 바로 아래로, 새 문구와 이슈 키·고객사를 넣은 확인란. *초안 만들기* 안내는 별개의 건이면 체크하라고, 체크 뒤에는 초안 검토를 안내. **파일 빼기 (이전으로)**를 누르면 안내가 처음으로 돌아감. 메신저·유선 흐름은 그대로. 파일럿 미적용 |
-| 접수 화면 판정 안내 통합과 간격(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 전 **초안 만들기** 꺼짐과 이유, 파일 뒤 켜짐. 첫 메일은 파란 안내 하나, 그룹웨어 회신은 *근거*와 새 확인란이 든 노란 안내 하나, 체크 뒤 진행과 초안 검토 안내. 중복 흐름과 파일 3개 업로드, 유선 흐름은 그대로. 파일럿 미적용 |
-| 모든 경로의 초안 버튼 제어(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택, **메신저**·**유선**에서 빈칸이나 공백만 있으면 꺼짐, 글을 적으면 켜짐, 지우거나 *새 접수* 뒤 다시 꺼짐. 유선 요청 초안·등록 정상. 메일 흐름(첫 메일, 중복, 확인란, 파일 3개 업로드)은 그대로. 파일럿 미적용 |
-| 메일 파일은 놓는 칸에만(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택이나 칸 밖에 놓은 파일은 무시, **메일**을 고르고 칸에 놓으면 읽음. 첫 화면은 **메일** 선택 상태, 짧은 위 설명, 회색 안내 하나로 열리고 *새 접수* 뒤에도 같음. 경로 카드 호버는 테두리만 초록. 메일·유선 흐름은 그대로. 파일럿 미적용 |
-| 한 줄짜리 인용 머리글(2026-12-18, 파일럿의 실제 Outlook 회신 뒤, Node와 로컬 Chromium `?mock=1`) | 로컬 확인: 한국어 *…님이 작성:*(세 줄로 접힌 경우, 날짜에 띄어쓰기가 있는 경우 포함), 영어 *On … wrote:*, 기존 Outlook 보낸 사람·보낸 날짜·제목 블록은 그대로, 문장 속 날짜는 인용으로 보지 않음. 새 가상 파일 `reply-gmail.synthetic.eml`은 초안에 새 본문만 들어가고, 첫 메일을 등록한 뒤에는 그 이슈의 회신으로 표시됨. 파일럿 미적용 |
-| 인용 체크 안내(2026-12-19, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 가상 전달 메일로 PC(1280px)·모바일(390px)에서 **이전 메일 인용도 AI 초안 분석에 넣기** 아래에 체크하지 않으면 받은 메일 본문만 분석한다는 회색 안내와 예시 두 가지(*OCI 공지를 전달한 신규 메일*, *고객이 포워딩 메일을 포함해 요청한 신규 메일*)가 보임. 동작은 그대로. 파일럿 미적용 |
-| 첨부 업로드 상태 표시(2026-12-19, 파일럿 결과 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 2개짜리 가상 메일에서 *Jira 이슈에 파일을 첨부하고 있습니다*, 진행 막대, 파일별 딱지 *대기* → *올리는 중* → *✓ 첨부됨*, 끝나면 체크와 함께 *파일 2개를 Jira 이슈에 첨부했습니다*. *실패*와 노란 *직접 첨부 필요* 딱지(크기 옆에 이유)는 가상 화면으로만 확인. 파일럿 미적용 |
+| 접수 화면 문구와 배치(2026-12-18, 파일럿 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 줄에 체크박스 없이 종류 딱지를 앞에 두고 3개 모두 올림. 빨간 경고를 메일 카드 밖 바로 아래로, 새 문구와 이슈 키·고객사를 넣은 확인란. *초안 만들기* 안내는 별개의 건이면 체크하라고, 체크 뒤에는 초안 검토를 안내. **파일 빼기 (이전으로)**를 누르면 안내가 처음으로 돌아감. 메신저·유선 흐름은 그대로. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 접수 화면 판정 안내 통합과 간격(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 전 **초안 만들기** 꺼짐과 이유, 파일 뒤 켜짐. 첫 메일은 파란 안내 하나, 그룹웨어 회신은 *근거*와 새 확인란이 든 노란 안내 하나, 체크 뒤 진행과 초안 검토 안내. 중복 흐름과 파일 3개 업로드, 유선 흐름은 그대로. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 모든 경로의 초안 버튼 제어(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택, **메신저**·**유선**에서 빈칸이나 공백만 있으면 꺼짐, 글을 적으면 켜짐, 지우거나 *새 접수* 뒤 다시 꺼짐. 유선 요청 초안·등록 정상. 메일 흐름(첫 메일, 중복, 확인란, 파일 3개 업로드)은 그대로. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 메일 파일은 놓는 칸에만(2026-12-18, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 경로 미선택이나 칸 밖에 놓은 파일은 무시, **메일**을 고르고 칸에 놓으면 읽음. 첫 화면은 **메일** 선택 상태, 짧은 위 설명, 회색 안내 하나로 열리고 *새 접수* 뒤에도 같음. 경로 카드 호버는 테두리만 초록. 메일·유선 흐름은 그대로. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 한 줄짜리 인용 머리글(2026-12-18, 파일럿의 실제 Outlook 회신 뒤, Node와 로컬 Chromium `?mock=1`) | 로컬 확인: 한국어 *…님이 작성:*(세 줄로 접힌 경우, 날짜에 띄어쓰기가 있는 경우 포함), 영어 *On … wrote:*, 기존 Outlook 보낸 사람·보낸 날짜·제목 블록은 그대로, 문장 속 날짜는 인용으로 보지 않음. 새 가상 파일 `reply-gmail.synthetic.eml`은 초안에 새 본문만 들어가고, 첫 메일을 등록한 뒤에는 그 이슈의 회신으로 표시됨. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 인용 체크 안내(2026-12-19, 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 가상 전달 메일로 PC(1280px)·모바일(390px)에서 **이전 메일 인용도 AI 초안 분석에 넣기** 아래에 체크하지 않으면 받은 메일 본문만 분석한다는 회색 안내와 예시 두 가지(*OCI 공지를 전달한 신규 메일*, *고객이 포워딩 메일을 포함해 요청한 신규 메일*)가 보임. 동작은 그대로. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
+| 첨부 업로드 상태 표시(2026-12-19, 파일럿 결과 화면을 본 소유자 요청, 로컬 Chromium `?mock=1`) | 로컬 확인: 파일 2개짜리 가상 메일에서 *Jira 이슈에 파일을 첨부하고 있습니다*, 진행 막대, 파일별 딱지 *대기* → *올리는 중* → *✓ 첨부됨*, 끝나면 체크와 함께 *파일 2개를 Jira 이슈에 첨부했습니다*. *실패*와 노란 *직접 첨부 필요* 딱지(크기 옆에 이유)는 가상 화면으로만 확인. 2026-12-21 운영 VM 반영(현재 화면 파일 복사). 경우별 재확인은 안 함 |
 | 파일럿 메일 중복 확인(2026-12-17~18, 실제·가상 메일, 파일럿 Jira 프로젝트) | 일부 검증: 마이그레이션 0005·0006 적용. 메일 확인 API `200`. 등록 API v1.3.1이 Jira 키를 저장(처음엔 없는 `updated_at` 열 때문에 실패, 노드 쿼리를 고치고 시험 행은 직접 바로잡음). 이미 등록된 메일을 놓으면 막히고 아무것도 등록되지 않음. 실제 회신 메일에 회신 경고가 보임. 첨부 API는 Webhook 헤더 없이 `403`. 다른 고객사로 등록은 아직 안 해 봄 |
 | 파일럿 Jira 첨부 업로드(2026-12-18, 실제 메일, 파일럿 토큰) | 검증: 처음엔 Jira가 400 *Required part 'file' is not present*를 돌려줘 HTTP 502로 실패(Body 줄이 *Form Data*). *n8n Binary File*로 바꾼 뒤(첨부 API v1.0.1) 업로드 성공. 소유자가 Jira에서 파일을 확인하고 완료로 정함. 2026-12-19 서비스 계정 `opsflow-bot`으로 가상 데이터로 다시 확인(첨부 올린 사람 `opsflow-bot`) |
 | 파일럿의 접수 웹(5C.8~5C.13), 실제 Outlook `.msg`를 페이지에서 읽기 | 일부 검증(2026-12-18): 한국어 클래식 Outlook의 실제 `.msg`를 읽음. 중복 차단과 회신 경고가 보임(위 기록). 한 줄짜리 인용 머리글 수정과 2026-12-18~19 화면 변경은 파일럿에서 다시 해 보지 않음 |
@@ -564,7 +570,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 **완료 기준:** 가상 메일로 받은 첫 메일과 보낸 첫 메일이 각각 이슈 하나를 만들고, `메일 제목`, `메일 Message-ID`, 인라인 이미지를 포함한 모든 파일이 들어갑니다(원본 메일 파일 자체는 올리지 않음). 두 메일 프로그램의 회신·전달은 기존 이슈로 인식되어 아무것도 만들지 않습니다. 같은 파일을 다시 놓아도 만들지 않습니다. `.msg` 파일도 같은 메일의 `.eml`과 같은 결과를 냅니다.
 ### Phase 5D: AI 아침 브리핑
 
-2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 `v1.1.0 - AI 아침 브리핑 추가`로 Publish.
+2026-12-15 소유자 요청으로 추가했고, 열려 있는 메일 파일 접수 작업(Phase 5C)보다 먼저 진행합니다. 요구사항은 [2A](requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다. 상태(2026-12-22): 운영 VM에서 운영 중. 파일럿 기록: 구현, 가상 데이터로 n8n 실행 확인(2026-12-16). 같은 날 밤 소유자와 Slack에서 메시지 형식을 고침. 2026-12-16 운영자가 `v1.1.0 - AI 아침 브리핑 추가`로 Publish.
 
 **결정 (2026-12-15)**
 
@@ -592,10 +598,10 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 프롬프트 변경: 상황 → 할 주체가 있는 후속 조치 (2026-12-16) | 운영자 확인: `TRUNCATE ai_issue_insight;` 뒤 17건을 다시 분석했고 `조치: MSP가 … 확인하고 결과 회신` 같은 문구가 나옴 |
 | Slack 메시지 형식 (2026-12-16) | 운영자가 단계별로 확인: "MSP 차례"와 불릿. 묶음별 표는 `invalid_blocks`로 거부됨(Slack은 메시지당 표 하나) → 목록 형식 유지. 제목 옆 날짜, 건수만 있는 줄, `이슈 키: 제목`과 배지 비고, `상황:`/`조치:` 불릿, 묶음 사이 빈 줄은 설계대로 표시. 이슈 줄 앞에 넣은 줄바꿈은 Slack이 지움. 고친 방식(이슈 사이 폭 없는 공백 줄)은 merge했으나 Slack 미확인 |
 | 2회차 실행에서 GenAI 미호출 | 일부 확인: 캐시가 찬 뒤 운영자 실행이 `If - AI 분석할 이슈 있음`의 **false**로 감. GenAI 노드를 확인한 깨끗한 실행은 남음 |
-| Publish (5D.11) | 운영자 완료, `v1.1.0 - AI 아침 브리핑 추가`(2026-12-16 08:13 KST). 첫 정기 09:00 KST 브리핑 확인은 남음 |
+| Publish (5D.11) | 운영자 완료, `v1.1.0 - AI 아침 브리핑 추가`(2026-12-16 08:13 KST). 2026-12-22 09:00 KST 브리핑이 운영 VM에서 도착함 |
 | 이후 `opsflow-followup-alert` Publish | 운영자(2026-12-17, Publish Timeline): 00:03 `v1.2.0 - 약속일 표시·브리핑 메시지 ID 저장`(5E.2), 01:16 PR 42~45 코드로 `v1.2.0 - 브리핑 가독성 개선(묶음 아이콘·구분선)`. 01:16 것은 수정이라 `v1.2.1`이 맞음. Publish 기록은 고칠 수 없어 v1.2.1로 보고, 다음 수정은 `v1.2.2`([5D.12](phases/phase-5d.md#5d12-사람-이름-가리기-v122)) |
-| 이름 대신 역할 표시(AI-05, 2026-12-17) | Node와 가상 댓글로 로컬 확인: 멘션한 두 사람이 `@MSP담당1`, `@MSP담당2`로, 글자로 적힌 멘션 대상 이름도 바뀌고, 멘션하지 않은 고객 이름은 남음. n8n 반영 전 |
-| 실제 고객 데이터 | 미승인(PR-04) |
+| 이름 대신 역할 표시(AI-05, 2026-12-17) | Node와 가상 댓글로 로컬 확인: 멘션한 두 사람이 `@MSP담당1`, `@MSP담당2`로, 글자로 적힌 멘션 대상 이름도 바뀌고, 멘션하지 않은 고객 이름은 남음. 2026-12-22 현재 코드 파일로 n8n 반영 |
+| 실제 고객 데이터 | PR-04 대상. 승인은 이 저장소에 기록되어 있지 않음(2026-12-22) |
 
 **완료 기준:** 파일럿에서 `ai_enabled = true`로 수동 실행하면 A고객사에 묶음 브리핑이 오고, 두 번째 실행은 바뀐 이슈만 GenAI를 부르며, 스위치를 끄면 5B 브리핑으로 돌아옵니다.
 
@@ -646,14 +652,16 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 가상 데이터로 코드 확인 | Node로 로컬 확인: 다섯 규칙, 맨 위 한 번의 고객사 정·부 담당 멘션(없으면 채널 동시 표시), 스레드 답글 또는 채널 대체, 두 번째 실행은 새 것만, Slack 실패는 `failed`로 기록. 아침 브리핑의 메시지 ID 저장과 약속일 경과 표시. |
 | 아침 브리핑 갱신(5E.2) | 운영자 확인(2026-12-17): `alert_message`에 오늘 메시지 ID 저장, 댓글 정보 채워짐, 본문에 날짜 약속이 있는 이슈에 `약속일 경과` 표시. |
 | 확인 실행과 Slack 스레드(5E.8) | 운영자 확인(2026-12-17): 브리핑 스레드에 답글 하나, 맨 위 담당 멘션 한 번, 이슈 7건을 문장과 AI 다음 조치로 표시(처음엔 `↳`, PR 42~45부터 이슈마다 `키: 요약` 아래 들여 쓴 💬 사유 줄과 👉🏻 다음 조치 줄). 새 것이 없는 두 번째 실행과 확인의 약속일 규칙은 남음. |
-| Publish(5E.9) | 운영자 완료(2026-12-17 00:23 KST, `v1.0.0 - 업무 중 확인 최초 배포`), 01:16 PR 42~45 코드로 `v1.0.1 - 답글 표시 정리`. 다음 수정은 `v1.0.2`([5E.10](phases/phase-5e.md#5e10-사람-이름-가리기-v102)). 첫 정기 실행(14:00 KST) 확인 남음. |
-| 실제 고객 데이터 | 미승인(PR-04). |
+| Publish(5E.9) | 운영자 완료(2026-12-17 00:23 KST, `v1.0.0 - 업무 중 확인 최초 배포`), 01:16 PR 42~45 코드로 `v1.0.1 - 답글 표시 정리`. 다음 수정은 `v1.0.2`([5E.10](phases/phase-5e.md#5e10-사람-이름-가리기-v102)). 운영 VM에는 2026-12-22 현재 코드로 Publish했고, 이 코드의 14:00(KST) 예약 실행 확인이 남음. |
+| 실제 고객 데이터 | PR-04 대상. 승인은 이 저장소에 기록되어 있지 않음(2026-12-22) |
 
 **완료 기준:** 가상 데이터로 다섯 조건이 각각 맞는 스레드와 멘션으로 한 번만 오고, 확인 시간 밖이나 걸린 게 없을 때는 보내지 않으며, 아침 브리핑에 약속일 경과가 표시됩니다.
 
 ### Phase 5F: 관리자 페이지
 
-2026-12-18 소유자 요청으로 계획했습니다. 5F.2 단계(접근제어 뼈대), 5F.3 단계(읽기 전용 현황), 5F.4 단계(고객사·담당자 입력)는 2026-12-19 작성, 로컬 확인했습니다. 5F.2 단계는 2026-12-19 파일럿에 반영했고(n8n `opsflow-admin-api` `v1.0.2`, OpsFlow 로그인 페이지, 팀 공용 계정 하나. 파일럿에서 고친 점은 가이드의 *실패 시 확인*에 있음), 5F.3·5F.4는 아직입니다. 평소 작업은 [운영 매뉴얼](operations-runbook.md#한국어)에 있습니다. 구축 단계는 [Phase 5F 가이드](phases/phase-5f.md#한국어)에 있습니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~10입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음. **2026-12-19 수정(소유자 결정):** 로그인과 회원은 OpsFlow 전체의 것으로 합니다([Phase 5G](#phase-5g-로그인과-회원)). 관리자 페이지는 접수 웹 입구의 `/admin/`으로 옮기고, 계정은 `opsflow_member`의 회원(역할 네 가지)이며, 회원 관리 화면과 SSO는 5G로 옮겼습니다. **2026-12-20 수정(소유자 결정):** 5F.3~5F.5 단계는 n8n 대신 별도 백엔드 컨테이너 `backend`([`services/backend/`](../services/backend/))에서 돌아갑니다. 설정은 계속 바뀌고 n8n 노드 작업은 작은 실수에도 깨졌기 때문입니다. 아래 5F.3~5F.5의 n8n 행은 첫 버전의 기록으로 남깁니다.
+**상태(2026-12-22):** 2026-12-20부터 운영 VM에서 운영 중(5F.2~5F.5 단계).
+
+파일럿 기록: 2026-12-18 소유자 요청으로 계획했습니다. 5F.2 단계(접근제어 뼈대), 5F.3 단계(읽기 전용 현황), 5F.4 단계(고객사·담당자 입력)는 2026-12-19 작성, 로컬 확인했습니다. 5F.2 단계는 2026-12-19 파일럿에 반영했고(n8n `opsflow-admin-api` `v1.0.2`, OpsFlow 로그인 페이지, 팀 공용 계정 하나. 파일럿에서 고친 점은 가이드의 *실패 시 확인*에 있음), 5F.3·5F.4는 아직입니다. 평소 작업은 [운영 매뉴얼](operations-runbook.md#한국어)에 있습니다. 구축 단계는 [Phase 5F 가이드](phases/phase-5f.md#한국어)에 있습니다. 요구사항은 [5. 관리자 페이지](requirements.md#5-관리자-페이지)의 AD-01~10입니다. 소유자가 열린 선택지를 따로 고르지 않고 계획을 승인해 권장안으로 진행합니다: 파일럿은 nginx Basic 인증, 팀 접근은 나중에 SSO, 역할 세 가지, 처음에는 Slack 권한 추가 없음. **2026-12-19 수정(소유자 결정):** 로그인과 회원은 OpsFlow 전체의 것으로 합니다([Phase 5G](#phase-5g-로그인과-회원)). 관리자 페이지는 접수 웹 입구의 `/admin/`으로 옮기고, 계정은 `opsflow_member`의 회원(역할 네 가지)이며, 회원 관리 화면과 SSO는 5G로 옮겼습니다. **2026-12-20 수정(소유자 결정):** 5F.3~5F.5 단계는 n8n 대신 별도 백엔드 컨테이너 `backend`([`services/backend/`](../services/backend/))에서 돌아갑니다. 설정은 계속 바뀌고 n8n 노드 작업은 작은 실수에도 깨졌기 때문입니다. 아래 5F.3~5F.5의 n8n 행은 첫 버전의 기록으로 남깁니다.
 
 **이유:** 고객사가 파일럿의 한 곳보다 늘어납니다. 지금은 고객사 경로, 채널, 정·부 담당, 스위치를 모두 VM 셸에서 `psql`로 바꾸고, 누가 무엇을 바꿨는지 남지 않습니다. 관리자 페이지는 이 변경을 로그인·역할·변경 기록이 있는 입력 폼으로 옮기고, 알림 워크플로는 고치지 않습니다.
 
@@ -694,17 +702,17 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5F.3 파일럿 반영 | 2026-12-20 14:30–14:37 KST 소유자가 완료(가이드 5F.3.1~5F.3.5): `.env` 키 8개 각 한 번, 마이그레이션 0008, `backend` `healthz` ok, nginx로 로그인 `200`, `/me` `200`, `/overview` `200`(Jira 오류 없음), 요청 헤더 없는 설정 `403`. n8n `opsflow-admin-api` Unpublish(옛 Webhook `404`). 화면 정상. |
 | 5F.4 연결 수정 API | 2026-12-19 로컬 확인: 세 Code 파일과 만들어진 SQL을 PostgreSQL 16의 `opsflow_backend`로 14가지 경우 실행(조회 역할·미등록 거부, 채널 이름·잘못된 멤버 ID·정·부 담당이 같은 사람은 칸별 거부, 새로 연결, 이름에 따옴표와 `$$`가 든 수정, 테스트 전송, 봇 없는 채널 테스트는 `not_in_channel`, 사유 없는 해제 거부, 해제, 두 번째 해제 거부, 채널 변경은 사유 필요·담당자 변경은 사유 없어도 됨). 저장·해제·테스트마다 이전·새 값이 든 `admin_audit` 한 줄. n8n 구성 전 |
 | 5F.4 nginx와 패널 | 2026-12-19 로컬 nginx 1.24와 n8n 대용 서버로 확인: `/api/backend/v1/route`가 `GET` `403`, `X-OpsFlow-Request` 없는 `POST` `403`, 폼 본문 `415`, 8 KB 초과 `413`, 로그인 없이 `401`, 클라이언트 사용자 헤더는 바뀜. Chromium에서 nginx를 거쳐 패널로 B고객사 연결·테스트·저장, 채널 이름은 칸별 거부, 해제에 사유 요구, 조회 역할은 수정 버튼 없음 |
-| 5F.4 파일럿 반영 | 안 함([가이드 5F.4.1](phases/phase-5f.md#한국어)). 5F.3 반영이 먼저 |
+| 5F.4 사용 | 파일럿에서는 하지 않음. 운영 VM에서 고객사를 연결했고 고객사별 브리핑이 나감(2026-12-20~12-22) |
 | 5F.5 백엔드 | 2026-12-20 로컬 확인: PostgreSQL 16에서 0001~0007 다음 마이그레이션 0008, Code 파일과 그 SQL을 `opsflow_backend`로 24가지 경우(스위치, Jira 주소, AI 지우기, 휴무일, 회원, 역할별 거부, 마지막 관리자 유지). 변경마다 이전·새 값이 든 `admin_audit` 한 줄. `ai_issue_insight`는 여전히 못 읽음. n8n에는 아직 만들지 않음 |
 | 5F.5 화면 | 2026-12-20 Chromium에서 가상 응답으로 로컬 확인: 스위치·Jira 주소·AI 지우기(관리자만), 휴무일 추가·삭제(관리자·운영자), 회원 추가·변경과 마지막 관리자 거부. 운영자에게는 스위치 버튼과 회원이 없고, 조회 역할에는 휴무일 입력이 없음. 페이지 오류 없음 |
-| 5F.5 파일럿 반영 | 안 함([가이드 5F.5.1](phases/phase-5f.md#한국어)). 아래 2026-12-20 변경(마이그레이션 0010, `backend`, 화면, n8n 5D.13)도 같이 반영 |
+| 5F.5 사용 | 2026-12-20부터 운영 VM에 반영(아래 2026-12-20 변경 포함). 소유자가 휴무일 등록(2026-12-22). n8n 5D.13은 2026-12-22 반영 |
 | 2026-12-20 변경 | 소유자 결정, 로컬 확인: AI가 매일 아침 열린 이슈를 모두 판단(n8n Code 시험: 바뀌지 않은 이슈도 다시 선택, 어제 판단 미사용, 한도 60). AI 다시 하기 삭제(마이그레이션 0010). 전체 스위치는 끌 수 없음(API 거부, 화면 *기본 적용*). 특수한 경우는 고객사별 스위치. 화면에서 실행 목록 제외(관리자 매뉴얼 「실행 기록 보기」). 왼쪽 위 페이지 이름은 링크 아님, 톱니바퀴 강조 없음, 계정 버튼은 이름만. 5F.8 선택·꺼 둠. `backend` 테스트 19/19(PostgreSQL 16), Chromium에서 데스크톱·휴대폰 폭 확인. |
-| 가이드 메뉴 | 2026-12-20 소유자 요청, `nginx:stable-alpine`으로 로컬 확인: 로그인 뒤 `/help/`에서 사용자·관리자 매뉴얼 한국어 부분을 보여 줌. 긴 설정 화면에서 상단이 밀리지 않음([가이드 5F.5.2](phases/phase-5f.md#한국어)). 파일럿 반영 전 |
-| 상단 깜빡임, 가이드 제목 | 2026-12-20 소유자 요청, `nginx:stable-alpine`으로 로컬 확인: 상단 메뉴를 각 화면에 처음부터 두고 계정 이름을 기억해서, 화면을 옮길 때 메뉴 없는 프레임 0개. 매뉴얼은 R/U 번호 대신 하는 일 제목을 쓰고 가이드 화면에 목차 추가. 파일럿 반영 전(5F.5.3). |
-| Slack ID 옆 이름 | 2026-12-20 소유자 요청, 2026-12-19 "ID만" 결정을 바꿈. `backend`에 `GET /v1/slack-names` 추가(Slack `users.info`, `conversations.info`, 10분 기억), 설정 화면이 `이름(ID)`로 표시. Slack 권한 `users:read`, `channels:read`, `groups:read` 필요. 가짜 Slack 서버와 `nginx:stable-alpine`으로 로컬 확인, 파일럿 반영 전(5F.5.4). |
-| 5F.8 조용한 실패 알림 | 2026-12-20 로컬 확인: 규칙 단위 테스트 5건과 `opsflow_backend`로 마이그레이션 0001~0009를 적용한 통합 테스트 1건을 PostgreSQL 16과 `postgres:17`(17.12, 파일럿 이미지 태그)에서 실행, `npm test` 19건 통과. 파일럿 반영 전([가이드 5F.8.1](phases/phase-5f.md#한국어)) |
+| 가이드 메뉴 | 2026-12-20 소유자 요청, `nginx:stable-alpine`으로 로컬 확인: 로그인 뒤 `/help/`에서 사용자·관리자 매뉴얼 한국어 부분을 보여 줌. 긴 설정 화면에서 상단이 밀리지 않음([가이드 5F.5.2](phases/phase-5f.md#한국어)). 2026-12-20 운영 VM 반영 |
+| 상단 깜빡임, 가이드 제목 | 2026-12-20 소유자 요청, `nginx:stable-alpine`으로 로컬 확인: 상단 메뉴를 각 화면에 처음부터 두고 계정 이름을 기억해서, 화면을 옮길 때 메뉴 없는 프레임 0개. 매뉴얼은 R/U 번호 대신 하는 일 제목을 쓰고 가이드 화면에 목차 추가. 2026-12-20 운영 VM 반영(5F.5.3). |
+| Slack ID 옆 이름 | 2026-12-20 소유자 요청, 2026-12-19 "ID만" 결정을 바꿈. `backend`에 `GET /v1/slack-names` 추가(Slack `users.info`, `conversations.info`, 10분 기억), 설정 화면이 `이름(ID)`로 표시. Slack 권한 `users:read`, `channels:read`, `groups:read` 필요. 가짜 Slack 서버와 `nginx:stable-alpine`으로 로컬 확인, 2026-12-20 운영 VM 반영. 이름 표시 확인은 기록 전(5F.5.4). |
+| 5F.8 조용한 실패 알림 | 2026-12-20 로컬 확인: 규칙 단위 테스트 5건과 `opsflow_backend`로 마이그레이션 0001~0009를 적용한 통합 테스트 1건을 PostgreSQL 16과 `postgres:17`(17.12, 파일럿 이미지 태그)에서 실행, `npm test` 19건 통과. 운영 VM에서는 꺼 둠(운영 채널 미설정. [가이드 5F.8.1](phases/phase-5f.md#한국어)) |
 | 5F.7 | 미구축 |
-| 실제 고객 데이터 | 승인 전(PR-04) |
+| 실제 고객 데이터 | PR-04 대상. 승인은 이 저장소에 기록되어 있지 않음(2026-12-22) |
 
 **완료 기준:** 가상 데이터로, 운영자가 `psql`로 바꾸던 설정을 알맞은 역할만 관리자 페이지에서 바꿀 수 있고, 변경마다 누가 왜 바꿨는지 남고, 알림 워크플로가 다음 실행에서 바뀐 값을 읽습니다.
 
@@ -735,8 +743,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 | 확인 | 결과 |
 | --- | --- |
-| 5G.1 | 2026-12-19 로컬 확인(위 *5F.2 마이그레이션 0007*, *5F.2 관리자 API Code 노드*, *5F.2 입구 하나* 행). 파일럿 반영 전 |
-| 5G.4 | 2026-12-20 5F.5와 함께 작성, 로컬 확인(위 *5F.5 백엔드*, *5F.5 화면* 행). 파일럿 반영 전 |
+| 5G.1 | 2026-12-19 로컬 확인(위 *5F.2 마이그레이션 0007*, *5F.2 관리자 API Code 노드*, *5F.2 입구 하나* 행). 2026-12-20 운영 VM 반영 |
+| 5G.4 | 2026-12-20 5F.5와 함께 작성, 로컬 확인(위 *5F.5 백엔드*, *5F.5 화면* 행). 2026-12-20 운영 VM 반영 |
 | 5G.2, 5G.3, 5G.5 | 미구축 |
 
 ### Phase 5H: JSM 접수
@@ -745,7 +753,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
-| 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `OCI-HelpCenter (JSM)` | 미완료(Jira 관리자) |
+| 5H.1–5H.2 | 서비스 계정의 JSM 프로젝트 보기 권한, 소통 채널 선택지 `OCI-HelpCenter (JSM)` | 서비스 계정 권한은 2026-12-21 완료(JSM 프로젝트의 조회자 역할, 에이전트 라이선스 없음). 소통 채널 선택지는 따로 기록하지 않음 |
 | 5H.3 | 마이그레이션 0011, `backend` 목록·요청 조회, nginx 경로, 접수 웹 경로 **OCI-HelpCenter (JSM)** | 로컬 확인(가짜 Jira, 미리보기). 운영 VM에서 목록이 나오고 요청 하나를 등록(2026-12-21) |
 | 5H.4 | 등록 API 코드, 선점 2J와 저장 3J | 2026-12-20 로컬 확인(두 세션 동시 선점 포함). 2026-12-21 운영 VM에는 아직 미적용(`jsm_request` 비어 있음), 적용 중 |
 | 5H.6 | JSM 첨부, 메신저·유선 직접 첨부 | 2026-12-21 로컬 확인(API 테스트 25개, 미리보기). 운영 VM 확인 전 |
@@ -760,12 +768,12 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | --- | --- | --- |
 | 5I.0 | `opsflow-genai-api-key`의 PoC GenAI API 키를 `opsflow-genai-key`로 교체 | 2026-12-21 21:00(KST) 무렵 완료: 키 `opsflow-genai-key`(`opsflow-key-1` 2027-06-30, `opsflow-key-2` 2027-12-31, KST 23:59 만료), 새 키용 정책 문장(채팅·임베딩, 컴파트먼트 OCID 지정), n8n 토큰 교체, AI 초안 동작. PoC 키는 다음 아침 브리핑 확인 뒤 비활성화 |
 | 5I.1 | 리전의 임베딩 모델, 임베딩 API에서 API 키 사용 | 2026-12-21 21:04(KST) 무렵 완료: us-chicago-1에서 새 API 키(Bearer)로 n8n에서 `cohere.embed-v4.0` `embedText` 호출, 1024차원 확인. 콘솔 Playground에는 Chat만 보임 |
-| 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 5I.2는 2026-12-21 21:06(KST) 무렵 운영 VM에서 완료: 덤프와 목록 확인(항목 75개), 서버 17.12·trixie, 이미지 `pgvector/pgvector:1.0.0-pg17-trixie`, 약 10초 뒤 `postgres` healthy, 확장 `vector` 1.0.0. 마이그레이션 0012는 로컬 확인, 운영 VM은 다음 |
+| 5I.2–5I.3 | 이미지 `pgvector/pgvector:1.0.0-pg17-*`(같은 PostgreSQL 17.12), 확장, 마이그레이션 0012 | 5I.2는 2026-12-21 21:06(KST) 무렵 운영 VM에서 완료: 덤프와 목록 확인(항목 75개), 서버 17.12·trixie, 이미지 `pgvector/pgvector:1.0.0-pg17-trixie`, 약 10초 뒤 `postgres` healthy, 확장 `vector` 1.0.0. 마이그레이션 0012는 다음 행 |
 | 5I.3 | 운영 VM 마이그레이션 0012, 마이그레이션 0013과 봇 계정 ID | 0012는 2026-12-21 21:08(KST) 무렵 적용. 두 Jira 토큰 모두 `/rest/api/3/myself`에서 401 *scope does not match*가 나와 워크플로에서 이 호출을 뺌: 0013이 계정 ID를 저장하고 카드 검색은 상대 시간 JQL을 씀(로컬 확인) |
 | 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 운영 VM 완료: 카드 20개(해결 10, 진행 중 10), `failed` 없음, 다시 실행하면 AI 호출 없음(`saved: 0`). 소유자가 GenAI 전에 연락처를 가리고, 외부 호스팅 모델 대신 OCI 안의 `openai.gpt-oss-120b`를 유지하기로 결정. 실제 출력을 보고 가림 범위를 넓힘(링크, 등록된 고객사·회원 이름, 직함과 조사가 붙은 이름). 영문 고객사 이름(예: 컴파트먼트 이름)은 카드에 남을 수 있음 |
 | 5I.6–5I.7 | 제안 워크플로, 댓글 끔(dry run) | 2026-12-21 운영 VM에 구축하고 끝까지 실행: 신규 이슈 5건 중 미리보기 2건(`dry_run`), `no_match` 3건, `similar_issue_run`에 기록. 첫 실행 뒤 등급을 코드로 다시 확인하고 진행 내용은 후보 기록에서만 가져오게 함. 경계에 있는 사례는 실행마다 달라짐. 가상 이슈 시험은 아직 |
-| 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 미착수 |
-| 다음 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 미착수, 별도 변경 |
+| 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 2026-12-21 두 워크플로 Publish(댓글 끔). 정답을 아는 사례 확인은 하지 않음: 소유자가 바로 운영 댓글로 가기로 함(2026-12-22) |
+| 5I.9 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 2026-12-22 두 워크플로를 바꿔 Publish. `opsflow-bot`은 스페이스 구성원. 댓글 켜기(`UPDATE`)와 첫 실제 댓글은 확인 전 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 
@@ -777,4 +785,4 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 
 한 고객사에서 내부 규칙 알림을 먼저 검증한 뒤, AI가 대화와 이슈에서 다음 담당 주체·조치·근거·확인일을 제안하도록 합니다. 실제 답변·종료는 엔지니어가 담당합니다. Jira 등록, SR 동기화, 알림을 각각 멈출 수 있어야 합니다. SR 권한이 늦어지면 요청 쪽부터 시험 가능합니다. 이후 고객사를 추가하고 기존 JSM은 내부 요청 Jira의 입력으로만 연동합니다. 고객 포털·대화는 그대로 유지합니다.
 
-**운영 VM(2026-12-20 소유자 요청):** 파일럿 VM에서 새 운영 VM으로 옮기는 순서를 [Phase 7 가이드](phases/phase-7.md#한국어)로 작성했습니다. SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다. Gateway를 위한 저장소 변경: `frontend`가 `OPSFLOW_WEB_BIND`로 열고, `OPSFLOW_TRUSTED_PROXY`에서 온 요청만 `X-Forwarded-For`를 믿고, `OPSFLOW_COOKIE_SECURE=on`이면 로그인 쿠키에 `Secure`를 붙입니다. `nginx:stable-alpine`으로 로컬 확인(Secure 쿠키, 주소별 로그인 제한, 접속 기록의 원래 주소). 2026-12-20~12-21 OCI에서 실행: Gateway로 접속하고 새 스페이스에 요청을 등록합니다. 2026-12-21부터 팀과 PoC 운영을 시작했습니다. 실제 고객 데이터는 PR-04 대상이므로 PoC 승인을 기록합니다. JSM 접수는 구축됨(Phase 5H).
+**운영 VM(2026-12-20 소유자 요청):** 파일럿 VM에서 새 운영 VM으로 옮기는 순서를 [Phase 7 가이드](phases/phase-7.md#한국어)로 작성했습니다. SSH 포워딩 대신 회사 IP 대역만 허용한 OCI API Gateway로 접속하고, 요청은 새 Jira 스페이스에 쌓고, 여러 고객사를 설정 화면에서 연결합니다. Gateway를 위한 저장소 변경: `frontend`가 `OPSFLOW_WEB_BIND`로 열고, `OPSFLOW_TRUSTED_PROXY`에서 온 요청만 `X-Forwarded-For`를 믿고, `OPSFLOW_COOKIE_SECURE=on`이면 로그인 쿠키에 `Secure`를 붙입니다. `nginx:stable-alpine`으로 로컬 확인(Secure 쿠키, 주소별 로그인 제한, 접속 기록의 원래 주소). 2026-12-20~12-21 OCI에서 실행: Gateway로 접속하고 새 스페이스에 요청을 등록합니다. 2026-12-21부터 팀과 PoC 운영을 시작했습니다. 여러 고객사를 연결해(2026-12-20 소유자 결정) 위의 한 고객사 계획보다 범위가 넓습니다. 2026-12-22 09:00 브리핑이 이 VM에서 도착했습니다. 실제 고객 데이터는 PR-04 대상이므로 PoC 승인을 기록합니다. JSM 접수도 쓰고 있습니다(Phase 5H).

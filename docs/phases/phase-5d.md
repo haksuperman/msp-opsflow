@@ -4,13 +4,14 @@
 
 ## Status and scope
 
-- **Status (2026-12-16):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; later publishes on 2026-12-17 are `v1.2.0` (00:03, step 5E.2) and the display fix at 01:16, mistakenly named `v1.2.0` and counted as v1.2.1. Step 5D.12 (people names as role labels, `v1.2.2`) is written and checked locally, not yet in n8n.
-- **Change (2026-12-20):** step 5D.13 makes the AI analyse every open issue each morning (up to 60); stored judgements are no longer reused. Verified locally; not yet on the pilot.
+- **Status (2026-12-22):** in operation on the operations VM; the 09:00 briefing of 2026-12-22 arrived, and steps 5D.12 to 5D.14 were published that day. The first scheduled briefing with 5D.14 is still to be checked.
+- **Pilot record (2026-12-16 to 12-17):** built. Steps 5D.1 to 5D.10 ran in n8n with synthetic data, and the Slack message format was revised with the owner in several rounds the same night (see the [rollout plan, Phase 5D](../oci-rollout-plan.md#phase-5d-ai-morning-briefing)). Not yet verified: the blank line between issues (last change), a clean second run with no GenAI call, and judgement quality beyond the three test comments. Step 5D.11 (Publish) done on 2026-12-16 as `v1.1.0`; later publishes on 2026-12-17 are `v1.2.0` (00:03, step 5E.2) and the display fix at 01:16, mistakenly named `v1.2.0` and counted as v1.2.1. Step 5D.12 (people names as role labels, `v1.2.2`) was not published on the pilot.
+- **Change (2026-12-20):** step 5D.13 makes the AI analyse every open issue each morning (up to 60); stored judgements are no longer reused. On the operations VM since 2026-12-22.
 - **Change (2026-12-22):** step 5D.14 separates a customer's request from a wait for the customer. Partly verified in n8n and published on 2026-12-22.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](phase-5e.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - **Building from scratch after 2026-12-16:** the current code files also store promise and comment facts and the message ID, which need migration 0004. Run [Phase 5E step 5E.1](phase-5e.md#5e1-add-the-tables-and-switch) right after 5D.1, and in step 5D.4 use the query of [step 5E.2](phase-5e.md#5e2-update-the-morning-briefing).
-- AI proposes only: nothing is written to Jira. Data is synthetic; real customer issues need PR-04 approval before `ai_enabled` is turned on for them.
+- AI proposes only: nothing is written to Jira. Real customer issues fall under PR-04 approval.
 
 ## Before you start
 
@@ -228,7 +229,7 @@ Added 2026-12-20 (owner decision): the AI judges every open issue again each mor
   4. Open **Publish** ▾ → **Publish Timeline** and check the latest version (expected `v1.2.2`). **Publish** with **Version name** `v1.3.0 - AI 판단 매일 새로 하기` (if the latest is already `v1.3.x`, raise `Y` once more) and **Describe changes** `Code - AI 분석 대상 고르기·알림 대상 계산: 저장된 판단을 다시 쓰지 않고 매일 열린 이슈를 모두 분석(최대 60건)`.
 - **Success:** step 3 returns one item per open issue of a connected customer, including issues that did not change since yesterday (with `ai_enabled = true`). The next 09:00 KST briefing has `상황`/`조치` lines for every issue up to 60.
 - **If it fails:** only a few items: the node still has the old code (search the node for `cached`; the new code has no such word). `{ "skip_ai": true, "reason": "ai_disabled" }`: AI is off in `alert_setting`.
-- **Source:** Verified locally with Node and synthetic issues (both Code files); not yet run on the pilot.
+- **Source:** Verified locally with Node and synthetic issues (both Code files). Recorded on the operations n8n 2026-12-22: a run judged all 10 open issues, changed or not.
 
 ### 5D.14 Tell a customer's request from a wait for the customer
 
@@ -284,13 +285,14 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 ### 상태와 범위
 
-- **상태 (2026-12-16):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤습니다. 2026-12-17에는 `v1.2.0`(00:03, 5E.2)과 표시 수정(01:16)을 Publish했는데, 01:16 것은 `v1.2.0`으로 잘못 적어 v1.2.1로 봅니다. 5D.12(사람 이름을 역할 표시로, `v1.2.2`)는 작성하고 로컬 확인했으며 n8n 반영 전입니다.
-- **변경 (2026-12-20):** 5D.13부터 AI가 매일 아침 열린 이슈를 모두 분석합니다(최대 60건). 저장된 판단을 다시 쓰지 않습니다. 로컬 확인, 파일럿 미반영.
+- **상태 (2026-12-22):** 운영 VM에서 운영 중. 2026-12-22 09:00 브리핑이 도착했고, 같은 날 5D.12~5D.14를 Publish했습니다. 5D.14로 나가는 첫 예약 브리핑은 확인 전입니다.
+- **파일럿 기록 (2026-12-16~12-17):** 구현. 5D.1~5D.10을 가상 데이터로 n8n에서 실행했고, 같은 날 밤 소유자와 Slack 메시지 형식을 여러 차례 고쳤습니다([구축 계획 Phase 5D](../oci-rollout-plan.md#phase-5d-ai-아침-브리핑) 참고). 미검증: 이슈 사이 빈 줄(마지막 변경), GenAI를 부르지 않는 깨끗한 2회차 실행, 시험 댓글 세 건 밖의 판단 품질. 5D.11 Publish는 2026-12-16에 `v1.1.0`으로 마쳤습니다. 2026-12-17에는 `v1.2.0`(00:03, 5E.2)과 표시 수정(01:16)을 Publish했는데, 01:16 것은 `v1.2.0`으로 잘못 적어 v1.2.1로 봅니다. 5D.12(사람 이름을 역할 표시로, `v1.2.2`)는 파일럿에서 Publish하지 않았습니다.
+- **변경 (2026-12-20):** 5D.13부터 AI가 매일 아침 열린 이슈를 모두 분석합니다(최대 60건). 저장된 판단을 다시 쓰지 않습니다. 2026-12-22 운영 VM 반영.
 - **변경 (2026-12-22):** 5D.14에서 고객의 요청과 고객 회신 대기를 구분합니다. 2026-12-22 n8n에서 일부 확인하고 Publish.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](phase-5e.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - **2026-12-16 이후 처음부터 구축할 때:** 현재 코드 파일은 약속·댓글 정보와 메시지 ID도 저장하므로 마이그레이션 0004가 필요합니다. 5D.1 바로 뒤에 [Phase 5E의 5E.1](phase-5e.md#5e1-테이블과-스위치-추가)을 실행하고, 5D.4에서는 [5E.2](phase-5e.md#5e2-아침-브리핑-갱신)의 쿼리를 씁니다.
-- AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 데이터는 가상이며, 실제 고객 이슈에 `ai_enabled`를 켜려면 PR-04 승인이 먼저입니다.
+- AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 실제 고객 이슈는 PR-04 승인 대상입니다.
 
 ### 시작 전에
 
@@ -508,7 +510,7 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   4. **Publish** ▾ → **Publish Timeline**에서 최신 버전(예상 `v1.2.2`)을 확인합니다. **Publish**에서 **Version name** `v1.3.0 - AI 판단 매일 새로 하기`(최신이 이미 `v1.3.x`면 `Y`를 한 번 더 올림), **Describe changes** `Code - AI 분석 대상 고르기·알림 대상 계산: 저장된 판단을 다시 쓰지 않고 매일 열린 이슈를 모두 분석(최대 60건)`.
 - **성공 시:** 3번에서 연결된 고객사의 열린 이슈마다 항목이 하나씩 나오고, 어제와 바뀌지 않은 이슈도 들어 있습니다(`ai_enabled = true`일 때). 다음 09:00 브리핑에서 60건까지 모든 이슈에 `상황`/`조치` 줄이 있습니다.
 - **실패 시 확인:** 항목이 몇 개뿐: 노드에 옛 코드가 남아 있습니다(노드에서 `cached`를 찾아보세요. 새 코드에는 없습니다). `{ "skip_ai": true, "reason": "ai_disabled" }`: `alert_setting`에서 AI가 꺼져 있습니다.
-- **근거:** 두 Code 파일을 Node와 가상 이슈로 로컬 확인. 파일럿 미실행.
+- **근거:** 두 Code 파일을 Node와 가상 이슈로 로컬 확인. 2026-12-22 운영 n8n 기록: 한 번 실행에 바뀌지 않은 이슈까지 열린 이슈 10건을 모두 판단.
 
 #### 5D.14 고객의 요청과 고객 회신 대기 구분
 

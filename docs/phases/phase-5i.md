@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-21):** written; code, SQL and migration checked locally with synthetic data (PostgreSQL 16 with pgvector, every Code node run with mock inputs). Not yet on the operations VM. API key replaced (5I.0) and embeddings work with it (5I.1) on 2026-12-21. Not verified: the quality of the matches (step 5I.8). Real customer issues need PR-04 approval.
+- **Status (2026-12-22):** partly verified. On the operations VM both workflows are built and published (2026-12-21, 20 cards, dry run on five new issues), and bot comments are left out of the morning briefing and the daytime check (2026-12-22, sub-steps 1 to 4 of 5I.9). Not yet confirmed: turning the comments on and the first real comment. Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
@@ -242,7 +242,7 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
   2. Pass: at least 8 of the 10 find the right case, and at most one wrong case is shown overall. If not, send the issue keys and `preview` texts; the prompts are adjusted before going on.
   3. **Publish** both workflows. **Version name** `v1.0.0 - 유사 이슈 카드 추가` and `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`; **Describe changes** `새 워크플로: 이슈 카드와 벡터 30분마다 갱신` and `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
 - **Success:** both appear as published; the card workflow runs every 30 minutes and the suggestion workflow every 10 minutes without errors in **Executions**.
-- **Source:** Planned.
+- **Source:** Publish recorded (2026-12-21). Sub-steps 1 and 2 were not done: the owner chose to go straight to live comments (2026-12-22).
 
 ### 5I.9 Leave bot comments out (SG-07) and turn comments on
 
@@ -285,7 +285,7 @@ The morning briefing and the daytime checks read Jira comments and Jira's `updat
 - **Success:** **Execute step** on each `Postgres - 알림 설정 읽기` shows `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). The `UPDATE` prints `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 10 minutes, and `similar_issue_run` shows `commented` for it.
 - **If it fails:** `relation "similar_issue_link" does not exist`: run 5I.3 first. `column s.jira_bot_account_id does not exist`: run migration `0013`. `jira_bot_account_id` empty: set it as in 5I.3. `failed` with `403` in `similar_issue_run.detail`: `opsflow-bot` may not comment in the space (sub-step 5). To stop comments again, run the same `UPDATE` with `false`.
 - **What changes:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment.
-- **Source:** Reconstructed (code checked with synthetic data on 2026-12-21).
+- **Source:** Recorded in part: the changes to both workflows were published on the operations n8n on 2026-12-22. The `UPDATE` and the first comment are still to be confirmed.
 
 ## Exit check
 
@@ -308,7 +308,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ### 상태와 범위
 
-- **상태 (2026-12-21):** 작성. 코드, SQL, 마이그레이션은 가상 데이터로 로컬 확인했습니다(pgvector를 켠 PostgreSQL 16, 모든 Code 노드를 가짜 입력으로 실행). 운영 VM 반영 전입니다. 2026-12-21에 API 키 교체(5I.0)와 그 키로 임베딩 호출(5I.1) 확인. 미검증: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 승인이 필요합니다.
+- **상태 (2026-12-22):** 일부 검증. 운영 VM에 두 워크플로를 구축해 Publish했고(2026-12-21, 카드 20개, 신규 이슈 5건 dry run), 아침 브리핑과 업무 중 확인에서 봇 댓글을 뺐습니다(2026-12-22, 5I.9의 1~4번). 확인 전: 댓글 켜기와 첫 실제 댓글. 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
@@ -545,7 +545,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   2. 기준: 10건 중 8건 이상이 맞는 사례를 찾고, 전체에서 틀린 사례는 1건 이하입니다. 못 미치면 이슈 키와 `preview` 글을 알려 주세요. 다음으로 가기 전에 프롬프트를 고칩니다.
   3. 두 워크플로를 **Publish**합니다. **Version name**은 `v1.0.0 - 유사 이슈 카드 추가`와 `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`, **Describe changes**는 `새 워크플로: 이슈 카드와 벡터 30분마다 갱신`과 `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
 - **성공 시:** 둘 다 Publish된 것으로 보이고, **Executions**에 카드 워크플로가 30분마다, 제안 워크플로가 10분마다 오류 없이 돕니다.
-- **근거:** 계획.
+- **근거:** Publish는 기록됨(2026-12-21). 1~2번은 하지 않았습니다. 소유자가 바로 운영 댓글로 가기로 했습니다(2026-12-22).
 
 #### 5I.9 봇 댓글 빼기(SG-07)와 댓글 켜기
 
@@ -588,7 +588,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 두 `Postgres - 알림 설정 읽기`에서 **Execute step**을 누르면 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE`는 `UPDATE 1`을 출력합니다. 비슷한 사례가 있는 다음 신규 이슈에 10분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 그 이슈가 `commented`로 남습니다.
 - **실패 시 확인:** `relation "similar_issue_link" does not exist`: 5I.3을 먼저 합니다. `column s.jira_bot_account_id does not exist`: 마이그레이션 `0013`을 실행합니다. `jira_bot_account_id`가 비어 있으면 5I.3처럼 넣습니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: `opsflow-bot`이 스페이스에 댓글을 달 권한이 없습니다(5번). 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
 - **바뀌는 점:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다.
-- **근거:** 재구성(2026-12-21 가상 데이터로 코드 확인).
+- **근거:** 일부 기록: 두 워크플로 변경은 2026-12-22 운영 n8n에서 Publish했습니다. `UPDATE`와 첫 댓글은 확인이 남았습니다.
 
 ### 완료 확인
 

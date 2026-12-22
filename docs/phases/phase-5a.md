@@ -5,8 +5,8 @@
 ## Status and scope
 
 - **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
-- **Changed (2026-12-21), checked locally, not yet on the ops VM:** at the owner's request the Jira title starts with `[<customer>]` (5A.5). Needs the new `Code - Jira 등록 데이터 구성` and the new intake web files.
-- **Added (2026-12-21), checked locally in mock mode, not yet on the ops VM:** at the owner's request **참여자 (부)** next to **담당자 (정)** (5A.5b).
+- **Changed (2026-12-21), in use on the operations VM:** at the owner's request the Jira title starts with `[<customer>]` (5A.5). Uses the new `Code - Jira 등록 데이터 구성` and the new intake web files.
+- **Added (2026-12-21), checked locally in mock mode; registering with it on the operations VM is not yet confirmed:** at the owner's request **참여자 (부)** next to **담당자 (정)** (5A.5b).
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
 - **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
 - **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
@@ -248,8 +248,8 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 ### 상태와 범위
 
 - **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
-- **변경(2026-12-21), 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로 Jira 제목 앞에 `[<고객사>]`를 붙임(5A.5). 새 `Code - Jira 등록 데이터 구성`과 새 접수 웹 파일이 필요.
-- **추가(2026-12-21), 모의 모드로 로컬 확인, 운영 VM 반영 전:** 소유자 요청으로 **담당자 (정)** 옆에 **참여자 (부)** 선택(5A.5b).
+- **변경(2026-12-21), 운영 VM에서 사용 중:** 소유자 요청으로 Jira 제목 앞에 `[<고객사>]`를 붙임(5A.5). 새 `Code - Jira 등록 데이터 구성`과 새 접수 웹 파일이 필요.
+- **추가(2026-12-21), 모의 모드로 로컬 확인, 운영 VM에서 등록까지는 확인 전:** 소유자 요청으로 **담당자 (정)** 옆에 **참여자 (부)** 선택(5A.5b).
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
 - **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).

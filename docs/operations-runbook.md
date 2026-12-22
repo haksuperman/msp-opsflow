@@ -6,8 +6,8 @@ For whoever runs OpsFlow: customers, owners, people, credentials, routine checks
 
 ## Before you use this page
 
-- **Status (2026-12-21):** OpsFlow runs on the operations VM behind the OCI API Gateway ([Phase 7](phases/phase-7.md)); a PoC with the team started on 2026-12-21. Written from the phase guides. The settings page (customers, owners, holidays, members) is on the pilot since 2026-12-20 (stages 5F.3 to 5F.5); connecting a customer from it (5F.4.1) has not been tried yet. The `psql` way under each task is kept for when the settings page is down.
-- **Synthetic data only.** Real customer data needs the approval in requirement PR-04 (region, retention, access, deletion) first. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
+- **Status (2026-12-22):** OpsFlow runs on the operations VM behind the OCI API Gateway ([Phase 7](phases/phase-7.md)); a PoC with the team started on 2026-12-21. Written from the phase guides. The settings page (customers, owners, holidays, members) is in use there since 2026-12-20, and several customers are connected. The `psql` way under each task is kept for when the settings page is down.
+- **Customer data.** Real customer data is used only within the approval of requirement PR-04 (region, retention, access, deletion); that approval is not recorded yet (*Known gaps*). Tests use synthetic data. Never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Who can do what** (roles in `opsflow_member`):
 
   | Role | Intake web | Settings page |
@@ -41,7 +41,7 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 
 ## Workflows (n8n)
 
-OpsFlow runs six n8n workflows. Publish all six. The old workflow `opsflow-admin-api` was replaced by the `backend` container and deleted on 2026-12-20; delete it too if an older VM still has it. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
+OpsFlow runs eight n8n workflows. Publish all eight. The old workflow `opsflow-admin-api` was replaced by the `backend` container and deleted on 2026-12-20; delete it too if an older VM still has it. The settings page is not an n8n workflow: it is served by the `backend` container ([Phase 5F, step 5F.3](phases/phase-5f.md)).
 
 | Workflow | What it does | Runs when |
 | --- | --- | --- |
@@ -50,7 +50,9 @@ OpsFlow runs six n8n workflows. Publish all six. The old workflow `opsflow-admin
 | `opsflow-intake-attach-api` | Uploads files to the issue it just created: mail files, JSM request attachments and files added for 메신저 or 유선; refuses issues OpsFlow did not create | After **등록**, when files are attached (`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | Says whether an uploaded mail file is already registered; reads only | When a mail file is dropped on the intake web (`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | Morning briefing: AI judges every open issue again each day and posts to each customer's Slack channel, mentioning the main and backup owner (no assignee, no update for 3 business days, and so on) | 09:00 KST on business days |
-| `opsflow-followup-checkpoint` | Daytime check: replies under the morning briefing for its issues that still have not moved | 14:00 KST on business days |
+| `opsflow-followup-checkpoint` | Daytime check: replies under the morning briefing for its issues that still have not moved, and reminds of a set date three business days before and on the last business day before it | 14:00 KST on business days |
+| `opsflow-similar-card` | Keeps a short AI card for every issue, used to find similar ones; writes nothing to Jira | Every 30 minutes |
+| `opsflow-similar-suggest` | Looks for similar issues and past fixes for each new issue; leaves one Jira comment when `similar_comment_enabled` is on ([Phase 5I](phases/phase-5i.md)) | Every 10 minutes |
 
 - **Where:** n8n → **Overview**. An archived workflow shows only after **filter → Show archived workflows**; open it to **Unarchive** or **Delete**. An archived workflow never runs.
 - **Publish:** version name `vX.Y.Z - <change summary>` ([workflow rules](../workflows/README.md#publish-versions)). The first publish on a new VM is `v1.0.0`.
@@ -421,10 +423,11 @@ The settings page no longer shows runs (owner decision 2026-12-20). Every 09:00 
 - **Success:** today has a run near 09:00 (and near 14:00 after the check); `failed` is `0`.
 - **If it fails:** no row today: see *No morning briefing* step 3. `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
-## Known gaps (review 2026-12-21)
+## Known gaps (review 2026-12-22)
 
 - Nobody is told automatically when the 09:00 briefing or the 14:00 check fails; *Check every business day* and *Look at run history* cover it. The operations-channel alert ([5F.8](phases/phase-5f.md)) exists but is optional and off (owner decision 2026-12-20).
-- The OCI Generative AI key's origin and expiry are not recorded (*Replace the OCI Generative AI key*).
+- The proof-of-concept OCI Generative AI key was replaced by `opsflow-genai-key` on 2026-12-21 (its two keys expire on 2027-06-30 and 2027-12-31). Deactivating the old key is not yet confirmed ([Phase 5I, step 5I.0](phases/phase-5i.md#5i0-replace-the-genai-api-key)).
+- Not yet confirmed on the operations VM: the 14:00 run with the 2026-12-22 rules, similar-issue comments turned on (5I.9), JSM duplicate refusal and attachments (5H.4, 5H.6, 5H.7), the participant field (5A.5b).
 - Sign-in passwords are managed by hand on the VM until single sign-on (5G.5).
 - No encrypted off-VM backup and no retention or deletion rule for mail records, AI judgements and run history (needs PR-04 approval).
 - A second engineer's access is not verified ([Phase 3, step 3.9](phases/phase-3.md#39-check-a-second-engineers-access-not-verified)).
@@ -441,8 +444,8 @@ OpsFlow를 운영하면서 사람이 직접 하는 일: 고객사, 담당자, �
 
 ### 이 문서를 쓰기 전에
 
-- **상태(2026-12-21):** OpsFlow는 OCI API Gateway 뒤 운영 VM에서 돕니다([Phase 7](phases/phase-7.md#한국어)). 2026-12-21부터 팀과 PoC 운영을 시작했습니다. Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 파일럿에 반영되어 있습니다(5F.3~5F.5). 설정 화면에서 고객사를 연결하는 것(5F.4.1)은 아직 해 보지 않았습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
-- **가상 데이터만.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제)이 먼저입니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
+- **상태(2026-12-22):** OpsFlow는 OCI API Gateway 뒤 운영 VM에서 돕니다([Phase 7](phases/phase-7.md#한국어)). 2026-12-21부터 팀과 PoC 운영을 시작했습니다. Phase 가이드를 바탕으로 작성. 설정 화면(고객사, 담당자, 휴무일, 회원)은 2026-12-20부터 운영 VM에서 쓰고 있고, 여러 고객사를 연결했습니다. 작업마다 적힌 `psql` 방법은 설정 화면이 멈췄을 때를 위해 남겨 둡니다.
+- **고객 데이터.** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제) 범위 안에서만 씁니다. 이 승인은 아직 기록되어 있지 않습니다(「알려진 빈틈」). 시험은 가상 데이터로 합니다. 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **역할별로 할 수 있는 일**(`opsflow_member`의 역할):
 
   | 역할 | 접수 웹 | 설정 화면 |
@@ -476,7 +479,7 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 
 ### 워크플로(n8n)
 
-OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛 워크플로 `opsflow-admin-api`는 `backend` 컨테이너로 바뀌어 2026-12-20에 삭제했습니다. 예전 VM에 남아 있으면 지웁니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
+OpsFlow는 n8n 워크플로 8개로 돕니다. 8개 모두 Publish합니다. 옛 워크플로 `opsflow-admin-api`는 `backend` 컨테이너로 바뀌어 2026-12-20에 삭제했습니다. 예전 VM에 남아 있으면 지웁니다. 설정 화면은 n8n 워크플로가 아니라 `backend` 컨테이너가 맡습니다([Phase 5F의 5F.3](phases/phase-5f.md#한국어)).
 
 | 워크플로 | 하는 일 | 언제 돎 |
 | --- | --- | --- |
@@ -485,7 +488,9 @@ OpsFlow는 n8n 워크플로 6개로 돕니다. 6개 모두 Publish합니다. 옛
 | `opsflow-intake-attach-api` | 방금 만든 이슈에 파일을 올립니다: 메일 파일, JSM 요청 첨부, 메신저·유선에 직접 올린 파일. OpsFlow가 만들지 않은 이슈에는 올리지 않습니다 | **등록** 뒤 첨부가 있을 때(`/api/intake/v1/attach`) |
 | `opsflow-intake-mail-check-api` | 올린 메일 파일이 이미 등록된 메일인지 알려 줍니다. 읽기만 합니다 | 접수 웹에 메일 파일을 올릴 때(`/api/intake/v1/mail-check`) |
 | `opsflow-followup-alert` | 아침 브리핑. 열린 이슈를 AI가 매일 새로 판단해 고객사별 Slack 채널에 올리고 정·부 담당자를 멘션합니다(담당자 없음, 3영업일 업데이트 없음 등) | 영업일 09:00(KST) |
-| `opsflow-followup-checkpoint` | 업무 중 확인. 아침 브리핑의 이슈 중 아직 움직임이 없는 것을 그 브리핑 아래 답글로 알립니다 | 영업일 14:00(KST) |
+| `opsflow-followup-checkpoint` | 업무 중 확인. 아침 브리핑의 이슈 중 아직 움직임이 없는 것을 그 브리핑 아래 답글로 알립니다. 예정일이 있으면 3영업일 전과 직전 영업일에 미리 알립니다 | 영업일 14:00(KST) |
+| `opsflow-similar-card` | 이슈마다 짧은 AI 카드를 만들어 유사 이슈를 찾을 때 씁니다. Jira에는 쓰지 않습니다 | 30분마다 |
+| `opsflow-similar-suggest` | 신규 이슈마다 유사 이슈와 지난 조치를 찾습니다. `similar_comment_enabled`가 켜져 있으면 Jira 댓글 하나를 남깁니다([Phase 5I](phases/phase-5i.md#한국어)) | 10분마다 |
 
 - **화면:** n8n → **Overview**. 아카이브한 워크플로는 **필터 → Show archived workflows**를 켜야 보입니다. 열어서 **Unarchive**(되돌리기)나 **Delete**(삭제)를 합니다. 아카이브된 워크플로는 돌지 않습니다.
 - **Publish:** 버전 이름은 `vX.Y.Z - 변경 요약`([워크플로 규칙](../workflows/README.md#publish-버전)). 새 VM의 첫 Publish는 `v1.0.0`입니다.
@@ -856,10 +861,11 @@ Atlassian API 토큰은 이름을 바꿀 수 없습니다. 예전에 `opsflow-ad
 - **성공 시:** 오늘 09:00 무렵 실행이 있고(14:00 뒤에는 14:00 무렵도), `failed`가 `0`.
 - **실패 시 확인:** 오늘 줄이 없으면 「아침 브리핑이 오지 않음」의 3. `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
-### 알려진 빈틈(2026-12-21 검토)
+### 알려진 빈틈(2026-12-22 검토)
 
 - 09:00 브리핑이나 14:00 확인이 실패해도 자동으로 알려 주지 않습니다. 「영업일마다 확인할 것」과 「실행 기록 보기」로 확인합니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 있지만 선택이고 꺼 둡니다(2026-12-20 소유자 결정).
-- OCI Generative AI 키의 발급처와 만료일이 기록되어 있지 않습니다(「OCI Generative AI 키 교체」).
+- PoC용 OCI Generative AI 키는 2026-12-21에 `opsflow-genai-key`로 바꿨습니다(키 두 개의 만료일은 2027-06-30, 2027-12-31). 옛 키 비활성화는 아직 확인하지 않았습니다([Phase 5I의 5I.0](phases/phase-5i.md#5i0-genai-api-키-바꾸기)).
+- 운영 VM에서 아직 확인하지 않은 것: 2026-12-22 규칙으로 도는 14:00 실행, 유사 이슈 댓글 켜기(5I.9), JSM 중복 거절과 첨부(5H.4, 5H.6, 5H.7), 참여자 필드(5A.5b).
 - SSO(5G.5) 전까지 로그인 비밀번호를 VM에서 손으로 관리합니다.
 - VM 밖 암호화 백업, 메일 기록·AI 판단·실행 기록의 보존·삭제 규칙 없음(PR-04 승인 필요).
 - 두 번째 엔지니어 접근 미검증([Phase 3의 3.9](phases/phase-3.md#39-두-번째-엔지니어-접근-확인-미검증)).
