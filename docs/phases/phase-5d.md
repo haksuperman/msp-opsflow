@@ -263,7 +263,7 @@ Short comments with no subject are read as the engineer's own record: `고객 �
 
 - **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issues 2 and 3, `turn: done_candidate` for issue 4, and `failed` is empty. `flow` lists the records in order with who asked whom; for issue 1, comment 1 is MSP to the customer and handled, comment 2 is the customer to MSP. `turn_before_check` appears only where the code corrected the AI's answer.
 - **If it fails:** the AI nodes did not run and every issue is under *AI 판단 없음*: `Code - AI 분석 대상 고르기` has the code from before 5D.13 (`reason: no_changes`). No `last_request` in the output: `Code - AI 결과 정리` still has the old code. Its `to` is always `unknown`: `Code - AI 요청 구성` still has the old code. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
-- **Source:** Recorded in part (2026-12-22): one **Execute step** on the operations n8n analysed all 10 open issues with `failed` empty, and the misjudged issue came out as `us`. Two issues with a work date still ahead were judged *can close* and `evidence` was mostly empty; the prompt and code were changed for that afterwards, checked locally only. In the same run a question MSP had asked the customer was read as the customer's; the turn was right, and the rule for who is speaking was refined afterwards (not yet run in n8n). Still to do: the synthetic comments of sub-step 1 and the repeated runs.
+- **Source:** Recorded in part (2026-12-22): one **Execute step** on the operations n8n analysed all 10 open issues with `failed` empty, and the misjudged issue came out as `us`. Two issues with a work date still ahead were judged *can close* and `evidence` was mostly empty; the prompt and code were changed for that afterwards, checked locally only. In the same run a question MSP had asked the customer was read as the customer's; the turn was right, and the rule for who is speaking was refined afterwards (not yet run in n8n). A second run with the date rule still judged the two dated issues *can close*, and one issue changed from *waiting for the customer* to *MSP's turn* between runs, so the request now sets `temperature` to 0 (the OCI default is 1), asks for `work_date` and reads dates in the answer in code; this is checked locally only. Still to do: the synthetic comments of sub-step 1 and the repeated runs.
 
 ## Exit check
 
@@ -543,7 +543,7 @@ AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `fl
 
 - **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2와 3은 `turn: customer`, 이슈 4는 `turn: done_candidate`이며, `failed`가 비어 있습니다. `flow`에는 기록이 순서대로, 누가 누구에게 요청했는지와 함께 보입니다. 이슈 1은 댓글 1이 MSP가 고객에게 한 질문(처리됨), 댓글 2가 고객이 MSP에게 한 요청입니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
 - **실패 시 확인:** AI 노드가 실행되지 않고 모두 *AI 판단 없음*이면 `Code - AI 분석 대상 고르기`가 5D.13 이전 코드입니다(`reason: no_changes`). 출력에 `last_request`가 없으면 `Code - AI 결과 정리`에 예전 코드가 남아 있습니다. `to`가 모두 `unknown`이면 `Code - AI 요청 구성`에 예전 코드가 남아 있습니다. 이슈 1이 `customer`면 `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
-- **근거:** 일부 기록(2026-12-22): 운영 n8n에서 **Execute step** 한 번으로 열린 이슈 10건을 모두 분석했고 `failed`는 비어 있었으며, 잘못 묶였던 이슈가 `us`로 나왔습니다. 작업 날짜가 남은 두 건이 *완료 처리 가능*으로 나오고 `evidence`가 대부분 비어 있어 프롬프트와 코드를 다시 고쳤고, 이 보완은 로컬 확인만 했습니다. 같은 실행에서 MSP가 고객에게 물은 말을 고객의 말로 읽은 건이 있었습니다. 차례는 맞았고, 말한 쪽을 가리는 규칙을 그 뒤 고쳤습니다(n8n 실행 전). 1번의 가상 댓글과 반복 실행 확인은 남아 있습니다.
+- **근거:** 일부 기록(2026-12-22): 운영 n8n에서 **Execute step** 한 번으로 열린 이슈 10건을 모두 분석했고 `failed`는 비어 있었으며, 잘못 묶였던 이슈가 `us`로 나왔습니다. 작업 날짜가 남은 두 건이 *완료 처리 가능*으로 나오고 `evidence`가 대부분 비어 있어 프롬프트와 코드를 다시 고쳤고, 이 보완은 로컬 확인만 했습니다. 같은 실행에서 MSP가 고객에게 물은 말을 고객의 말로 읽은 건이 있었습니다. 차례는 맞았고, 말한 쪽을 가리는 규칙을 그 뒤 고쳤습니다(n8n 실행 전). 날짜 규칙을 넣은 두 번째 실행에서도 날짜가 남은 두 건은 그대로 *완료 처리 가능*이었고, 한 건은 *고객 회신 대기*에서 *MSP 차례*로 바뀌었습니다. 그래서 `temperature`를 0으로 두고(OCI 기본값 1), `work_date`를 답하게 하고, 코드가 답에 적힌 날짜도 읽게 했습니다. 이 변경은 로컬 확인만 했습니다. 1번의 가상 댓글과 반복 실행 확인은 남아 있습니다.
 
 ### 완료 확인
 
@@ -565,6 +565,7 @@ AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `fl
 - [Jira Cloud REST API v3: Issue comments (Get comments)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/#api-rest-api-3-issue-issueidorkey-comment-get)
 - [Jira Cloud REST API v3: Issue search (`/search/jql`)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
 - [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+- [OCI Generative AI: OpenAI gpt-oss-120b (model parameters)](https://docs.oracle.com/iaas/Content/generative-ai/openai-gpt-oss-120b.htm)
 - [OCI Generative AI documentation](https://docs.oracle.com/en-us/iaas/Content/generative-ai/home.htm)
 - [n8n: HTTP Request node (Batching, Timeout)](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
 - [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
