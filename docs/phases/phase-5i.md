@@ -9,7 +9,7 @@
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
   - `opsflow-similar-suggest` (every 10 minutes) summarises each new issue the same way, takes the 30 nearest cards by vector search, lets the AI pick at most three, reads those originals and their engineer comments again from Jira, lets the AI check once more, and builds the comment.
-- **Comments stay off in this phase.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Turning comments on needs the rule changes of SG-07 first (comments by `opsflow-bot` left out of the morning briefing, the daytime checks and the three-day rule); that is a separate change after 5I.8.
+- **Comments start off.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Comments are turned on in 5I.9, after the rule changes of SG-07 (comments by `opsflow-bot` left out of the morning briefing, the daytime checks and the three-day rule).
 - **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. *Same problem* needs target, symptom and an error code or trigger; otherwise it drops to *worth a look*. *Worth a look* needs the same target or the same error code; otherwise the case is not shown (added 2026-12-21 after a first dry run paired two issues on different targets). The second check takes cause, action and progress from the candidate's own record only.
 - **Before the AI:** names in Jira mentions become `@MSP담당N`, and e-mail addresses, phone numbers, IP addresses and OCIDs written in the text become `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]` (added 2026-12-21 after the first real issues showed pasted mails). Links (including Jira addresses) become `[링크]`. Customer names registered in the admin page (`alert_route`) become `[고객사]` and OpsFlow member display names become `[담당자]`, ignoring spaces. A name followed by a job title (for example `<NAME> 선임`, `<NAME>님`) or right after a customer name becomes `[이름]`. A short form of a customer name that is not registered, and names written with no title, can remain.
 - **Stored:** one card and vector per issue, and only state values for suggestions (`similar_issue_run`, `similar_issue_link`). Suggestion text, issue text and comments are not stored.
@@ -244,14 +244,56 @@ Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $js
 - **Success:** both appear as published; the card workflow runs every 30 minutes and the suggestion workflow every 10 minutes without errors in **Executions**.
 - **Source:** Planned.
 
+### 5I.9 Leave bot comments out (SG-07) and turn comments on
+
+The morning briefing and the daytime checks read Jira comments and Jira's `updated` time. Before `opsflow-bot` writes comments, both workflows must stop counting its comments as engineers' records.
+
+- **Where:** n8n → `opsflow-followup-alert`, then `opsflow-followup-checkpoint`, then the ops VM terminal.
+- **Do:**
+  1. `opsflow-followup-alert` → `Postgres - 알림 설정 읽기` → replace **Query** (fixed text) with:
+
+     ```sql
+     SELECT s.enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+       COALESCE((SELECT json_object_agg(l.new_issue_key, json_build_object('at', l.at, 'prev', c.updated_at))
+                 FROM (SELECT new_issue_key, max(followup_sent_at) AS at FROM similar_issue_link WHERE followup_sent_at IS NOT NULL GROUP BY new_issue_key) l
+                 JOIN similar_issue_card c ON c.issue_key = l.new_issue_key), '{}'::json) AS bot_touch
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  2. In the same workflow replace the code of `Code - AI 요청 구성` with [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) and of `Code - 알림 대상 계산` with [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js). **Publish**: **Version name** one Z higher than the last entry in **Publish Timeline**, for example `vX.Y.(Z+1) - 봇 댓글 제외`; **Describe changes** `알림 설정 읽기·AI 요청 구성·알림 대상 계산: opsflow-bot 댓글을 기록에서 제외`.
+  3. `opsflow-followup-checkpoint` → `Postgres - 알림 설정 읽기` → replace **Query** (fixed text) with:
+
+     ```sql
+     SELECT s.check_enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'owner', owner_slack_user, 'backup', backup_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+       COALESCE((SELECT json_object_agg(customer_option_id, json_build_object('channel_id', channel_id, 'ts', ts)) FROM alert_message WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date), '{}'::json) AS briefings,
+       COALESCE((SELECT json_agg(DISTINCT issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE rule IN ('unassigned_2h', 'no_first_record', 'record_gap', 'promise_overdue', 'done_candidate') AND sent_at > now() - interval '180 days'), '[]'::json) AS sent
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  4. Replace the code of its `Code - AI 요청 구성` with the same [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) and **Publish** the same way (`vX.Y.(Z+1) - 봇 댓글 제외`, `알림 설정 읽기·AI 요청 구성: opsflow-bot 댓글을 기록에서 제외`).
+  5. Check that `opsflow-bot` may comment in the request space: Jira → the space → **Space settings** → **Permissions** → *Add comments* includes the group or role that `opsflow-bot` is in.
+  6. On the ops VM:
+
+     ```bash
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
+     ```
+
+- **Success:** **Execute step** on each `Postgres - 알림 설정 읽기` shows `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). The `UPDATE` prints `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 10 minutes, and `similar_issue_run` shows `commented` for it.
+- **If it fails:** `relation "similar_issue_link" does not exist`: run 5I.3 first. `column s.jira_bot_account_id does not exist`: run migration `0013`. `jira_bot_account_id` empty: set it as in 5I.3. `failed` with `403` in `similar_issue_run.detail`: `opsflow-bot` may not comment in the space (sub-step 5). To stop comments again, run the same `UPDATE` with `false`.
+- **What changes:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment.
+- **Source:** Reconstructed (code checked with synthetic data on 2026-12-21).
+
 ## Exit check
 
 The card table covers the issues of the space; a new synthetic issue gets a dry-run comment with the right past case within 10 minutes; nothing is written to Jira.
 
 ## What comes next (not in this phase)
 
-- **Leave bot comments out (SG-07):** `opsflow-followup-alert` and `opsflow-followup-checkpoint` drop comments by `opsflow-bot` from the AI input, comment counts, the first-record and record-gap rules, and the three-day rule stops trusting Jira's `updated` for issues with a bot comment.
-- **Turn comments on:** after that change, check that the space lets `opsflow-bot` add comments (its token already has `write:jira-work`), then `UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;`.
+- **Measure the matches:** the 5I.8 check with ten known answers, and an alias list for customer names written in English.
 
 ## Notes
 
@@ -271,7 +313,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
   - `opsflow-similar-suggest`(10분마다)는 신규 이슈를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 골라 AI가 최대 3건을 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 한 번 더 확인한 뒤 댓글을 만듭니다.
-- **이 Phase에서는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글을 켜려면 먼저 SG-07의 규칙 변경(아침 브리핑, 업무 중 확인, 3영업일 규칙에서 `opsflow-bot` 댓글 빼기)이 필요합니다. 5I.8 다음에 따로 합니다.
+- **처음에는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글은 SG-07의 규칙 변경(아침 브리핑, 업무 중 확인, 3영업일 규칙에서 `opsflow-bot` 댓글 빼기)을 마친 뒤 5I.9에서 켭니다.
 - **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. *같은 문제*는 대상, 증상과 오류 코드나 계기 중 하나가 맞아야 하고, 아니면 *참고할 만함*으로 낮춥니다. *참고할 만함*은 대상이나 오류 코드가 같아야 하고, 아니면 보여 주지 않습니다(2026-12-21 첫 dry run에서 대상이 다른 두 이슈가 묶여 추가). 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져옵니다.
 - **AI에 보내기 전:** Jira 멘션 이름은 `@MSP담당N`으로, 본문에 그냥 적힌 이메일, 전화번호, IP 주소, OCID는 `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`로 바꿉니다(2026-12-21 첫 실제 이슈에 붙여 넣은 메일이 있어 추가). 링크(Jira 주소 포함)는 `[링크]`로 바꿉니다. 관리자 페이지에 등록된 고객사 이름(`alert_route`)은 `[고객사]`로, OpsFlow 회원 표시 이름은 `[담당자]`로 바꾸며 띄어쓰기 차이는 무시합니다. 직함이 붙은 이름(예: `<NAME> 선임`, `<NAME>님`)과 고객사 이름 바로 뒤의 이름은 `[이름]`으로 바꿉니다. 등록되지 않은 고객사 줄임말과 직함 없이 적힌 이름은 남을 수 있습니다.
 - **저장하는 것:** 이슈마다 카드와 벡터 하나, 그리고 제안의 상태값(`similar_issue_run`, `similar_issue_link`)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
@@ -505,14 +547,56 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 둘 다 Publish된 것으로 보이고, **Executions**에 카드 워크플로가 30분마다, 제안 워크플로가 10분마다 오류 없이 돕니다.
 - **근거:** 계획.
 
+#### 5I.9 봇 댓글 빼기(SG-07)와 댓글 켜기
+
+아침 브리핑과 업무 중 확인은 Jira 댓글과 Jira의 `updated` 시각을 읽습니다. `opsflow-bot`이 댓글을 쓰기 전에, 두 워크플로가 이 계정의 댓글을 엔지니어 기록으로 세지 않게 바꿉니다.
+
+- **화면:** n8n → `opsflow-followup-alert`, 다음 `opsflow-followup-checkpoint`, 다음 운영 VM 터미널.
+- **할 일:**
+  1. `opsflow-followup-alert` → `Postgres - 알림 설정 읽기` → **Query**(고정 텍스트)를 아래로 바꿉니다.
+
+     ```sql
+     SELECT s.enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+       COALESCE((SELECT json_object_agg(l.new_issue_key, json_build_object('at', l.at, 'prev', c.updated_at))
+                 FROM (SELECT new_issue_key, max(followup_sent_at) AS at FROM similar_issue_link WHERE followup_sent_at IS NOT NULL GROUP BY new_issue_key) l
+                 JOIN similar_issue_card c ON c.issue_key = l.new_issue_key), '{}'::json) AS bot_touch
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  2. 같은 워크플로의 `Code - AI 요청 구성` 코드를 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)로, `Code - 알림 대상 계산` 코드를 [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)로 바꿉니다. **Publish**: **Version name**은 **Publish Timeline**의 직전 버전에서 Z를 하나 올립니다(예: `vX.Y.(Z+1) - 봇 댓글 제외`). **Describe changes**는 `알림 설정 읽기·AI 요청 구성·알림 대상 계산: opsflow-bot 댓글을 기록에서 제외`.
+  3. `opsflow-followup-checkpoint` → `Postgres - 알림 설정 읽기` → **Query**(고정 텍스트)를 아래로 바꿉니다.
+
+     ```sql
+     SELECT s.check_enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id, 'owner', owner_slack_user, 'backup', backup_slack_user)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+       COALESCE((SELECT json_object_agg(customer_option_id, json_build_object('channel_id', channel_id, 'ts', ts)) FROM alert_message WHERE day = (now() AT TIME ZONE 'Asia/Seoul')::date), '{}'::json) AS briefings,
+       COALESCE((SELECT json_agg(DISTINCT issue_key || '|' || rule || '|' || basis) FROM alert_sent WHERE rule IN ('unassigned_2h', 'no_first_record', 'record_gap', 'promise_overdue', 'done_candidate') AND sent_at > now() - interval '180 days'), '[]'::json) AS sent
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  4. 이 워크플로의 `Code - AI 요청 구성` 코드도 같은 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)로 바꾸고 같은 방식으로 **Publish**합니다(`vX.Y.(Z+1) - 봇 댓글 제외`, `알림 설정 읽기·AI 요청 구성: opsflow-bot 댓글을 기록에서 제외`).
+  5. `opsflow-bot`이 요청 스페이스에 댓글을 달 수 있는지 확인합니다: Jira → 스페이스 → **Space settings** → **Permissions** → *Add comments*에 `opsflow-bot`이 속한 그룹이나 역할이 있는지 봅니다.
+  6. 운영 VM에서:
+
+     ```bash
+     sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
+     ```
+
+- **성공 시:** 두 `Postgres - 알림 설정 읽기`에서 **Execute step**을 누르면 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE`는 `UPDATE 1`을 출력합니다. 비슷한 사례가 있는 다음 신규 이슈에 10분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 그 이슈가 `commented`로 남습니다.
+- **실패 시 확인:** `relation "similar_issue_link" does not exist`: 5I.3을 먼저 합니다. `column s.jira_bot_account_id does not exist`: 마이그레이션 `0013`을 실행합니다. `jira_bot_account_id`가 비어 있으면 5I.3처럼 넣습니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: `opsflow-bot`이 스페이스에 댓글을 달 권한이 없습니다(5번). 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
+- **바뀌는 점:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다.
+- **근거:** 재구성(2026-12-21 가상 데이터로 코드 확인).
+
 ### 완료 확인
 
 카드 표가 스페이스의 이슈를 덮고, 신규 가상 이슈에 10분 안에 맞는 과거 사례가 담긴 dry run 댓글이 만들어지며, Jira에는 아무것도 쓰지 않습니다.
 
 ### 다음 단계(이 Phase 밖)
 
-- **봇 댓글 빼기(SG-07):** `opsflow-followup-alert`와 `opsflow-followup-checkpoint`가 `opsflow-bot` 댓글을 AI 입력, 댓글 수, 첫 기록·기록 공백 규칙에서 빼고, 3영업일 규칙은 봇 댓글이 있는 이슈에서 Jira의 `updated`를 그대로 믿지 않게 합니다.
-- **댓글 켜기:** 그 변경 뒤 스페이스에서 `opsflow-bot`이 댓글을 달 수 있는지 확인하고(토큰에는 이미 `write:jira-work`가 있음), `UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;`을 실행합니다.
+- **찾은 사례 측정:** 정답을 아는 10건으로 하는 5I.8 확인, 영어로 적힌 고객사 이름의 별칭 목록.
 
 ### 참고
 

@@ -3,6 +3,8 @@
 // - ai_enabled = false: 기존 규칙 브리핑(담당자 미배정, 미업데이트 3영업일)만 보냅니다.
 // - ai_enabled = true: 경로가 있는 고객사의 열린 이슈 전체를 AI 판단(누구 차례인지)으로 묶어 보냅니다.
 //   두 규칙은 각 줄의 표시로 남깁니다. alert_sent에는 지금처럼 규칙에 걸린 건만 기록합니다.
+// - 서비스 계정(opsflow-bot)의 후속 댓글(Phase 5I)이 마지막 수정이면, 미업데이트는 그 전 기록 시각부터 셉니다(SG-07).
+//   설정 쿼리의 bot_touch가 없으면 지금처럼 Jira 수정 시각만 씁니다.
 const STALE_BUSINESS_DAYS = 3;
 const MAX_LINES = 10;
 const LAYOUT = 'list'; // 'list': 묶음마다 굵은 제목과 불릿 목록(기본), 'table': 표 하나에 묶음 줄을 넣은 Slack 표
@@ -59,6 +61,19 @@ const businessDaysBetween = (fromDay, toDay) => {
   }
   return n;
 };
+// bot_touch: { 이슈 키: { at: 후속 댓글을 남긴 시각, prev: 그 이슈의 사람 기록이 마지막으로 바뀐 시각(카드 갱신 시각) } }
+const botTouch = setting.bot_touch || {};
+const BOT_WINDOW_MS = 5 * 60 * 1000; // 댓글 등록과 기록 사이의 여유. 이보다 뒤에 바뀌었으면 사람이 손댄 것으로 봄
+const lastUpdate = (key, f) => {
+  const upd = toDate(f.updated);
+  const t = botTouch[key];
+  const at = t ? new Date(t.at) : null;
+  const prev = t && t.prev ? new Date(t.prev) : null;
+  if (at && prev && !isNaN(at) && !isNaN(prev) && prev < at && upd.getTime() <= at.getTime() + BOT_WINDOW_MS) {
+    return { date: prev, basis: prev.toISOString() };
+  }
+  return { date: upd, basis: String(f.updated) };
+};
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const now = new Date();
@@ -92,12 +107,13 @@ for (const issue of issues) {
   const f = issue.fields || {};
   const customer = f[customerFieldId];
   const optionId = customer && customer.id != null ? String(customer.id) : null;
-  const updatedDay = kstDay(toDate(f.updated));
+  const lu = lastUpdate(issue.key, f);
+  const updatedDay = kstDay(lu.date);
   const idle = businessDaysBetween(updatedDay, today);
 
   const hits = [];
   if (!f.assignee) hits.push({ rule: 'unassigned', basis: String(f.created) });
-  if (idle >= STALE_BUSINESS_DAYS) hits.push({ rule: 'stale_3bd', basis: String(f.updated) });
+  if (idle >= STALE_BUSINESS_DAYS) hits.push({ rule: 'stale_3bd', basis: lu.basis });
   if (hits.length) candidates++;
 
   const route = optionId ? routes.get(optionId) : undefined;
