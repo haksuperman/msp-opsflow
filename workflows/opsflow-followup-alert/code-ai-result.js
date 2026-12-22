@@ -76,7 +76,7 @@ const readEvidence = d => {
   const flow = Array.isArray(d.flow) ? d.flow : [];
   return clean(text) || clean(d.last_request && d.last_request.record) || clean(flow[flow.length - 1]);
 };
-// 약속이 없고 앞으로의 작업 날짜만 있으면 그 날짜를 약속으로 저장(AI-21). 그날까지는 방치로 세지 않고, 지나면 약속일 경과로 알림
+// 약속이 없고 앞으로의 작업 날짜만 있으면 그 날짜를 약속으로 저장(AI-21). 업무 중 확인이 직전 영업일에 미리 알리고, 지나면 약속일 경과로 알림
 // 문구에서 찾은 날짜는 MSP나 Oracle이 움직일 차례일 때만 씀(고객에게 물은 후보 날짜를 예정으로 보지 않게)
 const withWorkDate = (d, turn) => {
   const p = readPromise(d.promise);

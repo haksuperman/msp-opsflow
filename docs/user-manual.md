@@ -48,7 +48,7 @@ On business days at 09:00, each connected customer channel gets one message with
 | ❓ 판단 어려움 | AI could not tell | Read the issue and leave a comment that says the state |
 | ⚪ AI 판단 없음 | Not analysed this morning | Read the issue yourself |
 
-- Each issue shows its key (a link to Jira), title, idle time, **현재 상황** and **다음 조치**. Badges such as `미배정` (no assignee) and `약속일 경과` (a promised date has passed) mark issues that need attention first. `12/31 예정` means the issue is waiting for that date, so it is not counted as left behind until then. Write the work date in a comment.
+- Each issue shows its key (a link to Jira), title, idle time, **현재 상황** and **다음 조치**. Badges such as `미배정` (no assignee) and `약속일 경과` (a promised date has passed) mark issues that need attention first.
 - AI reads every open issue again each morning; yesterday's judgement is not reused.
 - No message on weekends and on the team's holidays.
 
@@ -62,6 +62,7 @@ At 14:00 on business days OpsFlow replies **in the thread of the morning briefin
 | 담당자가 배정된 뒤 … 기록이 없어요 | Leave the first comment in Jira |
 | … 약속이 지났는데 … | Do what was promised, or comment with the new date |
 | … 차례인데 … 기록이 없어요 | Leave a comment with the current state |
+| … 예정이 다가왔어요 | Check that the work is ready; if the date moved, comment with the new date |
 | 조치가 끝난 것으로 보여 … | Close the issue if it is done |
 
 - OpsFlow reads only Jira. **The fix is always a comment, an assignment or a status change in Jira**, not a Slack reply.
@@ -123,7 +124,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 | ❓ 판단 어려움 | AI가 판단하지 못함 | 이슈를 읽고 상태를 댓글로 |
 | ⚪ AI 판단 없음 | 오늘 아침 분석하지 못함 | 직접 이슈를 읽기 |
 
-- 이슈마다 키(Jira 링크), 제목, 기록 없는 기간, **현재 상황**, **다음 조치**가 보입니다. `미배정`(담당자 없음), `약속일 경과`(약속한 날짜가 지남) 표시가 있으면 먼저 봅니다. `12/31 예정`은 그날을 기다리는 이슈라는 뜻이며, 그날까지는 방치된 이슈로 세지 않습니다. 작업 날짜는 댓글에 적어 두세요.
+- 이슈마다 키(Jira 링크), 제목, 기록 없는 기간, **현재 상황**, **다음 조치**가 보입니다. `미배정`(담당자 없음), `약속일 경과`(약속한 날짜가 지남) 표시가 있으면 먼저 봅니다.
 - AI는 매일 아침 열린 이슈를 모두 새로 판단합니다. 어제 판단을 그대로 쓰지 않아요.
 - 주말과 팀 휴무일에는 오지 않습니다.
 
@@ -137,6 +138,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 매뉴얼이에요. 고객 요청을 J
 | 담당자가 배정된 뒤 … 기록이 없어요 | Jira에 첫 댓글 |
 | … 약속이 지났는데 … | 약속한 일을 하거나, 새 날짜를 댓글로 |
 | … 차례인데 … 기록이 없어요 | 지금 상태를 댓글로 |
+| … 예정이 다가왔어요 | 준비 상황을 확인하고, 날짜가 바뀌었으면 새 날짜를 댓글로 |
 | 조치가 끝난 것으로 보여 … | 끝났으면 완료 처리 |
 
 - OpsFlow는 Jira만 읽습니다. **대응은 항상 Jira의 댓글, 담당자 지정, 상태 변경**이에요. Slack 답글로는 풀리지 않습니다.

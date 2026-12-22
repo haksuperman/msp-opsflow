@@ -229,18 +229,20 @@ The checkpoint workflow has its own copies of the two Code nodes. Give them the 
 - **If it fails:** see [step 5D.14](phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer).
 - **Source:** Reconstructed.
 
-### 5E.12 Do not count an issue waiting for its date as neglected
+### 5E.12 Check issues that wait for a date by that date
 
-*Record gap* is not raised until the date the AI read has passed (AI-21, [step 5D.15](phase-5d.md#5d15-do-not-count-an-issue-waiting-for-its-date-as-neglected)); after it, *promise overdue* applies.
+Added 2026-12-22 (AI-21). An issue whose work date is set (for example a patch on Sunday) normally has no new comment until then, so *record gap* reported it as neglected. For an issue with a date ahead (work date or promise), the check now goes by the date: one reminder on the last business day before it, then *promise overdue* if the date passes with no new comment. The morning briefing still lists every open issue as before. The reminder is stored as `record_gap` with the basis `planned:<date>`, and the date in the existing `promise_due`, so no migration is needed.
 
-- **Where:** *n8n editor → `opsflow-followup-checkpoint`*.
+- **Where:** *n8n editor → `opsflow-followup-alert`*, then *`opsflow-followup-checkpoint`*.
 - **Do:**
-  1. Open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
-  2. Open `Code - 확인 대상 계산`, select all and paste the current [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js).
-  3. Select **Execute step** inside `Code - 확인 대상 계산`; nothing is sent to Slack.
-  4. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일까지 방치로 세지 않기`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 전에는 기록 공백 제외`.
-- **Success:** the output has no `record_gap` for an issue whose date is still ahead.
-- **If it fails:** it is still there: do step 5D.15 first so that the stored judgement has the date, then run this step again.
+  1. In `opsflow-followup-alert`, open `Code - AI 결과 정리`, select all and paste the current [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
+  2. Open `Postgres - AI 분석 저장` and select **Execute step** inside the node, so that today's stored judgements have the dates. Do not use **Execute workflow** under the canvas: it posts to every routed Slack channel.
+  3. **Publish**: **Version name** `vX.Y.(Z+1) - 작업 예정일 저장`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장`.
+  4. In `opsflow-followup-checkpoint`, paste the same [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js) into `Code - AI 결과 정리` and the current [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js) into `Code - 확인 대상 계산`.
+  5. Select **Execute step** inside `Code - 확인 대상 계산`; nothing is sent to Slack.
+  6. **Publish**: **Version name** `vX.Y.(Z+1) - 예정일 기준 추가`, **Describe changes** `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일이 있으면 직전 영업일에 미리 알림`.
+- **Success:** sub-step 2 returns `saved` equal to the number of analysed issues. In sub-step 5 an issue whose date is the next business day has `예정…이 다가왔어요`, and one with a later date has no `기록이 없어요`.
+- **If it fails:** an issue with a later date still has `기록이 없어요`: its `promise_due` in the output of `Code - AI 결과 정리` is empty, so the AI did not read a date. Check that the date is written in a comment.
 - **Source:** Reconstructed. Checked locally with Node and synthetic issues.
 
 ## Exit check
@@ -486,18 +488,20 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **실패 시 확인:** [5D.14](phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)를 봅니다.
 - **근거:** 재구성.
 
-#### 5E.12 예정일을 기다리는 이슈를 방치로 세지 않기
+#### 5E.12 예정일을 기다리는 이슈는 예정일로 확인
 
-AI가 읽은 날짜가 지날 때까지 *기록 공백*을 알리지 않습니다(AI-21, [5D.15](phase-5d.md#5d15-예정일을-기다리는-이슈를-방치로-세지-않기)). 날짜가 지나면 *약속일 경과*로 알립니다.
+2026-12-22 추가(AI-21). 작업 날짜가 정해진 이슈(예: 일요일 패치)는 그날까지 새 댓글이 없는 것이 보통인데, *기록 공백*이 방치된 이슈로 알렸습니다. 이제 앞으로의 날짜(작업 날짜나 약속)가 있는 이슈는 그 날짜로 확인합니다. 직전 영업일에 한 번 미리 알리고, 날짜가 지났는데 새 댓글이 없으면 *약속일 경과*로 알립니다. 아침 브리핑은 지금처럼 열린 이슈를 모두 보냅니다. 미리 알림은 `record_gap`에 기준 `planned:<날짜>`로, 날짜는 이미 있는 `promise_due`에 저장하므로 마이그레이션은 없습니다.
 
-- **화면:** *n8n 편집기 → `opsflow-followup-checkpoint`*.
+- **화면:** *n8n 편집기 → `opsflow-followup-alert`*, 이어서 *`opsflow-followup-checkpoint`*.
 - **할 일:**
-  1. `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
-  2. `Code - 확인 대상 계산`을 열고 전체 선택 후 현재 [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js)를 붙여 넣습니다.
-  3. `Code - 확인 대상 계산` 안의 **Execute step**을 누릅니다. Slack으로는 보내지 않습니다.
-  4. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일까지 방치로 세지 않기`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일 전에는 기록 공백 제외`.
-- **성공 시:** 출력에서 날짜가 남은 이슈에 `record_gap`이 없습니다.
-- **실패 시 확인:** 그대로 나오면 5D.15를 먼저 해서 저장된 판단에 날짜가 들어가게 한 뒤 다시 실행합니다.
+  1. `opsflow-followup-alert`에서 `Code - AI 결과 정리`를 열고 전체 선택 후 현재 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
+  2. `Postgres - AI 분석 저장`을 열고 노드 안의 **Execute step**을 눌러 오늘 저장된 판단에 날짜를 넣습니다. 캔버스 아래의 **Execute workflow**는 연결된 모든 Slack 채널에 발송하므로 쓰지 않습니다.
+  3. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 작업 예정일 저장`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장`.
+  4. `opsflow-followup-checkpoint`에서 `Code - AI 결과 정리`에 같은 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를, `Code - 확인 대상 계산`에 현재 [`code-check-targets.js`](../../workflows/opsflow-followup-checkpoint/code-check-targets.js)를 붙여 넣습니다.
+  5. `Code - 확인 대상 계산` 안의 **Execute step**을 누릅니다. Slack으로는 보내지 않습니다.
+  6. **Publish**합니다. **Version name**은 `vX.Y.(Z+1) - 예정일 기준 추가`, **Describe changes**는 `Code - AI 결과 정리: 작업 날짜를 예정일로 저장 / Code - 확인 대상 계산: 예정일이 있으면 직전 영업일에 미리 알림`.
+- **성공 시:** 2번에서 `saved`가 분석한 이슈 수와 같습니다. 5번에서 예정일이 다음 영업일인 이슈에는 `예정…이 다가왔어요`가 있고, 예정일이 더 남은 이슈에는 `기록이 없어요`가 없습니다.
+- **실패 시 확인:** 예정일이 더 남은 이슈에 `기록이 없어요`가 나오면 `Code - AI 결과 정리` 출력의 `promise_due`가 비어 있는 것입니다. AI가 날짜를 읽지 못했으니 댓글에 날짜가 적혀 있는지 확인합니다.
 - **근거:** 재구성. Node와 가상 이슈로 로컬 확인했습니다.
 
 ### 완료 확인
