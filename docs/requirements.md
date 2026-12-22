@@ -20,7 +20,7 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 2A. AI briefing and signals | 5D–5E | In operation: 09:00 briefing and 14:00 check; rules for whose turn it is and for set dates (AI-20, AI-21) published 2026-12-22, scheduled runs still to be checked |
 | 2B. Similar issues and past fixes | 5I | Partly verified: running on the operations VM since 2026-12-21; turning on the Jira comments not yet confirmed |
 | 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
-| 4. Pilot and expansion | 7–8 | In operation behind API Gateway, several customers connected |
+| 4. Operation and expansion | 7–8 | In operation: operations environment built (2026-12-22), behind API Gateway, several customers connected |
 | 5. Admin page | 5F | In operation: settings page on the operations VM since 2026-12-20; the quiet-failure alert is optional and off |
 | 6. Sign-in and members | 5G | In operation in part: one sign-in, one member list, one shared team account; single sign-on not built |
 
@@ -140,7 +140,7 @@ Added 2026-12-21 at the owner's request. Status: both workflows run on the opera
 - **SR-13** Run as a Python/OCI SDK service separate from n8n, with a dedicated read-only identity. Compare running it on a separate server with running it as an independent service in the existing pilot Docker Compose.
 - **SR-14** Verify read-only access first in a development environment. Do not deploy the service, create Jira issues or start a bulk backfill until that check passes and the owner approves.
 
-### 4. Pilot and expansion
+### 4. Operation and expansion
 
 - **PX-01** Run a limited pilot with one approved customer before expanding. *Changed by the owner on 2026-12-20: several customers are connected from the start.*
 - **PX-02** Turn on rule-based reminders first. AI may then suggest the next actor, action, evidence and next check date from approved data only. *The request-side rules are on (Phase 5B); AI suggestions are specified in [2A](#2a-ai-briefing-and-signals).*
@@ -191,6 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | The owner confirmed that the operations environment is built; area 4 renamed *Operation and expansion*. Open checks and PR-04 are unchanged. |
 | 2026-12-22 | Status of every area brought up to date, and the phase guides rewritten as build documents for a new setup at the owner's request. PX-01 notes that several customers are connected instead of one. |
 | 2026-12-22 | At the owner's request the 8 n8n workflows can be built by pasting: `workflows/setup.html` takes the company's values and copies each workflow (Phase 3, step 3.8b). |
 | 2026-12-22 | The owner registered Christmas and New Year's Day as holidays, replacing the 2026-12-17 decision to skip only weekends (FU-02, AI-13). |
@@ -264,7 +265,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | 운영 중: 09:00 브리핑과 14:00 확인. 차례 판단과 예정일 규칙(AI-20, AI-21)을 2026-12-22 Publish, 예약 실행은 확인 전 |
 | 2B. 유사 이슈와 조치 제안 | 5I | 일부 검증: 2026-12-21부터 운영 VM에서 실행. Jira 댓글 켜기는 확인 전 |
 | 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
-| 4. 파일럿과 확장 | 7~8 | API Gateway 뒤에서 운영 중, 여러 고객사 연결 |
+| 4. 운영과 확장 | 7~8 | 운영 중: 운영 환경 구축 완료(2026-12-22), API Gateway로 접속, 여러 고객사 연결 |
 | 5. 관리자 페이지 | 5F | 운영 중: 2026-12-20부터 운영 VM의 설정 화면. 조용한 실패 알림은 선택이고 꺼 둠 |
 | 6. 로그인과 회원 | 5G | 일부 운영 중: 로그인 하나, 회원 목록 하나, 팀 공용 계정 하나. SSO 미구축 |
 
@@ -384,7 +385,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **SR-13** n8n과 분리된 Python/OCI SDK 서비스로 전용 읽기 전용 계정을 사용합니다. 별도 서버에 올리는 방안과 기존 파일럿 Docker Compose의 독립 서비스로 올리는 방안을 비교합니다.
 - **SR-14** 개발 환경에서 읽기 전용 조회를 먼저 확인합니다. 그 확인과 소유자 승인 전에는 서비스 배포, Jira 생성, 대량 백필을 시작하지 않습니다.
 
-#### 4. 파일럿과 확장
+#### 4. 운영과 확장
 
 - **PX-01** 확장 전에 승인된 고객사 한 곳에서 제한된 파일럿을 합니다. *2026-12-20 소유자 결정으로 변경: 처음부터 여러 고객사를 연결합니다.*
 - **PX-02** 규칙 기반 알림을 먼저 켭니다. 이후 AI가 승인된 데이터만으로 다음 담당 주체·조치·근거·확인일을 제안할 수 있습니다. *요청 쪽 규칙은 켜져 있고(Phase 5B), AI 제안은 [2A](#2a-ai-브리핑과-신호-알림)에 정합니다.*
@@ -435,6 +436,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-22 | 소유자가 운영 환경 구축 완료를 확인. 4번 영역 이름을 *운영과 확장*으로 변경. 남은 확인 항목과 PR-04는 그대로. |
 | 2026-12-22 | 소유자 요청으로 n8n 워크플로 8개를 붙여 넣어 만들 수 있게 함: `workflows/setup.html`에 회사 값을 넣고 워크플로마다 복사(Phase 3의 3.8b). |
 | 2026-12-22 | 영역별 상태를 현재에 맞추고, 소유자 요청으로 Phase 가이드를 신규 구축용 기술 문서로 정리. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |
 | 2026-12-22 | 소유자가 성탄절과 신정을 휴일로 등록. 주말만 빼기로 한 2026-12-17 결정을 대신함(FU-02, AI-13). |
