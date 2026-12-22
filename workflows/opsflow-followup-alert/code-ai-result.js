@@ -20,6 +20,26 @@ const readPromise = p => {
   return { promise_text: text || '약속', promise_due: due.toISOString() };
 };
 const clean = v => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().replace(/[.。]$/, '').slice(0, 80) : '');
+// 차례 점검(AI-20): AI가 가장 나중의 열린 요청을 'MSP가 답할 것'으로 읽고도 고객 회신 대기나 완료로 답하면 MSP 차례로 바로잡음
+// 고객 요청을 놓치는 쪽이 더 위험하므로 MSP 차례로만 옮기고, 반대로는 옮기지 않습니다. 틀린 상황·조치 문구도 함께 바꿉니다.
+const PARTIES = ['msp', 'customer', 'oracle'];
+const checkTurn = d => {
+  const turn = TURNS.includes(d.turn) ? d.turn : 'unclear';
+  const q = d.last_request && typeof d.last_request === 'object' ? d.last_request : {};
+  const last_request = {
+    record: clean(q.record),
+    from: PARTIES.includes(q.from) ? q.from : 'unknown',
+    to: PARTIES.includes(q.to) ? q.to : 'unknown',
+  };
+  if (last_request.to !== 'msp' || !['customer', 'done_candidate'].includes(turn)) return { turn, last_request };
+  return {
+    turn: 'us',
+    turn_before_check: turn,
+    status_line: `${last_request.from === 'customer' ? '고객' : '마지막'} 요청에 대한 MSP 검토와 회신 필요`,
+    next_action: `MSP가 ${last_request.record || '마지막 기록'}의 요청을 검토하고 회신`,
+    last_request,
+  };
+};
 const fresh = [];
 const failed = [];
 
@@ -44,9 +64,9 @@ reqs.forEach((q, i) => {
     fresh.push({
       issue_key: q.issue_key,
       issue_updated: q.issue_updated,
-      turn: TURNS.includes(d.turn) ? d.turn : 'unclear',
       status_line: statusLine,
       next_action: clean(d.next_action),
+      ...checkTurn(d), // turn, last_request. 바로잡았으면 status_line, next_action, turn_before_check도 덮어씀
       evidence: clean(d.evidence),
       ...readPromise(d.promise),
       comment_count: Number.isInteger(q.comment_count) ? q.comment_count : null,
