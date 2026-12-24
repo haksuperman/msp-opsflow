@@ -260,7 +260,7 @@ The morning briefing and the daytime checks read Jira comments. The queries of [
 - **Success:** both nodes show `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 10 minutes, and `similar_issue_run` shows `commented` for it.
 - **If it fails:** `jira_bot_account_id` is empty: do 5I.3. The field is missing: the **Query** is not the one of 5D.2 or 5E.5. `failed` with `403` in `similar_issue_run.detail`: sub-step 2. To stop comments again, run the same `UPDATE` with `false`.
 - **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment. A new issue whose suggestion still fails after three retries (`failed`, `attempts` 4, field `similar_failed` of the query) is tagged `유사 이슈 확인 실패` once, in the next morning briefing; with `ai_enabled = false` only issues already listed in the briefing show the tag.
-- **Source:** Recorded in part: sub-step 1 (2026-12-22). The `UPDATE` and the first comment are still to be confirmed.
+- **Source:** Recorded: sub-step 1 (2026-12-22); comments on and the first real comments (2026-12-24, two similar issues of one customer registered minutes apart, each listed as the other's case).
 
 ## Exit check
 
@@ -538,7 +538,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 두 노드에 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE 1`. 비슷한 사례가 있는 다음 신규 이슈에 10분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 `commented`로 남습니다.
 - **실패 시 확인:** `jira_bot_account_id`가 비어 있음: 5I.3을 합니다. 그 필드가 없음: **Query**가 5D.2나 5E.5의 것이 아닙니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: 2번 권한이 없습니다. 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
 - **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다. 제안이 재시도 3번 뒤에도 실패한 신규 이슈(`failed`, `attempts` 4, 쿼리의 `similar_failed`)는 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 한 번 붙습니다. `ai_enabled = false`이면 브리핑에 이미 나오는 이슈에만 붙습니다.
-- **근거:** 일부 기록: 1번(2026-12-22). `UPDATE`와 첫 댓글은 확인 전입니다.
+- **근거:** 기록: 1번(2026-12-22), 댓글 켜기와 첫 실제 댓글(2026-12-24, 같은 고객사에서 몇 분 간격으로 등록된 비슷한 이슈 두 건이 서로를 사례로 표시).
 
 ### 완료 확인
 

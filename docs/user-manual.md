@@ -11,9 +11,10 @@ For team members who use OpsFlow every day. Whoever runs OpsFlow reads the [admi
 | A customer request comes in | *Register a customer request in Jira* | Intake web |
 | 09:00 on business days | *Read the morning briefing (09:00)* | Slack customer channel |
 | 14:00 on business days | *Act on the 14:00 check* | Read in Slack, act in Jira |
+| A new issue is registered | *Read the similar-issue comment* | Jira comment on the new issue |
 
 - **AI only proposes.** Check what AI wrote before you rely on it.
-- **Nothing goes into Jira** until you press **Jira에 등록**. The briefing never changes Jira.
+- **Nothing goes into Jira** until you press **Jira에 등록**. The briefing never changes Jira. The only thing OpsFlow writes by itself is the similar-issue comment by `opsflow-bot`.
 - **Customer data:** use real customer mail and issues only within the approved scope (requirement PR-04). If you are not sure what it covers, ask the admin.
 - **Status (2026-12-22):** in operation.
 
@@ -131,6 +132,26 @@ If issues are still left behind at 14:00 on a business day, OpsFlow replies **in
 
 Each reason is sent once. After a new comment or assignment, the issue is checked again from that point.
 
+## Read the similar-issue comment
+
+Within 10 minutes after a new issue is registered, `opsflow-bot` may leave one comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.` It lists at most three past or open issues that look like the new one.
+
+| Part | Meaning |
+| --- | --- |
+| 같은 고객사 사례 / 다른 고객사 사례 | Whether the issue is at the same customer. Other customers' names are never shown |
+| Issue key | Link to that issue |
+| 해결됨 / 진행 중 | Whether that issue is resolved or still open |
+| 같은 문제 / 참고할 만함 | *Same problem* or *worth a look* |
+| 근거 | What matched: target, symptom, error code, trigger, request type |
+| 원인, 조치 / 지금까지 진행 | How it was solved, or how far an open one has got |
+| 먼저 확인할 점 | What to check first on the new issue |
+
+- **It is a hint, not an answer.** Open the linked issue before you follow it.
+- **No comment** means AI found nothing close enough. It leaves nothing rather than a weak match.
+- **Follow-up:** if a listed issue was still open and is resolved later, the new issue gets one more comment with its cause and fix.
+- **Comments by `opsflow-bot` do not count as your record.** The briefing and the 14:00 check still wait for a comment from a person.
+- **Wrong or unhelpful?** Tell the person who runs OpsFlow with the issue key. Do not delete the comment.
+
 ## When something looks wrong
 
 | What you see | Do this |
@@ -139,6 +160,7 @@ Each reason is sent once. After a new comment or assignment, the issue is checke
 | The AI summary is wrong | Leave a clear comment in Jira. The next morning's briefing reads it |
 | No briefing on a business day | Tell the person who runs OpsFlow (admin manual, *No morning briefing*) |
 | The wrong person is mentioned | Tell the person who runs OpsFlow (admin manual, *Set or change the main and backup owner*) |
+| `유사 이슈 확인 실패` on an issue in the briefing | Finding similar issues failed for that new issue. Look for past cases yourself; tell the admin if it repeats |
 
 ---
 
@@ -153,9 +175,10 @@ OpsFlow를 매일 쓰는 팀원을 위한 안내입니다. OpsFlow를 운영하�
 | 고객 요청이 들어오면 | 「고객 요청을 Jira에 등록」 | 접수 웹 |
 | 영업일 09:00 | 「아침 브리핑 읽기(09:00)」 | Slack 고객사 채널 |
 | 영업일 14:00 | 「14:00 업무 중 확인에 대응」 | Slack에서 읽고 Jira에서 처리 |
+| 신규 이슈가 등록되면 | 「유사 이슈 댓글 읽기」 | 신규 이슈의 Jira 댓글 |
 
 - **AI는 제안만 합니다.** AI가 쓴 내용은 확인하고 씁니다.
-- **Jira에 등록**을 누르기 전에는 **Jira에 아무것도 들어가지 않습니다.** 브리핑도 Jira를 바꾸지 않습니다.
+- **Jira에 등록**을 누르기 전에는 **Jira에 아무것도 들어가지 않습니다.** 브리핑도 Jira를 바꾸지 않습니다. OpsFlow가 스스로 쓰는 것은 `opsflow-bot`의 유사 이슈 댓글뿐입니다.
 - **고객 데이터:** 실제 고객 메일과 이슈는 승인된 범위(요구사항 PR-04)에서만 씁니다. 범위를 모르면 관리자에게 묻습니다.
 - **상태(2026-12-22):** 운영 중입니다.
 
@@ -273,6 +296,26 @@ AI가 제목, 고객사, 고객담당자, 발생 경로, 시작일, 담당자, �
 
 같은 이유는 한 번만 옵니다. 새 댓글이나 담당자 지정이 있으면 그 시점부터 다시 봅니다.
 
+### 유사 이슈 댓글 읽기
+
+신규 이슈가 등록되면 10분 안에 `opsflow-bot`이 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글을 하나 남길 수 있습니다. 새 이슈와 비슷한 지난 이슈나 진행 중 이슈를 최대 3건 보여 줍니다.
+
+| 부분 | 뜻 |
+| --- | --- |
+| 같은 고객사 사례 / 다른 고객사 사례 | 같은 고객사의 이슈인지. 다른 고객사 이름은 보여 주지 않습니다 |
+| 이슈 키 | 그 이슈로 가는 링크 |
+| 해결됨 / 진행 중 | 그 이슈가 해결됐는지, 아직 진행 중인지 |
+| 같은 문제 / 참고할 만함 | 같은 문제로 보이는지, 참고할 만한 정도인지 |
+| 근거 | 맞은 항목: 대상, 증상, 오류 코드, 계기, 요청 종류 |
+| 원인, 조치 / 지금까지 진행 | 어떻게 해결했는지, 진행 중이면 어디까지 했는지 |
+| 먼저 확인할 점 | 새 이슈에서 먼저 확인할 것 |
+
+- **참고용이지 정답이 아닙니다.** 따라 하기 전에 링크된 이슈를 직접 엽니다.
+- **댓글이 없으면** AI가 충분히 비슷한 사례를 찾지 못한 것입니다. 애매한 사례는 보여 주지 않습니다.
+- **후속 댓글:** 댓글에 나온 진행 중 이슈가 나중에 해결되면, 새 이슈에 그 원인과 조치를 담은 댓글이 한 번 더 달립니다.
+- **`opsflow-bot` 댓글은 내 기록으로 세지 않습니다.** 아침 브리핑과 14:00 확인은 여전히 사람의 댓글을 기다립니다.
+- **틀리거나 도움이 안 되면** 이슈 키와 함께 OpsFlow 운영 담당에게 알립니다. 댓글은 지우지 않습니다.
+
 ### 이상해 보일 때
 
 | 이런 일이 있으면 | 이렇게 합니다 |
@@ -281,10 +324,12 @@ AI가 제목, 고객사, 고객담당자, 발생 경로, 시작일, 담당자, �
 | AI 요약이 틀림 | Jira에 분명한 댓글을 남깁니다. 다음 날 아침 브리핑이 그 댓글을 읽습니다 |
 | 영업일인데 브리핑이 없음 | OpsFlow 운영 담당에게 알립니다(관리자 매뉴얼 「아침 브리핑이 오지 않음」) |
 | 엉뚱한 사람이 멘션됨 | OpsFlow 운영 담당에게 알립니다(관리자 매뉴얼 「정·부 담당 지정과 변경」) |
+| 브리핑의 이슈에 `유사 이슈 확인 실패` 표시 | 그 신규 이슈의 유사 이슈 찾기가 실패했습니다. 지난 사례는 직접 찾고, 반복되면 관리자에게 알립니다 |
 
 ---
 
 - [Phase 5A: intake web](phases/phase-5a.md)
 - [Phase 5D: AI briefing](phases/phase-5d.md)
 - [Phase 5E: daytime checks](phases/phase-5e.md)
+- [Phase 5I: similar issues](phases/phase-5i.md)
 - [Admin manual](operations-runbook.md)

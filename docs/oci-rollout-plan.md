@@ -383,7 +383,8 @@ Added 2026-12-21 at the owner's request: a new issue in the request space gets o
 | 5I.4–5I.5 | Card workflow and backfill | Done 2026-12-21 on the operations VM: 20 cards (10 resolved, 10 open), `failed` empty; a second run made no AI call (`saved: 0`). The owner chose to mask contacts before GenAI and to keep `openai.gpt-oss-120b` in OCI rather than an externally hosted model. Masking was widened after real output (links, registered customer and member names, names with a job title and a particle). English customer names (for example compartment names) can remain in cards |
 | 5I.6–5I.7 | Suggestion workflow, comments off (dry run) | Built 2026-12-21 on the operations VM and run end to end: 5 new issues, 2 previews (`dry_run`), 3 `no_match`, recorded in `similar_issue_run`. After the first run the grade is now checked in code and progress comes only from the candidate's record. Borderline cases change between runs. No test with virtual issues yet |
 | 5I.8 | Match check (8 of 10 right, at most one wrong) and publish | Both workflows published 2026-12-21 with comments off. The match check with known answers was not done: the owner chose to go straight to live comments (2026-12-22) |
-| 5I.9 | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Both workflows changed and published 2026-12-22; `opsflow-bot` is a member of the space. Turning the comments on (`UPDATE`) and the first real comment are not yet confirmed |
+| 5I.9 | Bot comments left out of `opsflow-followup-alert` and `opsflow-followup-checkpoint`, then comments on | Both workflows changed and published 2026-12-22; `opsflow-bot` is a member of the space. Comments turned on; first real comments 2026-12-24 |
+| 5I.9 follow-up | Two similar issues registered minutes apart both ended `no_match`, because neither had a card yet (seen in operations 2026-12-24) | Fixed 2026-12-24: the suggestion workflow stores a provisional card for each new issue and compares new issues of the same run; failed suggestions are retried three times and a final failure is tagged `유사 이슈 확인 실패` in the next morning briefing. Applied on the operations VM; the two issues were handled again and each got a comment naming the other |
 
 ## Phase 6: sync one approved Oracle tenancy
 
@@ -783,7 +784,8 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 | 5I.4–5I.5 | 카드 워크플로와 백필 | 2026-12-21 운영 VM 완료: 카드 20개(해결 10, 진행 중 10), `failed` 없음, 다시 실행하면 AI 호출 없음(`saved: 0`). 소유자가 GenAI 전에 연락처를 가리고, 외부 호스팅 모델 대신 OCI 안의 `openai.gpt-oss-120b`를 유지하기로 결정. 실제 출력을 보고 가림 범위를 넓힘(링크, 등록된 고객사·회원 이름, 직함과 조사가 붙은 이름). 영문 고객사 이름(예: 컴파트먼트 이름)은 카드에 남을 수 있음 |
 | 5I.6–5I.7 | 제안 워크플로, 댓글 끔(dry run) | 2026-12-21 운영 VM에 구축하고 끝까지 실행: 신규 이슈 5건 중 미리보기 2건(`dry_run`), `no_match` 3건, `similar_issue_run`에 기록. 첫 실행 뒤 등급을 코드로 다시 확인하고 진행 내용은 후보 기록에서만 가져오게 함. 경계에 있는 사례는 실행마다 달라짐. 가상 이슈 시험은 아직 |
 | 5I.8 | 사례 확인(10건 중 8건 이상, 틀린 건 1건 이하)과 Publish | 2026-12-21 두 워크플로 Publish(댓글 끔). 정답을 아는 사례 확인은 하지 않음: 소유자가 바로 운영 댓글로 가기로 함(2026-12-22) |
-| 5I.9 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 2026-12-22 두 워크플로를 바꿔 Publish. `opsflow-bot`은 스페이스 구성원. 댓글 켜기(`UPDATE`)와 첫 실제 댓글은 확인 전 |
+| 5I.9 | `opsflow-followup-alert`·`opsflow-followup-checkpoint`에서 봇 댓글 빼기, 그 뒤 댓글 켜기 | 2026-12-22 두 워크플로를 바꿔 Publish. `opsflow-bot`은 스페이스 구성원. 댓글 켬, 첫 실제 댓글 2026-12-24 |
+| 5I.9 후속 | 몇 분 간격으로 등록된 비슷한 이슈 두 건이 둘 다 `no_match`로 끝남. 둘 다 아직 카드가 없었기 때문(2026-12-24 운영에서 발견) | 2026-12-24 수정: 제안 워크플로가 신규 이슈마다 임시 카드를 저장하고 같은 실행의 신규 이슈끼리도 비교. 실패한 제안은 3번 재시도하고, 끝내 실패하면 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시. 운영 VM에 적용했고 두 이슈를 다시 처리해 서로를 사례로 댓글이 달림 |
 
 ### Phase 6: 승인된 테넌시 하나의 Oracle SR 동기화
 

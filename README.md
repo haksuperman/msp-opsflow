@@ -20,7 +20,7 @@ When requests and replies live in individual inboxes, chats and call notes, it i
 | Intake | Drafts a Jira issue from a mail file, a helpdesk (JSM) request, messenger text or call notes. A person reviews it before it is registered |
 | Morning briefing | On business days at 09:00, posts each customer's open issues to its Slack channel, grouped by whose turn it is |
 | Daytime check | On business days at 14:00, points out issues that still need attention that day |
-| Similar issues | Looks for past issues like the new one and how they were fixed (partly verified) |
+| Similar issues | Leaves one Jira comment on a new issue with similar past or open issues and how they were fixed (in operation since 2026-12-24) |
 | Settings page | Manages customers, owners, holidays and members in the browser |
 
 AI only proposes. Engineers answer customers and close issues; OpsFlow does not monitor inboxes or send replies to customers or vendors. Oracle support requests (SRs) are handled by SRFlow, a separate application.
@@ -56,7 +56,7 @@ Arrows point from the caller to the system it calls. The dotted line is the oper
 | 접수 | 메일 파일, 헬프데스크(JSM) 요청, 메신저 내용, 통화 메모로 Jira 이슈 초안을 만듭니다. 사람이 검토한 뒤 등록합니다 |
 | 아침 브리핑 | 영업일 09:00에 열린 이슈를 누구 차례인지로 묶어 고객사별 Slack 채널에 알립니다 |
 | 업무 중 확인 | 영업일 14:00에 그날 아직 챙겨야 할 이슈를 알립니다 |
-| 유사 이슈 | 새 이슈와 비슷한 과거 이슈와 조치 방법을 찾습니다(일부 검증) |
+| 유사 이슈 | 새 이슈에 비슷한 과거·진행 중 이슈와 조치 방법을 Jira 댓글로 하나 남깁니다(2026-12-24부터 운영) |
 | 설정 화면 | 고객사, 담당자, 휴무일, 회원을 브라우저에서 관리합니다 |
 
 AI는 제안만 합니다. 고객 응대와 이슈 종료는 엔지니어가 하며, OpsFlow는 메일함을 감시하거나 고객·벤더에게 답장을 보내지 않습니다. Oracle SR은 별도 앱 SRFlow가 맡습니다.
