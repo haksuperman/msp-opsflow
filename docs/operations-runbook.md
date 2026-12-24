@@ -12,6 +12,7 @@ For whoever runs OpsFlow. Team members who only use OpsFlow read the [user manua
 | --- | --- |
 | Check that today's alerts went out | *Check every business day* |
 | Find out why no briefing came | *No morning briefing* |
+| Find out why a new issue got no similar-issue comment | *No similar-issue comment* |
 | Connect a new customer | *Add a new customer* |
 | Change the owners | *Set or change the main and backup owner* |
 | Register a public holiday | *Add a holiday* |
@@ -139,6 +140,31 @@ Run it in *Open the database shell*.
 - `unmapped` above `0`: a customer with open issues has no channel (*Add a new customer*).
 
 </details>
+
+### No similar-issue comment
+
+A new issue normally gets the `opsflow-bot` comment within 10 minutes, or none when AI finds nothing close enough ([Phase 5I](phases/phase-5i.md)). Check in *Open the database shell*.
+
+  ```sql
+  SELECT similar_enabled, similar_comment_enabled FROM alert_setting WHERE id = 1;
+  SELECT issue_key, status, attempts, detail, updated_at AT TIME ZONE 'Asia/Seoul' AS kst
+    FROM similar_issue_run ORDER BY updated_at DESC LIMIT 10;
+  ```
+
+| What you see | Meaning | Do this |
+| --- | --- | --- |
+| `similar_comment_enabled` is `f` | Comments are off; suggestions are only shown in n8n (dry run) | `UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;` |
+| The issue is not in the list | Not handled yet, or not found (more than a day old, or already done) | Wait 10 minutes; check **Executions** of `opsflow-similar-suggest` |
+| `commented` | The comment was left | Look again in Jira |
+| `no_match` | AI found nothing close enough | Nothing. To look again, see below |
+| `failed`, `attempts` below 4 | A call to AI or Jira failed; tried again in the next runs | Wait |
+| `failed`, `attempts` 4 | Every retry failed; the next morning briefing tags the issue `유사 이슈 확인 실패` | Read `detail`. A `403` means `opsflow-bot` may not comment in the space |
+
+- **Look at one issue again:** `DELETE FROM similar_issue_run WHERE issue_key = '<ISSUE_KEY>';` It is handled in the next run if it was created within a day and is still open. If a similar issue is found, a real comment is left.
+- **Turn comments off:** run the `UPDATE` above with `false`. Cards keep being made.
+- **Turn the whole feature off:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;`
+
+> **Placeholder** `<ISSUE_KEY>`: the key of the Jira issue, shown at the top of the issue.
 
 ## Customers
 
@@ -541,8 +567,8 @@ Keep all eight n8n workflows published.
 | `opsflow-intake-mail-check-api` | Checks whether a mail is already registered | When a mail file is added |
 | `opsflow-followup-alert` | Morning briefing | 09:00 on business days |
 | `opsflow-followup-checkpoint` | Daytime check, mentions the main and backup owner | 14:00 on business days |
-| `opsflow-similar-card` | AI cards used to find similar issues; writes nothing to Jira | Every 30 minutes |
-| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues; leaves a Jira comment when `similar_comment_enabled` is on ([Phase 5I](phases/phase-5i.md)) | Every 10 minutes |
+| `opsflow-similar-card` | AI cards used to find similar issues; replaces the provisional cards of new issues; writes nothing to Jira | Every 30 minutes |
+| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues and leaves one Jira comment by `opsflow-bot` (on since 2026-12-24), plus one follow-up when a listed open issue is resolved ([Phase 5I](phases/phase-5i.md)) | Every 10 minutes |
 
 - **If one stops:** the intake web shows an error for the four `intake` workflows. For the two `followup` workflows, see *No morning briefing*.
 - **Publish version name:** `vX.Y.Z - <change summary>`. Raise Y for a feature and Z for a fix ([workflow rules](../workflows/README.md#publish-versions)).
@@ -608,7 +634,7 @@ As of the review on 2026-12-22.
 **Not yet confirmed**
 
 - The 14:00 run with the 2026-12-22 rules
-- Similar-issue comments turned on (5I.9)
+- Similar-issue match check with known answers ([Phase 5I, step 5I.8](phases/phase-5i.md)); English customer names in issue text are not hidden from AI
 - JSM duplicate refusal and attachments (5H.4, 5H.6)
 - The participant field (5A.5b)
 - The 2026-12-24 intake changes in real use: source text below a divider (5A.5c), pictures of earlier mails left out (5C.14b), mail registration without the 메일 제목 field (5C.4b)
@@ -629,6 +655,7 @@ OpsFlow를 운영하는 사람을 위한 안내입니다. OpsFlow를 쓰기만 �
 | --- | --- |
 | 오늘 알림이 잘 나갔는지 확인 | 「영업일마다 확인할 것」 |
 | 브리핑이 안 왔을 때 | 「아침 브리핑이 오지 않음」 |
+| 신규 이슈에 유사 이슈 댓글이 없을 때 | 「유사 이슈 댓글이 없음」 |
 | 새 고객사 연결 | 「신규 고객사 등록」 |
 | 담당자 변경 | 「정·부 담당 지정과 변경」 |
 | 공휴일 등록 | 「휴무일 추가」 |
@@ -756,6 +783,31 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 - `unmapped`가 `0`보다 크면 열린 이슈가 있는 고객사에 채널이 없습니다(「신규 고객사 등록」).
 
 </details>
+
+#### 유사 이슈 댓글이 없음
+
+신규 이슈에는 보통 10분 안에 `opsflow-bot` 댓글이 달립니다. AI가 충분히 비슷한 사례를 찾지 못하면 달리지 않습니다([Phase 5I](phases/phase-5i.md#한국어)). 「DB 셸 열기」로 들어가 확인합니다.
+
+  ```sql
+  SELECT similar_enabled, similar_comment_enabled FROM alert_setting WHERE id = 1;
+  SELECT issue_key, status, attempts, detail, updated_at AT TIME ZONE 'Asia/Seoul' AS kst
+    FROM similar_issue_run ORDER BY updated_at DESC LIMIT 10;
+  ```
+
+| 보이는 것 | 뜻 | 할 일 |
+| --- | --- | --- |
+| `similar_comment_enabled`가 `f` | 댓글이 꺼져 있어 n8n에서만 보임(dry run) | `UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;` |
+| 목록에 그 이슈가 없음 | 아직 처리 전이거나 대상이 아님(만든 지 하루가 넘었거나 이미 완료) | 10분 기다리고, `opsflow-similar-suggest`의 **Executions**를 봅니다 |
+| `commented` | 댓글을 남김 | Jira를 다시 봅니다 |
+| `no_match` | AI가 충분히 비슷한 사례를 찾지 못함 | 할 일 없음. 다시 보게 하려면 아래를 봅니다 |
+| `failed`, `attempts` 4 미만 | AI나 Jira 호출이 실패했고 다음 실행에서 다시 시도함 | 기다립니다 |
+| `failed`, `attempts` 4 | 재시도까지 모두 실패. 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시 | `detail`을 읽습니다. `403`이면 `opsflow-bot`이 스페이스에 댓글을 달 권한이 없습니다 |
+
+- **이슈 하나 다시 보기:** `DELETE FROM similar_issue_run WHERE issue_key = '<ISSUE_KEY>';` 만든 지 하루 안이고 열려 있으면 다음 실행에서 다시 처리합니다. 비슷한 이슈를 찾으면 실제 댓글이 달립니다.
+- **댓글만 끄기:** 위 `UPDATE`를 `false`로 실행합니다. 카드는 계속 만듭니다.
+- **기능 전체 끄기:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;`
+
+> **자리표시자** `<ISSUE_KEY>`: Jira 이슈 키. 이슈 화면 맨 위에 있습니다.
 
 ### 고객사
 
@@ -1158,8 +1210,8 @@ n8n 워크플로 8개를 모두 Publish해 둡니다.
 | `opsflow-intake-mail-check-api` | 이미 등록된 메일인지 확인 | 메일 파일을 올릴 때 |
 | `opsflow-followup-alert` | 아침 브리핑 | 영업일 09:00 |
 | `opsflow-followup-checkpoint` | 업무 중 확인(정·부 담당 멘션) | 영업일 14:00 |
-| `opsflow-similar-card` | 유사 이슈를 찾기 위한 AI 카드. Jira에는 쓰지 않음 | 30분마다 |
-| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치 찾기. `similar_comment_enabled`가 켜져 있으면 Jira 댓글([Phase 5I](phases/phase-5i.md#한국어)) | 10분마다 |
+| `opsflow-similar-card` | 유사 이슈를 찾기 위한 AI 카드. 신규 이슈의 임시 카드를 정식 카드로 바꿈. Jira에는 쓰지 않음 | 30분마다 |
+| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치를 찾아 `opsflow-bot` 댓글 하나(2026-12-24부터 켜짐), 댓글에 나온 진행 중 이슈가 해결되면 후속 댓글 하나([Phase 5I](phases/phase-5i.md#한국어)) | 10분마다 |
 
 - **멈췄을 때:** `intake` 4개가 멈추면 접수 웹에 오류가 보입니다. `followup` 2개는 「아침 브리핑이 오지 않음」을 봅니다.
 - **Publish 버전 이름:** `vX.Y.Z - 변경 요약`. 기능 추가는 Y, 수정은 Z를 올립니다([워크플로 규칙](../workflows/README.md#publish-버전)).
@@ -1225,7 +1277,7 @@ Jira에서 따로 설정하는 규칙입니다. 켜져 있는지는 여기 기�
 **아직 확인하지 않은 것**
 
 - 2026-12-22 규칙으로 도는 14:00 실행
-- 유사 이슈 댓글 켜기(5I.9)
+- 정답을 아는 유사 이슈 사례 확인([Phase 5I의 5I.8](phases/phase-5i.md#한국어)). 이슈 본문의 영어 고객사 이름은 AI에 보내기 전에 가리지 못함
 - JSM 중복 거절과 첨부(5H.4, 5H.6)
 - 참여자 필드(5A.5b)
 - 2026-12-24 접수 변경의 실제 사용 결과: 구분선 아래 원문(5A.5c), 이전 메일의 사진 빼기(5C.14b), 메일 제목 필드 없이 메일 등록(5C.4b)
