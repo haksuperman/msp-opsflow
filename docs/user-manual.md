@@ -141,7 +141,7 @@ Each reason is sent once. After a new comment or assignment, the issue is checke
 
 ## Read the similar-issue comment
 
-Within 10 minutes after a new issue is registered, `opsflow-bot` may leave one comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.` It lists at most three past or open issues that look like the new one.
+Within 5 minutes after a new issue is registered, `opsflow-bot` may leave one comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.` It lists at most three past or open issues that look like the new one.
 
 | Part | Meaning |
 | --- | --- |
@@ -312,7 +312,7 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 
 ### 유사 이슈 댓글 읽기
 
-신규 이슈가 등록되면 10분 안에 `opsflow-bot`이 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글을 하나 남길 수 있습니다. 새 이슈와 비슷한 지난 이슈나 진행 중 이슈를 최대 3건 보여 줍니다.
+신규 이슈가 등록되면 5분 안에 `opsflow-bot`이 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글을 하나 남길 수 있습니다. 새 이슈와 비슷한 지난 이슈나 진행 중 이슈를 최대 3건 보여 줍니다.
 
 | 부분 | 뜻 |
 | --- | --- |
