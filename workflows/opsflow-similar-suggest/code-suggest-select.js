@@ -1,9 +1,7 @@
 // Code - 제안 대상 고르기 (opsflow-similar-suggest, Run Once for All Items)
 // 입력: Jira - 신규 이슈 검색 결과(최근 하루 안에 만든 열린 이슈, 오래된 순, 한 페이지)
 // 출력: 제안할 신규 이슈마다 { issue_key, summary, customer_option_id, attempts, genai_body }, 없으면 { skip: true } 하나
-// - 이미 처리한 이슈는 건너뜁니다. 실패(failed)한 이슈는 다음 실행에서 한 번 더 시도합니다.
-// - 비슷한 사례 없음(no_match)도 카드 워크플로(30분)가 한 번 돈 뒤 한 번 더 봅니다. 비슷한 이슈가 거의 같은 때
-//   등록되면 처음 볼 때는 서로의 카드가 아직 없기 때문입니다.
+// - 이미 처리한 이슈는 건너뜁니다. 실패(failed)한 이슈만 한 번 더 시도합니다.
 // - 신규 이슈를 해결 카드와 같은 모양(종류, 대상, 증상, 오류, 계기)으로 정리하게 합니다.
 // - 제목 앞 [고객사] 머리말은 떼고, 사람 이름은 @MSP담당1 같은 표시로 바꿉니다(AI-05).
 const MODEL = 'openai.gpt-oss-120b';
@@ -12,9 +10,6 @@ const MAX_ISSUES = 5; // 실행 한 번(10분)에 제안할 신규 이슈 수
 
 const setting = $('Postgres - 제안 설정 읽기').first().json;
 const handled = setting.handled || {};
-const NO_MATCH_RETRY_MIN = 35; // 카드 워크플로 간격(30분)보다 조금 길게
-const retry = h => Number(h.attempts) < 2 && (h.status === 'failed' ||
-  (h.status === 'no_match' && Number(h.age_min) >= NO_MATCH_RETRY_MIN));
 const page = $input.first().json || {};
 const issues = Array.isArray(page.issues) ? page.issues : [];
 const names = page.names || {};
@@ -110,7 +105,7 @@ const SYSTEM = [
 const picked = [];
 for (const issue of issues) {
   const h = handled[issue.key];
-  if (h && !retry(h)) continue;
+  if (h && !(h.status === 'failed' && Number(h.attempts) < 2)) continue;
   picked.push({ issue, attempts: h ? Number(h.attempts) : 0 });
   if (picked.length >= MAX_ISSUES) break;
 }
