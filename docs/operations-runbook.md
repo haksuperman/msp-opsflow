@@ -621,6 +621,7 @@ As of the review on 2026-12-22.
 
 **Watch out for**
 
+- **A suggestion run longer than 5 minutes can overlap the next one,** and the same new issue may then get two comments. Runs usually end within a few minutes. If **Executions** of `opsflow-similar-suggest` shows runs over 4 minutes, ask for overlap protection.
 - **Nobody is told automatically when an alert fails.** Look yourself with *Check every business day*. The operations-channel alert ([5F.8](phases/phase-5f.md)) is optional and off.
 - **Older JSM requests may not be greyed out.** This applies to requests registered before the submit API kept JSM records ([Phase 5H, step 5H.4](phases/phase-5h.md#5h4-accept-jsm-in-the-submit-api)). Check Jira before registering one again.
 - **Sign-in passwords are managed by hand on the VM.** There is no single sign-on (5G.5) yet.
@@ -1264,6 +1265,7 @@ Jira에서 따로 설정하는 규칙입니다. 켜져 있는지는 여기 기�
 
 **운영할 때 조심할 것**
 
+- **제안 실행이 5분보다 오래 걸리면 다음 실행과 겹칠 수 있고,** 그러면 같은 신규 이슈에 댓글이 두 번 달릴 수 있습니다. 보통은 몇 분 안에 끝납니다. `opsflow-similar-suggest`의 **Executions**에 4분이 넘는 실행이 보이면 겹침 방지를 요청합니다.
 - **알림 실패를 자동으로 알려 주지 않습니다.** 「영업일마다 확인할 것」으로 직접 봅니다. 운영 채널 알림([5F.8](phases/phase-5f.md#한국어))은 선택이고 꺼 둡니다.
 - **예전에 등록한 JSM 요청은 흐리게 표시되지 않을 수 있습니다.** 등록 API가 JSM 기록을 남기기 전([Phase 5H의 5H.4](phases/phase-5h.md#5h4-등록-api가-jsm을-받게-하기)) 요청이면 다시 등록하기 전에 Jira를 확인합니다.
 - **로그인 비밀번호는 VM에서 손으로 관리합니다.** SSO(5G.5)는 아직 없습니다.
