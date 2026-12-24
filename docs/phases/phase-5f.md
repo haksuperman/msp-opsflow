@@ -349,7 +349,7 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 ## Notes
 
-- **Guides:** `/help/` draws the Korean part of the two manuals. Edit `docs/user-manual.md` and `docs/operations-runbook.md`, not the page. A list whose items start with **화면:**, **할 일:**, **붙여 넣을 내용:**, **성공 시:** or **실패 시 확인:** becomes a step box, `<details>` becomes a fold, and 「제목」 links to that heading. The settings page links to headings, so when you rename one, search `web/` for the old address.
+- **Guides:** `/help/` draws the Korean part of the two manuals. Edit `docs/user-manual.md` and `docs/operations-runbook.md`, not the page. A list whose items start with **화면:**, **할 일:**, **붙여 넣을 내용:**, **성공 시:** or **실패 시 확인:** becomes a step box, `<details>` becomes a fold, and 「제목」 links to that heading. Links to other repository documents, such as these phase guides, are drawn as plain text, because the build steps stay on GitHub. The settings page links to headings, so when you rename one, search `web/` for the old address.
 - **Look:** the settings page uses the intake web's colours, font (from `/assets/fonts/`) and top bar. The values are copied into `web/admin/assets/app.css`; change both files together.
 - **Sign-in:** nginx checks the password itself with njs. Passwords are stored only as PBKDF2-SHA256 hashes. The cookie is HttpOnly and SameSite=Strict, lasts 12 hours and is signed with the account's hash, so a password change or a removed account ends the sign-in at once. Ten attempts per minute per address.
 - **One shared team account:** create one account in `users` and one `opsflow_member` row (role `admin` or `operator`). The change record then shows the shared login, not the person, so write a clear *사유*. Separate accounts can be added later.
@@ -709,7 +709,7 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 ### 참고
 
-- **가이드:** `/help/`는 두 매뉴얼의 한국어 부분을 그립니다. 화면이 아니라 `docs/user-manual.md`와 `docs/operations-runbook.md`를 고칩니다. **화면:**, **할 일:**, **붙여 넣을 내용:**, **성공 시:**, **실패 시 확인:**으로 시작하는 목록은 단계 상자로, `<details>`는 접는 칸으로, 「제목」은 그 제목으로 가는 링크로 보입니다. 설정 화면이 제목으로 링크하므로 제목을 바꾸면 `web/`에서 옛 주소를 찾아 고칩니다.
+- **가이드:** `/help/`는 두 매뉴얼의 한국어 부분을 그립니다. 화면이 아니라 `docs/user-manual.md`와 `docs/operations-runbook.md`를 고칩니다. **화면:**, **할 일:**, **붙여 넣을 내용:**, **성공 시:**, **실패 시 확인:**으로 시작하는 목록은 단계 상자로, `<details>`는 접는 칸으로, 「제목」은 그 제목으로 가는 링크로 보입니다. 구축 단계는 GitHub에만 두므로, Phase 가이드 같은 저장소의 다른 문서로 가는 링크는 글자만 보입니다. 설정 화면이 제목으로 링크하므로 제목을 바꾸면 `web/`에서 옛 주소를 찾아 고칩니다.
 - **모양:** 설정 화면은 접수 웹의 색, 글꼴(`/assets/fonts/`), 상단 띠를 그대로 씁니다. 값은 `web/admin/assets/app.css`에 옮겨 두었으니 바꿀 때 두 파일을 함께 고칩니다.
 - **로그인:** 비밀번호는 nginx가 njs로 직접 확인하고 PBKDF2-SHA256 해시로만 저장합니다. 쿠키는 HttpOnly, SameSite=Strict, 12시간이며 그 계정의 해시로 서명해서, 비밀번호를 바꾸거나 계정을 지우면 로그인이 바로 풀립니다. 주소마다 1분에 10번까지 시도할 수 있습니다.
 - **팀 공용 계정 하나:** `users`에 계정 하나, `opsflow_member`에 행 하나(역할 `admin`이나 `operator`)를 만듭니다. 변경 기록에는 사람이 아니라 공용 로그인이 남으므로 *사유*를 분명히 적습니다. 계정은 나중에 사람별로 더할 수 있습니다.

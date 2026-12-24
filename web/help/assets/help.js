@@ -7,7 +7,6 @@
     user: { file: "/help/user-manual.md", title: "사용자 가이드", lead: "접수 웹으로 요청을 등록하고, Slack 아침 브리핑과 14:00 확인에 대응하는 방법입니다." },
     admin: { file: "/help/admin-manual.md", title: "관리자 가이드", lead: "고객사·담당자 연결, 휴무일, 인증 정보 교체, 정기 확인과 문제 대응 방법입니다." },
   };
-  const REPO = "https://github.com/haksuperman/opsflow-repo/blob/main/docs/";
   const LOCAL = { "user-manual.md": "/help/?doc=user", "operations-runbook.md": "/help/?doc=admin" };
 
   // 작업 단계의 이름표. 이 이름으로 시작하는 항목만 있는 목록은 왼쪽에 이름표, 오른쪽에 내용으로 그린다.
@@ -21,8 +20,7 @@
     if (!path) return IDS.has(hash) ? `#${hash}` : null;
     const file = path.replace(/^\.\//, "");
     if (LOCAL[file]) return LOCAL[file] + (hash && hash !== "한국어" ? `#${hash}` : "");
-    if (/^[\w./-]+$/.test(file)) return REPO + file.replace(/^(\.\.\/)+/, "");
-    return null;
+    return null; // 저장소의 다른 문서(구축 단계 등)는 웹에서 링크로 열지 않고 글자만 보여 준다.
   }
 
   function inline(s) {
