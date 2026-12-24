@@ -157,6 +157,118 @@
     return doc.body ? doc.body.textContent : "";
   }
 
+  // ---------- 본문 사진의 자리 ----------
+  // 사진이 새로 쓴 부분에 있는지, 그 아래 붙은 이전 메일에 있는지 본문 안의 cid 자리로 가린다.
+  const cidKey = v => {
+    let s = String(v || "").trim().replace(/^<|>$/g, "");
+    try { s = decodeURIComponent(s); } catch { /* 그대로 쓴다 */ }
+    return s.toLowerCase();
+  };
+  const IMG = /\uE000([^\uE001]*)\uE001/g;
+  const CUT = "\uE002";
+
+  // HTML → 글자. 사진 자리에는 cid 표시를, 메일 프로그램이 남긴 인용 시작 요소 앞에는 CUT을 넣는다.
+  function htmlWithImages(html) {
+    if (!html || typeof DOMParser === "undefined") return "";
+    const doc = new DOMParser().parseFromString(String(html), "text/html");
+    if (!doc.body) return "";
+    doc.querySelectorAll("script, style, head, title").forEach(el => el.remove());
+    // HTML 원본의 줄바꿈은 화면에서 빈칸이다. 그대로 두면 인용 머리글이 줄 중간에서 끊긴다.
+    const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const t = walker.currentNode;
+      if (!t.parentElement.closest("pre")) t.data = t.data.replace(/[ \t\r\n]+/g, " ");
+    }
+    doc.querySelectorAll("img").forEach(el => {
+      const src = el.getAttribute("src") || "";
+      el.replaceWith(/^cid:/i.test(src) ? "\uE000" + cidKey(src.slice(4)) + "\uE001" : "");
+    });
+    const cut = doc.querySelector("#appendonsend, #divRplyFwdMsg, .gmail_quote, blockquote[type=cite]");
+    if (cut) cut.before("\n" + CUT);
+    doc.querySelectorAll("br").forEach(el => el.replaceWith("\n"));
+    doc.querySelectorAll("p, div, li, tr, h1, h2, h3, h4, h5, h6, blockquote, table").forEach(el => { el.prepend("\n"); el.append("\n"); });
+    return doc.body.textContent;
+  }
+
+  // 이전 메일 부분에만 나오는 사진의 cid. 경계를 확실히 찾지 못하면 빈 집합(모두 올린다).
+  function quotedImages(html, text, fallbackSubject) {
+    const marked = htmlWithImages(html);
+    const plain = String(text || "").replace(/\[cid:([^\]\s]+)\]/gi, (m, id) => "\uE000" + cidKey(id) + "\uE001");
+    for (const source of [marked, plain]) {
+      if (source.search(IMG) < 0) continue;
+      const body = splitBody(source.split(CUT).join(""), fallbackSubject);
+      let fresh = body.fresh, quoted = body.quoted;
+      if (!quoted) {
+        const at = source.indexOf(CUT);
+        if (at < 0) continue;
+        fresh = source.slice(0, at); quoted = source.slice(at);
+      }
+      const seen = s => [...s.matchAll(IMG)].map(m => m[1]);
+      const keep = new Set(seen(fresh));
+      return new Set(seen(quoted).filter(id => !keep.has(id)));
+    }
+    return new Set();
+  }
+
+  // Outlook .msg는 HTML 본문을 RTF 안에 감싸 넣을 때가 많다(\fromhtml1). 감싼 HTML만 되돌린다.
+  function rtfToHtml(rtf) {
+    if (!/\\fromhtml1/.test(rtf.slice(0, 2000))) return "";
+    const page = (rtf.match(/\\ansicpg(\d+)/) || [])[1] || "1252";
+    const label = { 949: "euc-kr", 932: "shift_jis", 936: "gbk", 950: "big5", 65001: "utf-8" }[page] || "windows-" + page;
+    let decoder;
+    try { decoder = new TextDecoder(label); } catch { decoder = new TextDecoder("windows-1252"); }
+    let out = "", bytes = [], skipChars = 0;
+    const flush = () => { if (bytes.length) { out += decoder.decode(new Uint8Array(bytes)); bytes = []; } };
+    const put = s => { flush(); out += s; };
+    const stack = [];
+    // tag: htmltag 그룹 안, off: 화면에 없는 그룹, rtfOnly: \htmlrtf 구간, uc: \u 뒤에 건너뛸 글자 수
+    let st = { tag: false, off: false, rtfOnly: false, uc: 1 };
+    const shown = () => !st.off && (st.tag || !st.rtfOnly);
+    const token = /\\'([0-9a-f]{2})|\\([a-z]+)(-?\d+)? ?|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n])/gi;
+    let m, star = false;
+    while ((m = token.exec(rtf))) {
+      const [, hex, word, num, sym, brace, ch] = m;
+      if (brace === "{") { stack.push(st); st = Object.assign({}, st); skipChars = 0; continue; }
+      if (brace === "}") { st = stack.pop() || st; skipChars = 0; continue; }
+      if (word) {
+        const w = word.toLowerCase();
+        if (star) { star = false; if (w === "htmltag") { st.tag = true; st.off = false; } else st.off = true; continue; }
+        if (w === "htmlrtf") st.rtfOnly = num !== "0";
+        else if (/^(fonttbl|colortbl|stylesheet|info|pntext|pict)$/.test(w)) st.off = true;
+        else if (w === "uc") st.uc = Number(num || 1);
+        else if (w === "u") { if (shown()) put(String.fromCharCode(Number(num) & 0xFFFF)); skipChars = st.uc; }
+        else if (shown()) {
+          if (w === "par" || w === "line") put("\r\n");
+          else if (w === "tab") put("\t");
+          else { const q = { lquote: "\u2018", rquote: "\u2019", ldblquote: "\u201C", rdblquote: "\u201D", bullet: "\u2022", endash: "\u2013", emdash: "\u2014" }[w]; if (q) put(q); }
+        }
+        continue;
+      }
+      if (sym) {
+        if (sym === "*") star = true;
+        else if (shown()) { if (/[\\{}]/.test(sym)) put(sym); else if (sym === "~") put("&nbsp;"); else if (sym === "_") put("-"); }
+        continue;
+      }
+      if (hex || ch) {
+        if (skipChars > 0) { skipChars--; continue; }
+        if (!shown()) continue;
+        if (hex) bytes.push(parseInt(hex, 16));
+        // 한글 두 바이트 중 뒤 바이트가 일반 글자로 올 수 있어, 앞 바이트가 남아 있으면 이어 붙인다.
+        else if (bytes.length && ch.charCodeAt(0) < 256 && openLead(bytes)) bytes.push(ch.charCodeAt(0));
+        else put(ch);
+      }
+    }
+    flush();
+    return out;
+
+    function openLead(list) {
+      if (!/^(euc-kr|shift_jis|gbk|big5)$/.test(label)) return false;
+      let i = 0;
+      while (i < list.length) i += list[i] > 0x80 && !(label === "shift_jis" && list[i] >= 0xA1 && list[i] <= 0xDF) ? 2 : 1;
+      return i > list.length;
+    }
+  }
+
   function formatKst(date) {
     const d = date instanceof Date ? date : new Date(date);
     if (isNaN(d)) return { iso: "", text: "" };
@@ -212,6 +324,8 @@
     const norm = normalizeSubject(base.subject);
     const body = splitBody(base.text || htmlToText(base.html), norm.subject);
     const sent = formatKst(base.date);
+    // 화면에 이전 메일 인용이 있다고 나올 때만 가린다. 인용을 넣기로 체크하면 사진도 함께 올린다.
+    const old = body.quoted ? quotedImages(base.html, base.text, norm.subject) : new Set();
     const mail = {
       format: base.format,
       fileName: base.fileName,
@@ -235,7 +349,10 @@
       quoted: body.quoted,
       quoteBlocks: body.blocks,
       // 본문 이미지는 이미지 파일만. Outlook은 일반 첨부에도 본문용 ID를 붙일 때가 있어 엑셀 등이 본문 이미지로 잡히지 않게 한다.
-      attachments: (base.attachments || []).map(a => Object.assign(a, { inline: Boolean(a.inline) && isImage(a) }))
+      attachments: (base.attachments || []).map(a => Object.assign(a, {
+        inline: Boolean(a.inline) && isImage(a),
+        quoted: isImage(a) && Boolean(a.cid) && old.has(cidKey(a.cid))
+      }))
     };
     mail.kind = classify(mail);
     // 등록 메일 키(ML-07): Message-ID, 없으면 발신자·보낸 시각(분)·정규화한 제목 조합
@@ -273,6 +390,7 @@
         size: a.content ? a.content.byteLength : 0,
         mime: a.mimeType || "",
         inline: a.disposition === "inline" || a.related === true,
+        cid: a.contentId || "",
         isMessage: a.mimeType === "message/rfc822",
         blob: a.content ? new Blob([a.content], { type: a.mimeType || "application/octet-stream" }) : null
       }))
@@ -290,8 +408,27 @@
     }
   }
 
+  // HTML 본문이 적어 둔 문자 집합으로 읽는다. 없으면 UTF-8.
+  function decodeHtml(bytes) {
+    const head = new TextDecoder("windows-1252").decode(bytes.slice(0, 2048));
+    const label = (head.match(/charset\s*=\s*["']?([\w-]+)/i) || [])[1] || "utf-8";
+    try { return new TextDecoder(label === "ks_c_5601-1987" ? "euc-kr" : label).decode(bytes); } catch { return new TextDecoder().decode(bytes); }
+  }
+
+  function msgRtfHtml(data, decompressRTF) {
+    if (!data || !data.length) return "";
+    try {
+      const raw = decompressRTF(Array.from(data));
+      let rtf = "";
+      for (let i = 0; i < raw.length; i += 8192) rtf += String.fromCharCode.apply(null, raw.slice(i, i + 8192));
+      return rtfToHtml(rtf);
+    } catch {
+      return "";
+    }
+  }
+
   async function parseMsg(buffer, file) {
-    const { MsgReader } = await loadVendor();
+    const { MsgReader, decompressRTF } = await loadVendor();
     const reader = new MsgReader(buffer);
     const d = reader.getFileData();
     if (!d || d.error) throw new Error("msg");
@@ -315,12 +452,13 @@
       inReplyTo: headerValue(raw, "In-Reply-To") || d.inReplyToId || "",
       references: ids(headerValue(raw, "References")),
       text: d.body || "",
-      html: d.bodyHtml || (d.html ? new TextDecoder().decode(d.html) : ""),
+      html: d.bodyHtml || (d.html ? decodeHtml(d.html) : "") || msgRtfHtml(d.compressedRtf, decompressRTF),
       attachments: (d.attachments || []).map((a, i) => ({
         name: a.fileName || a.fileNameShort || a.name || (a.innerMsgContent ? "첨부 메일 " + (i + 1) + ".msg" : "첨부 " + (i + 1)),
         size: a.contentLength || 0,
         mime: a.attachMimeTag || "",
         inline: Boolean(a.attachmentHidden || a.pidContentId),
+        cid: a.pidContentId || "",
         isMessage: Boolean(a.innerMsgContent),
         blob: msgBlob(reader, a)
       }))
@@ -389,7 +527,7 @@
     return (n / 1024 / 1024).toFixed(1) + " MB";
   }
 
-  const api = { parseFile, composeSource, checkRequest, submitMail, formatSize, normalizeSubject, splitBody, findQuoteBlocks, quoteMinute, addressOf, formatKst, classify, MAX_BYTES };
+  const api = { parseFile, composeSource, checkRequest, submitMail, formatSize, normalizeSubject, splitBody, findQuoteBlocks, quoteMinute, addressOf, formatKst, classify, quotedImages, rtfToHtml, MAX_BYTES };
   if (typeof window !== "undefined") window.OpsFlowMail = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })();

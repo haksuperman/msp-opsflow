@@ -296,9 +296,23 @@
 
     // 첫 메일인지(규칙 판단)는 따로 띄우지 않고, 아래 등록 여부 판정 안내 하나에 합쳐 보여 준다(judgeMail).
 
-    // Jira에 올릴 파일: 첨부와 본문 이미지. 고르지 않고 모두 올린다. 원본 메일 파일(.eml·.msg)은 올리지 않는다.
+    $("#mail-quoted-wrap").hidden = !mail.quoted;
+    $("#mail-include-quoted").checked = false;
+    renderMailFiles(mail);
+    dropzone.hidden = true;
+    $("#mail-card").hidden = false;
+    $("#mail-verdict").hidden = false;
+  }
+
+  // 메일 카드의 파일 목록. 「이전 메일 인용도…」 체크가 바뀌면 다시 그린다.
+  function renderMailFiles(mail) {
+    // Jira에 올릴 파일: 첨부와 본문 이미지. 하나씩 고르지 않는다. 원본 메일 파일(.eml·.msg)은 올리지 않는다.
+    // 아래에 붙은 이전 메일에만 있는 사진은 인용을 넣기로 체크했을 때만 올린다(ML-06).
+    const withQuoted = $("#mail-include-quoted").checked;
+    const attachments = mail.attachments.filter(a => withQuoted || !a.quoted);
+    const left = mail.attachments.length - attachments.length;
     // 내용을 꺼내지 못했거나 너무 크면 올리지 않고, Jira에서 직접 첨부하도록 안내한다.
-    state.mailFiles = mail.attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
+    state.mailFiles = attachments.map(a => ({ name: a.name, size: a.blob ? a.blob.size : a.size, blob: a.blob,
       tag: a.isMessage ? "첨부 메일" : a.inline ? "본문 이미지" : "첨부" }))
     .map(f => Object.assign(f, {
       note: !f.blob ? "직접 첨부" : f.size > ATTACH_MAX ? "15MB 초과 · 직접 첨부" : "",
@@ -318,19 +332,15 @@
       list.append(li);
       li.dataset.index = String(i);
     });
-    const files = mail.attachments.length;
-    const inline = mail.attachments.filter(a => a.inline).length;
+    const files = attachments.length;
+    const inline = attachments.filter(a => a.inline).length;
     $("#mail-files-title").textContent = files
       ? "Jira에 올릴 파일 " + files + "개 (첨부 " + (files - inline) + " · 본문 이미지 " + inline + ")"
-      : "첨부 없음";
+      : left ? "Jira에 올릴 파일 없음" : "첨부 없음";
     list.hidden = !files;
     $("#mail-files-note").hidden = !files;
-
-    $("#mail-quoted-wrap").hidden = !mail.quoted;
-    $("#mail-include-quoted").checked = false;
-    dropzone.hidden = true;
-    $("#mail-card").hidden = false;
-    $("#mail-verdict").hidden = false;
+    $("#mail-files-left").hidden = !left;
+    $("#mail-files-left").textContent = left ? "이전 메일에 있던 사진 " + left + "개는 올리지 않습니다. 필요하면 아래 「이전 메일 인용도 AI 초안 분석에 넣기」를 체크하세요." : "";
   }
 
   // 메일 경로의 원문: 상세 내용 칸 없이 메일 파일에서 만든다(머리글 줄 + 새로 쓴 본문, 인용은 선택 시).
@@ -812,6 +822,7 @@
 
   mailInput.addEventListener("change", () => readMailFile(mailInput.files[0]));
   $("#mail-override").addEventListener("change", () => { setError(formInput, "mail_file", ""); updateDraftGate(); });
+  $("#mail-include-quoted").addEventListener("change", () => { if (state.mail) renderMailFiles(state.mail); });
   $("#btn-mail-clear").addEventListener("click", clearMail);
 
   // 메일 경로를 고른 뒤 「메일 파일」 칸에 놓은 파일만 받는다(소유자 요청, 2026-12-18).
@@ -985,7 +996,7 @@
     if (state.mail) {
       addMeta(reviewMail, "메일 제목", state.mail.subject || "(제목 없음)", "subject");
       addMeta(reviewMail, "메일 파일", state.mail.fileName);
-      addMeta(reviewMail, "첨부", state.mail.attachments.length ? state.mail.attachments.map(a => a.name).join(", ") : "없음");
+      addMeta(reviewMail, "첨부", state.mailFiles.length ? state.mailFiles.map(f => f.name).join(", ") : "없음");
     }
 
     const draft = d.draft || {};
