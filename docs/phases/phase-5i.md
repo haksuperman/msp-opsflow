@@ -230,7 +230,7 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   3. In `opsflow-similar-suggest` click **Execute workflow**.
   4. Open `Code - 댓글 구성` → output → `preview` → `text`.
 - **Success:** `preview` holds a comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`, puts the resolved issue under *같은 고객사 사례* or *다른 고객사 사례* with its link, grade, cause and fix, and shows no customer name for other customers. `Postgres - 처리 결과 기록` shows `runs_saved` ≥ 1; a second run right after handles nothing. Nothing is written to Jira.
-- **If it fails:** `Postgres - 후보 검색` returns nothing: the cards are missing or were made with another embedding model; run 5I.5. `failed` in `similar_issue_run` (`SELECT * FROM similar_issue_run;`) says which step failed; failed issues are tried once more in the next run.
+- **If it fails:** `Postgres - 후보 검색` returns nothing: the cards are missing or were made with another embedding model; run 5I.5. `failed` in `similar_issue_run` (`SELECT * FROM similar_issue_run;`) says which step failed; failed issues are tried again in the next runs, up to three more times; one that still fails is tagged `유사 이슈 확인 실패` in the next morning briefing.
 - **Source:** Reconstructed.
 
 ### 5I.8 Check the matches and publish
@@ -259,7 +259,7 @@ The morning briefing and the daytime checks read Jira comments. The queries of [
 
 - **Success:** both nodes show `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 10 minutes, and `similar_issue_run` shows `commented` for it.
 - **If it fails:** `jira_bot_account_id` is empty: do 5I.3. The field is missing: the **Query** is not the one of 5D.2 or 5E.5. `failed` with `403` in `similar_issue_run.detail`: sub-step 2. To stop comments again, run the same `UPDATE` with `false`.
-- **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment.
+- **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment. A new issue whose suggestion still fails after three retries (`failed`, `attempts` 4, field `similar_failed` of the query) is tagged `유사 이슈 확인 실패` once, in the next morning briefing; with `ai_enabled = false` only issues already listed in the briefing show the tag.
 - **Source:** Recorded in part: sub-step 1 (2026-12-22). The `UPDATE` and the first comment are still to be confirmed.
 
 ## Exit check
@@ -508,7 +508,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   3. `opsflow-similar-suggest`에서 **Execute workflow**를 누릅니다.
   4. `Code - 댓글 구성` → 출력 → `preview` → `text`를 엽니다.
 - **성공 시:** `preview`에 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글이 있고, 해결된 이슈가 *같은 고객사 사례* 또는 *다른 고객사 사례* 아래 링크, 등급, 원인, 조치와 함께 있으며, 다른 고객사에는 고객사 이름이 없습니다. `Postgres - 처리 결과 기록`의 `runs_saved`가 1 이상이고, 바로 다시 실행하면 처리할 것이 없습니다. Jira에는 아무것도 쓰지 않습니다.
-- **실패 시 확인:** `Postgres - 후보 검색`이 비어 있음: 카드가 없거나 다른 임베딩 모델로 만들었습니다. 5I.5를 합니다. `similar_issue_run`의 `failed`(`SELECT * FROM similar_issue_run;`)가 실패한 단계를 알려 주고, 실패한 이슈는 다음 실행에서 한 번 더 시도합니다.
+- **실패 시 확인:** `Postgres - 후보 검색`이 비어 있음: 카드가 없거나 다른 임베딩 모델로 만들었습니다. 5I.5를 합니다. `similar_issue_run`의 `failed`(`SELECT * FROM similar_issue_run;`)가 실패한 단계를 알려 주고, 실패한 이슈는 다음 실행부터 최대 3번 더 시도하고, 그래도 실패하면 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 붙습니다.
 - **근거:** 재구성.
 
 #### 5I.8 찾은 사례 확인과 Publish
@@ -537,7 +537,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 - **성공 시:** 두 노드에 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE 1`. 비슷한 사례가 있는 다음 신규 이슈에 10분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 `commented`로 남습니다.
 - **실패 시 확인:** `jira_bot_account_id`가 비어 있음: 5I.3을 합니다. 그 필드가 없음: **Query**가 5D.2나 5E.5의 것이 아닙니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: 2번 권한이 없습니다. 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
-- **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다.
+- **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다. 제안이 재시도 3번 뒤에도 실패한 신규 이슈(`failed`, `attempts` 4, 쿼리의 `similar_failed`)는 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 한 번 붙습니다. `ai_enabled = false`이면 브리핑에 이미 나오는 이슈에만 붙습니다.
 - **근거:** 일부 기록: 1번(2026-12-22). `UPDATE`와 첫 댓글은 확인 전입니다.
 
 ### 완료 확인

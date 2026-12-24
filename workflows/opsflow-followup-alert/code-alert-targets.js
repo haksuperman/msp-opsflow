@@ -5,6 +5,7 @@
 //   두 규칙은 각 줄의 표시로 남깁니다. alert_sent에는 지금처럼 규칙에 걸린 건만 기록합니다.
 // - 서비스 계정(opsflow-bot)의 후속 댓글(Phase 5I)이 마지막 수정이면, 미업데이트는 그 전 기록 시각부터 셉니다(SG-07).
 //   설정 쿼리의 bot_touch가 없으면 지금처럼 Jira 수정 시각만 씁니다.
+// - 유사 이슈 제안(Phase 5I)이 재시도까지 모두 실패한 이슈는 직전 브리핑 뒤에 실패한 것만 '유사 이슈 확인 실패'로 표시합니다.
 const STALE_BUSINESS_DAYS = 3;
 const MAX_LINES = 10;
 const LAYOUT = 'list'; // 'list': 묶음마다 굵은 제목과 불릿 목록(기본), 'table': 표 하나에 묶음 줄을 넣은 Slack 표
@@ -74,6 +75,17 @@ const lastUpdate = (key, f) => {
   }
   return { date: upd, basis: String(f.updated) };
 };
+// similar_failed: { 이슈 키: 마지막으로 실패한 시각 }. 직전 영업일 9시(KST) 뒤에 실패한 것만 표시해 한 번만 보이게 함
+const similarFailed = setting.similar_failed || {};
+const prevBriefing = (() => {
+  const d = new Date(kstDay(new Date()) + 'T00:00:00Z'); // 오늘 9시 KST = 오늘 0시 UTC
+  do { d.setUTCDate(d.getUTCDate() - 1); } while (!isBusinessDay(d.toISOString().slice(0, 10)));
+  return d;
+})();
+const similarFailedSince = key => {
+  const at = similarFailed[key] ? new Date(similarFailed[key]) : null;
+  return Boolean(at && !isNaN(at) && at > prevBriefing);
+};
 const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 const now = new Date();
@@ -133,6 +145,7 @@ for (const issue of issues) {
   const entry = { key: issue.key, url: `${site}/browse/${issue.key}`, summary: String(f.summary ?? ''), tags: [], status: '', action: '', idle };
   if (!f.assignee) entry.tags.push('미배정');
   if (idle >= STALE_BUSINESS_DAYS) entry.tags.push(`${idle}영업일 경과`);
+  if (similarFailedSince(issue.key)) entry.tags.push('유사 이슈 확인 실패');
   if (!aiEnabled) {
     // 두 조건에 모두 걸리면 두 묶음에 각각 넣음
     for (const h of hits) c[h.rule].push(entry);

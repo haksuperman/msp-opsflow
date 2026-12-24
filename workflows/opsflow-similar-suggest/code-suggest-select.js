@@ -1,11 +1,13 @@
 // Code - 제안 대상 고르기 (opsflow-similar-suggest, Run Once for All Items)
 // 입력: Jira - 신규 이슈 검색 결과(최근 하루 안에 만든 열린 이슈, 오래된 순, 한 페이지)
 // 출력: 제안할 신규 이슈마다 { issue_key, summary, customer_option_id, attempts, genai_body }, 없으면 { skip: true } 하나
-// - 이미 처리한 이슈는 건너뜁니다. 실패(failed)한 이슈만 한 번 더 시도합니다.
+// - 이미 처리한 이슈는 건너뜁니다. 실패(failed)한 이슈는 다음 실행부터 최대 3번 더 시도합니다(10분 간격이면 30분 정도의 장애까지).
+//   끝내 실패한 이슈는 다음 아침 브리핑에 '유사 이슈 확인 실패'로 표시됩니다(opsflow-followup-alert).
 // - 신규 이슈를 해결 카드와 같은 모양(종류, 대상, 증상, 오류, 계기)으로 정리하게 합니다.
 // - 제목 앞 [고객사] 머리말은 떼고, 사람 이름은 @MSP담당1 같은 표시로 바꿉니다(AI-05).
 const MODEL = 'openai.gpt-oss-120b';
 const MAX_DESC = 4000;
+const MAX_ATTEMPTS = 4; // 처음 1번 + 재시도 3번. opsflow-followup-alert의 알림 설정 읽기 쿼리(attempts >= 4)와 같아야 함
 const MAX_ISSUES = 5; // 실행 한 번(10분)에 제안할 신규 이슈 수
 
 const setting = $('Postgres - 제안 설정 읽기').first().json;
@@ -105,7 +107,7 @@ const SYSTEM = [
 const picked = [];
 for (const issue of issues) {
   const h = handled[issue.key];
-  if (h && !(h.status === 'failed' && Number(h.attempts) < 2)) continue;
+  if (h && !(h.status === 'failed' && Number(h.attempts) < MAX_ATTEMPTS)) continue;
   picked.push({ issue, attempts: h ? Number(h.attempts) : 0 });
   if (picked.length >= MAX_ISSUES) break;
 }
