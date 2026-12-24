@@ -10,7 +10,7 @@ const FIELD = {
   channel: "<CF_CHANNEL>",      // 소통 채널
   origin: "<CF_ORIGIN>",        // 발생 경로
   // Phase 5C 메일 필드(docs/phases/phase-5c.md 5C.4~5C.5). 아직 만들지 않았으면 자리표시자 그대로 두면 넣지 않는다.
-  mailSubject: "<CF_MAIL_SUBJECT>",      // 메일 제목
+  // 메일 제목은 설명의 원문 첫 줄에 있어 필드로 따로 넣지 않는다(2026-12-24 소유자 결정).
   mailMessageId: "<CF_MAIL_MESSAGE_ID>", // 메일 Message-ID
   // 참여자(부). 사용자 선택 필드(여러 명 또는 한 명). 자리표시자 그대로 두면 넣지 않는다.
   participants: "<CF_PARTICIPANTS>"
@@ -69,7 +69,6 @@ const payload = {
   ...select(FIELD.channel, [req.source_label, ...(channelAliases[req.source_label] ?? [])]),
   ...(req.assignee_account_id ? { assignee: { accountId: req.assignee_account_id } } : {}),
   ...participantField(),
-  ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
   ...(req.mail && ready(FIELD.mailMessageId) ? { [FIELD.mailMessageId]: req.mail.message_key.slice(0, 255) } : {})
 };
 

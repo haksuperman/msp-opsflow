@@ -155,7 +155,7 @@ if (input.length < 1 || input.length > 4) {
   });
 }
 
-// 메일 중복 확인(2C/2J)에 넘길 메일. 별개 건이면 넘기지 않는다(Jira의 메일 제목·Message-ID 필드는 그대로 채운다).
+// 메일 중복 확인(2C/2J)에 넘길 메일. 별개 건이면 넘기지 않는다(Jira의 메일 Message-ID 필드는 그대로 채운다).
 const guardMail = mail && !mail.split ? mail : null;
 
 return [{ json: {
