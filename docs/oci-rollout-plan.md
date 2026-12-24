@@ -58,7 +58,7 @@ These phases record what was done before the intake workflow was built. They des
 **Verified with synthetic data**
 
 1. Submitting the second form creates one test issue. A human-edited title was reflected in Jira. The workflow resolves the approved customer and origin options from Jira create metadata rather than hard-coding customer option IDs. Customer contact is proposed from explicit source text and reviewed. The inbound channel comes from the first form when the origin is a customer request; proactive notices can leave that field blank. The review date defaults to the first form's submission day in the configured business timezone and can be corrected to the actual case start.
-2. The Jira description uses ADF bullets from the reviewed items and a separate block for the selected source text with line breaks intact. Original formatting, tables, images, and automated attachment upload are deferred.
+2. The Jira description uses ADF bullets from the reviewed items and the selected source text with line breaks intact. Since 2026-12-24 the code puts the source text below a divider as normal text instead of a code block, and tab-separated lines become a table: checked locally with synthetic text against Atlassian's document schema, not yet registered in Jira ([step 5A.5c](phases/phase-5a.md#5a5c-show-the-source-text-below-a-divider)). Placing the tables and pictures of a mail automatically and original formatting are deferred.
 3. PostgreSQL reserves the intake ID before POST. An existing ID was tested on the no-write branch; a new ID followed the write branch. A successful create was verified to store the Jira key and mark the record succeeded. The same intake ID is written to a dedicated Jira correlation field, not to the description. The secondary assignee remains optional.
 
 **Intake web replacing the n8n forms (2026-12-13, synthetic data)**
@@ -464,7 +464,7 @@ References: [OCI NAT Gateway](https://docs.oracle.com/en-us/iaas/Content/Network
 **가상 데이터로 확인한 내용**
 
 1. 검토 폼을 제출하면 테스트 Jira에 등록되고, 검토자가 수정한 제목이 반영됩니다. 고객사·발생 경로는 Jira 생성 메타데이터에서 실제 선택지를 찾아 연결합니다. 고객담당자는 원문 근거를 AI가 추출하고 사람이 확인합니다. 요청접수채널은 고객 요청일 때만 첫 폼의 선택을 매핑하고, 선제 안내에는 비울 수 있습니다. 시작일은 첫 폼 제출일(업무 시간대)을 기본값으로 채우되 실제 시작일로 수정할 수 있습니다.
-2. 설명 상단에는 검토한 항목을 각각 불릿으로 넣고, 아래에는 붙여넣은 원문과 줄바꿈을 따로 보존합니다. 원본 서식·표·이미지 보존과 자동 첨부는 보류합니다.
+2. 설명 상단에는 검토한 항목을 각각 불릿으로 넣고, 아래에는 붙여넣은 원문과 줄바꿈을 따로 보존합니다. 2026-12-24부터 코드는 원문을 코드 블록 대신 구분선 아래 일반 본문으로 넣고 탭으로 나뉜 줄을 표로 바꿉니다. 가상 원문을 Atlassian 문서 스키마로 로컬 확인했고 Jira 등록은 확인 전입니다([5A.5c](phases/phase-5a.md#5a5c-원문을-구분선-아래에-표시)). 메일의 표·사진을 자동으로 제자리에 넣는 것과 원본 서식은 보류합니다.
 3. Jira POST 전에 PostgreSQL에서 접수 ID를 선점합니다. 기존 ID에서 Jira 미호출, 새 ID에서 등록, 성공 시 이슈 키 저장과 성공 상태를 확인했습니다. 같은 접수 ID는 설명이 아니라 Jira의 별도 대조 필드에도 저장합니다. 부 담당자는 선택입니다.
 
 **n8n 폼을 대신하는 접수 웹 (2026-12-13, 가상 데이터)**

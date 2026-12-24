@@ -61,21 +61,7 @@ const payload = {
   project: { key: "<JIRA_PROJECT_KEY>" },
   issuetype: { id: "<ISSUE_TYPE_ID>" },
   summary,
-  description: {
-    type: "doc",
-    version: 1,
-    content: [{
-      type: "bulletList",
-      content: [
-        ...jsmLine,
-        ...lines.map(line => bullet(paragraph(line))),
-        bullet(paragraph("본문"), {
-          type: "codeBlock",
-          content: [{ type: "text", text: req.source_text }]
-        })
-      ]
-    }]
-  },
+  description: description(),
   [FIELD.startDate]: req.start_date,
   [FIELD.contact]: req.contact,
   ...select(FIELD.customer, [req.customer]),
@@ -86,6 +72,58 @@ const payload = {
   ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
   ...(req.mail && ready(FIELD.mailMessageId) ? { [FIELD.mailMessageId]: req.mail.message_key.slice(0, 255) } : {})
 };
+
+// 설명: 검토한 불릿, 구분선, 원문 순서. 원문은 코드 블록이 아닌 일반 본문이라 Jira에서 표와 사진을 이어 넣을 수 있다.
+// Jira는 설명을 ADF JSON 길이로 세어 32,767자까지만 받는다. 넘을 것 같으면 원문만 길이가 짧은 코드 블록으로 넣는다.
+function description() {
+  const doc = source => ({
+    type: "doc",
+    version: 1,
+    content: [
+      { type: "bulletList", content: [...jsmLine, ...lines.map(line => bullet(paragraph(line)))] },
+      { type: "rule" },
+      ...source
+    ]
+  });
+  const body = doc(sourceBlocks(req.source_text));
+  if (JSON.stringify(body).length <= 32000) return body;
+  return doc([{ type: "codeBlock", content: [{ type: "text", text: req.source_text }] }]);
+}
+
+// 원문 → ADF 블록. 빈 줄은 문단을 나누고 줄바꿈은 그대로 둔다.
+// 탭으로 나뉘고 칸 수가 같은 줄이 두 줄 이상 이어지면(엑셀·웹메일 표를 붙여넣은 모양) 표로 바꾼다.
+function sourceBlocks(text) {
+  const rows = text.replace(/\r\n?/g, "\n").split("\n");
+  const cells = row => row.split("\t");
+  const blocks = [];
+  let para = [];
+  const flush = () => {
+    if (para.length) {
+      blocks.push({ type: "paragraph", content: para.flatMap((t, i) => i ? [{ type: "hardBreak" }, { type: "text", text: t }] : [{ type: "text", text: t }]) });
+    }
+    para = [];
+  };
+  for (let i = 0; i < rows.length; i++) {
+    if (!rows[i].trim()) { flush(); continue; }
+    const n = cells(rows[i]).length;
+    let end = i;
+    while (n > 1 && end < rows.length && rows[end].trim() && cells(rows[end]).length === n) end++;
+    const table = rows.slice(i, end).map(cells);
+    // 첫 칸이 모두 비었으면 표가 아니라 탭으로 들여 쓴 글이다.
+    if (table.length > 1 && table.some(r => r[0].trim())) {
+      flush();
+      blocks.push({ type: "table", content: table.map(r => ({
+        type: "tableRow",
+        content: r.map(c => ({ type: "tableCell", content: [c.trim() ? paragraph(c.trim()) : { type: "paragraph", content: [] }] }))
+      })) });
+      i = end - 1;
+    } else {
+      para.push(rows[i]);
+    }
+  }
+  flush();
+  return blocks;
+}
 
 // 참여자 필드가 여러 명 필드면 배열로, 한 명 필드면 객체로 보낸다.
 function participantField() {

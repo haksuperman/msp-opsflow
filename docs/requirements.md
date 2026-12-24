@@ -33,7 +33,7 @@ Priority and status here are a summary. The rollout plan is the record of what w
 - **IN-03** A human reviews and edits every proposed value before anything is written to Jira. Jira is created from the reviewed values, not the raw AI output. The reviewer picks the assignee (정) and optionally a participant (부) from the same team group (participant added 2026-12-21, owner's request).
 - **IN-04** Customer and origin choices come from Jira's current create metadata. Customer option IDs are not hard-coded in the workflow.
 - **IN-05** The communication channel (Jira field `소통 채널`, formerly `요청접수채널`) is separate from the origin and is recorded for every origin from the intake path chosen on the first screen, including cases where we contacted the customer first; the origin carries the direction. The start date is the day the customer contacted us or we first contacted them: AI prefills it only when the source text states it clearly, otherwise it is left empty, and a human must confirm it. It is a date only. Customer contact is required text; a secondary participant is optional.
-- **IN-06** Pasted source text is kept in a separate block below the reviewed bullets, with line breaks intact. Text is preserved today; inline images, tables and original formatting are later requirements. For mail files, attachments and inline images are kept as Jira attachments (ML-06). For 메신저 and 유선 the engineer can add files by hand (for example a screenshot sent in the messenger); they are uploaded to the new issue as attachments and are not sent to the AI draft (2026-12-21, owner's request).
+- **IN-06** Source text is kept below the reviewed bullets, under a divider, as normal text with line breaks intact, so tables and pictures can be added in Jira (changed 2026-12-24 at the owner's request; it was a code block). Tab-separated lines become a table. Text too long for Jira's limit in this form is kept in a code block. Placing the tables and pictures of a mail file automatically, and original formatting, are later requirements. For mail files, attachments and inline images are kept as Jira attachments (ML-06). For 메신저 and 유선 the engineer can add files by hand (for example a screenshot sent in the messenger); they are uploaded to the new issue as attachments and are not sent to the AI draft (2026-12-21, owner's request).
 - **IN-07** Each submission has an intake ID, an internal tag the intake web makes at random for each draft (not a running number). The ID is reserved in PostgreSQL before the Jira create call and linked to the returned Jira key. A repeated ID never creates another issue. It is not shown to people and not stored in Jira; people use the Jira issue key (owner decision 2026-12-20).
 - **IN-08** If a create result is uncertain, do not retry blindly. Look for an existing Jira issue with the same title created at that time and link it before any retry. A single empty search does not prove that no issue was created.
 - **IN-09** The existing customer-facing JSM and portal stay unchanged.
@@ -191,6 +191,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-24 | IN-06 at the owner's request: in the Jira description the source text moves from a code block to normal text below a divider, and tab-separated lines become a table (Phase 5A, step 5A.5c). |
 | 2026-12-22 | The owner confirmed that the operations environment is built; area 4 renamed *Operation and expansion*. Open checks and PR-04 are unchanged. |
 | 2026-12-22 | Status of every area brought up to date, and the phase guides rewritten as build documents for a new setup at the owner's request. PX-01 notes that several customers are connected instead of one. |
 | 2026-12-22 | At the owner's request the 8 n8n workflows can be built by pasting: `workflows/setup.html` takes the company's values and copies each workflow (Phase 3, step 3.8b). |
@@ -278,7 +279,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 - **IN-03** Jira에 쓰기 전에 사람이 모든 제안값을 검토하고 수정합니다. Jira에는 AI 원본이 아니라 검토한 값으로 등록합니다. 검토자는 같은 팀 그룹에서 담당자(정)와, 선택으로 참여자(부)를 고릅니다(참여자는 2026-12-21 소유자 요청으로 추가).
 - **IN-04** 고객사·발생 경로 선택지는 Jira의 현재 생성 메타데이터에서 가져옵니다. 고객사 옵션 ID를 워크플로에 하드코딩하지 않습니다.
 - **IN-05** 소통 채널(Jira 필드 `소통 채널`, 이전 이름 `요청접수채널`)은 발생 경로와 별개이며, 우리가 먼저 연락한 경우를 포함해 모든 발생 경로에서 첫 화면의 접수 경로를 기록합니다. 연락 방향은 발생 경로가 나타냅니다. 시작일은 고객이 연락했거나 우리가 먼저 연락한 날입니다. 원문에 날짜가 분명할 때만 AI가 미리 채우고, 아니면 비워 두며, 사람이 반드시 확인합니다. 날짜만 기록합니다. 고객담당자는 텍스트 필수, 참여자(부 담당자)는 선택입니다.
-- **IN-06** 붙여넣은 원문은 검토한 불릿 아래 별도 블록에 줄바꿈을 유지해 보존합니다. 현재 보존 범위는 텍스트이며, 인라인 이미지·표·원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 본문 이미지를 Jira 첨부로 보존합니다(ML-06). 메신저와 유선은 엔지니어가 파일(예: 메신저로 받은 캡처)을 직접 올릴 수 있고, 새 이슈에 첨부로 올라가며 AI 초안에는 넣지 않습니다(2026-12-21, 소유자 요청).
+- **IN-06** 원문은 검토한 불릿 아래 구분선을 두고 그 밑에 일반 본문으로, 줄바꿈을 유지해 보존합니다. 그래서 Jira에서 표와 사진을 이어 넣을 수 있습니다(2026-12-24 소유자 요청으로 변경, 이전에는 코드 블록). 탭으로 나뉜 줄은 표로 바꿉니다. 이 형태로 Jira 한도를 넘는 긴 원문은 코드 블록에 넣습니다. 메일 파일의 표와 사진을 자동으로 제자리에 넣는 것과 원본 서식은 이후 요구사항입니다. 메일 파일은 첨부와 본문 이미지를 Jira 첨부로 보존합니다(ML-06). 메신저와 유선은 엔지니어가 파일(예: 메신저로 받은 캡처)을 직접 올릴 수 있고, 새 이슈에 첨부로 올라가며 AI 초안에는 넣지 않습니다(2026-12-21, 소유자 요청).
 - **IN-07** 제출마다 접수 ID를 둡니다. 접수 웹이 초안마다 무작위로 만드는 내부 꼬리표입니다(순번 아님). Jira 생성 호출 전에 PostgreSQL에서 선점하고, 반환된 Jira 키와 연결합니다. 같은 ID로는 이슈를 다시 만들지 않습니다. 사람에게 보여 주지 않고 Jira에도 저장하지 않으며, 사람은 Jira 이슈 키를 씁니다(2026-12-20 소유자 결정).
 - **IN-08** 생성 결과가 불명확하면 무조건 재시도하지 않습니다. 같은 시각에 같은 제목으로 만든 기존 Jira 이슈를 찾아 연결한 뒤에만 재시도를 검토합니다. 검색 결과가 한 번 비었다고 생성되지 않았다고 판단하지 않습니다.
 - **IN-09** 기존 고객용 JSM과 포털은 그대로 유지합니다.
@@ -436,6 +437,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 | 날짜 | 변경 |
 | --- | --- |
+| 2026-12-24 | 소유자 요청으로 IN-06 변경: Jira 설명의 원문을 코드 블록 대신 구분선 아래 일반 본문으로 넣고, 탭으로 나뉜 줄은 표로 바꿈(Phase 5A의 5A.5c). |
 | 2026-12-22 | 소유자가 운영 환경 구축 완료를 확인. 4번 영역 이름을 *운영과 확장*으로 변경. 남은 확인 항목과 PR-04는 그대로. |
 | 2026-12-22 | 소유자 요청으로 n8n 워크플로 8개를 붙여 넣어 만들 수 있게 함: `workflows/setup.html`에 회사 값을 넣고 워크플로마다 복사(Phase 3의 3.8b). |
 | 2026-12-22 | 영역별 상태를 현재에 맞추고, 소유자 요청으로 Phase 가이드를 신규 구축용 기술 문서로 정리. PX-01에 한 곳이 아니라 여러 고객사를 연결했다는 점을 적음. |

@@ -84,7 +84,7 @@
 
 - **Do:**
   1. On the **true** output of `If - 요청 검증 통과`, copy `Jira - 생성 메타데이터 조회` from the draft workflow ([Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata)).
-  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the five `<CF_*>` values of the callout below. Leave `<CF_PARTICIPANTS>` for 5A.5b and the two mail values (`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`) as they are; the code skips a value that still has angle brackets. The description is the reviewed bullets followed by a `본문` item that holds the pasted text in a code block. The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. Under the **제목** field the review screen always says the prefix is added on registration and the title field should hold the title only; once a customer is chosen it also shows *Jira 제목: …*. The reporter is the account that owns the API token.
+  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the five `<CF_*>` values of the callout below. Leave `<CF_PARTICIPANTS>` for 5A.5b and the two mail values (`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`) as they are; the code skips a value that still has angle brackets. The description is the reviewed bullets, a divider, then the source text as normal paragraphs; lines separated by tabs become a table (5A.5c). The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. Under the **제목** field the review screen always says the prefix is added on registration and the title field should hold the title only; once a customer is chosen it also shows *Jira 제목: …*. The reporter is the account that owns the API token.
 - **Success:** the node outputs one item `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }`.
 - **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
 - **Source:** Recorded (code, with IDs replaced by placeholders).
@@ -102,6 +102,104 @@ The review screen has **담당자 (정)** and next to it **참여자 (부)**, pi
 - **Source:** Reconstructed; the page was checked in mock mode.
 
 > **Placeholder** `<CF_PARTICIPANTS>`: the `fieldId` of the Jira field **참여자** from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids).
+
+### 5A.5c Show the source text below a divider
+
+For a submit workflow built before 2026-12-24, which put the source text in a code block. A workflow pasted or built from the current files already has this; skip the step. Issues already registered keep their old description.
+
+- **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
+- **Do:** edit only the two places below, so the `<CF_*>` and other values you entered stay as they are. Then **Publish**: check the last version in the Publish Timeline and raise the last number, for example **Version name** `vX.Y.Z - 원문을 구분선 아래 본문으로 표시` with that number, **Describe changes** `Code - Jira 등록 데이터 구성: 원문을 코드 블록 대신 구분선 아래 문단·표로 넣음`.
+- **Paste (JavaScript in the Code node, not an Expression):**
+  1. Find and delete this block inside `const payload = {`:
+
+     ```js
+       description: {
+         type: "doc",
+         version: 1,
+         content: [{
+           type: "bulletList",
+           content: [
+             ...jsmLine,
+             ...lines.map(line => bullet(paragraph(line))),
+             bullet(paragraph("본문"), {
+               type: "codeBlock",
+               content: [{ type: "text", text: req.source_text }]
+             })
+           ]
+         }]
+       },
+     ```
+
+  2. Put this one line in its place:
+
+     ```js
+       description: description(),
+     ```
+
+  3. Paste this just above the comment line `// 참여자 필드가 여러 명 필드면 …`:
+
+     ```js
+     // 설명: 검토한 불릿, 구분선, 원문 순서. 원문은 코드 블록이 아닌 일반 본문이라 Jira에서 표와 사진을 이어 넣을 수 있다.
+     // Jira는 설명을 ADF JSON 길이로 세어 32,767자까지만 받는다. 넘을 것 같으면 원문만 길이가 짧은 코드 블록으로 넣는다.
+     function description() {
+       const doc = source => ({
+         type: "doc",
+         version: 1,
+         content: [
+           { type: "bulletList", content: [...jsmLine, ...lines.map(line => bullet(paragraph(line)))] },
+           { type: "rule" },
+           ...source
+         ]
+       });
+       const body = doc(sourceBlocks(req.source_text));
+       if (JSON.stringify(body).length <= 32000) return body;
+       return doc([{ type: "codeBlock", content: [{ type: "text", text: req.source_text }] }]);
+     }
+
+     // 원문 → ADF 블록. 빈 줄은 문단을 나누고 줄바꿈은 그대로 둔다.
+     // 탭으로 나뉘고 칸 수가 같은 줄이 두 줄 이상 이어지면(엑셀·웹메일 표를 붙여넣은 모양) 표로 바꾼다.
+     function sourceBlocks(text) {
+       const rows = text.replace(/\r\n?/g, "\n").split("\n");
+       const cells = row => row.split("\t");
+       const blocks = [];
+       let para = [];
+       const flush = () => {
+         if (para.length) {
+           blocks.push({ type: "paragraph", content: para.flatMap((t, i) => i ? [{ type: "hardBreak" }, { type: "text", text: t }] : [{ type: "text", text: t }]) });
+         }
+         para = [];
+       };
+       for (let i = 0; i < rows.length; i++) {
+         if (!rows[i].trim()) { flush(); continue; }
+         const n = cells(rows[i]).length;
+         let end = i;
+         while (n > 1 && end < rows.length && rows[end].trim() && cells(rows[end]).length === n) end++;
+         const table = rows.slice(i, end).map(cells);
+         // 첫 칸이 모두 비었으면 표가 아니라 탭으로 들여 쓴 글이다.
+         if (table.length > 1 && table.some(r => r[0].trim())) {
+           flush();
+           blocks.push({ type: "table", content: table.map(r => ({
+             type: "tableRow",
+             content: r.map(c => ({ type: "tableCell", content: [c.trim() ? paragraph(c.trim()) : { type: "paragraph", content: [] }] }))
+           })) });
+           i = end - 1;
+         } else {
+           para.push(rows[i]);
+         }
+       }
+       flush();
+       return blocks;
+     }
+     ```
+
+- **Success:** register one synthetic request whose source text has a small table copied from Excel. The new issue shows the reviewed bullets, a divider, then the source text as normal paragraphs with the table as a table. In Jira you can edit the description and paste a picture between the paragraphs.
+- **If it fails:**
+  - `description is not defined`: the block of item 3 is missing.
+  - `Unexpected token`: part of the old block is left; from `summary,` the next lines must be `description: description(),` and `[FIELD.startDate]: …`.
+  - The source text is still in a code block below the divider: the description would exceed Jira's limit (32,767 characters, counted on the JSON), so the code used the shorter form. This is expected for long text or large tables.
+- **Source:** Recorded (code). Checked locally with synthetic text against Atlassian's document schema; not yet run against Jira.
+
+> **Note:** only text separated by tabs becomes a table. Tables and pictures inside a mail file are not placed in the description automatically: mail tables arrive as plain text lines, and pictures go to the issue's attachments (5C.14).
 
 ### 5A.6 Claim the intake ID
 
@@ -174,7 +272,7 @@ The review screen has **담당자 (정)** and next to it **참여자 (부)**, pi
   rm /tmp/opsflow-submit.json; unset key
   ```
 
-- **Success:** `no header: HTTP 403`; A returns `invalid` with field errors and `HTTP 400`; B returns `created` with a `jira_key` and `HTTP 200`; C returns `duplicate` and `HTTP 409`. Jira has exactly one new test issue, with the reviewed bullets, a `본문` item and the assignee.
+- **Success:** `no header: HTTP 403`; A returns `invalid` with field errors and `HTTP 400`; B returns `created` with a `jira_key` and `HTTP 200`; C returns `duplicate` and `HTTP 409`. Jira has exactly one new test issue, with the reviewed bullets, the source text below a divider, and the assignee.
 - **If it fails:**
   - `HTTP 500` on B: a Customer or origin name not in Jira (see 5A.5); copy the names exactly from the draft response.
   - `400` on `assignee_account_id`: the account is not an active group member.
@@ -205,7 +303,7 @@ The review screen has **담당자 (정)** and next to it **참여자 (부)**, pi
 
 - **Where:** Tabby *Private VM* profile, then the Windows browser.
 - **Do:** add a *Local* forward `<LOCAL_PORT>` → `127.0.0.1:8080` (see [Phase 1, step 1.8](phase-1.md#18-save-the-connection-in-tabby)) and reconnect. Open `http://localhost:<LOCAL_PORT>/?mock=1` to check the screens with synthetic responses and no API call. Then open it without `?mock=1`, paste a synthetic request, review the draft, choose an assignee (or 「미배정」), and register.
-- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the `본문` block and the assignee, and the reporter is the service account `opsflow-bot` (verified 2026-12-19).
+- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the source text below a divider and the assignee, and the reporter is the service account `opsflow-bot` (verified 2026-12-19).
 - **If it fails:** an *unknown result* message means the API returned something other than 200, 400 or 409. Do not resend; check n8n **Executions** and Jira for the intake ID first.
 - **Source:** Recorded (one browser submission).
 
@@ -306,7 +404,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **할 일:**
   1. `If - 요청 검증 통과`의 **true** 출력에 초안 워크플로의 `Jira - 생성 메타데이터 조회`([Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회))를 복사해 붙입니다.
-  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 아래 콜아웃의 `<CF_*>` 다섯 개를 바꿉니다. `<CF_PARTICIPANTS>`는 5A.5b에서 바꾸고, 메일 값 두 개(`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`)는 그대로 둡니다. 꺾쇠가 남은 값은 코드가 건너뜁니다. 설명은 검토한 불릿 뒤에 붙여넣은 원문을 코드 블록으로 담은 `본문` 항목이 옵니다. 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 등록할 때 머리말이 붙으니 제목 칸에는 제목만 적으라는 안내가 늘 보이고, 고객사를 고르면 *Jira 제목: …*도 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
+  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 아래 콜아웃의 `<CF_*>` 다섯 개를 바꿉니다. `<CF_PARTICIPANTS>`는 5A.5b에서 바꾸고, 메일 값 두 개(`<CF_MAIL_SUBJECT>`, `<CF_MAIL_MESSAGE_ID>`)는 그대로 둡니다. 꺾쇠가 남은 값은 코드가 건너뜁니다. 설명은 검토한 불릿, 구분선, 일반 문단으로 넣은 원문 순서이고, 탭으로 나뉜 줄은 표가 됩니다(5A.5c). 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 등록할 때 머리말이 붙으니 제목 칸에는 제목만 적으라는 안내가 늘 보이고, 고객사를 고르면 *Jira 제목: …*도 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
 - **성공 시:** `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }` 항목 1개가 나옵니다.
 - **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
 - **근거:** 기록됨(코드, ID만 자리표시자로 바꿈).
@@ -324,6 +422,104 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - **근거:** 재구성. 화면은 모의 모드로 확인.
 
 > **참고** `<CF_PARTICIPANTS>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 적은 Jira **참여자** 필드의 `fieldId`.
+
+#### 5A.5c 원문을 구분선 아래에 표시
+
+2026-12-24 이전에 만들어 원문을 코드 블록에 넣던 등록 워크플로용입니다. 현재 파일로 붙여 넣거나 만든 워크플로에는 이미 들어 있으니 건너뜁니다. 이미 등록한 이슈의 설명은 바뀌지 않습니다.
+
+- **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
+- **할 일:** 아래 두 곳만 고칩니다. 그래야 넣어 둔 `<CF_*>` 등의 값이 그대로 남습니다. 이어서 **Publish**합니다. Publish Timeline에서 직전 버전을 확인하고 끝 숫자를 올립니다. 예: 그 번호로 **Version name** `vX.Y.Z - 원문을 구분선 아래 본문으로 표시`, **Describe changes** `Code - Jira 등록 데이터 구성: 원문을 코드 블록 대신 구분선 아래 문단·표로 넣음`.
+- **붙여 넣을 내용(Code 노드의 JavaScript, Expression 아님):**
+  1. `const payload = {` 안에서 이 부분을 찾아 지웁니다.
+
+     ```js
+       description: {
+         type: "doc",
+         version: 1,
+         content: [{
+           type: "bulletList",
+           content: [
+             ...jsmLine,
+             ...lines.map(line => bullet(paragraph(line))),
+             bullet(paragraph("본문"), {
+               type: "codeBlock",
+               content: [{ type: "text", text: req.source_text }]
+             })
+           ]
+         }]
+       },
+     ```
+
+  2. 그 자리에 이 한 줄을 넣습니다.
+
+     ```js
+       description: description(),
+     ```
+
+  3. 주석 줄 `// 참여자 필드가 여러 명 필드면 …` 바로 위에 붙여 넣습니다.
+
+     ```js
+     // 설명: 검토한 불릿, 구분선, 원문 순서. 원문은 코드 블록이 아닌 일반 본문이라 Jira에서 표와 사진을 이어 넣을 수 있다.
+     // Jira는 설명을 ADF JSON 길이로 세어 32,767자까지만 받는다. 넘을 것 같으면 원문만 길이가 짧은 코드 블록으로 넣는다.
+     function description() {
+       const doc = source => ({
+         type: "doc",
+         version: 1,
+         content: [
+           { type: "bulletList", content: [...jsmLine, ...lines.map(line => bullet(paragraph(line)))] },
+           { type: "rule" },
+           ...source
+         ]
+       });
+       const body = doc(sourceBlocks(req.source_text));
+       if (JSON.stringify(body).length <= 32000) return body;
+       return doc([{ type: "codeBlock", content: [{ type: "text", text: req.source_text }] }]);
+     }
+
+     // 원문 → ADF 블록. 빈 줄은 문단을 나누고 줄바꿈은 그대로 둔다.
+     // 탭으로 나뉘고 칸 수가 같은 줄이 두 줄 이상 이어지면(엑셀·웹메일 표를 붙여넣은 모양) 표로 바꾼다.
+     function sourceBlocks(text) {
+       const rows = text.replace(/\r\n?/g, "\n").split("\n");
+       const cells = row => row.split("\t");
+       const blocks = [];
+       let para = [];
+       const flush = () => {
+         if (para.length) {
+           blocks.push({ type: "paragraph", content: para.flatMap((t, i) => i ? [{ type: "hardBreak" }, { type: "text", text: t }] : [{ type: "text", text: t }]) });
+         }
+         para = [];
+       };
+       for (let i = 0; i < rows.length; i++) {
+         if (!rows[i].trim()) { flush(); continue; }
+         const n = cells(rows[i]).length;
+         let end = i;
+         while (n > 1 && end < rows.length && rows[end].trim() && cells(rows[end]).length === n) end++;
+         const table = rows.slice(i, end).map(cells);
+         // 첫 칸이 모두 비었으면 표가 아니라 탭으로 들여 쓴 글이다.
+         if (table.length > 1 && table.some(r => r[0].trim())) {
+           flush();
+           blocks.push({ type: "table", content: table.map(r => ({
+             type: "tableRow",
+             content: r.map(c => ({ type: "tableCell", content: [c.trim() ? paragraph(c.trim()) : { type: "paragraph", content: [] }] }))
+           })) });
+           i = end - 1;
+         } else {
+           para.push(rows[i]);
+         }
+       }
+       flush();
+       return blocks;
+     }
+     ```
+
+- **성공 시:** 엑셀에서 복사한 작은 표가 든 가상 요청 1건을 등록합니다. 새 이슈에 검토한 불릿, 구분선, 원문이 차례로 보이고 원문은 일반 문단, 표는 표로 나옵니다. Jira에서 설명을 편집해 문단 사이에 사진을 붙여 넣을 수 있습니다.
+- **실패 시 확인:**
+  - `description is not defined`: 3번 코드가 빠졌습니다.
+  - `Unexpected token`: 지울 부분이 남았습니다. `summary,` 다음 줄은 `description: description(),`, 그다음은 `[FIELD.startDate]: …`여야 합니다.
+  - 구분선 아래 원문이 여전히 코드 블록: 설명이 Jira 한도(JSON 기준 32,767자)를 넘을 것 같아 길이가 짧은 형태로 넣은 것입니다. 긴 글이나 큰 표에서는 정상입니다.
+- **근거:** 기록됨(코드). 가상 원문을 Atlassian 문서 스키마로 로컬에서만 확인했고, Jira 등록은 확인 전입니다.
+
+> **참고:** 탭으로 나뉜 글만 표가 됩니다. 메일 파일 안의 표와 사진은 설명에 자동으로 들어가지 않습니다. 메일의 표는 글자 줄로 들어오고, 사진은 이슈의 첨부로 올라갑니다(5C.14).
 
 #### 5A.6 접수 ID 선점
 
@@ -396,7 +592,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
   rm /tmp/opsflow-submit.json; unset key
   ```
 
-- **성공 시:** `no header: HTTP 403`. A는 `invalid`와 필드별 오류, `HTTP 400`. B는 `created`와 `jira_key`, `HTTP 200`. C는 `duplicate`와 `HTTP 409`. Jira에는 검토한 불릿, `본문` 항목, 담당자가 들어간 새 테스트 이슈가 정확히 1건 있습니다.
+- **성공 시:** `no header: HTTP 403`. A는 `invalid`와 필드별 오류, `HTTP 400`. B는 `created`와 `jira_key`, `HTTP 200`. C는 `duplicate`와 `HTTP 409`. Jira에는 검토한 불릿, 구분선 아래 원문, 담당자가 들어간 새 테스트 이슈가 정확히 1건 있습니다.
 - **실패 시 확인:**
   - B에서 `HTTP 500`: Jira에 없는 고객사·발생 경로 이름입니다(5A.5). 초안 응답의 이름을 그대로 복사합니다.
   - `assignee_account_id`로 `400`: 그 계정이 그룹의 활성 멤버가 아닙니다.
@@ -427,7 +623,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **화면:** Tabby *Private VM* 프로필, 이어서 Windows 브라우저.
 - **할 일:** *Local* 포워딩 `<LOCAL_PORT>` → `127.0.0.1:8080`을 추가하고([Phase 1의 1.8](phase-1.md#18-tabby에-접속-저장하기)) 다시 연결합니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 API 호출 없이 가상 응답으로 화면을 확인합니다. 그다음 `?mock=1` 없이 열어 가상 요청을 붙여 넣고, 초안을 검토하고, 담당자(또는 「미배정」)를 고른 뒤 등록합니다.
-- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, `본문` 블록, 담당자가 들어 있으며, 보고자는 서비스 계정 `opsflow-bot`입니다(2026-12-19 검증).
+- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, 구분선 아래 원문, 담당자가 들어 있으며, 보고자는 서비스 계정 `opsflow-bot`입니다(2026-12-19 검증).
 - **실패 시 확인:** *결과 확인 필요* 메시지는 API가 200·400·409 외의 결과를 돌려준 것입니다. 다시 보내지 말고 n8n **Executions**와 Jira에서 그 접수 ID부터 확인합니다.
 - **근거:** 기록됨(브라우저 등록 1건).
 
@@ -452,7 +648,8 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 - [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
 - [n8n: HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
 - [Jira REST API v3: Create issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-post)
-- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/), [table node](https://developer.atlassian.com/cloud/jira/platform/apis/document/nodes/table/)
+- [Jira description length limit (JRACLOUD-95408)](https://jira.atlassian.com/browse/JRACLOUD-95408)
 - [PostgreSQL: INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
 - [nginx Docker image: using environment variables in templates](https://hub.docker.com/_/nginx)
 - [Docker Compose: merge (override files)](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
