@@ -230,7 +230,7 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   3. In `opsflow-similar-suggest` click **Execute workflow**.
   4. Open `Code - 댓글 구성` → output → `preview` → `text`.
 - **Success:** `preview` holds a comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`, puts the resolved issue under *같은 고객사 사례* or *다른 고객사 사례* with its link, grade, cause and fix, and shows no customer name for other customers. `Postgres - 처리 결과 기록` shows `runs_saved` ≥ 1; a second run right after handles nothing. Nothing is written to Jira.
-- **If it fails:** `Postgres - 후보 검색` returns nothing: the cards are missing or were made with another embedding model; run 5I.5. `failed` in `similar_issue_run` (`SELECT * FROM similar_issue_run;`) says which step failed; failed issues are tried once more in the next run.
+- **If it fails:** `Postgres - 후보 검색` returns nothing: the cards are missing or were made with another embedding model; run 5I.5. `failed` in `similar_issue_run` (`SELECT * FROM similar_issue_run;`) says which step failed; failed issues are tried once more in the next run. An issue with `no_match` is looked at once more 35 minutes later, after the card workflow has run, so two similar issues registered close together still find each other.
 - **Source:** Reconstructed.
 
 ### 5I.8 Check the matches and publish
@@ -508,7 +508,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   3. `opsflow-similar-suggest`에서 **Execute workflow**를 누릅니다.
   4. `Code - 댓글 구성` → 출력 → `preview` → `text`를 엽니다.
 - **성공 시:** `preview`에 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글이 있고, 해결된 이슈가 *같은 고객사 사례* 또는 *다른 고객사 사례* 아래 링크, 등급, 원인, 조치와 함께 있으며, 다른 고객사에는 고객사 이름이 없습니다. `Postgres - 처리 결과 기록`의 `runs_saved`가 1 이상이고, 바로 다시 실행하면 처리할 것이 없습니다. Jira에는 아무것도 쓰지 않습니다.
-- **실패 시 확인:** `Postgres - 후보 검색`이 비어 있음: 카드가 없거나 다른 임베딩 모델로 만들었습니다. 5I.5를 합니다. `similar_issue_run`의 `failed`(`SELECT * FROM similar_issue_run;`)가 실패한 단계를 알려 주고, 실패한 이슈는 다음 실행에서 한 번 더 시도합니다.
+- **실패 시 확인:** `Postgres - 후보 검색`이 비어 있음: 카드가 없거나 다른 임베딩 모델로 만들었습니다. 5I.5를 합니다. `similar_issue_run`의 `failed`(`SELECT * FROM similar_issue_run;`)가 실패한 단계를 알려 주고, 실패한 이슈는 다음 실행에서 한 번 더 시도합니다. `no_match`인 이슈는 카드 워크플로가 돈 뒤인 35분 뒤에 한 번 더 봅니다. 비슷한 이슈 둘을 거의 같은 때 등록해도 서로를 찾게 하려는 것입니다.
 - **근거:** 재구성.
 
 #### 5I.8 찾은 사례 확인과 Publish
