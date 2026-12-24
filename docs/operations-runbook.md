@@ -572,7 +572,6 @@ OpsFlow fills these fields when it creates an issue (type `작업`). All of them
 | 고객 담당자, 시작일 | Reviewed values |
 | 담당자 | 담당자 (정), or empty for 미배정 |
 | 참여자 | 참여자 (부), optional ([Phase 5A, step 5A.5b](phases/phase-5a.md#5a5b-add-the-participant)) |
-| 메일 제목 | The mail's subject, mail intake only |
 | Attachments | Mail files, JSM request attachments, files added by hand |
 
 - **You may change** the name of a field.
@@ -1187,7 +1186,6 @@ OpsFlow가 이슈(유형 `작업`)를 만들 때 채우는 필드입니다. 모�
 | 고객 담당자, 시작일 | 검토한 값 |
 | 담당자 | 담당자 (정). 미배정이면 비움 |
 | 참여자 | 참여자 (부), 선택([Phase 5A의 5A.5b](phases/phase-5a.md#5a5b-참여자-추가)) |
-| 메일 제목 | 메일 접수일 때 메일 제목 |
 | 첨부 | 메일 파일, JSM 요청 첨부, 직접 올린 파일 |
 
 - **바꿔도 되는 것:** 필드 이름.

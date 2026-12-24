@@ -57,7 +57,7 @@
   | `고객담당자` | Short text | | Reviewer, prefilled with the sender |
   | `참여자` | User picker (multiple users) | | Reviewer, optional (the backup engineer, [step 5A.5b](phase-5a.md#5a5b-add-the-participant)) |
 
-  There is no field for the intake ID: it is only an internal tag against double registration and is not shown to people. The two mail fields of [Phase 5C, step 5C.4](phase-5c.md#5c4-create-the-mail-fields-optional) are optional. The built-in **Assignee** field is used for the assignee; the reporter is the service account `opsflow-bot` (3.7).
+  There is no field for the intake ID: it is only an internal tag against double registration and is not shown to people. The mail field of [Phase 5C, step 5C.4](phase-5c.md#5c4-create-the-mail-field-optional) is optional. The built-in **Assignee** field is used for the assignee; the reporter is the service account `opsflow-bot` (3.7).
 - **Success:** a manual `작업` item shows all six fields on the create screen.
 - **If it fails:** a field missing from the create screen is also missing from create metadata in 3.4, and the workflows stop with "Jira 필드를 찾지 못했습니다".
 - **Source:** Partly recorded: names come from the requirements and the workflows; the types follow from the create payload (select fields are sent as `{ "id": ... }`, the others as text or a date). Option values beyond the examples are not recorded.
@@ -265,7 +265,7 @@ The `작업` type and the fields of step 3.3 are readable in create metadata, th
   | `고객담당자` | 짧은 텍스트 | | 검토자. 발신자로 미리 채움 |
   | `참여자` | 사용자 선택(여러 명) | | 검토자, 선택 사항(부담당자, [5A.5b](phase-5a.md#5a5b-참여자-추가)) |
 
-  접수 ID용 필드는 만들지 않습니다. 접수 ID는 중복 등록을 막는 내부 꼬리표일 뿐 사람에게 보이지 않습니다. [Phase 5C의 5C.4](phase-5c.md#5c4-메일-필드-만들기-선택) 메일 필드 두 개는 선택 사항입니다. 담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 서비스 계정 `opsflow-bot`입니다(3.7).
+  접수 ID용 필드는 만들지 않습니다. 접수 ID는 중복 등록을 막는 내부 꼬리표일 뿐 사람에게 보이지 않습니다. [Phase 5C의 5C.4](phase-5c.md#5c4-메일-필드-만들기-선택) 메일 필드는 선택 사항입니다. 담당자는 기본 **담당자(Assignee)** 필드를 쓰고, 보고자는 서비스 계정 `opsflow-bot`입니다(3.7).
 - **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 여섯 필드가 모두 보입니다.
 - **실패 시 확인:** 생성 화면에 없는 필드는 3.4의 생성 메타데이터에도 없고, 워크플로가 "Jira 필드를 찾지 못했습니다"로 멈춥니다.
 - **근거:** 일부 기록됨. 이름은 요구사항과 워크플로에서, 유형은 생성 요청 본문(선택 필드는 `{ "id": ... }`, 나머지는 텍스트·날짜)에서 가져왔습니다. 예시 외 선택지 값은 기록하지 않았습니다.
