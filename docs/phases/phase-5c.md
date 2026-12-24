@@ -11,6 +11,7 @@
 - **Verified (2026-12-19):** Jira attachment upload under the service account `opsflow-bot` with synthetic data ([Phase 3](phase-3.md)).
 - **Result not yet recorded:** registering a second issue from a mail that is already registered, or from a reply to one, after the reviewer ticks *별개의 이슈 등록 건임을 직접 확인했습니다*.
 - **Checked locally only (2026-12-19):** the grey hint with examples under **이전 메일 인용도 AI 초안 분석에 넣기** (5C.8) and the upload status labels and progress bar (5C.14).
+- **Applied, result not yet checked (2026-12-24):** leaving out the pictures of earlier mails (5C.14b) and no longer filling the Jira field `메일 제목` (5C.4b).
 - Requirements are ML-01 to ML-10 in the [requirements](../requirements.md#1a-mail-file-intake); the flow is in the [MVP design, 2A](../mvp-design.md#2a-mail-file-intake-designed-not-built).
 - Use synthetic mails only: send them between your own accounts, write no customer names, and never copy real header values (they contain internal domains) into chat, Jira comments or this repository.
 
@@ -101,7 +102,7 @@ For a setup that has the Jira field `메일 제목`. The subject is already the 
 - **If it fails:**
   - Registration fails with HTTP 500 after the field was deleted, and the n8n run shows Jira `400` naming the field: a line is left in the node, or the change was not published. Fix the node, or restore the field from the trash.
   - `mailSubject` is not in your node: the node is already up to date; go to item 3.
-- **Source:** Recorded (code, checked locally). The Jira menu is reconstructed.
+- **Source:** Recorded (code, checked locally; published on the operations n8n by the operator on 2026-12-24). The registration check and the deletion in Jira are not yet recorded. The Jira menu is reconstructed.
 
 > **Placeholder** `<CF_MAIL_SUBJECT>`: the old `fieldId` of `메일 제목`. You do not need to look it up; delete the whole line.
 
@@ -368,7 +369,7 @@ For a setup that has the Jira field `메일 제목`. The subject is already the 
 - **If it fails:**
   - All four are listed at once: the old page files are still in use; copy them again and press Ctrl+Shift+R.
   - A real mail still lists old pictures: the page could not tell where the earlier mail starts or where the picture sits, so it keeps every picture rather than losing one. Note the mail program and how its quote begins (no mail content) and add the format to [`mail.js`](../../web/intake/assets/mail.js).
-- **Source:** Checked locally on 2026-12-24 with `?mock=1` in Chromium: 12 synthetic `.eml` and `.msg` files, including HTML wrapped in RTF as Outlook saves it. Not yet checked with a real mail.
+- **Source:** Checked locally on 2026-12-24 with `?mock=1` in Chromium: 12 synthetic `.eml` and `.msg` files, including HTML wrapped in RTF as Outlook saves it. Deployed to the operations VM by the operator the same day; not yet checked with a real mail.
 
 > **Note:** ordinary attachments such as documents are always listed, even when they came with a forwarded mail: a mail file does not say which mail in the chain they belong to.
 
@@ -400,6 +401,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - **검증(2026-12-19):** 서비스 계정 `opsflow-bot`으로 가상 데이터의 Jira 첨부 업로드([Phase 3](phase-3.md#한국어)).
 - **결과 기록 전:** 이미 등록된 메일이나 그 회신을 검토자가 *별개의 이슈 등록 건임을 직접 확인했습니다*를 체크해 별개의 이슈로 등록하기.
 - **로컬 확인만(2026-12-19):** **이전 메일 인용도 AI 초안 분석에 넣기** 아래 회색 안내와 예시(5C.8), 첨부 업로드 상태 딱지와 진행 막대(5C.14).
+- **적용함, 결과 확인 전(2026-12-24):** 이전 메일의 사진 빼기(5C.14b), Jira `메일 제목` 필드에 값 넣지 않기(5C.4b).
 - 요구사항은 [요구사항](../requirements.md#1a-메일-파일-접수)의 ML-01~10, 흐름은 [MVP 설계 2A](../mvp-design.md#2a-메일-파일-접수-설계-미구축)에 있습니다.
 - 가상 메일만 씁니다. 본인 계정끼리 주고받고, 고객사 이름을 쓰지 않으며, 실제 헤더 값(내부 도메인 포함)을 채팅, Jira 댓글, 이 저장소에 옮기지 않습니다.
 
@@ -490,7 +492,7 @@ Jira에 `메일 제목` 필드가 있는 환경용입니다. 메일 제목은 �
 - **실패 시 확인:**
   - 필드를 지운 뒤 등록이 HTTP 500으로 실패하고 n8n 실행에 그 필드를 가리키는 Jira `400`이 보임: 노드에 줄이 남았거나 Publish하지 않았습니다. 노드를 고치거나 휴지통에서 필드를 되살립니다.
   - 노드에 `mailSubject`가 없음: 이미 반영된 노드입니다. 3번으로 갑니다.
-- **근거:** 기록됨(코드, 로컬 확인). Jira 메뉴는 재구성입니다.
+- **근거:** 기록됨(코드 로컬 확인, 2026-12-24 운영자가 운영 n8n에 Publish). 등록 확인과 Jira 필드 삭제는 기록 전입니다. Jira 메뉴는 재구성입니다.
 
 > **자리표시자** `<CF_MAIL_SUBJECT>`: 예전 `메일 제목` 필드의 `fieldId`. 찾아볼 필요 없이 줄 전체를 지우면 됩니다.
 
@@ -757,7 +759,7 @@ Jira에 `메일 제목` 필드가 있는 환경용입니다. 메일 제목은 �
 - **실패 시 확인:**
   - 처음부터 4개가 보임: 이전 페이지 파일이 남아 있습니다. 다시 복사하고 Ctrl+Shift+R을 누릅니다.
   - 실제 메일에서 이전 사진이 계속 보임: 이전 메일이 시작되는 곳이나 사진의 자리를 알아내지 못하면, 필요한 사진을 잃지 않도록 모두 올립니다. 메일 프로그램과 인용이 시작되는 모양만 적어(메일 내용은 빼고) [`mail.js`](../../web/intake/assets/mail.js)에 형식을 추가합니다.
-- **근거:** 2026-12-24 로컬 Chromium `?mock=1`에서 가상 `.eml`·`.msg` 12개로 확인(Outlook처럼 HTML을 RTF로 감싼 파일 포함). 실제 메일은 확인 전입니다.
+- **근거:** 2026-12-24 로컬 Chromium `?mock=1`에서 가상 `.eml`·`.msg` 12개로 확인(Outlook처럼 HTML을 RTF로 감싼 파일 포함). 같은 날 운영자가 운영 VM에 반영했고, 실제 메일은 확인 전입니다.
 
 > **참고:** 문서 같은 일반 첨부는 전달된 메일에서 온 것이라도 늘 목록에 나옵니다. 메일 파일에는 그 첨부가 어느 메일의 것인지 적혀 있지 않습니다.
 

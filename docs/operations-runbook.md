@@ -572,8 +572,10 @@ OpsFlow fills these fields when it creates an issue (type `작업`). All of them
 | 고객 담당자, 시작일 | Reviewed values |
 | 담당자 | 담당자 (정), or empty for 미배정 |
 | 참여자 | 참여자 (부), optional ([Phase 5A, step 5A.5b](phases/phase-5a.md#5a5b-add-the-participant)) |
-| Attachments | Mail files, JSM request attachments, files added by hand |
+| Attachments | Files in the mail, JSM request attachments, files added by hand. Pictures found only in an earlier mail are left out unless the engineer includes the quoted mails |
 
+- **Source text in 설명:** normal text, so tables and pictures can be added in Jira. Text copied from a spreadsheet becomes a table. Very long text or a large table stays in a code block because of Jira's length limit; that is not an error. Issues registered before 2026-12-24 keep the code block.
+- **메일 제목 field:** no longer filled since 2026-12-24; the subject is in the first line of the source text. Before deleting the field in Jira, register one mail and see that it works ([Phase 5C, step 5C.4b](phases/phase-5c.md#5c4b-remove-the-메일-제목-field)). If you go back to an n8n version from before that date, mail registration may need the field again.
 - **You may change** the name of a field.
 - **Do not change** option names: they must match the intake page. If a field is recreated and its ID changes, also change `Code - Jira 등록 데이터 구성` ([Phase 5A, step 5A.5](phases/phase-5a.md#5a5-build-the-jira-payload)).
 
@@ -609,6 +611,7 @@ As of the review on 2026-12-22.
 - Similar-issue comments turned on (5I.9)
 - JSM duplicate refusal and attachments (5H.4, 5H.6)
 - The participant field (5A.5b)
+- The 2026-12-24 intake changes in real use: source text below a divider (5A.5c), pictures of earlier mails left out (5C.14b), mail registration without the 메일 제목 field (5C.4b)
 - Deactivating the previous GenAI key ([Phase 5I, step 5I.0](phases/phase-5i.md#5i0-create-the-genai-api-key-and-policy))
 - A second engineer's access ([Phase 3, step 3.9](phases/phase-3.md#39-check-a-second-engineers-access-not-verified))
 
@@ -1186,8 +1189,10 @@ OpsFlow가 이슈(유형 `작업`)를 만들 때 채우는 필드입니다. 모�
 | 고객 담당자, 시작일 | 검토한 값 |
 | 담당자 | 담당자 (정). 미배정이면 비움 |
 | 참여자 | 참여자 (부), 선택([Phase 5A의 5A.5b](phases/phase-5a.md#5a5b-참여자-추가)) |
-| 첨부 | 메일 파일, JSM 요청 첨부, 직접 올린 파일 |
+| 첨부 | 메일에 든 파일, JSM 요청 첨부, 직접 올린 파일. 이전 메일에만 있는 사진은 엔지니어가 이전 메일 인용을 넣을 때만 올림 |
 
+- **설명의 원문:** 일반 본문이라 Jira에서 표와 사진을 넣을 수 있습니다. 엑셀에서 복사한 표는 표로 들어갑니다. 아주 긴 원문이나 큰 표는 Jira 글자 수 한도 때문에 코드 블록으로 들어가며, 오류가 아닙니다. 2026-12-24 전에 등록한 이슈는 코드 블록 그대로입니다.
+- **메일 제목 필드:** 2026-12-24부터 값을 넣지 않습니다. 제목은 원문 첫 줄에 있습니다. Jira에서 필드를 지우기 전에 메일 1건이 정상 등록되는지 봅니다([Phase 5C의 5C.4b](phases/phase-5c.md#5c4b-메일-제목-필드-없애기)). 그 전의 n8n 버전으로 되돌리면 메일 등록에 이 필드가 다시 필요할 수 있습니다.
 - **바꿔도 되는 것:** 필드 이름.
 - **바꾸면 안 되는 것:** 선택지 이름은 접수 화면과 같아야 합니다. 필드를 새로 만들어 ID가 바뀌면 `Code - Jira 등록 데이터 구성`도 고쳐야 합니다([Phase 5A의 5A.5](phases/phase-5a.md#5a5-jira-등록-데이터-만들기)).
 
@@ -1223,6 +1228,7 @@ Jira에서 따로 설정하는 규칙입니다. 켜져 있는지는 여기 기�
 - 유사 이슈 댓글 켜기(5I.9)
 - JSM 중복 거절과 첨부(5H.4, 5H.6)
 - 참여자 필드(5A.5b)
+- 2026-12-24 접수 변경의 실제 사용 결과: 구분선 아래 원문(5A.5c), 이전 메일의 사진 빼기(5C.14b), 메일 제목 필드 없이 메일 등록(5C.4b)
 - 이전 GenAI 키 비활성화([Phase 5I의 5I.0](phases/phase-5i.md#5i0-genai-api-키와-정책-만들기))
 - 두 번째 엔지니어의 접근([Phase 3의 3.9](phases/phase-3.md#39-두-번째-엔지니어-접근-확인-미검증))
 

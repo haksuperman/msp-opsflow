@@ -6,6 +6,7 @@
 
 - **Verified (synthetic):** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`; one browser submission through SSH forwarding created one test issue. Records are in the [rollout plan, Phase 5A](../oci-rollout-plan.md#phase-5a-create-test-issues-after-review).
 - **Checked locally only:** **참여자 (부)** next to **담당자 (정)** (5A.5b). Registering an issue with a participant is not yet confirmed.
+- **Applied, result not yet checked (2026-12-24):** the source text below a divider instead of in a code block (5A.5c).
 - **Partly verified:** a Customer value not in Jira returns HTTP 500 (should become 400).
 - **Not verified:** submitting with 「미배정」 (the check was skipped); model error or timeout; a second engineer's access.
 - **On hold:** recovery after an uncertain create (Jira may have created an issue but the key was not stored).
@@ -197,7 +198,7 @@ For a submit workflow built before 2026-12-24, which put the source text in a co
   - `description is not defined`: the block of item 3 is missing.
   - `Unexpected token`: part of the old block is left; from `summary,` the next lines must be `description: description(),` and `[FIELD.startDate]: …`.
   - The source text is still in a code block below the divider: the description would exceed Jira's limit (32,767 characters, counted on the JSON), so the code used the shorter form. This is expected for long text or large tables.
-- **Source:** Recorded (code). Checked locally with synthetic text against Atlassian's document schema; not yet run against Jira.
+- **Source:** Recorded (code). Checked locally with synthetic text against Atlassian's document schema. Published on the operations n8n by the operator on 2026-12-24; the result in Jira is not yet checked.
 
 > **Note:** only text separated by tabs becomes a table. Tables and pictures inside a mail file are not placed in the description automatically: mail tables arrive as plain text lines, and pictures go to the issue's attachments (5C.14).
 
@@ -326,6 +327,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 - **검증(가상 데이터):** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공. SSH 포워딩을 거친 브라우저 등록 1건이 테스트 이슈 1건을 만듦. 기록은 [구축 계획 Phase 5A](../oci-rollout-plan.md#phase-5a-승인한-건만-테스트-jira에-등록)에 있습니다.
 - **로컬 확인만:** **담당자 (정)** 옆의 **참여자 (부)** 선택(5A.5b). 참여자를 넣은 실제 등록은 확인 전입니다.
+- **적용함, 결과 확인 전(2026-12-24):** 원문을 코드 블록 대신 구분선 아래에 표시(5A.5c).
 - **일부 검증:** Jira에 없는 고객사 값은 HTTP 500(400으로 바꿔야 함).
 - **미검증:** 「미배정」으로 등록(확인 생략), 모델 오류·시간 초과, 두 번째 엔지니어 접근.
 - **보류:** 생성 결과가 미확정일 때 복구(Jira는 이슈를 만들었을 수 있는데 키를 저장하지 못한 경우).
@@ -517,7 +519,7 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
   - `description is not defined`: 3번 코드가 빠졌습니다.
   - `Unexpected token`: 지울 부분이 남았습니다. `summary,` 다음 줄은 `description: description(),`, 그다음은 `[FIELD.startDate]: …`여야 합니다.
   - 구분선 아래 원문이 여전히 코드 블록: 설명이 Jira 한도(JSON 기준 32,767자)를 넘을 것 같아 길이가 짧은 형태로 넣은 것입니다. 긴 글이나 큰 표에서는 정상입니다.
-- **근거:** 기록됨(코드). 가상 원문을 Atlassian 문서 스키마로 로컬에서만 확인했고, Jira 등록은 확인 전입니다.
+- **근거:** 기록됨(코드). 가상 원문을 Atlassian 문서 스키마로 로컬에서 확인했습니다. 2026-12-24 운영자가 운영 n8n에 Publish했고, Jira에 등록된 모습은 확인 전입니다.
 
 > **참고:** 탭으로 나뉜 글만 표가 됩니다. 메일 파일 안의 표와 사진은 설명에 자동으로 들어가지 않습니다. 메일의 표는 글자 줄로 들어오고, 사진은 이슈의 첨부로 올라갑니다(5C.14).
 

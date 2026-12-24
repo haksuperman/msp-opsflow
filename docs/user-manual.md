@@ -56,7 +56,8 @@ Pick how the request came in, fill it in as below, then press **초안 만들기
 **메일**
 
 - `.eml` comes from 「원문 받기」 in the groupware; `.msg` is a file dragged out of Outlook.
-- Pictures that are only in an earlier mail below the new text are not uploaded. To upload them too, tick **이전 메일 인용도 AI 초안 분석에 넣기**.
+- Pictures that are only in an earlier mail below the new text are not uploaded; the card shows how many were left out. To upload them too, tick **이전 메일 인용도 AI 초안 분석에 넣기**. The earlier mails then also go into the AI draft and the Jira description.
+- Files such as Excel or PDF are all uploaded, whichever mail they came from.
 - If the mail, or the mail it replies to, is already registered, a red note shows the issue. Continue in that issue.
 - If the same mail holds a different request, tick *…와 별개의 이슈 등록 건임을 직접 확인했습니다* and go on.
 
@@ -87,6 +88,12 @@ AI fills in the title, customer, customer contact, origin, start date, assignee 
 1. Press **Jira에 등록**. The new issue key appears.
 2. Copy the key with **키 복사**, or open the issue with **Jira에서 열기**.
 3. Start the next request with **새 요청 접수**.
+
+In the Jira description the summary comes first, then a divider, then the source text.
+
+- A table copied from Excel into **상세 내용** becomes a Jira table.
+- Tables and pictures inside a mail are not placed in the text: the table arrives as lines of text and the pictures are in the attachments. If you need them in place, edit the description in Jira and paste them there.
+- Very long source text is shown in a code block.
 
 ### When it does not register
 
@@ -198,7 +205,8 @@ OpsFlow를 매일 쓰는 팀원을 위한 안내입니다. OpsFlow를 운영하�
 **메일**
 
 - `.eml`은 그룹웨어의 「원문 받기」로 받고, `.msg`는 Outlook에서 끌어낸 파일입니다.
-- 아래에 붙은 이전 메일에만 있는 사진은 올리지 않습니다. 함께 올리려면 **이전 메일 인용도 AI 초안 분석에 넣기**를 체크합니다.
+- 아래에 붙은 이전 메일에만 있는 사진은 올리지 않고, 카드에 뺀 개수가 보입니다. 함께 올리려면 **이전 메일 인용도 AI 초안 분석에 넣기**를 체크합니다. 그러면 이전 메일의 글도 AI 초안과 Jira 설명에 들어갑니다.
+- 엑셀, PDF 같은 파일은 어느 메일에서 왔든 모두 올립니다.
 - 이미 등록된 메일이나 그 회신이면 빨간 안내에 이슈가 보입니다. 그 이슈에 이어서 기록합니다.
 - 같은 메일에 다른 요청이 담겨 있으면 *…와 별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하고 진행합니다.
 
@@ -229,6 +237,12 @@ AI가 제목, 고객사, 고객담당자, 발생 경로, 시작일, 담당자, �
 1. **Jira에 등록**을 누릅니다. 새 이슈 키가 보입니다.
 2. **키 복사**로 키를 복사하거나 **Jira에서 열기**로 이슈를 엽니다.
 3. 다음 요청은 **새 요청 접수**로 시작합니다.
+
+Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나옵니다.
+
+- 엑셀에서 복사해 **상세 내용**에 붙여 넣은 표는 Jira 표로 들어갑니다.
+- 메일 안의 표와 사진은 본문의 제자리에 들어가지 않습니다. 표는 글자 줄로 풀리고 사진은 첨부에 있습니다. 제자리에 필요하면 Jira에서 설명을 편집해 붙여 넣습니다.
+- 아주 긴 원문은 코드 블록으로 보입니다.
 
 #### 등록이 안 될 때
 
