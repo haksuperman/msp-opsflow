@@ -2,7 +2,7 @@
 
 [English](#opsflow-admin-manual-operations-runbook) · [한국어](#한국어) · [All phases](phases/README.md)
 
-For whoever runs OpsFlow. Team members who only use OpsFlow read the [user manual](user-manual.md); the [phase guides](phases/README.md) explain how each part was built.
+For whoever runs OpsFlow. Team members who only use OpsFlow read the [user manual](user-manual.md).
 
 ## Before you start
 
@@ -646,7 +646,7 @@ As of the review on 2026-12-22.
 
 ## 한국어
 
-OpsFlow를 운영하는 사람을 위한 안내입니다. OpsFlow를 쓰기만 하는 팀원은 [사용자 매뉴얼](user-manual.md#한국어)을, 각 부분을 만드는 방법은 [Phase 가이드](phases/README.md#한국어)를 봅니다.
+OpsFlow를 운영하는 사람을 위한 안내입니다. OpsFlow를 쓰기만 하는 팀원은 [사용자 매뉴얼](user-manual.md#한국어)을 봅니다.
 
 ### 시작하기 전에
 
