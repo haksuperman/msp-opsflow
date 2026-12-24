@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Built:** reading mail files (5C.8), refusing a mail already registered and spotting its replies and forwards (5C.9 to 5C.13), and uploading attachments and inline images to the new issue (5C.14). **Optional, not done:** the Jira mail fields (5C.4, 5C.5). **Planned:** linking replies and GenAI help.
+- **Built:** reading mail files (5C.8), refusing a mail already registered and spotting its replies and forwards (5C.9 to 5C.13), and uploading attachments and inline images to the new issue (5C.14). **Optional, not done:** the Jira field `메일 Message-ID` (5C.4, 5C.5). **Planned:** linking replies and GenAI help.
 - **Verified (synthetic):** the groupware webmail and classic Outlook each give a mail file; Outlook forwards point to the first mail in `In-Reply-To` and `References`; groupware replies and forwards carry no reply headers but quote the first mail in a fixed block. Records are in the [rollout plan, Phase 5C](../oci-rollout-plan.md#phase-5c-register-the-first-mail-from-a-mail-file).
 - **Partly verified (2026-12-18):** real `.msg` files dragged from Korean-language classic Outlook are read in the page; a reply whose quote starts with a one-line *…님이 작성:* header is split (checked locally only).
 - **Not verified:** customers' mail clients.
@@ -64,31 +64,58 @@
 - **If it fails:** the ID is found nowhere: you may have copied past the `@`, or saved the sent-folder copy. Korean subjects look like `=?UTF-8?B?...?=`; that is normal encoding.
 - **Source:** Recorded (2026-12-15), except the Outlook reply, which was checked by the operator but not inspected as a file.
 
-### 5C.4 Create the mail fields (optional)
+### 5C.4 Create the mail field (optional)
 
-- **Where:** Jira → **⚙ Settings** → **Work items** → **Fields** → **Create new field**, then add each field to the `작업` create screen of the request space (as in [Phase 3, step 3.3](phase-3.md#33-create-the-intake-fields)).
-- **Do:** create two fields.
+- **Where:** Jira → **⚙ Settings** → **Work items** → **Fields** → **Create new field**, then add the field to the `작업` create screen of the request space (as in [Phase 3, step 3.3](phase-3.md#33-create-the-intake-fields)).
+- **Do:** create one field. The mail subject has no field of its own; it is in the description.
 
   | Field | Type | Filled by |
   | --- | --- | --- |
-  | `메일 제목` | Short text | Workflow, from the mail's `Subject` |
   | `메일 Message-ID` | Short text | Workflow, from the mail's `Message-ID` |
 
-- **Success:** a manual `작업` item shows both fields on the create screen, and JQL `"메일 제목" ~ "테스트"` runs without an error.
+- **Success:** a manual `작업` item shows the field on the create screen, and JQL `"메일 Message-ID" ~ "test"` runs without an error.
 - **If it fails:** a field missing from the create screen is also missing from create metadata in 5C.5.
 - **Source:** Reconstructed; not done yet.
 
-### 5C.5 Note the new field IDs
+### 5C.4b Remove the 메일 제목 field
+
+For a setup that has the Jira field `메일 제목`. The subject is already the first line of the source text in the description, so the field is not needed (owner decision, 2026-12-24). Skip this step on a new setup. **Keep the order:** if the field is deleted in Jira while the node still fills it, mail registration fails.
+
+- **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`, then Jira.
+- **Do:**
+  1. In the Code node delete the two lines below. In your node the first line may hold a real `customfield_<number>` instead of the placeholder; delete it all the same.
+  2. **Publish**. If you are also doing [5A.5c](phase-5a.md#5a5c-show-the-source-text-below-a-divider), make both edits and publish once. Otherwise raise the last number of the version in the Publish Timeline, for example **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
+  3. Register one synthetic mail in the intake web.
+  4. Only after that works, delete the field in Jira: **⚙ Settings** → **Work items** → **Fields** → the `⋯` menu of `메일 제목` → move it to the trash. Before that, check that no filter, board or automation uses the field.
+- **Find and delete (JavaScript in the Code node):**
+
+     ```js
+     mailSubject: "<CF_MAIL_SUBJECT>",      // 메일 제목
+     ```
+
+     ```js
+     ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
+     ```
+
+- **Success:** the synthetic mail creates an issue, the subject is in the first line of the source text (`제목: …`), and after the field is gone a second synthetic mail still registers.
+- **If it fails:**
+  - Registration fails with HTTP 500 after the field was deleted, and the n8n run shows Jira `400` naming the field: a line is left in the node, or the change was not published. Fix the node, or restore the field from the trash.
+  - `mailSubject` is not in your node: the node is already up to date; go to item 3.
+- **Source:** Recorded (code, checked locally). The Jira menu is reconstructed.
+
+> **Placeholder** `<CF_MAIL_SUBJECT>`: the old `fieldId` of `메일 제목`. You do not need to look it up; delete the whole line.
+
+> **Note:** issues registered earlier lose the value of this field when it is deleted, but the subject stays in their description. The duplicate check does not use the field; it compares with the `mail_message` table (5C.9).
+
+### 5C.5 Note the new field ID
 
 - **Where:** browser signed in to Jira.
-- **Do:** open the second address of [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids) again and find the two new fields.
-- **Success:** both appear with a `fieldId` of the form `customfield_<number>`. Write them in your private notes.
+- **Do:** open the second address of [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids) again and find the new field.
+- **Success:** it appears with a `fieldId` of the form `customfield_<number>`. Write it in your private notes.
 - **If it fails:** see 5C.4.
 - **Source:** Reconstructed; not done yet.
 
-> **Placeholders**
-> - `<CF_MAIL_SUBJECT>`: the `fieldId` of `메일 제목` on that page.
-> - `<CF_MAIL_MESSAGE_ID>`: the `fieldId` of `메일 Message-ID` on that page.
+> **Placeholder** `<CF_MAIL_MESSAGE_ID>`: the `fieldId` of `메일 Message-ID` on that page.
 
 ### 5C.6 Check the attachment settings
 
@@ -218,8 +245,8 @@
 
 - **Where:** n8n → `opsflow-intake-submit-api` (built in [Phase 5A](phase-5a.md)).
 - **Do:** five node changes. A pasted request (no mail file) behaves exactly as before.
-  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, and the reply-header Message-IDs `references` and quoted blocks `quotes`) and returns `400` with `errors.mail` if it is malformed. When `mail.split` is `true` (the reviewer ticked *별개의 이슈 등록 건* and chose a customer the mail is already registered for), the mail fields for the guard below are left empty, so the issue is registered like a non-mail request and adds no mail record; the Jira mail fields are still filled.
-  2. `Code - Jira 등록 데이터 구성`: replace the code with the current [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and enter again the values you replaced in [5A.5](phase-5a.md#5a5-build-the-jira-payload). Leave `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` as they are until 5C.4 and 5C.5 are done: while they are placeholders the two mail fields are skipped.
+  1. `Code - 등록 요청 검증`: replace the code with the current [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It accepts an optional `mail` object (`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, and the reply-header Message-IDs `references` and quoted blocks `quotes`) and returns `400` with `errors.mail` if it is malformed. When `mail.split` is `true` (the reviewer ticked *별개의 이슈 등록 건* and chose a customer the mail is already registered for), the mail fields for the guard below are left empty, so the issue is registered like a non-mail request and adds no mail record; the Jira field `메일 Message-ID` is still filled.
+  2. `Code - Jira 등록 데이터 구성`: replace the code with the current [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and enter again the values you replaced in [5A.5](phase-5a.md#5a5-build-the-jira-payload). Leave `<CF_MAIL_MESSAGE_ID>` as it is until 5C.4 and 5C.5 are done: while it is a placeholder the mail field is skipped.
   3. `Postgres - 접수 ID 선점`: **Query** → part **2C)** of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Query Parameters** (Expression):
 
      ```text
@@ -301,7 +328,7 @@
 ### 5C.14 Upload the mail files to the new issue
 
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<OPS_DIR>`, then the browser.
-- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
+- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, pictures found only in an earlier mail are left out as in 5C.14b, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -332,9 +359,22 @@
   - Korean file names show garbled in Jira: report it with the file name pattern; it depends on how n8n passes the name.
 - **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (all three files uploaded; on 2026-12-18 the per-file checkboxes were removed at the owner's request). On 2026-12-19, at the owner's request, the status display became labels, a progress bar and a finished title; waiting, uploading and attached were checked in local Chromium with `?mock=1` (failed and *직접 첨부 필요* only on a synthetic screen). The Jira upload ran on 2026-12-19 under `opsflow-bot` with synthetic data; the status display is not separately confirmed there.
 
+### 5C.14b Leave out the pictures of earlier mails
+
+- **Where:** the VM shell, then the browser.
+- **Do:** only the page files change; n8n stays as it is. Deploy them with the block of [Apply a change from GitHub](../operations-runbook.md#apply-a-change-from-github), then open the page with Ctrl+Shift+R. When a mail carries earlier mails below it, a picture that appears only in that earlier part is not uploaded unless **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. A picture that is also in the new part, such as a shared signature logo, is uploaded.
+- **Paste:** nothing to paste. Open `http://localhost:<LOCAL_PORT>/?mock=1`, choose **메일** and drop [`reply-images.synthetic.eml`](../../fixtures/mail/reply-images.synthetic.eml).
+- **Success:** the list shows `new-screen.png` and `logo.png`, and below it *이전 메일에 있던 사진 2개는 올리지 않습니다*. Tick the box: all four pictures are listed. Untick it: two again.
+- **If it fails:**
+  - All four are listed at once: the old page files are still in use; copy them again and press Ctrl+Shift+R.
+  - A real mail still lists old pictures: the page could not tell where the earlier mail starts or where the picture sits, so it keeps every picture rather than losing one. Note the mail program and how its quote begins (no mail content) and add the format to [`mail.js`](../../web/intake/assets/mail.js).
+- **Source:** Checked locally on 2026-12-24 with `?mock=1` in Chromium: 12 synthetic `.eml` and `.msg` files, including HTML wrapped in RTF as Outlook saves it. Not yet checked with a real mail.
+
+> **Note:** ordinary attachments such as documents are always listed, even when they came with a forwarded mail: a mail file does not say which mail in the chain they belong to.
+
 ### Remaining build steps (planned)
 
-1. **Jira mail fields** (after 5C.4 and 5C.5): replace `<CF_MAIL_SUBJECT>` and `<CF_MAIL_MESSAGE_ID>` in `Code - Jira 등록 데이터 구성`.
+1. **Jira mail field** (after 5C.4 and 5C.5): replace `<CF_MAIL_MESSAGE_ID>` in `Code - Jira 등록 데이터 구성`.
 2. **Link instead of create:** when the verdict is `linked`, record the reply as `role = 'linked'` on the existing issue (ML-09) instead of only refusing.
 3. **GenAI help:** when no exact match is found but the mail looks like a reply, ask OCI GenAI to read an unknown quote format and suggest candidate issues; a person still decides.
 
@@ -353,7 +393,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 ### 상태와 범위
 
-- **구축:** 메일 파일 읽기(5C.8), 이미 등록된 메일 거절과 회신·전달 알아보기(5C.9~5C.13), 첨부와 본문 이미지를 새 이슈에 올리기(5C.14). **선택, 미실시:** Jira 메일 필드(5C.4·5C.5). **계획:** 회신 연결, GenAI 보조.
+- **구축:** 메일 파일 읽기(5C.8), 이미 등록된 메일 거절과 회신·전달 알아보기(5C.9~5C.13), 첨부와 본문 이미지를 새 이슈에 올리기(5C.14). **선택, 미실시:** Jira `메일 Message-ID` 필드(5C.4·5C.5). **계획:** 회신 연결, GenAI 보조.
 - **검증(가상 데이터):** 그룹웨어 웹메일과 클래식 Outlook 모두 메일 파일을 받을 수 있음. Outlook 전달은 `In-Reply-To`·`References`로 첫 메일을 가리킴. 그룹웨어 회신·전달은 회신 헤더가 없지만 정해진 블록으로 첫 메일을 인용함. 기록은 [구축 계획 Phase 5C](../oci-rollout-plan.md#phase-5c-메일-파일에서-첫-메일만-등록)에 있습니다.
 - **일부 검증(2026-12-18):** 한국어 클래식 Outlook에서 끌어낸 실제 `.msg`를 페이지에서 읽음. 인용이 한 줄짜리 *…님이 작성:* 머리글로 시작하는 회신도 나뉨(로컬 확인만).
 - **미검증:** 고객사 메일 프로그램.
@@ -416,28 +456,55 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.4 메일 필드 만들기 (선택)
 
 - **화면:** Jira → **⚙ Settings** → **Work items** → **Fields** → **Create new field**, 이어서 요청 스페이스 `작업`의 생성 화면에 필드를 추가합니다([Phase 3의 3.3](phase-3.md#33-접수-필드-만들기)과 같은 방법).
-- **할 일:** 필드 두 개를 만듭니다.
+- **할 일:** 필드 한 개를 만듭니다. 메일 제목은 설명에 있어 필드를 따로 두지 않습니다.
 
   | 필드 | 유형 | 채우는 쪽 |
   | --- | --- | --- |
-  | `메일 제목` | 짧은 텍스트 | 워크플로(메일의 `Subject`) |
   | `메일 Message-ID` | 짧은 텍스트 | 워크플로(메일의 `Message-ID`) |
 
-- **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 두 필드가 보이고, JQL `"메일 제목" ~ "테스트"`가 오류 없이 실행됩니다.
+- **성공 시:** 직접 만든 `작업` 항목의 생성 화면에 필드가 보이고, JQL `"메일 Message-ID" ~ "test"`가 오류 없이 실행됩니다.
 - **실패 시 확인:** 생성 화면에 없는 필드는 5C.5의 생성 메타데이터에도 없습니다.
 - **근거:** 재구성, 아직 하지 않음.
+
+#### 5C.4b 메일 제목 필드 없애기
+
+Jira에 `메일 제목` 필드가 있는 환경용입니다. 메일 제목은 이미 설명의 원문 첫 줄에 있어 필드가 필요 없습니다(2026-12-24 소유자 결정). 새로 구축할 때는 건너뜁니다. **순서를 지킵니다.** 노드가 아직 값을 넣는데 Jira에서 필드를 먼저 지우면 메일 등록이 실패합니다.
+
+- **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`, 이어서 Jira.
+- **할 일:**
+  1. Code 노드에서 아래 두 줄을 지웁니다. 운영 중인 노드의 첫 줄에는 자리표시자 대신 실제 `customfield_<숫자>`가 있을 수 있습니다. 그래도 줄 전체를 지웁니다.
+  2. **Publish**합니다. [5A.5c](phase-5a.md#5a5c-원문을-구분선-아래에-표시)도 함께 한다면 둘 다 고친 뒤 한 번만 Publish합니다. 이것만 한다면 Publish Timeline의 직전 버전에서 끝 숫자를 올립니다. 예: **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
+  3. 접수 웹에서 가상 메일 1건을 등록합니다.
+  4. 등록이 된 것을 본 뒤에만 Jira에서 필드를 지웁니다. **⚙ Settings** → **Work items** → **Fields** → `메일 제목`의 `⋯` 메뉴 → 휴지통으로 이동. 그 전에 이 필드를 쓰는 필터, 보드, 자동화가 없는지 봅니다.
+- **찾아서 지울 내용(Code 노드의 JavaScript):**
+
+     ```js
+     mailSubject: "<CF_MAIL_SUBJECT>",      // 메일 제목
+     ```
+
+     ```js
+     ...(req.mail && ready(FIELD.mailSubject) && req.mail.subject ? { [FIELD.mailSubject]: req.mail.subject } : {}),
+     ```
+
+- **성공 시:** 가상 메일로 이슈가 생기고 원문 첫 줄에 `제목: …`이 보입니다. 필드를 지운 뒤 다른 가상 메일도 등록됩니다.
+- **실패 시 확인:**
+  - 필드를 지운 뒤 등록이 HTTP 500으로 실패하고 n8n 실행에 그 필드를 가리키는 Jira `400`이 보임: 노드에 줄이 남았거나 Publish하지 않았습니다. 노드를 고치거나 휴지통에서 필드를 되살립니다.
+  - 노드에 `mailSubject`가 없음: 이미 반영된 노드입니다. 3번으로 갑니다.
+- **근거:** 기록됨(코드, 로컬 확인). Jira 메뉴는 재구성입니다.
+
+> **자리표시자** `<CF_MAIL_SUBJECT>`: 예전 `메일 제목` 필드의 `fieldId`. 찾아볼 필요 없이 줄 전체를 지우면 됩니다.
+
+> **참고:** 필드를 지우면 예전 이슈의 이 필드 값은 사라지지만, 제목은 설명에 남아 있습니다. 중복 확인은 이 필드가 아니라 `mail_message` 테이블과 대조합니다(5C.9).
 
 #### 5C.5 새 필드 ID 적기
 
 - **화면:** Jira에 로그인한 브라우저.
-- **할 일:** [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기) 두 번째 주소를 다시 열고 새 필드 두 개를 찾습니다.
-- **성공 시:** 둘 다 `customfield_<숫자>` 형식의 `fieldId`로 보입니다. 비공개 메모에 적습니다.
+- **할 일:** [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기) 두 번째 주소를 다시 열고 새 필드를 찾습니다.
+- **성공 시:** `customfield_<숫자>` 형식의 `fieldId`로 보입니다. 비공개 메모에 적습니다.
 - **실패 시 확인:** 5C.4를 확인합니다.
 - **근거:** 재구성, 아직 하지 않음.
 
-> **자리표시자**
-> - `<CF_MAIL_SUBJECT>`: 그 페이지에서 `메일 제목`의 `fieldId`.
-> - `<CF_MAIL_MESSAGE_ID>`: 그 페이지에서 `메일 Message-ID`의 `fieldId`.
+> **자리표시자** `<CF_MAIL_MESSAGE_ID>`: 그 페이지에서 `메일 Message-ID`의 `fieldId`.
 
 #### 5C.6 첨부 설정 확인
 
@@ -567,8 +634,8 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 
 - **화면:** n8n → `opsflow-intake-submit-api`([Phase 5A](phase-5a.md#한국어)에서 만든 워크플로).
 - **할 일:** 노드 다섯 곳을 바꿉니다. 메일 파일 없이 붙여넣은 요청은 전과 똑같이 동작합니다.
-  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, 회신 헤더의 Message-ID `references`, 본문 인용 블록 `quotes`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다. `mail.split`이 `true`(검토자가 *별개의 이슈 등록 건*을 체크하고, 그 메일이 이미 등록된 고객사를 고름)면 아래 선점에 넘기는 메일 값을 비워, 메일이 아닌 접수처럼 등록하고 메일 기록을 남기지 않습니다. Jira 메일 필드는 그대로 채웁니다.
-  2. `Code - Jira 등록 데이터 구성`: 코드를 현재 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 [5A.5](phase-5a.md#5a5-jira-등록-데이터-만들기)에서 바꿨던 값을 다시 넣습니다. `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`는 5C.4·5C.5를 마칠 때까지 그대로 둡니다. 자리표시자인 동안에는 두 메일 필드를 넣지 않습니다.
+  1. `Code - 등록 요청 검증`: 코드를 현재 [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)로 바꿉니다. 선택 항목 `mail`(`message_key`, `sender`, `sent_at`, `subject`, `subject_norm`, 회신 헤더의 Message-ID `references`, 본문 인용 블록 `quotes`)을 받고, 형식이 틀리면 `errors.mail`과 함께 `400`을 돌려줍니다. `mail.split`이 `true`(검토자가 *별개의 이슈 등록 건*을 체크하고, 그 메일이 이미 등록된 고객사를 고름)면 아래 선점에 넘기는 메일 값을 비워, 메일이 아닌 접수처럼 등록하고 메일 기록을 남기지 않습니다. Jira의 `메일 Message-ID` 필드는 그대로 채웁니다.
+  2. `Code - Jira 등록 데이터 구성`: 코드를 현재 [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)로 바꾸고 [5A.5](phase-5a.md#5a5-jira-등록-데이터-만들기)에서 바꿨던 값을 다시 넣습니다. `<CF_MAIL_MESSAGE_ID>`는 5C.4·5C.5를 마칠 때까지 그대로 둡니다. 자리표시자인 동안에는 메일 필드를 넣지 않습니다.
   3. `Postgres - 접수 ID 선점`: **Query**를 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 **2C)**로 바꾸고, **Query Parameters**(Expression):
 
      ```text
@@ -650,7 +717,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.14 메일 파일을 새 이슈에 첨부로 올리기
 
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<OPS_DIR>`의 VM 셸, 브라우저.
-- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
+- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 이전 메일에만 있는 사진은 5C.14b처럼 빼고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -681,9 +748,22 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - Jira에서 한글 파일 이름이 깨짐: 파일 이름 형태와 함께 알려 주세요. n8n이 이름을 넘기는 방식에 따라 다릅니다.
 - **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(파일 3개 모두 올림. 2026-12-18 소유자 요청으로 파일별 체크박스는 뺌). 2026-12-19 소유자 요청으로 상태 표시를 딱지·진행 막대·완료 제목으로 바꾸고 로컬 Chromium `?mock=1`에서 대기·올리는 중·첨부됨을 확인(실패·직접 첨부 필요는 가상 화면으로만 확인). Jira 업로드는 2026-12-19 `opsflow-bot`으로 가상 데이터로 실행. 상태 표시는 따로 확인하지 않음.
 
+#### 5C.14b 이전 메일의 사진 빼기
+
+- **화면:** VM 셸, 이어서 브라우저.
+- **할 일:** 페이지 파일만 바뀌고 n8n은 그대로입니다. 관리자 가이드의 [GitHub 변경 반영](../operations-runbook.md#github-변경-반영) 블록으로 배포하고 Ctrl+Shift+R로 페이지를 엽니다. 메일 아래에 이전 메일이 붙어 있으면, 그 이전 메일에만 나오는 사진은 **이전 메일 인용도 AI 초안 분석에 넣기**를 체크했을 때만 올립니다. 공통 서명 로고처럼 새로 쓴 부분에도 있는 사진은 올립니다.
+- **붙여 넣을 내용:** 없습니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 **메일**을 고르고 [`reply-images.synthetic.eml`](../../fixtures/mail/reply-images.synthetic.eml)을 놓습니다.
+- **성공 시:** 목록에 `new-screen.png`와 `logo.png`가 보이고 그 아래에 *이전 메일에 있던 사진 2개는 올리지 않습니다*가 나옵니다. 체크하면 사진 4개가 모두, 체크를 풀면 다시 2개가 보입니다.
+- **실패 시 확인:**
+  - 처음부터 4개가 보임: 이전 페이지 파일이 남아 있습니다. 다시 복사하고 Ctrl+Shift+R을 누릅니다.
+  - 실제 메일에서 이전 사진이 계속 보임: 이전 메일이 시작되는 곳이나 사진의 자리를 알아내지 못하면, 필요한 사진을 잃지 않도록 모두 올립니다. 메일 프로그램과 인용이 시작되는 모양만 적어(메일 내용은 빼고) [`mail.js`](../../web/intake/assets/mail.js)에 형식을 추가합니다.
+- **근거:** 2026-12-24 로컬 Chromium `?mock=1`에서 가상 `.eml`·`.msg` 12개로 확인(Outlook처럼 HTML을 RTF로 감싼 파일 포함). 실제 메일은 확인 전입니다.
+
+> **참고:** 문서 같은 일반 첨부는 전달된 메일에서 온 것이라도 늘 목록에 나옵니다. 메일 파일에는 그 첨부가 어느 메일의 것인지 적혀 있지 않습니다.
+
 #### 남은 구축 단계 (계획)
 
-1. **Jira 메일 필드**(5C.4·5C.5 뒤): `Code - Jira 등록 데이터 구성`의 `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`를 바꿉니다.
+1. **Jira 메일 필드**(5C.4·5C.5 뒤): `Code - Jira 등록 데이터 구성`의 `<CF_MAIL_MESSAGE_ID>`를 바꿉니다.
 2. **새로 만들지 않고 연결:** 판정이 `linked`이면 거절만 하지 않고 회신을 기존 이슈에 `role = 'linked'`로 기록(ML-09).
 3. **GenAI 보조:** 정확히 맞는 건이 없는데 회신처럼 보이면 OCI GenAI가 처음 보는 인용 형식을 읽고 후보 이슈를 제안. 결정은 사람이 합니다.
 
@@ -704,4 +784,4 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - [Atlassian: Add an attachment to a Jira Cloud work item with the REST API](https://support.atlassian.com/jira/kb/how-to-add-an-attachment-to-a-jira-cloud-issue-using-rest-api/)
 - [Jira Cloud REST API v3: Issue attachments (required scopes)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-attachments/)
 - [postal-mime (npm)](https://www.npmjs.com/package/postal-mime)
-- [@kenjiuno/msgreader (npm)](https://www.npmjs.com/package/@kenjiuno/msgreader)
+- [@kenjiuno/msgreader (npm)](https://www.npmjs.com/package/@kenjiuno/msgreader), [@kenjiuno/decompressrtf (npm)](https://www.npmjs.com/package/@kenjiuno/decompressrtf)

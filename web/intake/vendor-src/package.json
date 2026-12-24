@@ -6,6 +6,7 @@
     "build": "esbuild entry.js --bundle --minify --format=iife --platform=browser --target=es2020 --inject:./buffer-shim.js --alias:stream=./empty.js --legal-comments=none --outfile=../assets/vendor/mail-parsers.js && node mark-allow.js ../assets/vendor/mail-parsers.js"
   },
   "dependencies": {
+    "@kenjiuno/decompressrtf": "0.1.4",
     "@kenjiuno/msgreader": "1.29.0",
     "buffer": "6.0.3",
     "postal-mime": "4.2.1",

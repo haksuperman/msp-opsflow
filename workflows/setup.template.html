@@ -79,7 +79,6 @@ const FIELDS = [
   { id: "CF_START_DATE", label: "시작일 필드 ID", re: CF, names: ["시작일"] },
   { id: "CF_CONTACT", label: "고객담당자 필드 ID", re: CF, names: ["고객담당자"] },
   { id: "CF_PARTICIPANTS", label: "참여자 필드 ID", re: CF, names: ["참여자"], optional: true },
-  { id: "CF_MAIL_SUBJECT", label: "메일 제목 필드 ID", re: CF, names: ["메일 제목"], optional: true },
   { id: "CF_MAIL_MESSAGE_ID", label: "메일 Message-ID 필드 ID", re: CF, names: ["메일 Message-ID"], optional: true },
   { id: "JIRA_TEAM_GROUP", label: "담당자 그룹 이름", re: /\S/, hint: "담당자 목록에 보일 팀원이 든 Jira 그룹입니다. Atlassian Administration → <b>Directory</b> → <b>Groups</b>에서 이름을 그대로 복사합니다.", bad: "그룹 이름을 넣어 주세요." },
   { id: "OCI_REGION", label: "OCI GenAI 리전", re: /^[a-z]{2}-[a-z]+-\d$/, hint: "GenAI API 키를 만든 리전의 식별자입니다. 예: <code>us-chicago-1</code>. OCI 콘솔 오른쪽 위 리전 메뉴 → <b>Manage regions</b>에서 봅니다.", bad: "us-chicago-1 같은 모양입니다." },
