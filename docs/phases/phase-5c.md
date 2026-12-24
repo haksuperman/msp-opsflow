@@ -301,7 +301,7 @@
 ### 5C.14 Upload the mail files to the new issue
 
 - **Where:** n8n → **Overview** → **Create workflow**, then the VM shell in `<OPS_DIR>`, then the browser.
-- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
+- **Do:** after the issue is created, the page sends every listed file (attachments and inline images; there is no per-file choice, pictures found only in an earlier mail are left out as in 5C.14b, and the original mail file itself is not uploaded) one by one to a new API, which checks that the intake ID created that very issue and hands the file to Jira as an attachment. Files are not stored on the server (ML-10). A file over 15 MB, or one the browser cannot extract (for example a mail embedded in a `.msg`), is shown with a yellow *직접 첨부 필요* label and the reason next to its size (for example *15MB 초과*): attach it in Jira by hand.
   1. Create workflow `opsflow-intake-attach-api`, tags `opsflow`, `intake`, `api`, with these nodes:
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -331,6 +331,19 @@
   - *실패 · HTTP 502* on the result screen: open **Executions** and read the error of `Jira - 첨부 추가` (for example the attachment size limit in Jira, or the credential).
   - Korean file names show garbled in Jira: report it with the file name pattern; it depends on how n8n passes the name.
 - **Source:** Code nodes and the SQL checked on 2026-12-18 locally (valid request; bad key; no file; two files; file taken back from the webhook; target check before and after the key is stored, another key, a quote in the key). Page checked in local Chromium with `?mock=1` (all three files uploaded; on 2026-12-18 the per-file checkboxes were removed at the owner's request). On 2026-12-19, at the owner's request, the status display became labels, a progress bar and a finished title; waiting, uploading and attached were checked in local Chromium with `?mock=1` (failed and *직접 첨부 필요* only on a synthetic screen). The Jira upload ran on 2026-12-19 under `opsflow-bot` with synthetic data; the status display is not separately confirmed there.
+
+### 5C.14b Leave out the pictures of earlier mails
+
+- **Where:** the VM shell, then the browser.
+- **Do:** only the page files change; n8n stays as it is. Deploy them with the block of [Apply a change from GitHub](../operations-runbook.md#apply-a-change-from-github), then open the page with Ctrl+Shift+R. When a mail carries earlier mails below it, a picture that appears only in that earlier part is not uploaded unless **이전 메일 인용도 AI 초안 분석에 넣기** is ticked. A picture that is also in the new part, such as a shared signature logo, is uploaded.
+- **Paste:** nothing to paste. Open `http://localhost:<LOCAL_PORT>/?mock=1`, choose **메일** and drop [`reply-images.synthetic.eml`](../../fixtures/mail/reply-images.synthetic.eml).
+- **Success:** the list shows `new-screen.png` and `logo.png`, and below it *이전 메일에 있던 사진 2개는 올리지 않습니다*. Tick the box: all four pictures are listed. Untick it: two again.
+- **If it fails:**
+  - All four are listed at once: the old page files are still in use; copy them again and press Ctrl+Shift+R.
+  - A real mail still lists old pictures: the page could not tell where the earlier mail starts or where the picture sits, so it keeps every picture rather than losing one. Note the mail program and how its quote begins (no mail content) and add the format to [`mail.js`](../../web/intake/assets/mail.js).
+- **Source:** Checked locally on 2026-12-24 with `?mock=1` in Chromium: 12 synthetic `.eml` and `.msg` files, including HTML wrapped in RTF as Outlook saves it. Not yet checked with a real mail.
+
+> **Note:** ordinary attachments such as documents are always listed, even when they came with a forwarded mail: a mail file does not say which mail in the chain they belong to.
 
 ### Remaining build steps (planned)
 
@@ -650,7 +663,7 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 #### 5C.14 메일 파일을 새 이슈에 첨부로 올리기
 
 - **화면:** n8n → **Overview** → **Create workflow**, 이어서 `<OPS_DIR>`의 VM 셸, 브라우저.
-- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
+- **할 일:** 이슈를 만든 뒤 페이지가 목록의 파일(첨부와 본문 이미지. 파일별로 고르지 않고, 이전 메일에만 있는 사진은 5C.14b처럼 빼고, 원본 메일 파일 자체는 올리지 않음)을 모두 하나씩 새 API로 보냅니다. API는 그 접수 ID로 만든 바로 그 이슈인지 확인한 뒤 파일을 Jira 첨부로 넘깁니다. 서버에는 파일을 저장하지 않습니다(ML-10). 15MB를 넘거나 브라우저가 꺼내지 못한 파일(예: `.msg` 안에 넣은 메일)은 노란 *직접 첨부 필요* 딱지와 크기 옆 이유(예: *15MB 초과*)로 보이며 Jira에서 직접 올립니다.
   1. 워크플로 `opsflow-intake-attach-api`(태그 `opsflow`, `intake`, `api`)를 만들고 아래 노드를 둡니다.
      - **Webhook** `Webhook - 첨부 요청 수신`: `POST`, **Path** `opsflow/intake/v1/attach`, *Header Auth* `opsflow-frontendhook-key`, **Respond** *Using 'Respond to Webhook' Node*.
      - **Code** `Code - 첨부 요청 검증`: [`code-attach-validate.js`](../../workflows/opsflow-intake-attach-api/code-attach-validate.js).
@@ -681,6 +694,19 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
   - Jira에서 한글 파일 이름이 깨짐: 파일 이름 형태와 함께 알려 주세요. n8n이 이름을 넘기는 방식에 따라 다릅니다.
 - **근거:** 2026-12-18 로컬에서 Code 노드와 SQL 확인(정상 요청, 잘못된 키, 파일 없음, 파일 두 개, Webhook에서 파일 다시 꺼내기, 키 저장 전후의 대상 확인, 다른 키, 키 안의 따옴표). 로컬 Chromium `?mock=1`로 페이지 확인(파일 3개 모두 올림. 2026-12-18 소유자 요청으로 파일별 체크박스는 뺌). 2026-12-19 소유자 요청으로 상태 표시를 딱지·진행 막대·완료 제목으로 바꾸고 로컬 Chromium `?mock=1`에서 대기·올리는 중·첨부됨을 확인(실패·직접 첨부 필요는 가상 화면으로만 확인). Jira 업로드는 2026-12-19 `opsflow-bot`으로 가상 데이터로 실행. 상태 표시는 따로 확인하지 않음.
 
+#### 5C.14b 이전 메일의 사진 빼기
+
+- **화면:** VM 셸, 이어서 브라우저.
+- **할 일:** 페이지 파일만 바뀌고 n8n은 그대로입니다. 관리자 가이드의 [GitHub 변경 반영](../operations-runbook.md#github-변경-반영) 블록으로 배포하고 Ctrl+Shift+R로 페이지를 엽니다. 메일 아래에 이전 메일이 붙어 있으면, 그 이전 메일에만 나오는 사진은 **이전 메일 인용도 AI 초안 분석에 넣기**를 체크했을 때만 올립니다. 공통 서명 로고처럼 새로 쓴 부분에도 있는 사진은 올립니다.
+- **붙여 넣을 내용:** 없습니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 **메일**을 고르고 [`reply-images.synthetic.eml`](../../fixtures/mail/reply-images.synthetic.eml)을 놓습니다.
+- **성공 시:** 목록에 `new-screen.png`와 `logo.png`가 보이고 그 아래에 *이전 메일에 있던 사진 2개는 올리지 않습니다*가 나옵니다. 체크하면 사진 4개가 모두, 체크를 풀면 다시 2개가 보입니다.
+- **실패 시 확인:**
+  - 처음부터 4개가 보임: 이전 페이지 파일이 남아 있습니다. 다시 복사하고 Ctrl+Shift+R을 누릅니다.
+  - 실제 메일에서 이전 사진이 계속 보임: 이전 메일이 시작되는 곳이나 사진의 자리를 알아내지 못하면, 필요한 사진을 잃지 않도록 모두 올립니다. 메일 프로그램과 인용이 시작되는 모양만 적어(메일 내용은 빼고) [`mail.js`](../../web/intake/assets/mail.js)에 형식을 추가합니다.
+- **근거:** 2026-12-24 로컬 Chromium `?mock=1`에서 가상 `.eml`·`.msg` 12개로 확인(Outlook처럼 HTML을 RTF로 감싼 파일 포함). 실제 메일은 확인 전입니다.
+
+> **참고:** 문서 같은 일반 첨부는 전달된 메일에서 온 것이라도 늘 목록에 나옵니다. 메일 파일에는 그 첨부가 어느 메일의 것인지 적혀 있지 않습니다.
+
 #### 남은 구축 단계 (계획)
 
 1. **Jira 메일 필드**(5C.4·5C.5 뒤): `Code - Jira 등록 데이터 구성`의 `<CF_MAIL_SUBJECT>`·`<CF_MAIL_MESSAGE_ID>`를 바꿉니다.
@@ -704,4 +730,4 @@ See the exit criteria in the [rollout plan, Phase 5C](../oci-rollout-plan.md#pha
 - [Atlassian: Add an attachment to a Jira Cloud work item with the REST API](https://support.atlassian.com/jira/kb/how-to-add-an-attachment-to-a-jira-cloud-issue-using-rest-api/)
 - [Jira Cloud REST API v3: Issue attachments (required scopes)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-attachments/)
 - [postal-mime (npm)](https://www.npmjs.com/package/postal-mime)
-- [@kenjiuno/msgreader (npm)](https://www.npmjs.com/package/@kenjiuno/msgreader)
+- [@kenjiuno/msgreader (npm)](https://www.npmjs.com/package/@kenjiuno/msgreader), [@kenjiuno/decompressrtf (npm)](https://www.npmjs.com/package/@kenjiuno/decompressrtf)

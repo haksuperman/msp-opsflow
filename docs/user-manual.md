@@ -56,6 +56,7 @@ Pick how the request came in, fill it in as below, then press **초안 만들기
 **메일**
 
 - `.eml` comes from 「원문 받기」 in the groupware; `.msg` is a file dragged out of Outlook.
+- Pictures that are only in an earlier mail below the new text are not uploaded. To upload them too, tick **이전 메일 인용도 AI 초안 분석에 넣기**.
 - If the mail, or the mail it replies to, is already registered, a red note shows the issue. Continue in that issue.
 - If the same mail holds a different request, tick *…와 별개의 이슈 등록 건임을 직접 확인했습니다* and go on.
 
@@ -197,6 +198,7 @@ OpsFlow를 매일 쓰는 팀원을 위한 안내입니다. OpsFlow를 운영하�
 **메일**
 
 - `.eml`은 그룹웨어의 「원문 받기」로 받고, `.msg`는 Outlook에서 끌어낸 파일입니다.
+- 아래에 붙은 이전 메일에만 있는 사진은 올리지 않습니다. 함께 올리려면 **이전 메일 인용도 AI 초안 분석에 넣기**를 체크합니다.
 - 이미 등록된 메일이나 그 회신이면 빨간 안내에 이슈가 보입니다. 그 이슈에 이어서 기록합니다.
 - 같은 메일에 다른 요청이 담겨 있으면 *…와 별개의 이슈 등록 건임을 직접 확인했습니다*를 체크하고 진행합니다.
 

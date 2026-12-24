@@ -566,7 +566,7 @@ OpsFlow fills these fields when it creates an issue (type `작업`). All of them
 | Field | What OpsFlow puts in |
 | --- | --- |
 | 요약 | `[<customer>] <reviewed title>` |
-| 설명 | Reviewed summary lines and the source text; a JSM request adds its link on top |
+| 설명 | Reviewed summary lines, then the source text below a divider; a JSM request adds its link on top |
 | 고객사, 발생 경로 | The chosen option |
 | 소통 채널 | One of 메일, OCI-HelpCenter(JSM), 메신저, 유선 |
 | 고객 담당자, 시작일 | Reviewed values |
@@ -1181,7 +1181,7 @@ OpsFlow가 이슈(유형 `작업`)를 만들 때 채우는 필드입니다. 모�
 | 필드 | OpsFlow가 넣는 값 |
 | --- | --- |
 | 요약 | `[<고객사>] <검토한 제목>` |
-| 설명 | 검토한 요약 항목과 원문. JSM 요청이면 맨 위에 요청 링크 |
+| 설명 | 검토한 요약 항목, 구분선 아래 원문. JSM 요청이면 맨 위에 요청 링크 |
 | 고객사, 발생 경로 | 고른 선택지 |
 | 소통 채널 | 메일, OCI-HelpCenter(JSM), 메신저, 유선 중 하나 |
 | 고객 담당자, 시작일 | 검토한 값 |
