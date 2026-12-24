@@ -274,8 +274,8 @@ const judge = () => {
 }
 {
   const f = "opsflow-similar-suggest/", end = "Code - 댓글 구성";
-  flow("opsflow-similar-suggest", ["opsflow", "similar"], "유사 이슈 제안(10분마다)", [
-    every("Schedule - 10분마다", 10),
+  flow("opsflow-similar-suggest", ["opsflow", "similar"], "유사 이슈 제안(5분마다)", [
+    every("Schedule - 5분마다", 5),
     sql("Postgres - 제안 설정 읽기", sqlFile(f + "suggest-settings.sql")),
     bool("If - 기능 켜짐", "{{ $json.similar_enabled }}"),
     http("Jira - 신규 이슈 검색", "POST", `${API}/search/jql`, "jira", {

@@ -8,7 +8,7 @@
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
-  - `opsflow-similar-suggest` (every 10 minutes) summarises each new issue the same way, takes the 30 nearest cards by vector search, lets the AI pick at most three, reads those originals and their engineer comments again from Jira, lets the AI check once more, and builds the comment. It also stores a provisional card for each new issue right away, so new issues registered together, or one right after another, find each other without waiting for the card workflow; the card workflow replaces it with the full card on its next run.
+  - `opsflow-similar-suggest` (every 5 minutes) summarises each new issue the same way, takes the 30 nearest cards by vector search, lets the AI pick at most three, reads those originals and their engineer comments again from Jira, lets the AI check once more, and builds the comment. It also stores a provisional card for each new issue right away, so new issues registered together, or one right after another, find each other without waiting for the card workflow; the card workflow replaces it with the full card on its next run.
 - **Comments start off.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Comments are turned on in 5I.9, after checking that the morning briefing, the daytime checks and the three-day rule leave out comments by `opsflow-bot` (SG-07).
 - **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. *Same problem* needs target, symptom and an error code or trigger; otherwise it drops to *worth a look*. *Worth a look* needs the same target or the same error code; otherwise the case is not shown. The second check takes cause, action and progress from the candidate's own record only.
 - **Before the AI:** names in Jira mentions become `@MSP담당N`, and e-mail addresses, phone numbers, IP addresses and OCIDs written in the text become `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`. Links (including Jira addresses) become `[링크]`. Customer names registered in the admin page (`alert_route`) become `[고객사]` and OpsFlow member display names become `[담당자]`, ignoring spaces. A name followed by a job title (for example `<NAME> 선임`, `<NAME>님`) or right after a customer name becomes `[이름]`. A short form of a customer name that is not registered, and names written with no title, can remain.
@@ -27,7 +27,7 @@
 
 **`opsflow-similar-card`:** `Schedule - 30분마다` (and `Trigger manually`) → `Postgres - 카드 설정 읽기` → `If - 기능 켜짐` → `Code - 카드 검색 조건` → `Jira - 바뀐 이슈 검색` → `Code - 카드 후보 정리` → `If - 바뀐 이슈 있음` → `Jira - 댓글 조회` → `Code - 카드 요청 구성` → `If - 만들 카드 있음` → `OCI GenAI - 카드 요약` → `Code - 카드 결과 정리` → `If - 저장할 카드 있음` → `OCI GenAI - 카드 임베딩` → `Code - 카드 저장 SQL` → `Postgres - 카드 저장`. The false side of each `If - … 있음` goes straight to `Code - 카드 저장 SQL`.
 
-**`opsflow-similar-suggest`:** `Schedule - 10분마다` (and `Trigger manually`) → `Postgres - 제안 설정 읽기` → `If - 기능 켜짐` → `Jira - 신규 이슈 검색` → `Code - 제안 대상 고르기` → `If - 제안 대상 있음` → `OCI GenAI - 신규 이슈 분석` → `Code - 신규 이슈 정리` → `If - 정리된 이슈 있음` → `OCI GenAI - 질의 임베딩` → `Code - 후보 검색 SQL` → `If - 검색할 이슈 있음` → `Postgres - 후보 검색` → `Code - 1차 비교 요청` → `If - 비교할 후보 있음` → `OCI GenAI - 1차 비교` → `Code - 1차 결과 정리` → `If - 확인할 후보 있음` → `Jira - 후보 원본 조회` → `Code - 2차 확인 요청` → `OCI GenAI - 2차 확인` → `Code - 댓글 구성` → `If - 댓글 남김` → `Jira - 제안 댓글 등록` → `Code - 기록 SQL` → `Postgres - 처리 결과 기록`. The false side of each `If - … 있음` goes to `Code - 댓글 구성`; the false side of `If - 댓글 남김` goes to `Code - 기록 SQL`.
+**`opsflow-similar-suggest`:** `Schedule - 5분마다` (and `Trigger manually`) → `Postgres - 제안 설정 읽기` → `If - 기능 켜짐` → `Jira - 신규 이슈 검색` → `Code - 제안 대상 고르기` → `If - 제안 대상 있음` → `OCI GenAI - 신규 이슈 분석` → `Code - 신규 이슈 정리` → `If - 정리된 이슈 있음` → `OCI GenAI - 질의 임베딩` → `Code - 후보 검색 SQL` → `If - 검색할 이슈 있음` → `Postgres - 후보 검색` → `Code - 1차 비교 요청` → `If - 비교할 후보 있음` → `OCI GenAI - 1차 비교` → `Code - 1차 결과 정리` → `If - 확인할 후보 있음` → `Jira - 후보 원본 조회` → `Code - 2차 확인 요청` → `OCI GenAI - 2차 확인` → `Code - 댓글 구성` → `If - 댓글 남김` → `Jira - 제안 댓글 등록` → `Code - 기록 SQL` → `Postgres - 처리 결과 기록`. The false side of each `If - … 있음` goes to `Code - 댓글 구성`; the false side of `If - 댓글 남김` goes to `Code - 기록 SQL`.
 
 Every `If - … 있음` and `If - 댓글 남김` has the same condition: `{{ $json.skip === true }}` → **Boolean** → *is false*. The Code nodes return one `{ skip: true }` item when there is nothing to do, and the last Code node of each workflow reads what earlier nodes produced, so one path per run reaches it.
 
@@ -216,7 +216,7 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   10. `Code - 댓글 구성` ([`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js)). Connect the false sides of the five `If - … 있음` nodes to it.
   11. `If - 댓글 남김`, then `Jira - 제안 댓글 등록`: `POST`, **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment`, `opsflow-jira-bot-work`, **Send Body** on, *JSON*, *Using JSON*, **Expression** `{{ JSON.stringify($json.comment_body) }}`; Batching `5` per `1000` ms; On Error *Continue*.
   12. `Code - 기록 SQL` ([`code-suggest-record-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-record-sql.js)); connect the false side of `If - 댓글 남김` to it too. Then `Postgres - 처리 결과 기록`: **Query** (Expression) `{{ $json.sql }}`.
-  13. `Schedule - 10분마다` (*Minutes*, `10`) and `Trigger manually`, both to `Postgres - 제안 설정 읽기`. **Save**.
+  13. `Schedule - 5분마다` (*Minutes*, `5`) and `Trigger manually`, both to `Postgres - 제안 설정 읽기`. **Save**.
 - **Success:** the workflow saves without red nodes.
 - **If it fails:** as in 5I.4.
 - **Source:** Reconstructed (Code nodes and SQL run locally with mock inputs: dry run, comment, follow-up once, failure and one retry).
@@ -239,7 +239,7 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   1. With synthetic data prepare ten new issues with a known right answer and three whose titles look alike but whose problem differs. Run the suggestion workflow and compare `preview` with the answers.
   2. Pass: at least 8 of the 10 find the right case, and at most one wrong case is shown overall. If not, send the issue keys and `preview` texts; the prompts are adjusted before going on.
   3. **Publish** both workflows. **Version name** `v1.0.0 - 유사 이슈 카드 추가` and `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`; **Describe changes** `새 워크플로: 이슈 카드와 벡터 30분마다 갱신` and `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
-- **Success:** both appear as published; the card workflow runs every 30 minutes and the suggestion workflow every 10 minutes without errors in **Executions**.
+- **Success:** both appear as published; the card workflow runs every 30 minutes and the suggestion workflow every 5 minutes without errors in **Executions**.
 - **Source:** Publish recorded (2026-12-21). Sub-steps 1 and 2 are not done yet.
 
 ### 5I.9 Turn comments on
@@ -257,14 +257,14 @@ The morning briefing and the daytime checks read Jira comments. The queries of [
   sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
   ```
 
-- **Success:** both nodes show `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 10 minutes, and `similar_issue_run` shows `commented` for it.
+- **Success:** both nodes show `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 5 minutes, and `similar_issue_run` shows `commented` for it.
 - **If it fails:** `jira_bot_account_id` is empty: do 5I.3. The field is missing: the **Query** is not the one of 5D.2 or 5E.5. `failed` with `403` in `similar_issue_run.detail`: sub-step 2. To stop comments again, run the same `UPDATE` with `false`.
 - **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment. A new issue whose suggestion still fails after three retries (`failed`, `attempts` 4, field `similar_failed` of the query) is tagged `유사 이슈 확인 실패` once, in the next morning briefing; with `ai_enabled = false` only issues already listed in the briefing show the tag.
 - **Source:** Recorded: sub-step 1 (2026-12-22); comments on and the first real comments (2026-12-24, two similar issues of one customer registered minutes apart, each listed as the other's case).
 
 ## Exit check
 
-The card table covers the issues of the space; a new synthetic issue gets a dry-run comment with the right past case within 10 minutes; nothing is written to Jira.
+The card table covers the issues of the space; a new synthetic issue gets a dry-run comment with the right past case within 5 minutes; nothing is written to Jira.
 
 ## What comes next (not in this phase)
 
@@ -287,7 +287,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
-  - `opsflow-similar-suggest`(10분마다)는 신규 이슈를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 골라 AI가 최대 3건을 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 한 번 더 확인한 뒤 댓글을 만듭니다. 신규 이슈의 임시 카드도 바로 저장해서, 함께 또는 연달아 등록된 신규 이슈끼리 카드 워크플로를 기다리지 않고 서로 찾습니다. 임시 카드는 카드 워크플로가 다음 실행에서 정식 카드로 바꿉니다.
+  - `opsflow-similar-suggest`(5분마다)는 신규 이슈를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 골라 AI가 최대 3건을 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 한 번 더 확인한 뒤 댓글을 만듭니다. 신규 이슈의 임시 카드도 바로 저장해서, 함께 또는 연달아 등록된 신규 이슈끼리 카드 워크플로를 기다리지 않고 서로 찾습니다. 임시 카드는 카드 워크플로가 다음 실행에서 정식 카드로 바꿉니다.
 - **처음에는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글은 아침 브리핑, 업무 중 확인, 3영업일 규칙이 `opsflow-bot` 댓글을 빼는지(SG-07) 확인한 뒤 5I.9에서 켭니다.
 - **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. *같은 문제*는 대상, 증상과 오류 코드나 계기 중 하나가 맞아야 하고, 아니면 *참고할 만함*으로 낮춥니다. *참고할 만함*은 대상이나 오류 코드가 같아야 하고, 아니면 보여 주지 않습니다. 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져옵니다.
 - **AI에 보내기 전:** Jira 멘션 이름은 `@MSP담당N`으로, 본문에 그냥 적힌 이메일, 전화번호, IP 주소, OCID는 `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`로 바꿉니다. 링크(Jira 주소 포함)는 `[링크]`로 바꿉니다. 관리자 페이지에 등록된 고객사 이름(`alert_route`)은 `[고객사]`로, OpsFlow 회원 표시 이름은 `[담당자]`로 바꾸며 띄어쓰기 차이는 무시합니다. 직함이 붙은 이름(예: `<NAME> 선임`, `<NAME>님`)과 고객사 이름 바로 뒤의 이름은 `[이름]`으로 바꿉니다. 등록되지 않은 고객사 줄임말과 직함 없이 적힌 이름은 남을 수 있습니다.
@@ -494,7 +494,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   10. `Code - 댓글 구성`([`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js)). `If - … 있음` 다섯 개의 false 쪽을 여기에 연결합니다.
   11. `If - 댓글 남김`, 이어서 `Jira - 제안 댓글 등록`: `POST`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment`, `opsflow-jira-bot-work`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** `{{ JSON.stringify($json.comment_body) }}`, Batching `5`개 `1000` ms, On Error *Continue*.
   12. `Code - 기록 SQL`([`code-suggest-record-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-record-sql.js)). `If - 댓글 남김`의 false 쪽도 여기에 연결합니다. 이어서 `Postgres - 처리 결과 기록`: **Query**(Expression) `{{ $json.sql }}`.
-  13. `Schedule - 10분마다`(*Minutes*, `10`)와 `Trigger manually`를 `Postgres - 제안 설정 읽기`에 연결하고 **Save**합니다.
+  13. `Schedule - 5분마다`(*Minutes*, `5`)와 `Trigger manually`를 `Postgres - 제안 설정 읽기`에 연결하고 **Save**합니다.
 - **성공 시:** 빨간 노드 없이 저장됩니다.
 - **실패 시 확인:** 5I.4와 같습니다.
 - **근거:** 재구성(Code 노드와 SQL을 가짜 입력으로 로컬 실행: dry run, 댓글, 후속 한 번, 실패와 한 번 재시도).
@@ -517,7 +517,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   1. 정답을 아는 신규 가상 이슈 10건과, 제목은 비슷하지만 문제가 다른 이슈 3건을 준비합니다. 제안 워크플로를 실행하고 `preview`를 정답과 비교합니다.
   2. 기준: 10건 중 8건 이상이 맞는 사례를 찾고, 전체에서 틀린 사례는 1건 이하입니다. 못 미치면 이슈 키와 `preview` 글을 알려 주세요. 다음으로 가기 전에 프롬프트를 고칩니다.
   3. 두 워크플로를 **Publish**합니다. **Version name**은 `v1.0.0 - 유사 이슈 카드 추가`와 `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`, **Describe changes**는 `새 워크플로: 이슈 카드와 벡터 30분마다 갱신`과 `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
-- **성공 시:** 둘 다 Publish된 것으로 보이고, **Executions**에 카드 워크플로가 30분마다, 제안 워크플로가 10분마다 오류 없이 돕니다.
+- **성공 시:** 둘 다 Publish된 것으로 보이고, **Executions**에 카드 워크플로가 30분마다, 제안 워크플로가 5분마다 오류 없이 돕니다.
 - **근거:** Publish는 기록됨(2026-12-21). 1~2번은 아직 하지 않았습니다.
 
 #### 5I.9 댓글 켜기
@@ -535,14 +535,14 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
   ```
 
-- **성공 시:** 두 노드에 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE 1`. 비슷한 사례가 있는 다음 신규 이슈에 10분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 `commented`로 남습니다.
+- **성공 시:** 두 노드에 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE 1`. 비슷한 사례가 있는 다음 신규 이슈에 5분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 `commented`로 남습니다.
 - **실패 시 확인:** `jira_bot_account_id`가 비어 있음: 5I.3을 합니다. 그 필드가 없음: **Query**가 5D.2나 5E.5의 것이 아닙니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: 2번 권한이 없습니다. 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
 - **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다. 제안이 재시도 3번 뒤에도 실패한 신규 이슈(`failed`, `attempts` 4, 쿼리의 `similar_failed`)는 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 한 번 붙습니다. `ai_enabled = false`이면 브리핑에 이미 나오는 이슈에만 붙습니다.
 - **근거:** 기록: 1번(2026-12-22), 댓글 켜기와 첫 실제 댓글(2026-12-24, 같은 고객사에서 몇 분 간격으로 등록된 비슷한 이슈 두 건이 서로를 사례로 표시).
 
 ### 완료 확인
 
-카드 표가 스페이스의 이슈를 덮고, 신규 가상 이슈에 10분 안에 맞는 과거 사례가 담긴 dry run 댓글이 만들어지며, Jira에는 아무것도 쓰지 않습니다.
+카드 표가 스페이스의 이슈를 덮고, 신규 가상 이슈에 5분 안에 맞는 과거 사례가 담긴 dry run 댓글이 만들어지며, Jira에는 아무것도 쓰지 않습니다.
 
 ### 다음 단계(이 Phase 밖)
 

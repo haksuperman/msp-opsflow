@@ -3,7 +3,7 @@
   "nodes": [
     {
       "id": "opsflow-similar-suggest-1",
-      "name": "Schedule - 10분마다",
+      "name": "Schedule - 5분마다",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "parameters": {
@@ -11,7 +11,7 @@
           "interval": [
             {
               "field": "minutes",
-              "minutesInterval": 10
+              "minutesInterval": 5
             }
           ]
         }
@@ -658,7 +658,7 @@
     }
   ],
   "connections": {
-    "Schedule - 10분마다": {
+    "Schedule - 5분마다": {
       "main": [
         [
           {
