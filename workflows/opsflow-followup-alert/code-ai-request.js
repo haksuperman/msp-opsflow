@@ -6,7 +6,7 @@
 // 멘션된 사람의 이름이 본문·댓글에 글자로 적혀 있어도 같은 표시로 바꿉니다(AI-05).
 // 내부 요청 스페이스에서 멘션할 수 있는 사람은 이 스페이스를 볼 수 있는 팀원이라 MSP 담당으로 봅니다.
 // 멘션하지 않고 글자로만 적은 고객·Oracle 쪽 이름은 코드가 알아볼 수 없어 그대로 남을 수 있습니다.
-// 서비스 계정(opsflow-bot, Phase 5I)이 쓴 댓글은 엔지니어 기록이 아니므로 AI 입력, 댓글 수, 마지막 댓글 시각에서 뺍니다(SG-07).
+// 서비스 계정(opsflow-bot, Phase 7)이 쓴 댓글은 엔지니어 기록이 아니므로 AI 입력, 댓글 수, 마지막 댓글 시각에서 뺍니다(SG-07).
 // 서비스 계정 ID는 Postgres - 알림 설정 읽기의 jira_bot_account_id에서 읽고, 없으면 아무것도 빼지 않습니다.
 const MODEL = 'openai.gpt-oss-120b';
 const MAX_DESC = 3000;
@@ -130,7 +130,7 @@ return targets.map((t, i) => {
   const comments = human.slice(0, MAX_COMMENTS).reverse();
   // 전체 수에서 받아 온 서비스 계정 댓글 수를 뺌(받아 오지 않은 오래된 서비스 계정 댓글은 셀 수 없음)
   const total = commentsOk && Number.isFinite(r.total) ? Math.max(r.total - botCount, human.length) : human.length;
-  // 업무 중 확인(Phase 5E)용: 댓글 수와 마지막 사람 댓글 시각(최신순으로 받은 첫 사람 댓글)
+  // 업무 중 확인(Phase 5C)용: 댓글 수와 마지막 사람 댓글 시각(최신순으로 받은 첫 사람 댓글)
   const lastComment = human.length ? human[0].created : null;
 
   const people = newPeople();

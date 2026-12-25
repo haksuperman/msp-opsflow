@@ -1,7 +1,7 @@
--- OpsFlow Phase 5I: similar issues and past fixes (opsflow database, owner opsflow_n8n)
+-- OpsFlow Phase 7: similar issues and past fixes (opsflow database, owner opsflow_n8n)
 -- 유사 이슈와 조치 제안. 이슈마다 AI가 만든 짧은 카드와 벡터를 두고, 신규 이슈에 비슷한 사례를 Jira 댓글로 제안합니다.
 -- 이슈 본문·댓글 원문과 제안 댓글 내용은 저장하지 않습니다. 카드는 Jira에서 언제든 다시 만들 수 있습니다.
--- 먼저 관리자 계정(postgres)으로 CREATE EXTENSION vector; 를 실행한 뒤(Phase 5I 가이드 5I.3),
+-- 먼저 관리자 계정(postgres)으로 CREATE EXTENSION vector; 를 실행한 뒤(Phase 7 가이드 7.3),
 -- opsflow_n8n(테이블 소유자)으로 0011 다음에 한 번 실행합니다.
 BEGIN;
 

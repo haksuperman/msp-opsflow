@@ -1,6 +1,6 @@
 // Code - Jira 등록 데이터 구성 (opsflow-intake-submit-api)
 // Mode: Run Once for All Items, Language: JavaScript
-// <JIRA_PROJECT_KEY>, <ISSUE_TYPE_ID>, <CF_*>: 테스트 Jira 값으로 바꾼다. 확인 위치는 docs/phases/phase-3.md 3.2~3.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
+// <JIRA_PROJECT_KEY>, <ISSUE_TYPE_ID>, <CF_*>: 테스트 Jira 값으로 바꾼다. 확인 위치는 docs/phases/phase-2b.md 2B.2~2B.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
 // 접수 ID(req.intake_id)는 중복 등록 방지용 내부 꼬리표라 Jira 필드에 넣지 않는다(2026-12-20 소유자 결정).
 // 업무 유형은 「작업」 하나만 쓴다. 보고자는 이 요청을 보내는 API 토큰의 계정으로 남는다.
 const FIELD = {
@@ -9,7 +9,7 @@ const FIELD = {
   customer: "<CF_CUSTOMER>",    // 고객사
   channel: "<CF_CHANNEL>",      // 소통 채널
   origin: "<CF_ORIGIN>",        // 발생 경로
-  // Phase 5C 메일 필드(docs/phases/phase-5c.md 5C.4~5C.5). 아직 만들지 않았으면 자리표시자 그대로 두면 넣지 않는다.
+  // Phase 4C 메일 필드(docs/phases/phase-4c.md 4C.4~4C.5). 아직 만들지 않았으면 자리표시자 그대로 두면 넣지 않는다.
   // 메일 제목은 설명의 원문 첫 줄에 있어 필드로 따로 넣지 않는다(2026-12-24 소유자 결정).
   mailMessageId: "<CF_MAIL_MESSAGE_ID>", // 메일 Message-ID
   // 참여자(부). 사용자 선택 필드(여러 명 또는 한 명). 자리표시자 그대로 두면 넣지 않는다.
@@ -45,7 +45,7 @@ const paragraph = text => ({ type: "paragraph", content: [{ type: "text", text }
 const bullet = (...content) => ({ type: "listItem", content });
 const lines = req.bullets.map(b => b.label + ": " + b.text);
 const channelAliases = { "메일": ["이메일", "Email"], "유선": ["전화", "유선 전화"], "OCI-HelpCenter (JSM)": ["OCI-HelpCenter", "JSM"] };
-// JSM 요청으로 접수했으면(Phase 5H) 설명 맨 위에 원래 요청을 링크로 남긴다. 주소가 없으면 번호만.
+// JSM 요청으로 접수했으면(Phase 4D) 설명 맨 위에 원래 요청을 링크로 남긴다. 주소가 없으면 번호만.
 const jsmLine = req.jsm ? [bullet({
   type: "paragraph",
   content: [{ type: "text", text: "OCI-HelpCenter (JSM) 요청: " }, req.jsm.url

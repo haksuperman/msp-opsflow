@@ -1,304 +1,179 @@
-# Phase 5A guide: create issues after review (submit API and intake web)
+# Phase 5A guide: request-side follow-up alerts
 
-[English](#phase-5a-guide-create-issues-after-review-submit-api-and-intake-web) · [한국어](#한국어) · [All phases](README.md)
+[English](#phase-5a-guide-request-side-follow-up-alerts) · [한국어](#한국어) · [All phases](README.md)
 
 ## Scope
 
-- **How it behaves:** submit returns 400 with field errors for an invalid request, 200 with one new test issue, and 409 for the same intake ID without a second issue; 403 without the webhook header; nginx serves only the page and the two API paths, on `127.0.0.1:8080`;
-- Node names, settings and code below come from the working workflow, with real values replaced by placeholders. The guard table DDL, the `Jira - 이슈 생성` request and the If conditions are reconstructed; each step says so.
+- **How it behaves:** both rules find issues in Jira; one message per routed customer, titled by run time, with up to ten issues per section; an unrouted customer is recorded, not posted; each run writes one `alert_run` row and its `alert_sent` history; the workflow is published with a weekday 09:00 KST schedule.
+- Requirements are FU-02, FU-07 and FU-09 to FU-11 in the [requirements](../requirements.md). The SR side is not part of this guide.
+- Channel IDs, the Jira site address, cloud IDs and tokens stay out of this repository; they appear below as placeholders.
 
 ## Before you start
 
-- [Phase 4](phase-4.md) is complete: the draft API answers from the VM, and the credentials from [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials) exist.
-- Steps 2.6 and 2.7 of [Phase 2](phase-2.md#27-create-every-table) created every table.
-- The page files in [`web/intake/`](../../web/intake/), the [nginx template](../../deploy/nginx/templates/frontend.conf.template) and the [Compose override](../../deploy/compose/compose.override.yaml).
+- [Phase 2A](phase-2a.md) is complete: the Slack app is in each customer's alert channel and the credential `opsflow-followup-slack-bot` exists.
+- [Phase 4B](phase-4b.md) is complete: the request space has issues created through intake, and the OpsFlow database credential from [Phase 2B, step 2B.8](phase-2b.md#2b8-create-the-n8n-credentials) exists.
+- Rules: an open request with no assignee, and an open request with no Jira update for three business days (weekends and registered holidays excluded). No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
+- Sources: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ## Workflow at a glance
 
-`Webhook - 등록 요청 수신` → `Jira - 담당자 그룹 조회` → `Code - 등록 요청 검증` → `If - 요청 검증 통과`
+`Schedule - 평일 9시` (and `Trigger manually` for tests) → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → `Code - 알림 대상 계산` → `If - 보낼 메시지 있음`
 
-- false → `Respond - 검증 실패` (400)
-- true → `Jira - 생성 메타데이터 조회` → `Code - Jira 등록 데이터 구성` → `Postgres - 접수 ID 선점` → `If - 신규 접수 여부`
-  - false → `Respond - 중복 접수` (409)
-  - true → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` → `Respond - 등록 완료` (200)
+- true → `Slack - 알림 전송` → `Code - 기록 SQL 구성`
+- false → `Code - 기록 SQL 구성`
+- then `Postgres - 발송 기록 저장`
 
 ## Steps
 
-### 5A.1 Check the intake guard table
+### 5A.1 Check the rules in Jira (read only)
+
+- **Where:** Jira → search bar → **View all work items** → switch to **JQL**.
+- **Do:** run each query and note the counts.
+- **Paste:**
+
+  ```text
+  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND assignee is EMPTY
+  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND updated <= -3d
+  ```
+
+- **Success:** both return lists. `-3d` counts calendar days; business days are counted in n8n (step 5A.7).
+- **If it fails:** "The value does not exist for the field 'project'": the key is wrong or you cannot browse the space.
+
+> **Placeholder** `<JIRA_PROJECT_KEY>`: the key of the request space, the prefix of its issue keys (for example `<KEY>-12`). See [Phase 2B, step 2B.2](phase-2b.md#2b2-create-the-request-space): Jira → **Spaces** → the space → **Space settings** → **Details** → *Key*.
+
+### 5A.4 Set the Jira site address
 
 - **Where:** VM shell in `<OPS_DIR>`.
-- **Do:** the table was made in [Phase 2, step 2.7](phase-2.md#27-create-every-table). Check its structure.
+- **Do:** store the Jira site used for issue links. The tables were made in [Phase 1C, step 1C.7](phase-1c.md#1c7-create-every-table). The `\prompt` lines ask for the value on screen so it is not saved in shell history.
 - **Paste:**
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
+  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
   ```
 
-- **Success:** `submission_id` is the primary key, plus `status`, `jira_key`, `created_at` and `updated_at`.
-- **If it fails:** `Did not find any relation`: run the `sed … jira-submission-guard.sql` command of step 2.7. Without this table every submission fails.
+  Then, inside `psql`:
 
-### 5A.1b Paste the workflow (quick way)
+  ```text
+  \prompt 'Jira site (https://<JIRA_SITE>): ' site
+  UPDATE alert_setting SET jira_site_url = :'site', updated_at = now();
+  \q
+  ```
 
-- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
-- **Do:** paste `opsflow-intake-submit-api`, then go to **5A.8**. It already contains the mail (5C.11) and JSM (5H.4) changes. Steps 5A.2 to 5A.7 explain each node.
-- **Success:** 13 nodes, no red warning.
-- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
+- **Success:** `UPDATE 1`. `enabled` stays `false` until step 5A.9.
+- **If it fails:** `relation "alert_setting" does not exist`: do step 1C.7 of Phase 2.
 
-### 5A.2 Create the workflow and webhook
+> **Placeholders** `<OPS_DIR>` ([Phase 2B, step 2B.1](phase-2b.md#2b1-check-the-compose-project)) and `<JIRA_SITE>` ([Phase 2B, step 2B.4](phase-2b.md#2b4-read-create-metadata-and-note-the-ids)): type the full address, for example `https://<name>.atlassian.net`.
 
-- **Where:** n8n → **Overview** → **Create workflow**.
-- **Do:** name `opsflow-intake-submit-api`, tags `opsflow`, `intake`, `api`. Add **Webhook**, named `Webhook - 등록 요청 수신`: **HTTP Method** `POST`; **Path** `opsflow/intake/v1/submit`; **Authentication** *Header Auth*, credential `opsflow-frontendhook-key`; **Respond** *Using 'Respond to Webhook' Node*.
-- **Success:** the production URL ends with `/webhook/opsflow/intake/v1/submit`.
+### 5A.5 Route one customer
 
-### 5A.3 Read the team group again
-
-- **Do:** copy `Jira - 담당자 그룹 조회` from the draft workflow ([Phase 4, step 4.7](phase-4.md#47-read-the-team-group)) and paste it after the webhook. Keep **Always Output Data** on and **On Error** *Continue*.
-- **Success:** **Execute step** shows the `values` list of active members.
-- **If it fails:** if this node fails, the next node rejects any chosen assignee with "고른 담당자를 Jira에서 배정할 수 없습니다"; only 「미배정」 passes.
-
-### 5A.4 Validate the request
-
+- **Where:** a browser signed in to Jira, then the VM shell.
 - **Do:**
-  1. Add **Code**, named `Code - 등록 요청 검증`, *Run Once for All Items*, JavaScript. Paste [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js). It checks every field again and checks that a chosen assignee is an active member of `<JIRA_TEAM_GROUP>`; an empty assignee means 「미배정」.
-  2. Add **If**, named `If - 요청 검증 통과`. Condition: **Boolean** → value `{{ $json.ok }}` (Expression) → *is true*.
-  3. On the **false** output add **Respond to Webhook**, named `Respond - 검증 실패`: **Respond With** *JSON*; **Response Body** switched to **Expression**:
+  1. Open `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`, find `"고객사"`, and note the `"id"` next to the customer's `"value"`.
+  2. Insert the route inside `psql`:
 
      ```text
-     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     \prompt 'Customer option ID: ' oid
+     \prompt 'Channel ID: ' cid
+     INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
+     \q
      ```
 
-     **Options** → **Response Code** `400`.
-- **Success:** a test event with an empty title goes to the false output and returns `{"status":"invalid","errors":{"title":...}}`.
-- **If it fails:** HTTP 500 with a fixed (non-Expression) **Response Body**: switch the field to **Expression**. This happened in a real run.
+- **Success:** `INSERT 0 1` for the route.
+- **If it fails:** a check-constraint error means the channel ID has spaces or does not start with `C`.
 
-### 5A.5 Build the Jira payload
+> **Placeholders** `<ISSUE_KEY>`: any issue in the space that has `고객사` on its edit screen, for example one created in Phase 4B. The customer option ID is the `id` (digits) in `allowedValues` of `고객사`; the channel ID is from step 2A.2.
+
+### 5A.5b Paste the workflow (quick way)
+
+- **Where:** the paste page of [step 2B.8b](phase-2b.md#2b8b-enter-your-values-and-copy-the-workflows), then n8n.
+- **Do:**
+  1. Paste `opsflow-followup-alert`. It already contains the AI briefing of Phase 5B, which stays off until 5B.10.
+  2. Run the `UPDATE` of 5A.9, item 4, to turn the alert on.
+  3. Press **Execute workflow**. This posts to the channel you routed in 5A.5.
+  4. **Publish** as in 5A.9, item 5.
+
+  Steps 5A.6 to 5A.9 explain each node.
+- **Success:** 18 nodes, no red warning. The briefing arrives in the routed channel, grouped by unassigned and not updated.
+- **If it fails:** see the red-warning notes in [step 2B.8b](phase-2b.md#2b8b-enter-your-values-and-copy-the-workflows).
+
+### 5A.6 Check delivery to the routed channel
+
+- **Where:** n8n → **Overview** → **Create Workflow**.
+- **Do:**
+  1. Name `opsflow-followup-alert`. Add **Trigger manually**.
+  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - 알림 설정 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
+
+     ```sql
+     SELECT s.enabled, s.jira_site_url,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  3. Add **Slack** → *Send a message*, named `Slack - 알림 전송`: credential `opsflow-followup-slack-bot`; **Send Message To** `Channel`; **Channel** *By ID*, Expression `{{ $json.routes[0].channel_id }}` (for this check only); **Message Type** `Simple Text Message`; text `[OpsFlow] 알림 채널 연결 확인`; **Add option** → **Include Link to Workflow** off.
+  4. **Execute workflow**, then save. Do not publish yet.
+- **Success:** the message appears in the routed channel without the n8n footer.
+- **If it fails:** `not_in_channel`: the bot was not invited. `channel_not_found`: wrong channel ID.
+
+> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_n8n` ([Phase 2B, step 2B.8](phase-2b.md#2b8-create-the-n8n-credentials)).
+
+### 5A.7 Find candidates and build messages
 
 - **Do:**
-  1. On the **true** output of `If - 요청 검증 통과`, copy `Jira - 생성 메타데이터 조회` from the draft workflow ([Phase 4, step 4.6](phase-4.md#46-read-jira-create-metadata)).
-  2. Add **Code**, named `Code - Jira 등록 데이터 구성`, *Run Once for All Items*, JavaScript. Paste [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js) and replace `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>` and the five `<CF_*>` values of the callout below. Leave `<CF_PARTICIPANTS>` for 5A.5b and the mail value `<CF_MAIL_MESSAGE_ID>` as they are; the code skips a value that still has angle brackets. The description is the reviewed bullets, a divider, then the source text as normal paragraphs; lines separated by tabs become a table (5A.5c). The issue title is `[<customer>] <reviewed title>`; if the reviewer already started the title with the same `[<customer>]`, it is not added twice, and the whole title is cut at 255 characters. Under the **제목** field the review screen always says the prefix is added on registration and the title field should hold the title only; once a customer is chosen it also shows *Jira 제목: …*. The reporter is the account that owns the API token.
-- **Success:** the node outputs one item `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }`.
-- **If it fails:** "Jira 선택지를 하나로 확인하지 못했습니다": the Customer or origin name is not an option in Jira. Today this stops the run with HTTP 500 (partly verified; should become 400).
+  1. Disconnect the Slack node for now.
+  2. After `Postgres - 알림 설정 읽기` add **HTTP Request**, named `Jira - 후보 검색`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`; **Authentication** `opsflow-jira-bot-work`; **Send Body** on, *JSON*, *Using JSON* (fixed JSON):
 
-> **Placeholders** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: the space key and the `작업` type ID from [Phase 3, step 3.2](phase-3.md#32-create-the-request-space) and [step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), and the `fieldId` of each field from step 3.4.
-
-### 5A.5b Add the participant
-
-The review screen has **담당자 (정)** and next to it **참여자 (부)**, picked from the same team group. 참여자 is optional (default **없음**) and must differ from the assignee.
-
-- **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
-- **Do:** set `participants: "<CF_PARTICIPANTS>"` to the field ID. The code sends a list for a multi-user field and one user for a single-user field.
-- **Success:** checked after 5A.10: register a synthetic request with a 참여자, and the issue's **참여자** field shows that person. Picking the assignee again shows *참여자는 담당자와 다른 사람을 고르세요*.
-- **If it fails:** *Jira 필드를 찾지 못했습니다: customfield_…*: the field is not on the create screen of `작업`. *고른 참여자를 Jira에 넣을 수 없습니다*: the person left the team group; reload and pick again. The field stays empty: `<CF_PARTICIPANTS>` was left as is.
-
-> **Placeholder** `<CF_PARTICIPANTS>`: the `fieldId` of the Jira field **참여자** from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids).
-
-### 5A.5c Show the source text below a divider
-
-For a submit workflow built before 2026-12-24, which put the source text in a code block. A workflow pasted or built from the current files already has this; skip the step. Issues already registered keep their old description.
-
-- **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
-- **Do:** edit only the two places below, so the `<CF_*>` and other values you entered stay as they are. Then **Publish**: check the last version in the Publish Timeline and raise the last number, for example **Version name** `vX.Y.Z - 원문을 구분선 아래 본문으로 표시` with that number, **Describe changes** `Code - Jira 등록 데이터 구성: 원문을 코드 블록 대신 구분선 아래 문단·표로 넣음`.
-- **Paste (JavaScript in the Code node, not an Expression):**
-  1. Find and delete this block inside `const payload = {`:
-
-     ```js
-       description: {
-         type: "doc",
-         version: 1,
-         content: [{
-           type: "bulletList",
-           content: [
-             ...jsmLine,
-             ...lines.map(line => bullet(paragraph(line))),
-             bullet(paragraph("본문"), {
-               type: "codeBlock",
-               content: [{ type: "text", text: req.source_text }]
-             })
-           ]
-         }]
-       },
-     ```
-
-  2. Put this one line in its place:
-
-     ```js
-       description: description(),
-     ```
-
-  3. Paste this just above the comment line `// 참여자 필드가 여러 명 필드면 …`:
-
-     ```js
-     // 설명: 검토한 불릿, 구분선, 원문 순서. 원문은 코드 블록이 아닌 일반 본문이라 Jira에서 표와 사진을 이어 넣을 수 있다.
-     // Jira는 설명을 ADF JSON 길이로 세어 32,767자까지만 받는다. 넘을 것 같으면 원문만 길이가 짧은 코드 블록으로 넣는다.
-     function description() {
-       const doc = source => ({
-         type: "doc",
-         version: 1,
-         content: [
-           { type: "bulletList", content: [...jsmLine, ...lines.map(line => bullet(paragraph(line)))] },
-           { type: "rule" },
-           ...source
-         ]
-       });
-       const body = doc(sourceBlocks(req.source_text));
-       if (JSON.stringify(body).length <= 32000) return body;
-       return doc([{ type: "codeBlock", content: [{ type: "text", text: req.source_text }] }]);
-     }
-
-     // 원문 → ADF 블록. 빈 줄은 문단을 나누고 줄바꿈은 그대로 둔다.
-     // 탭으로 나뉘고 칸 수가 같은 줄이 두 줄 이상 이어지면(엑셀·웹메일 표를 붙여넣은 모양) 표로 바꾼다.
-     function sourceBlocks(text) {
-       const rows = text.replace(/\r\n?/g, "\n").split("\n");
-       const cells = row => row.split("\t");
-       const blocks = [];
-       let para = [];
-       const flush = () => {
-         if (para.length) {
-           blocks.push({ type: "paragraph", content: para.flatMap((t, i) => i ? [{ type: "hardBreak" }, { type: "text", text: t }] : [{ type: "text", text: t }]) });
-         }
-         para = [];
-       };
-       for (let i = 0; i < rows.length; i++) {
-         if (!rows[i].trim()) { flush(); continue; }
-         const n = cells(rows[i]).length;
-         let end = i;
-         while (n > 1 && end < rows.length && rows[end].trim() && cells(rows[end]).length === n) end++;
-         const table = rows.slice(i, end).map(cells);
-         // 첫 칸이 모두 비었으면 표가 아니라 탭으로 들여 쓴 글이다.
-         if (table.length > 1 && table.some(r => r[0].trim())) {
-           flush();
-           blocks.push({ type: "table", content: table.map(r => ({
-             type: "tableRow",
-             content: r.map(c => ({ type: "tableCell", content: [c.trim() ? paragraph(c.trim()) : { type: "paragraph", content: [] }] }))
-           })) });
-           i = end - 1;
-         } else {
-           para.push(rows[i]);
-         }
-       }
-       flush();
-       return blocks;
+     ```json
+     {
+       "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND (assignee is EMPTY OR updated <= -3d) ORDER BY updated ASC",
+       "fields": ["*all"],
+       "expand": "names",
+       "maxResults": 100
      }
      ```
 
-- **Success:** register one synthetic request whose source text has a small table copied from Excel. The new issue shows the reviewed bullets, a divider, then the source text as normal paragraphs with the table as a table. In Jira you can edit the description and paste a picture between the paragraphs.
-- **If it fails:**
-  - `description is not defined`: the block of item 3 is missing.
-  - `Unexpected token`: part of the old block is left; from `summary,` the next lines must be `description: description(),` and `[FIELD.startDate]: …`.
-  - The source text is still in a code block below the divider: the description would exceed Jira's limit (32,767 characters, counted on the JSON), so the code used the shorter form. This is expected for long text or large tables.
+     **Add option** → **Pagination**: mode `Update a Parameter in Each Request`; type `Body`, name `nextPageToken`, value (Expression) `{{ $response.body.nextPageToken }}`; complete when `Other`, Expression `{{ $response.body.isLast !== false }}`; **Limit Pages Fetched** on, max `20`.
+  3. Add **Code**, named `Code - 알림 대상 계산`, *Run Once for All Items*, JavaScript. Paste [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js).
+  4. **Execute workflow**.
+- **Success:** the Code node returns one item per routed customer with `channel_id`, `text`, `records` and `run` (`run.unmapped` lists the unrouted customer's issues), or one `skip: true` item.
+- **If it fails:** 401 "scope does not match": search needs the classic `read:jira-work` scope or the granular set `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`.
 
-> **Note:** only text separated by tabs becomes a table. Tables and pictures inside a mail file are not placed in the description automatically: mail tables arrive as plain text lines, and pictures go to the issue's attachments (5C.14).
+> **Placeholder and credential**
+> - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, the same base as the other Jira nodes ([Phase 2B, step 2B.5](phase-2b.md#2b5-find-the-cloud-id)).
+> - `opsflow-jira-bot-work`: the service account credential with the classic `read:jira-work` scope ([Phase 2B, step 2B.8](phase-2b.md#2b8-create-the-n8n-credentials)).
 
-### 5A.6 Claim the intake ID
-
-- **Do:**
-  1. Add **Postgres**, named `Postgres - 접수 ID 선점`: **Credential** `opsflow-postgres`; **Operation** *Execute Query*; **Query**: part 2) of [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql); **Options** → **Query Parameters** (Expression):
-
-     ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
-     ```
-
-  2. Add **If**, named `If - 신규 접수 여부`. Condition: **Boolean** → `{{ $json.should_create }}` → *is true*.
-  3. On the **false** output add **Respond to Webhook**, named `Respond - 중복 접수`: **Respond With** *JSON*, **Response Code** `409`, **Response Body** (Expression):
-
-     ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id }) }}
-     ```
-
-- **Success:** the first run of an intake ID outputs `should_create: true`; a second run with the same ID outputs `false` and returns 409.
-
-> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_n8n` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
-
-### 5A.7 Create the issue and store the key
+### 5A.8 Send and record
 
 - **Do:**
-  1. On the **true** output add **HTTP Request**, named `Jira - 이슈 생성`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/issue`; **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+  1. After `Code - 알림 대상 계산` add **If**, named `If - 보낼 메시지 있음`: value (Expression) `{{ $json.channel_id }}`, **String** → *is not empty*.
+  2. Connect `Slack - 알림 전송` to the **true** output: **Channel** *By ID* (Expression) `{{ $json.channel_id }}`; **Message Text** (Expression) `{{ $json.text }}`; **Settings** → **On Error** → *Continue*.
+  3. After Slack add **Code**, named `Code - 기록 SQL 구성`, *Run Once for All Items*, JavaScript. Paste [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js). Connect the If **false** output to it as well.
+  4. After it add **Postgres** → *Execute a SQL query*, named `Postgres - 발송 기록 저장`, **Query** (Expression) `{{ $json.sql }}`.
+  5. **Execute workflow** twice and save.
+- **Success:** each run posts one message per routed customer, titled `[OpsFlow] <customer> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST` (run time), with a header line and `[담당자 미배정]` and `[미업데이트 3영업일 경과]` sections of `- <issue key link> : <summary>`, up to ten lines each. Each run writes one `alert_run` row with `failed 0` and its `alert_sent` history rows. The second run posts the same list again; `alert_sent` is a history, not a repeat filter.
+- **If it fails:** a Slack error is kept and recorded as `failed` instead of stopping the run; check **Executions** for the error text.
 
-     ```text
-     {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
-     ```
+### 5A.9 Schedule and publish
 
-     **Settings**: **Retry On Fail** off. A retried POST can create a second issue.
-  2. Add **Postgres**, named `Postgres - Jira 키 저장`: same credential, *Execute Query*, part 3) of the SQL file, **Query Parameters**:
-
-     ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }}
-     ```
-
-     **Settings**: **Always Output Data** on.
-  3. Add **Respond to Webhook**, named `Respond - 등록 완료`: *JSON*, **Response Code** `200`, **Response Body** (Expression):
-
-     ```text
-     {{ JSON.stringify({ status: $json.status === 'succeeded' ? 'created' : 'created_unrecorded', intake_id: $('Code - 등록 요청 검증').first().json.intake_id, jira_key: $('Jira - 이슈 생성').first().json.key }) }}
-     ```
-
-- **Success:** Jira answers `201` with `key` (for example `<JIRA_PROJECT_KEY>-12`); the guard row becomes `succeeded` with that key; the webhook returns `created`.
-- **If it fails:** 400 from Jira lists the field that is wrong (usually a `<CF_*>` ID or the type ID). `created_unrecorded` means the issue exists but the key was not stored; do not resend, see 5A.11.
-
-> **Placeholder** `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>` ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)). The credential `opsflow-jira-bot-work` is in [step 3.8](phase-3.md#38-create-the-n8n-credentials).
-
-### 5A.8 Publish and check 403, 400, 200 and 409 from the VM
-
-- **Where:** n8n editor → **Publish**, then VM shell in `<OPS_DIR>`.
-- **Do:** check the last version in the Publish timeline and publish, for example **Version name** `v1.0.0 - 등록 API 최초 구성` and **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성` ([publish rules](../../workflows/README.md#publish-versions)). Get a fresh draft (Phase 4, step 4.9) and copy its `intake_id`, a name from `options.customers`, a name from `options.origins`, and an `account_id` from `options.assignees` (or `""` for 「미배정」). The valid body creates **one test issue**.
-- **Paste:**
-
-  ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/submit
-  curl -sS -o /dev/null -w 'no header: HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d '{}'
-  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  # A) invalid: empty title, no bullets -> 400
-  curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
-    -d '{"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'
-  # B, C) valid body twice -> 200, then 409
-  cat > /tmp/opsflow-submit.json <<'JSON'
-  {"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.\n김가상 드림","title":"[가상] 테스트 대시보드 접속 지연","customer":"<CUSTOMER_NAME>","contact":"김가상","origin":"<ORIGIN_NAME>","start_date":"2030-01-15","assignee_account_id":"<ASSIGNEE_ACCOUNT_ID>","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
-  JSON
-  for i in 1 2; do curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" --data-binary @/tmp/opsflow-submit.json; done
-  rm /tmp/opsflow-submit.json; unset key
-  ```
-
-- **Success:** `no header: HTTP 403`; A returns `invalid` with field errors and `HTTP 400`; B returns `created` with a `jira_key` and `HTTP 200`; C returns `duplicate` and `HTTP 409`. Jira has exactly one new test issue, with the reviewed bullets, the source text below a divider, and the assignee.
-- **If it fails:**
-  - `HTTP 500` on B: a Customer or origin name not in Jira (see 5A.5); copy the names exactly from the draft response.
-  - `400` on `assignee_account_id`: the account is not an active group member.
-  - Two issues for one intake ID: stop and check 5A.1 and 5A.6.
-
-> **Placeholders** `<INTAKE_ID>`, `<CUSTOMER_NAME>`, `<ORIGIN_NAME>`, `<ASSIGNEE_ACCOUNT_ID>`: from the draft response of Phase 4, step 4.9: `intake_id`, one entry of `options.customers`, one of `options.origins`, and the `account_id` of one entry in `options.assignees`. Each test needs a new draft, because an intake ID can be used once.
-
-### 5A.9 Serve the intake web
-
-- **Where:** VM shell in `<OPS_DIR>`.
-- **Do:** the intake web, the sign-in page, the settings page and the guides are served by one nginx entry, `frontend`, together with `backend`. Set the address that the result screen links to, then do [Phase 5F](phase-5f.md) steps [5F.2.1](phase-5f.md#5f21-add-the-backend-key-to-env) to [5F.3.5](phase-5f.md#5f35-read-the-settings-page), and come back for 5A.10.
-- **Paste:**
-
-  ```bash
-  cd <OPS_DIR>
-  sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
-  sudo grep '^OPSFLOW_JIRA_BROWSE_BASE=' .env
-  ```
-
-- **Success:** the line shows your Jira address and ends with `/browse/`. After Phase 5F, `http://127.0.0.1:8080/` answers only after sign-in.
-- **If it fails:** nothing is printed: the line is missing; run the block of [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential) again.
-
-> **Placeholder** `<JIRA_SITE>`: the Jira host from [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids), for example `<name>.atlassian.net`.
-
-### 5A.10 Submit from the browser
-
-- **Where:** Tabby *Private VM* profile, then the Windows browser.
-- **Do:** add a *Local* forward `<LOCAL_PORT>` → `127.0.0.1:8080` (see [Phase 1, step 1.8](phase-1.md#18-save-the-connection-in-tabby)) and reconnect. Open `http://localhost:<LOCAL_PORT>/?mock=1` to check the screens with synthetic responses and no API call. Then open it without `?mock=1`, paste a synthetic request, review the draft, choose an assignee (or 「미배정」), and register.
-- **Success:** the result screen shows the new Jira key and a link to it; the issue has the reviewed title, bullets, the source text below a divider and the assignee, and the reporter is the service account `opsflow-bot` (verified 2026-12-19).
-- **If it fails:** an *unknown result* message means the API returned something other than 200, 400 or 409. Do not resend; check n8n **Executions** and Jira for the intake ID first.
-
-> **Placeholder** `<LOCAL_PORT>`: any free port on your PC, for example `8080` if nothing else uses it. Check in PowerShell with `netstat -ano | findstr :<LOCAL_PORT>` (no output means free).
-
-### 5A.11 Recover after an uncertain create (on hold)
-
-- **Do (when resumed):** keep the original intake ID; search Jira by the title and creation time; attach the key only on an exact match. One empty search result does not prove that Jira did not create an issue.
+- **Where:** n8n editor, then `psql` on the VM.
+- **Do:**
+  1. After `Postgres - 알림 설정 읽기` add **If**, named `If - 알림 켜짐`: `{{ $json.enabled }}` → **Boolean** → *is true*.
+  2. Add **Schedule Trigger**, named `Schedule - 평일 9시`: **Trigger Interval** *Custom (Cron)*, expression `0 9 * * 1-5`. Connect it to `Postgres - 알림 설정 읽기`.
+  3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
+  4. In `psql`: `UPDATE alert_setting SET enabled = true, updated_at = now();`
+  5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`; **Describe changes** one line naming the nodes, for example `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
+- **Success:** the Publish timeline shows `v1.0.0`; the next weekday at 09:00 KST the routed channel gets the briefing and **Executions** shows a run started by the schedule.
+- **If it fails:** no run at 09:00: check the workflow time zone and that the version is published, not only saved. A run with no message: check `enabled` and the run's `If - 알림 켜짐` output.
 
 ## Exit check
 
-One approved synthetic submission produces one Jira issue; preview only, a repeated intake ID and an unresolved create produce no further issue.
+On a weekday at 09:00 KST each routed customer's channel gets one briefing listing every matching issue; unrouted customers and failures appear only in `alert_run` and **Executions**.
+
+## Notes
+
+- **Add a customer:** repeat steps 2A.2 (invite and channel ID) and 5A.5 (route). No workflow change is needed.
+- **Turn alerts off:** `UPDATE alert_setting SET enabled = false, updated_at = now();` The schedule still runs and stops at `If - 알림 켜짐`.
+- **AI briefing:** [Phase 5B](phase-5b.md) extends this workflow. The current `code-alert-targets.js` reads the search by node name and, while `ai_enabled` is off or missing, produces exactly the briefing described here, so it can also be pasted in step 5A.7.
 
 ---
 
@@ -306,314 +181,188 @@ One approved synthetic submission produces one Jira issue; preview only, a repea
 
 ### 범위
 
-- **동작:** 등록 API가 잘못된 요청에 400과 필드별 오류, 정상 요청에 200과 새 테스트 이슈 1건, 같은 접수 ID에 409를 돌려주고 이슈를 더 만들지 않음. Webhook 헤더가 없으면 403. nginx는 페이지와 API 두 경로만 `127.0.0.1:8080`에서 제공.
-- 아래 노드 이름, 설정, 코드는 실제로 동작하는 워크플로에서 가져왔고 실제 값만 자리표시자로 바꿨습니다. 선점 테이블 DDL, `Jira - 이슈 생성` 요청, If 조건은 재구성이며 단계마다 표시합니다.
+- **동작:** 두 규칙이 Jira에서 이슈를 찾음. 경로가 있는 고객사마다 실행 시각 제목의 메시지 1건, 구역마다 최대 10건. 경로 없는 고객사는 보내지 않고 기록만 함. 실행마다 `alert_run` 1줄과 `alert_sent` 이력을 남김. 평일 09:00 KST 예약으로 Publish함.
+- 요구사항은 [요구사항](../requirements.md#한국어)의 FU-02, FU-07, FU-09~11에 있습니다. SR 쪽은 이 가이드에 포함하지 않습니다.
+- 채널 ID, Jira 사이트 주소, cloud ID, 토큰은 저장소에 넣지 않고 아래에서 자리표시자로 씁니다.
 
 ### 시작 전에
 
-- [Phase 4](phase-4.md#한국어)를 마쳐 VM에서 초안 API가 응답하고, [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기) 자격 증명이 있습니다.
-- [Phase 2의 2.6·2.7](phase-2.md#27-테이블-모두-만들기)에서 테이블을 모두 만들었습니다.
-- [`web/intake/`](../../web/intake/)의 페이지 파일, [nginx 템플릿](../../deploy/nginx/templates/frontend.conf.template), [Compose override](../../deploy/compose/compose.override.yaml).
+- [Phase 2A](phase-2a.md#한국어)를 마쳐 Slack 앱이 각 고객사 알림 채널에 있고 `opsflow-followup-slack-bot` 자격 증명이 있습니다.
+- [Phase 4B](phase-4b.md#한국어)를 마쳐 요청 스페이스에 접수로 만든 이슈가 있고, [Phase 2B의 2B.8](phase-2b.md#2b8-n8n-자격-증명-만들기)의 OpsFlow DB 자격 증명이 있습니다.
+- 규칙: 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
+- 소스: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ### 워크플로 한눈에 보기
 
-`Webhook - 등록 요청 수신` → `Jira - 담당자 그룹 조회` → `Code - 등록 요청 검증` → `If - 요청 검증 통과`
+`Schedule - 평일 9시`(시험용 `Trigger manually`) → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → `Code - 알림 대상 계산` → `If - 보낼 메시지 있음`
 
-- false → `Respond - 검증 실패` (400)
-- true → `Jira - 생성 메타데이터 조회` → `Code - Jira 등록 데이터 구성` → `Postgres - 접수 ID 선점` → `If - 신규 접수 여부`
-  - false → `Respond - 중복 접수` (409)
-  - true → `Jira - 이슈 생성` → `Postgres - Jira 키 저장` → `Respond - 등록 완료` (200)
+- true → `Slack - 알림 전송` → `Code - 기록 SQL 구성`
+- false → `Code - 기록 SQL 구성`
+- 이어서 `Postgres - 발송 기록 저장`
 
 ### 단계
 
-#### 5A.1 접수 선점 테이블 확인
+#### 5A.1 Jira에서 규칙 확인 (읽기만)
 
-- **화면:** `<OPS_DIR>`의 VM 셸.
-- **할 일:** 테이블은 [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)에서 만들었습니다. 구조만 확인합니다.
+- **화면:** Jira 검색창 → **모든 작업 항목 보기** → **JQL**로 전환.
+- **할 일:** 두 쿼리를 각각 실행하고 건수를 메모합니다.
+- **붙여 넣을 내용:**
+
+  ```text
+  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND assignee is EMPTY
+  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND updated <= -3d
+  ```
+
+- **성공 시:** 두 쿼리 모두 목록이 나옵니다. `-3d`는 달력 기준이고 영업일 계산은 n8n에서 합니다(5A.7).
+- **실패 시 확인:** "The value does not exist for the field 'project'": 키가 틀렸거나 스페이스를 볼 권한이 없습니다.
+
+> **참고** `<JIRA_PROJECT_KEY>`: 요청 스페이스의 키, 즉 이슈 키 앞부분(예: `<KEY>-12`). [Phase 2B의 2B.2](phase-2b.md#2b2-요청-스페이스-만들기) 참고. Jira → **스페이스** → 해당 스페이스 → **스페이스 설정** → **세부 정보** → *키*.
+
+#### 5A.4 Jira 사이트 주소 넣기
+
+- **화면:** VM 셸, `<OPS_DIR>`.
+- **할 일:** 이슈 링크에 쓸 Jira 사이트 주소를 넣습니다. 테이블은 [Phase 1C의 1C.7](phase-1c.md#1c7-테이블-모두-만들기)에서 만들었습니다. `\prompt`는 값을 화면에서 받아 셸 기록에 남기지 않습니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
+  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
   ```
 
-- **성공 시:** 기본 키 `submission_id`와 `status`, `jira_key`, `created_at`, `updated_at`이 보입니다.
-- **실패 시 확인:** `Did not find any relation`: 2.7의 `sed … jira-submission-guard.sql` 명령을 실행합니다. 이 테이블이 없으면 등록이 모두 실패합니다.
+  이어서 `psql` 안에서:
 
-#### 5A.1b 워크플로 붙여 넣기 (빠른 방법)
+  ```text
+  \prompt 'Jira 사이트 (https://<JIRA_SITE>): ' site
+  UPDATE alert_setting SET jira_site_url = :'site', updated_at = now();
+  \q
+  ```
 
-- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
-- **할 일:** `opsflow-intake-submit-api`를 붙여 넣고 **5A.8**로 갑니다. 메일(5C.11)과 JSM(5H.4) 변경도 이미 들어 있습니다. 5A.2~5A.7은 노드별 설명입니다.
-- **성공 시:** 노드 13개, 빨간 경고 없음.
-- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+- **성공 시:** `UPDATE 1`. `enabled`는 5A.9 전까지 `false`입니다.
+- **실패 시 확인:** `relation "alert_setting" does not exist`: Phase 1C의 1C.7을 먼저 합니다.
 
-#### 5A.2 워크플로와 Webhook 만들기
+> **참고** `<OPS_DIR>`([Phase 2B의 2B.1](phase-2b.md#2b1-compose-프로젝트-확인)), `<JIRA_SITE>`([Phase 2B의 2B.4](phase-2b.md#2b4-생성-메타데이터-읽고-id-적기)): 전체 주소를 입력합니다. 예: `https://<이름>.atlassian.net`.
 
-- **화면:** n8n → **Overview** → **Create workflow**.
-- **할 일:** 이름 `opsflow-intake-submit-api`, 태그 `opsflow`, `intake`, `api`. **Webhook**을 추가하고 이름을 `Webhook - 등록 요청 수신`으로 합니다. **HTTP Method** `POST`, **Path** `opsflow/intake/v1/submit`, **Authentication** *Header Auth*(자격 증명 `opsflow-frontendhook-key`), **Respond** *Using 'Respond to Webhook' Node*.
-- **성공 시:** Production URL이 `/webhook/opsflow/intake/v1/submit`으로 끝납니다.
+#### 5A.5 고객사 경로 등록
 
-#### 5A.3 팀 그룹 다시 읽기
-
-- **할 일:** 초안 워크플로의 `Jira - 담당자 그룹 조회`([Phase 4의 4.7](phase-4.md#47-팀-그룹-조회))를 복사해 Webhook 뒤에 붙입니다. **Always Output Data** 켜기, **On Error** *Continue*는 그대로 둡니다.
-- **성공 시:** **Execute step**에서 활성 멤버의 `values` 목록이 보입니다.
-- **실패 시 확인:** 이 노드가 실패하면 다음 노드가 고른 담당자를 "고른 담당자를 Jira에서 배정할 수 없습니다"로 거부하고, 「미배정」만 통과합니다.
-
-#### 5A.4 요청 검증
-
+- **화면:** Jira에 로그인된 브라우저, 이어서 VM 셸.
 - **할 일:**
-  1. **Code**를 추가하고 이름을 `Code - 등록 요청 검증`으로 합니다. *Run Once for All Items*, JavaScript. [`code-submit-validate.js`](../../workflows/opsflow-intake-submit-api/code-submit-validate.js)를 붙여 넣습니다. 모든 필드를 다시 검사하고, 고른 담당자가 `<JIRA_TEAM_GROUP>`의 활성 멤버인지 확인합니다. 빈 담당자는 「미배정」입니다.
-  2. **If**를 추가하고 이름을 `If - 요청 검증 통과`로 합니다. 조건: **Boolean** → 값 `{{ $json.ok }}`(Expression) → *is true*.
-  3. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 검증 실패`로 합니다. **Respond With** *JSON*, **Response Body**는 **Expression**으로 바꿔 붙여 넣습니다.
+  1. `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`를 열고 `"고객사"`를 찾아, 해당 고객사 `"value"` 옆 `"id"`를 메모합니다.
+  2. `psql` 안에서 경로를 넣습니다.
 
      ```text
-     {{ JSON.stringify({ status: "invalid", errors: $json.errors }) }}
+     \prompt '고객사 옵션 ID: ' oid
+     \prompt '채널 ID: ' cid
+     INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
+     \q
      ```
 
-     **Options** → **Response Code** `400`.
-- **성공 시:** 제목이 빈 테스트 이벤트가 false 출력으로 가서 `{"status":"invalid","errors":{"title":...}}`를 돌려줍니다.
-- **실패 시 확인:** **Response Body**가 Fixed(Expression 아님)이면 HTTP 500이 납니다. **Expression**으로 바꿉니다. 실제로 겪은 문제입니다.
+- **성공 시:** 경로에 `INSERT 0 1`.
+- **실패 시 확인:** 체크 제약 오류는 채널 ID에 공백이 있거나 C로 시작하지 않는 경우입니다.
 
-#### 5A.5 Jira 등록 데이터 만들기
+> **참고** `<ISSUE_KEY>`: 편집 화면에 `고객사`가 있는 스페이스의 이슈 아무거나(예: Phase 4B에서 만든 이슈). 고객사 옵션 ID는 `고객사`의 `allowedValues` 안 `id`(숫자), 채널 ID는 2A.2에서 확인합니다.
+
+#### 5A.5b 워크플로 붙여 넣기 (빠른 방법)
+
+- **화면:** Phase 2B [2B.8b](phase-2b.md#2b8b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
+- **할 일:**
+  1. `opsflow-followup-alert`를 붙여 넣습니다. Phase 5B의 AI 브리핑도 이미 들어 있고, 5B.10에서 켤 때까지 꺼져 있습니다.
+  2. 5A.9의 4번 `UPDATE`로 알림을 켭니다.
+  3. **Execute workflow**를 누릅니다. 5A.5에서 등록한 채널로 메시지가 갑니다.
+  4. 5A.9의 5번처럼 **Publish**합니다.
+
+  5A.6~5A.9는 노드별 설명입니다.
+- **성공 시:** 노드 18개, 빨간 경고 없음. 등록한 채널에 담당자 미배정, 미업데이트로 묶인 브리핑이 옵니다.
+- **실패 시 확인:** [2B.8b](phase-2b.md#2b8b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
+
+#### 5A.6 등록한 채널로 전송 확인
+
+- **화면:** n8n → **Overview** → **Create Workflow**.
+- **할 일:**
+  1. 이름 `opsflow-followup-alert`. **Trigger manually**를 추가합니다.
+  2. **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 알림 설정 읽기`로 합니다. Credential `opsflow-postgres`, **Query**(고정 텍스트):
+
+     ```sql
+     SELECT s.enabled, s.jira_site_url,
+       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
+     FROM alert_setting s WHERE s.id = 1;
+     ```
+
+  3. **Slack** → *Send a message*를 추가하고 이름을 `Slack - 알림 전송`으로 합니다. Credential `opsflow-followup-slack-bot`, **Send Message To** `Channel`, **Channel** *By ID*에 Expression `{{ $json.routes[0].channel_id }}`(이 확인용), **Message Type** `Simple Text Message`, 텍스트 `[OpsFlow] 알림 채널 연결 확인`, **Add option** → **Include Link to Workflow** 끄기.
+  4. **Execute workflow** 후 저장합니다. 아직 Publish하지 않습니다.
+- **성공 시:** 등록한 채널에 n8n 꼬리말 없이 메시지가 올라옵니다.
+- **실패 시 확인:** `not_in_channel`: 봇을 초대하지 않았습니다. `channel_not_found`: 채널 ID가 틀렸습니다.
+
+> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_n8n`용 n8n Postgres 자격 증명입니다([Phase 2B의 2B.8](phase-2b.md#2b8-n8n-자격-증명-만들기)).
+
+#### 5A.7 후보 찾기와 메시지 만들기
 
 - **할 일:**
-  1. `If - 요청 검증 통과`의 **true** 출력에 초안 워크플로의 `Jira - 생성 메타데이터 조회`([Phase 4의 4.6](phase-4.md#46-jira-생성-메타데이터-조회))를 복사해 붙입니다.
-  2. **Code**를 추가하고 이름을 `Code - Jira 등록 데이터 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-jira-payload.js`](../../workflows/opsflow-intake-submit-api/code-jira-payload.js)를 붙여 넣고 `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, 아래 콜아웃의 `<CF_*>` 다섯 개를 바꿉니다. `<CF_PARTICIPANTS>`는 5A.5b에서 바꾸고, 메일 값 `<CF_MAIL_MESSAGE_ID>`는 그대로 둡니다. 꺾쇠가 남은 값은 코드가 건너뜁니다. 설명은 검토한 불릿, 구분선, 일반 문단으로 넣은 원문 순서이고, 탭으로 나뉜 줄은 표가 됩니다(5A.5c). 이슈 제목은 `[<고객사>] <검토한 제목>`입니다. 검토자가 이미 같은 `[<고객사>]`로 시작하게 적었으면 두 번 붙이지 않고, 전체 제목은 255자에서 자릅니다. 검토 화면의 **제목** 칸 아래에 등록할 때 머리말이 붙으니 제목 칸에는 제목만 적으라는 안내가 늘 보이고, 고객사를 고르면 *Jira 제목: …*도 보여 줍니다. 보고자는 API 토큰 주인 계정입니다.
-- **성공 시:** `{ "fields": { "project": ..., "summary": ..., "description": ..., ... } }` 항목 1개가 나옵니다.
-- **실패 시 확인:** "Jira 선택지를 하나로 확인하지 못했습니다": 고객사나 발생 경로 이름이 Jira 선택지에 없습니다. 지금은 실행이 멈추고 HTTP 500이 납니다(일부 검증, 400으로 바꿔야 함).
+  1. Slack 노드 연결을 잠시 끊습니다.
+  2. `Postgres - 알림 설정 읽기` 뒤에 **HTTP Request**를 추가하고 이름을 `Jira - 후보 검색`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** `opsflow-jira-bot-work`, **Send Body** 켜기, *JSON*, *Using JSON*(고정 JSON):
 
-> **자리표시자** `<JIRA_PROJECT_KEY>`, `<ISSUE_TYPE_ID>`, `<CF_START_DATE>`, `<CF_CONTACT>`, `<CF_CUSTOMER>`, `<CF_CHANNEL>`, `<CF_ORIGIN>`: 스페이스 키와 `작업` 유형 ID는 [Phase 3의 3.2](phase-3.md#32-요청-스페이스-만들기)와 [3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기), 필드별 `fieldId`는 3.4에서 확인합니다.
-
-#### 5A.5b 참여자 추가
-
-검토 화면에는 **담당자 (정)**과 그 옆 **참여자 (부)**가 있습니다. 둘 다 같은 팀 그룹에서 고릅니다. 참여자는 선택 사항(기본값 **없음**)이고 담당자와 달라야 합니다.
-
-- **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
-- **할 일:** `participants: "<CF_PARTICIPANTS>"`를 필드 ID로 바꿉니다. 여러 명 필드면 목록으로, 한 명 필드면 한 사람으로 보냅니다.
-- **성공 시:** 5A.10 뒤에 확인합니다. 참여자를 고르고 가상 요청을 등록하면 이슈의 **참여자** 필드에 그 사람이 들어갑니다. 담당자와 같은 사람을 고르면 *참여자는 담당자와 다른 사람을 고르세요*가 나옵니다.
-- **실패 시 확인:** *Jira 필드를 찾지 못했습니다: customfield_…*: `작업` 생성 화면에 필드가 없습니다. *고른 참여자를 Jira에 넣을 수 없습니다*: 그 사람이 팀 그룹에서 빠졌습니다. 새로고침 후 다시 고릅니다. 필드가 비어 있음: `<CF_PARTICIPANTS>`를 바꾸지 않았습니다.
-
-> **참고** `<CF_PARTICIPANTS>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 적은 Jira **참여자** 필드의 `fieldId`.
-
-#### 5A.5c 원문을 구분선 아래에 표시
-
-2026-12-24 이전에 만들어 원문을 코드 블록에 넣던 등록 워크플로용입니다. 현재 파일로 붙여 넣거나 만든 워크플로에는 이미 들어 있으니 건너뜁니다. 이미 등록한 이슈의 설명은 바뀌지 않습니다.
-
-- **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`.
-- **할 일:** 아래 두 곳만 고칩니다. 그래야 넣어 둔 `<CF_*>` 등의 값이 그대로 남습니다. 이어서 **Publish**합니다. Publish Timeline에서 직전 버전을 확인하고 끝 숫자를 올립니다. 예: 그 번호로 **Version name** `vX.Y.Z - 원문을 구분선 아래 본문으로 표시`, **Describe changes** `Code - Jira 등록 데이터 구성: 원문을 코드 블록 대신 구분선 아래 문단·표로 넣음`.
-- **붙여 넣을 내용(Code 노드의 JavaScript, Expression 아님):**
-  1. `const payload = {` 안에서 이 부분을 찾아 지웁니다.
-
-     ```js
-       description: {
-         type: "doc",
-         version: 1,
-         content: [{
-           type: "bulletList",
-           content: [
-             ...jsmLine,
-             ...lines.map(line => bullet(paragraph(line))),
-             bullet(paragraph("본문"), {
-               type: "codeBlock",
-               content: [{ type: "text", text: req.source_text }]
-             })
-           ]
-         }]
-       },
-     ```
-
-  2. 그 자리에 이 한 줄을 넣습니다.
-
-     ```js
-       description: description(),
-     ```
-
-  3. 주석 줄 `// 참여자 필드가 여러 명 필드면 …` 바로 위에 붙여 넣습니다.
-
-     ```js
-     // 설명: 검토한 불릿, 구분선, 원문 순서. 원문은 코드 블록이 아닌 일반 본문이라 Jira에서 표와 사진을 이어 넣을 수 있다.
-     // Jira는 설명을 ADF JSON 길이로 세어 32,767자까지만 받는다. 넘을 것 같으면 원문만 길이가 짧은 코드 블록으로 넣는다.
-     function description() {
-       const doc = source => ({
-         type: "doc",
-         version: 1,
-         content: [
-           { type: "bulletList", content: [...jsmLine, ...lines.map(line => bullet(paragraph(line)))] },
-           { type: "rule" },
-           ...source
-         ]
-       });
-       const body = doc(sourceBlocks(req.source_text));
-       if (JSON.stringify(body).length <= 32000) return body;
-       return doc([{ type: "codeBlock", content: [{ type: "text", text: req.source_text }] }]);
-     }
-
-     // 원문 → ADF 블록. 빈 줄은 문단을 나누고 줄바꿈은 그대로 둔다.
-     // 탭으로 나뉘고 칸 수가 같은 줄이 두 줄 이상 이어지면(엑셀·웹메일 표를 붙여넣은 모양) 표로 바꾼다.
-     function sourceBlocks(text) {
-       const rows = text.replace(/\r\n?/g, "\n").split("\n");
-       const cells = row => row.split("\t");
-       const blocks = [];
-       let para = [];
-       const flush = () => {
-         if (para.length) {
-           blocks.push({ type: "paragraph", content: para.flatMap((t, i) => i ? [{ type: "hardBreak" }, { type: "text", text: t }] : [{ type: "text", text: t }]) });
-         }
-         para = [];
-       };
-       for (let i = 0; i < rows.length; i++) {
-         if (!rows[i].trim()) { flush(); continue; }
-         const n = cells(rows[i]).length;
-         let end = i;
-         while (n > 1 && end < rows.length && rows[end].trim() && cells(rows[end]).length === n) end++;
-         const table = rows.slice(i, end).map(cells);
-         // 첫 칸이 모두 비었으면 표가 아니라 탭으로 들여 쓴 글이다.
-         if (table.length > 1 && table.some(r => r[0].trim())) {
-           flush();
-           blocks.push({ type: "table", content: table.map(r => ({
-             type: "tableRow",
-             content: r.map(c => ({ type: "tableCell", content: [c.trim() ? paragraph(c.trim()) : { type: "paragraph", content: [] }] }))
-           })) });
-           i = end - 1;
-         } else {
-           para.push(rows[i]);
-         }
-       }
-       flush();
-       return blocks;
+     ```json
+     {
+       "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND (assignee is EMPTY OR updated <= -3d) ORDER BY updated ASC",
+       "fields": ["*all"],
+       "expand": "names",
+       "maxResults": 100
      }
      ```
 
-- **성공 시:** 엑셀에서 복사한 작은 표가 든 가상 요청 1건을 등록합니다. 새 이슈에 검토한 불릿, 구분선, 원문이 차례로 보이고 원문은 일반 문단, 표는 표로 나옵니다. Jira에서 설명을 편집해 문단 사이에 사진을 붙여 넣을 수 있습니다.
-- **실패 시 확인:**
-  - `description is not defined`: 3번 코드가 빠졌습니다.
-  - `Unexpected token`: 지울 부분이 남았습니다. `summary,` 다음 줄은 `description: description(),`, 그다음은 `[FIELD.startDate]: …`여야 합니다.
-  - 구분선 아래 원문이 여전히 코드 블록: 설명이 Jira 한도(JSON 기준 32,767자)를 넘을 것 같아 길이가 짧은 형태로 넣은 것입니다. 긴 글이나 큰 표에서는 정상입니다.
+     **Add option** → **Pagination**: 모드 `Update a Parameter in Each Request`, Type `Body`, Name `nextPageToken`, Value(Expression) `{{ $response.body.nextPageToken }}`, 완료 조건 `Other`, Expression `{{ $response.body.isLast !== false }}`, **Limit Pages Fetched** 켜기, 최대 `20`.
+  3. **Code**를 추가하고 이름을 `Code - 알림 대상 계산`으로 합니다. *Run Once for All Items*, JavaScript. [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 붙여 넣습니다.
+  4. **Execute workflow**.
+- **성공 시:** Code 노드가 경로가 있는 고객사마다 항목 하나(`channel_id`, `text`, `records`, `run`. `run.unmapped`에 경로 없는 고객사 이슈)를 내거나, `skip: true` 항목 하나를 냅니다.
+- **실패 시 확인:** 401 "scope does not match": 검색에는 Classic `read:jira-work` 또는 Granular `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`가 필요합니다.
 
-> **참고:** 탭으로 나뉜 글만 표가 됩니다. 메일 파일 안의 표와 사진은 설명에 자동으로 들어가지 않습니다. 메일의 표는 글자 줄로 들어오고, 사진은 이슈의 첨부로 올라갑니다(5C.14).
+> **자리표시자와 자격 증명**
+> - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`. 다른 Jira 노드와 같은 주소입니다([Phase 2B의 2B.5](phase-2b.md#2b5-cloud-id-찾기)).
+> - `opsflow-jira-bot-work`: Classic `read:jira-work` 범위를 가진 서비스 계정 자격 증명([Phase 2B의 2B.8](phase-2b.md#2b8-n8n-자격-증명-만들기)).
 
-#### 5A.6 접수 ID 선점
-
-- **할 일:**
-  1. **Postgres**를 추가하고 이름을 `Postgres - 접수 ID 선점`으로 합니다. **Credential** `opsflow-postgres`, **Operation** *Execute Query*, **Query**에는 [`jira-submission-guard.sql`](../../workflows/opsflow-intake-submit-api/jira-submission-guard.sql)의 2)를 넣고, **Options** → **Query Parameters**(Expression):
-
-     ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id ] }}
-     ```
-
-  2. **If**를 추가하고 이름을 `If - 신규 접수 여부`로 합니다. 조건: **Boolean** → `{{ $json.should_create }}` → *is true*.
-  3. **false** 출력에 **Respond to Webhook**을 추가하고 이름을 `Respond - 중복 접수`로 합니다. *JSON*, **Response Code** `409`, **Response Body**(Expression):
-
-     ```text
-     {{ JSON.stringify({ status: "duplicate", intake_id: $('Code - 등록 요청 검증').first().json.intake_id }) }}
-     ```
-
-- **성공 시:** 접수 ID의 첫 실행은 `should_create: true`, 같은 ID로 다시 실행하면 `false`와 409가 나옵니다.
-
-> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_n8n`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
-
-#### 5A.7 이슈 만들고 키 저장
+#### 5A.8 전송과 기록
 
 - **할 일:**
-  1. **true** 출력에 **HTTP Request**를 추가하고 이름을 `Jira - 이슈 생성`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/issue`, **Authentication** *Generic Credential Type* → *Basic Auth* → `opsflow-jira-bot-work`, **Send Body** 켜기, *JSON*, *Using JSON*, **Expression**으로 바꿔:
+  1. `Code - 알림 대상 계산` 뒤에 **If**를 추가하고 이름을 `If - 보낼 메시지 있음`으로 합니다. 값(Expression) `{{ $json.channel_id }}`, **String** → *is not empty*.
+  2. `Slack - 알림 전송`을 **true** 출력에 연결합니다. **Channel** *By ID*(Expression) `{{ $json.channel_id }}`, **Message Text**(Expression) `{{ $json.text }}`, **Settings** → **On Error** → *Continue*.
+  3. Slack 뒤에 **Code**를 추가하고 이름을 `Code - 기록 SQL 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js)를 붙여 넣고, If의 **false** 출력도 여기에 연결합니다.
+  4. 그 뒤에 **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 발송 기록 저장`으로 합니다. **Query**(Expression) `{{ $json.sql }}`.
+  5. **Execute workflow**를 두 번 누르고 저장합니다.
+- **성공 시:** 실행마다 경로가 있는 고객사에 `[OpsFlow] <고객사> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST`(실행 시각) 메시지가 1건씩 갑니다. 머리글 한 줄, `[담당자 미배정]`과 `[미업데이트 3영업일 경과]` 구역에 `- <이슈 키 링크> : <제목>`이 구역마다 최대 10줄입니다. 실행마다 `alert_run` 1줄(`failed 0`)과 그 실행의 `alert_sent` 이력이 남습니다. 두 번째 실행도 같은 목록을 다시 보냅니다. `alert_sent`는 재발송을 막는 표가 아니라 이력입니다.
+- **실패 시 확인:** Slack 오류는 실행을 멈추지 않고 `failed`로 기록됩니다. 오류 내용은 **Executions**에서 확인합니다.
 
-     ```text
-     {{ JSON.stringify($('Code - Jira 등록 데이터 구성').first().json) }}
-     ```
+#### 5A.9 예약과 Publish
 
-     **Settings**: **Retry On Fail** 끄기. POST를 재시도하면 이슈가 두 번 생길 수 있습니다.
-  2. **Postgres**를 추가하고 이름을 `Postgres - Jira 키 저장`으로 합니다. 같은 자격 증명, *Execute Query*, SQL 파일의 3), **Query Parameters**:
-
-     ```text
-     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $json.key ] }}
-     ```
-
-     **Settings**: **Always Output Data** 켜기.
-  3. **Respond to Webhook**을 추가하고 이름을 `Respond - 등록 완료`로 합니다. *JSON*, **Response Code** `200`, **Response Body**(Expression):
-
-     ```text
-     {{ JSON.stringify({ status: $json.status === 'succeeded' ? 'created' : 'created_unrecorded', intake_id: $('Code - 등록 요청 검증').first().json.intake_id, jira_key: $('Jira - 이슈 생성').first().json.key }) }}
-     ```
-
-- **성공 시:** Jira가 `201`과 `key`(예: `<JIRA_PROJECT_KEY>-12`)를 돌려주고, 선점 행이 그 키와 함께 `succeeded`가 되며, Webhook은 `created`를 돌려줍니다.
-- **실패 시 확인:** Jira의 400에는 틀린 필드가 나옵니다(대개 `<CF_*>` ID나 유형 ID). `created_unrecorded`는 이슈는 생겼지만 키를 저장하지 못한 것입니다. 다시 보내지 말고 5A.11을 봅니다.
-
-> **자리표시자** `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`([Phase 3의 3.5](phase-3.md#35-cloud-id-찾기)). 자격 증명 `opsflow-jira-bot-work`는 [3.8](phase-3.md#38-n8n-자격-증명-만들기)에 있습니다.
-
-#### 5A.8 Publish하고 VM에서 403·400·200·409 확인
-
-- **화면:** n8n 편집기 → **Publish**, 이어서 VM 셸 `<OPS_DIR>`.
-- **할 일:** Publish 타임라인에서 직전 버전을 확인하고 Publish합니다. 예: **Version name** `v1.0.0 - 등록 API 최초 구성`, **Describe changes** `Webhook·검증·선점·이슈 생성·키 저장 노드 구성`([Publish 규칙](../../workflows/README.md#publish-버전)). 새 초안(Phase 4의 4.9)을 받아 `intake_id`, `options.customers`의 이름 하나, `options.origins`의 이름 하나, `options.assignees`의 `account_id` 하나(「미배정」이면 `""`)를 복사합니다. 정상 본문은 **테스트 이슈 1건**을 만듭니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  url=http://127.0.0.1:5678/webhook/opsflow/intake/v1/submit
-  curl -sS -o /dev/null -w 'no header: HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -d '{}'
-  key=$(sudo grep '^OPSFLOW_INTAKE_WEBHOOK_KEY=' .env | cut -d= -f2-)
-  # A) 잘못된 요청: 빈 제목, 불릿 없음 -> 400
-  curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" \
-    -d '{"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트","title":"","bullets":[]}'
-  # B, C) 정상 본문 두 번 -> 200, 409
-  cat > /tmp/opsflow-submit.json <<'JSON'
-  {"intake_id":"<INTAKE_ID>","source_channel":"email","source_text":"[가상 요청] 테스트 대시보드 접속이 지연됩니다.\n접속 지연을 확인해 주세요.\n김가상 드림","title":"[가상] 테스트 대시보드 접속 지연","customer":"<CUSTOMER_NAME>","contact":"김가상","origin":"<ORIGIN_NAME>","start_date":"2030-01-15","assignee_account_id":"<ASSIGNEE_ACCOUNT_ID>","bullets":[{"label":"현상","text":"테스트 대시보드 접속이 지연됨"},{"label":"요청","text":"접속 지연 원인 확인 요청"}]}
-  JSON
-  for i in 1 2; do curl -sS -w ' HTTP %{http_code}\n' -X POST "$url" -H 'Content-Type: application/json' -H "X-OpsFlow-Intake-Key: $key" --data-binary @/tmp/opsflow-submit.json; done
-  rm /tmp/opsflow-submit.json; unset key
-  ```
-
-- **성공 시:** `no header: HTTP 403`. A는 `invalid`와 필드별 오류, `HTTP 400`. B는 `created`와 `jira_key`, `HTTP 200`. C는 `duplicate`와 `HTTP 409`. Jira에는 검토한 불릿, 구분선 아래 원문, 담당자가 들어간 새 테스트 이슈가 정확히 1건 있습니다.
-- **실패 시 확인:**
-  - B에서 `HTTP 500`: Jira에 없는 고객사·발생 경로 이름입니다(5A.5). 초안 응답의 이름을 그대로 복사합니다.
-  - `assignee_account_id`로 `400`: 그 계정이 그룹의 활성 멤버가 아닙니다.
-  - 접수 ID 하나에 이슈 2건: 멈추고 5A.1과 5A.6을 확인합니다.
-
-> **자리표시자** `<INTAKE_ID>`, `<CUSTOMER_NAME>`, `<ORIGIN_NAME>`, `<ASSIGNEE_ACCOUNT_ID>`: Phase 4의 4.9 초안 응답에서 `intake_id`, `options.customers` 중 하나, `options.origins` 중 하나, `options.assignees` 중 한 항목의 `account_id`를 씁니다. 접수 ID는 한 번만 쓸 수 있으므로 테스트마다 새 초안을 받습니다.
-
-#### 5A.9 접수 웹 띄우기
-
-- **화면:** `<OPS_DIR>`의 VM 셸.
-- **할 일:** 접수 웹, 로그인 페이지, 설정 화면, 가이드는 nginx 입구 `frontend` 하나가 `backend`와 함께 제공합니다. 결과 화면이 연결할 Jira 주소를 넣고, [Phase 5F](phase-5f.md#한국어)의 [5F.2.1](phase-5f.md#5f21-env에-백엔드-키-추가)부터 [5F.3.5](phase-5f.md#5f35-설정-화면-읽기)까지 한 뒤 5A.10으로 돌아옵니다.
-- **붙여 넣을 내용:**
-
-  ```bash
-  cd <OPS_DIR>
-  sudo sed -i 's#^OPSFLOW_JIRA_BROWSE_BASE=.*#OPSFLOW_JIRA_BROWSE_BASE=https://<JIRA_SITE>/browse/#' .env
-  sudo grep '^OPSFLOW_JIRA_BROWSE_BASE=' .env
-  ```
-
-- **성공 시:** 줄에 내 Jira 주소가 보이고 `/browse/`로 끝납니다. Phase 5F를 마치면 `http://127.0.0.1:8080/`은 로그인한 뒤에만 열립니다.
-- **실패 시 확인:** 아무것도 안 나옴: 줄이 없습니다. [Phase 4의 4.1](phase-4.md#41-webhook-키와-자격-증명-만들기) 블록을 다시 실행합니다.
-
-> **참고** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)에서 확인한 Jira 호스트. 예: `<이름>.atlassian.net`.
-
-#### 5A.10 브라우저에서 등록
-
-- **화면:** Tabby *Private VM* 프로필, 이어서 Windows 브라우저.
-- **할 일:** *Local* 포워딩 `<LOCAL_PORT>` → `127.0.0.1:8080`을 추가하고([Phase 1의 1.8](phase-1.md#18-tabby에-접속-저장하기)) 다시 연결합니다. `http://localhost:<LOCAL_PORT>/?mock=1`을 열어 API 호출 없이 가상 응답으로 화면을 확인합니다. 그다음 `?mock=1` 없이 열어 가상 요청을 붙여 넣고, 초안을 검토하고, 담당자(또는 「미배정」)를 고른 뒤 등록합니다.
-- **성공 시:** 결과 화면에 새 Jira 키와 링크가 보이고, 이슈에 검토한 제목, 불릿, 구분선 아래 원문, 담당자가 들어 있으며, 보고자는 서비스 계정 `opsflow-bot`입니다(2026-12-19 검증).
-- **실패 시 확인:** *결과 확인 필요* 메시지는 API가 200·400·409 외의 결과를 돌려준 것입니다. 다시 보내지 말고 n8n **Executions**와 Jira에서 그 접수 ID부터 확인합니다.
-
-> **자리표시자** `<LOCAL_PORT>`: PC에서 비어 있는 포트. 다른 프로그램이 쓰지 않으면 `8080`도 됩니다. PowerShell에서 `netstat -ano | findstr :<LOCAL_PORT>`로 확인합니다(출력이 없으면 비어 있음).
-
-#### 5A.11 생성 결과 미확정 시 복구 (보류)
-
-- **할 일(재개할 때):** 원래 접수 ID를 유지하고, Jira를 제목과 만든 시각으로 검색해 정확히 일치할 때만 키를 연결합니다. 검색 결과가 한 번 비었다고 Jira가 만들지 않았다고 판단하지 않습니다.
+- **화면:** n8n 편집기, 이어서 VM의 `psql`.
+- **할 일:**
+  1. `Postgres - 알림 설정 읽기` 뒤에 **If**를 추가하고 이름을 `If - 알림 켜짐`으로 합니다. `{{ $json.enabled }}` → **Boolean** → *is true*.
+  2. **Schedule Trigger**를 추가하고 이름을 `Schedule - 평일 9시`로 합니다. **Trigger Interval** *Custom (Cron)*, 식 `0 9 * * 1-5`. `Postgres - 알림 설정 읽기`에 연결합니다.
+  3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
+  4. `psql`에서 `UPDATE alert_setting SET enabled = true, updated_at = now();`
+  5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`, **Describe changes**에는 바뀐 노드를 한 줄로. 예: `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
+- **성공 시:** Publish 타임라인에 `v1.0.0`이 보이고, 다음 평일 09:00 KST에 등록된 채널로 브리핑이 오며 **Executions**에 예약으로 시작한 실행이 남습니다.
+- **실패 시 확인:** 9시에 실행이 없으면 워크플로 시간대와 저장이 아닌 Publish 여부를 확인합니다. 실행은 됐는데 메시지가 없으면 `enabled`와 그 실행의 `If - 알림 켜짐` 출력을 확인합니다.
 
 ### 완료 확인
 
-승인된 가상 제출 1건이 Jira 이슈 1건을 만들고, 미리보기만 한 건, 같은 접수 ID, 결과가 미확정인 건은 이슈를 더 만들지 않습니다.
+평일 09:00 KST에 경로가 있는 고객사 채널마다 조건에 걸린 이슈 전체를 담은 브리핑이 1건씩 오고, 경로 없는 고객사와 실패는 `alert_run`과 **Executions**에만 남습니다.
+
+### 참고
+
+- **고객사 추가:** 2A.2(초대와 채널 ID)와 5A.5(경로 등록)를 반복합니다. 워크플로는 바꾸지 않습니다.
+- **알림 끄기:** `UPDATE alert_setting SET enabled = false, updated_at = now();` 예약 실행은 계속 돌지만 `If - 알림 켜짐`에서 멈춥니다.
+- **AI 브리핑:** [Phase 5B](phase-5b.md#한국어)가 이 워크플로를 확장합니다. 현재 `code-alert-targets.js`는 검색 결과를 노드 이름으로 읽고, `ai_enabled`가 꺼져 있거나 없으면 여기 적힌 브리핑을 그대로 만들므로 5A.7에 붙여 넣어도 됩니다.
 
 ---
 
 **References / 참고 문서**
 
-- [n8n: Webhook node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.webhook/)
-- [n8n: Respond to Webhook](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.respondtowebhook/)
-- [n8n: If node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.if/)
+- [Slack API: Quickstart (create an app, bot token)](https://api.slack.com/quickstart)
+- [Slack API: chat.postMessage](https://api.slack.com/methods/chat.postMessage)
+- [n8n: Slack credentials](https://docs.n8n.io/integrations/builtin/credentials/slack/)
+- [n8n: Slack node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.slack/)
+- [n8n: Schedule Trigger](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.scheduletrigger/)
+- [n8n: HTTP Request node (pagination)](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
 - [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
-- [n8n: HTTP Request node](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
-- [Jira REST API v3: Create issue](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/#api-rest-api-3-issue-post)
-- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/), [table node](https://developer.atlassian.com/cloud/jira/platform/apis/document/nodes/table/)
-- [Jira description length limit (JRACLOUD-95408)](https://jira.atlassian.com/browse/JRACLOUD-95408)
-- [PostgreSQL: INSERT … ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
-- [nginx Docker image: using environment variables in templates](https://hub.docker.com/_/nginx)
-- [Docker Compose: merge (override files)](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/)
+- [Jira REST API v3: Search for issues using JQL (enhanced search)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
+- [Jira: JQL fields reference](https://support.atlassian.com/jira-software-cloud/docs/jql-fields/)
+- [PostgreSQL: psql meta-commands (\prompt)](https://www.postgresql.org/docs/current/app-psql.html)

@@ -6,45 +6,37 @@ Each phase has its own step-by-step guide: which screen to open, which button or
 
 ## Build order for a new setup
 
-Follow the guides in this order, not strictly by number: the web entry of 5F is needed before the first browser test of 5A.
+The phases are numbered in build order: do them from 1A to 8. Steps marked optional can be skipped.
 
-| Order | Do | Result |
+| Phase | Guide | Result |
 | --- | --- | --- |
-| 1 | [Phase 0](phase-0.md), [Phase 1](phase-1.md) | A private VM you reach through a bastion, with Docker |
-| 2 | [Phase 2](phase-2.md), all steps | n8n and PostgreSQL run; the restore drill passed; every table exists |
-| 3 | [Phase 5I, step 5I.0](phase-5i.md#5i0-create-the-genai-api-key-and-policy), then [Phase 3](phase-3.md) | GenAI key, Jira space, service account and n8n credentials |
-| 4 | [Phase 4](phase-4.md) | Draft API |
-| 5 | [Phase 5A](phase-5a.md), steps 5A.1 to 5A.8 | Submit API |
-| 6 | [Phase 5F](phase-5f.md), steps 5F.2.1 to 5F.3.5 | Sign-in, intake web, settings page |
-| 7 | [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser) | First issue registered from the browser |
-| 8 | [Phase 5B](phase-5b.md), [5C](phase-5c.md), [5D](phase-5d.md), [5E](phase-5e.md) | Slack app and briefing, mail files, AI briefing, 14:00 check |
-| 9 | [Phase 5F](phase-5f.md), steps 5F.4.1 to 5F.5.2 | Customers, holidays and members on the settings page |
-| 10 | [Phase 5H](phase-5h.md) (optional), [Phase 5I](phase-5i.md) from 5I.0b | JSM requests, similar issues |
-| 11 | [Phase 7](phase-7.md) | OpsFlow opens on the company network |
+| **1 Base** | | |
+| 1A | [Repository and preflight](phase-1a.md) | Repository, checks and rules in place |
+| 1B | [Private OCI Compute and access](phase-1b.md) | A private VM you reach through a bastion, with Docker |
+| 1C | [n8n, PostgreSQL and restore drill](phase-1c.md) | n8n and PostgreSQL run; the restore drill passed; every table exists |
+| **2 External connections** | | |
+| 2A | [GenAI API key and Slack app](phase-2a.md) | The AI key and its policy; the Slack app and its n8n credential |
+| 2B | [Jira space, service account and credentials](phase-2b.md) | Jira space, service account and every n8n credential |
+| **3 Web entry and sign-in** | | |
+| 3 | [Web entry and sign-in](phase-3.md) | One sign-in for the intake web, settings page and guides; `backend` runs |
+| **4 Intake** | | |
+| 4A | [No-write intake preview (draft API)](phase-4a.md) | AI draft from a pasted inquiry |
+| 4B | [Create issues after review (submit API and intake web)](phase-4b.md) | First issue registered from the browser |
+| 4C | [Register the first mail from a mail file](phase-4c.md) | A `.eml` or `.msg` file becomes a draft |
+| 4D | [Register a request from its JSM key](phase-4d.md) (optional) | A JSM request becomes a draft |
+| **5 Alerts** | | |
+| 5A | [Request-side follow-up alerts](phase-5a.md) | Weekday 09:00 Slack message per customer |
+| 5B | [AI morning briefing](phase-5b.md) | The 09:00 message summarised by AI |
+| 5C | [Daytime checks](phase-5c.md) | 14:00 check of new and stalled requests |
+| **6 Settings page** | | |
+| 6 | [Settings page](phase-6.md) | Customers, owners, holidays and members managed in the browser |
+| **7 Similar issues** | | |
+| 7 | [Similar issues and past fixes](phase-7.md) | A Jira comment with similar past cases on each new issue |
+| **8 Company network** | | |
+| 8 | [Open OpsFlow through API Gateway](phase-8.md) | OpsFlow opens on the company network over HTTPS |
 
-- **n8n workflows are pasted.** Enter your company's values once on the page of [Phase 3, step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then copy each of the 8 workflows into n8n. The node-by-node steps stay in the guides for changing a node.
-
-## Phases
-
-| Phase | Guide |
-| --- | --- |
-| 0 | [Repository and preflight](phase-0.md) |
-| 1 | [Private OCI Compute and access](phase-1.md) |
-| 2 | [n8n, PostgreSQL and restore drill](phase-2.md) |
-| 3 | [Jira space, service account and credentials](phase-3.md) |
-| 4 | [No-write intake preview (draft API)](phase-4.md) |
-| 5A | [Register an issue after review (submit API and intake web)](phase-5a.md) |
-| 5B | [Request-side follow-up alerts](phase-5b.md) |
-| 5C | [Register the first mail from a mail file](phase-5c.md) |
-| 5D | [AI morning briefing](phase-5d.md) |
-| 5E | [Daytime checks](phase-5e.md) |
-| 5F | [Web entry, sign-in and settings page](phase-5f.md) |
-| 5G | Step 5G.1 in the [Phase 5F guide](phase-5f.md) (stages 5F.2 and 5F.3); own guide when 5G.2 is built |
-| 5H | [Register a request from its JSM key](phase-5h.md) |
-| 5I | [Suggest similar issues and past fixes](phase-5i.md) |
-| 6 | Out of OpsFlow scope: SRFlow, a separate application, syncs Oracle SRs |
-| 7 | [Open OpsFlow through API Gateway](phase-7.md) |
-| 8 | Not written |
+- **n8n workflows are pasted.** Enter your company's values once on the page of [Phase 2B, step 2B.8b](phase-2b.md#2b8b-enter-your-values-and-copy-the-workflows), then copy each of the 8 workflows into n8n. The node-by-node steps stay in the guides for changing a node.
+- Oracle SR sync is outside OpsFlow and has no phase here.
 
 ## Guide format
 
@@ -75,7 +67,7 @@ Code, SQL and request bodies that are longer than a few lines go into files unde
 
 ## Keep guides current in every pull request
 
-A pull request that adds or changes an implementation or a setting (an n8n workflow, a Code node, SQL, Compose, nginx, OCI or Jira configuration) adds or updates the matching guide in this folder **in the same pull request**, in this format and in both languages. Choose the phase that fits; add a new step, or split a phase into a new guide (for example `phase-5b.md`) when the work does not fit an existing one. The [pull request template](../../.github/pull_request_template.md) has a checkbox for this.
+A pull request that adds or changes an implementation or a setting (an n8n workflow, a Code node, SQL, Compose, nginx, OCI or Jira configuration) adds or updates the matching guide in this folder **in the same pull request**, in this format and in both languages. Choose the phase that fits; add a new step, or split a phase into a new guide (for example `phase-5a.md`) when the work does not fit an existing one. The [pull request template](../../.github/pull_request_template.md) has a checkbox for this.
 
 ---
 
@@ -85,45 +77,37 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 
 ### 신규 구축 순서
 
-번호순이 아니라 아래 순서로 따라 합니다. 5A의 첫 브라우저 시험 전에 5F의 웹 입구가 필요하기 때문입니다.
+Phase 번호가 곧 구축 순서입니다. 1A부터 8까지 차례로 합니다. 선택이라고 적힌 단계는 건너뛰어도 됩니다.
 
-| 순서 | 할 일 | 결과 |
+| Phase | 가이드 | 결과 |
 | --- | --- | --- |
-| 1 | [Phase 0](phase-0.md#한국어), [Phase 1](phase-1.md#한국어) | Bastion으로 접속하고 Docker가 있는 사설 VM |
-| 2 | [Phase 2](phase-2.md#한국어) 전체 | n8n과 PostgreSQL 실행, 복원 시험 통과, 모든 테이블 생성 |
-| 3 | [Phase 5I의 5I.0](phase-5i.md#5i0-genai-api-키와-정책-만들기), 이어서 [Phase 3](phase-3.md#한국어) | GenAI 키, Jira 스페이스, 서비스 계정, n8n 자격 증명 |
-| 4 | [Phase 4](phase-4.md#한국어) | 초안 API |
-| 5 | [Phase 5A](phase-5a.md#한국어)의 5A.1~5A.8 | 등록 API |
-| 6 | [Phase 5F](phase-5f.md#한국어)의 5F.2.1~5F.3.5 | 로그인, 접수 웹, 설정 화면 |
-| 7 | [Phase 5A의 5A.10](phase-5a.md#한국어) | 브라우저에서 첫 이슈 등록 |
-| 8 | [Phase 5B](phase-5b.md#한국어), [5C](phase-5c.md#한국어), [5D](phase-5d.md#한국어), [5E](phase-5e.md#한국어) | Slack 앱과 브리핑, 메일 파일, AI 브리핑, 14:00 확인 |
-| 9 | [Phase 5F](phase-5f.md#한국어)의 5F.4.1~5F.5.2 | 설정 화면에서 고객사, 휴무일, 회원 관리 |
-| 10 | [Phase 5H](phase-5h.md#한국어)(선택), [Phase 5I](phase-5i.md#한국어)의 5I.0b부터 | JSM 요청, 유사 이슈 |
-| 11 | [Phase 7](phase-7.md#한국어) | 회사 네트워크에서 OpsFlow 열기 |
+| **1 기반** | | |
+| 1A | [저장소와 사전 점검](phase-1a.md#한국어) | 저장소, 검사, 규칙 준비 |
+| 1B | [OCI 사설 VM과 접속 경로](phase-1b.md#한국어) | Bastion으로 접속하고 Docker가 있는 사설 VM |
+| 1C | [n8n·PostgreSQL 구성과 복원 시험](phase-1c.md#한국어) | n8n과 PostgreSQL 실행, 복원 시험 통과, 모든 테이블 생성 |
+| **2 외부 연결** | | |
+| 2A | [GenAI API 키와 Slack 앱](phase-2a.md#한국어) | AI 키와 정책, Slack 앱과 n8n 자격 증명 |
+| 2B | [Jira 스페이스, 서비스 계정, 자격 증명](phase-2b.md#한국어) | Jira 스페이스, 서비스 계정, 모든 n8n 자격 증명 |
+| **3 웹 입구와 로그인** | | |
+| 3 | [웹 입구와 로그인](phase-3.md#한국어) | 접수 웹, 설정 화면, 가이드를 로그인 하나로 열고 `backend` 실행 |
+| **4 요청 접수** | | |
+| 4A | [쓰기 없는 접수 미리보기(초안 API)](phase-4a.md#한국어) | 붙여 넣은 문의로 AI 초안 |
+| 4B | [검토 후 이슈 등록(등록 API와 접수 웹)](phase-4b.md#한국어) | 브라우저에서 첫 이슈 등록 |
+| 4C | [메일 파일에서 첫 메일만 등록](phase-4c.md#한국어) | `.eml`·`.msg` 파일로 초안 |
+| 4D | [JSM 요청 번호로 접수](phase-4d.md#한국어)(선택) | JSM 요청으로 초안 |
+| **5 알림** | | |
+| 5A | [요청 쪽 후속 알림](phase-5a.md#한국어) | 평일 09:00 고객사별 Slack 메시지 |
+| 5B | [AI 아침 브리핑](phase-5b.md#한국어) | 09:00 메시지를 AI가 요약 |
+| 5C | [업무 중 확인 알림](phase-5c.md#한국어) | 14:00 신규·정체 요청 확인 |
+| **6 설정 화면** | | |
+| 6 | [설정 화면](phase-6.md#한국어) | 고객사, 담당자, 휴무일, 회원을 브라우저에서 관리 |
+| **7 유사 이슈** | | |
+| 7 | [유사 이슈와 조치 제안](phase-7.md#한국어) | 새 이슈마다 비슷한 과거 사례를 Jira 댓글로 |
+| **8 회사망 공개** | | |
+| 8 | [API Gateway로 OpsFlow 열기](phase-8.md#한국어) | 회사 네트워크에서 HTTPS로 OpsFlow 열기 |
 
-- **n8n 워크플로는 붙여 넣습니다.** [Phase 3의 3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기) 화면에 우리 회사 값을 한 번 넣고, 워크플로 8개를 하나씩 복사해 n8n에 붙여 넣습니다. 노드별 단계는 노드를 고칠 때 보도록 가이드에 남겨 두었습니다.
-
-### Phase 목록
-
-| Phase | 가이드 |
-| --- | --- |
-| 0 | [저장소와 사전 점검](phase-0.md#한국어) |
-| 1 | [OCI 사설 VM과 접속 경로](phase-1.md#한국어) |
-| 2 | [n8n·PostgreSQL 구성과 복원 시험](phase-2.md#한국어) |
-| 3 | [Jira 스페이스, 서비스 계정, 자격 증명](phase-3.md#한국어) |
-| 4 | [쓰기 없는 접수 미리보기(초안 API)](phase-4.md#한국어) |
-| 5A | [검토 후 이슈 등록(등록 API와 접수 웹)](phase-5a.md#한국어) |
-| 5B | [요청 쪽 후속 알림](phase-5b.md#한국어) |
-| 5C | [메일 파일에서 첫 메일만 등록](phase-5c.md#한국어) |
-| 5D | [AI 아침 브리핑](phase-5d.md#한국어) |
-| 5E | [업무 중 확인 알림](phase-5e.md#한국어) |
-| 5F | [웹 입구, 로그인, 설정 화면](phase-5f.md#한국어) |
-| 5G | 5G.1은 [Phase 5F 가이드](phase-5f.md#한국어)(5F.2~5F.3 단계)에 반영. 5G.2를 만들 때 별도 가이드 |
-| 5H | [JSM 요청 번호로 접수](phase-5h.md#한국어) |
-| 5I | [유사 이슈와 조치 제안](phase-5i.md#한국어) |
-| 6 | OpsFlow 범위 밖: Oracle SR 동기화는 별도 앱 SRFlow |
-| 7 | [API Gateway로 OpsFlow 열기](phase-7.md#한국어) |
-| 8 | 미작성 |
+- **n8n 워크플로는 붙여 넣습니다.** [Phase 2B의 2B.8b](phase-2b.md#2b8b-값을-넣고-워크플로-복사하기) 화면에 우리 회사 값을 한 번 넣고, 워크플로 8개를 하나씩 복사해 n8n에 붙여 넣습니다. 노드별 단계는 노드를 고칠 때 보도록 가이드에 남겨 두었습니다.
+- Oracle SR 동기화는 OpsFlow 범위 밖이라 Phase가 없습니다.
 
 ### 가이드 형식
 
@@ -154,7 +138,7 @@ Phase마다 단계별 구성 가이드를 하나씩 둡니다. 어느 화면을 
 
 ### 모든 PR에서 가이드 함께 갱신
 
-구현이나 설정(n8n 워크플로, Code 노드, SQL, Compose, nginx, OCI·Jira 설정)을 추가하거나 바꾸는 PR은 이 폴더의 해당 가이드를 **같은 PR에서** 이 형식과 한·영으로 추가·갱신합니다. 어느 Phase에 넣을지는 작업에 맞게 정하고, 기존 가이드에 맞지 않으면 단계를 추가하거나 새 가이드(예: `phase-5b.md`)로 나눕니다. [PR 템플릿](../../.github/pull_request_template.md)에 이 확인 항목이 있습니다.
+구현이나 설정(n8n 워크플로, Code 노드, SQL, Compose, nginx, OCI·Jira 설정)을 추가하거나 바꾸는 PR은 이 폴더의 해당 가이드를 **같은 PR에서** 이 형식과 한·영으로 추가·갱신합니다. 어느 Phase에 넣을지는 작업에 맞게 정하고, 기존 가이드에 맞지 않으면 단계를 추가하거나 새 가이드(예: `phase-5a.md`)로 나눕니다. [PR 템플릿](../../.github/pull_request_template.md)에 이 확인 항목이 있습니다.
 
 ---
 

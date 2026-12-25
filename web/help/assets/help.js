@@ -1,5 +1,5 @@
 // 가이드 화면(/help/?doc=user 또는 ?doc=admin). 서버에 같이 올린 매뉴얼(Markdown)의 한국어 부분을 읽어 보여 준다.
-// 원본은 저장소 docs/user-manual.md, docs/operations-runbook.md이며, 서버에는 /help/에 복사한다(Phase 5F, 5F.3.3).
+// 원본은 저장소 docs/user-manual.md, docs/operations-runbook.md이며, 서버에는 /help/에 복사한다(Phase 3, 3.6).
 // 작은 Markdown 변환기: 제목, 문단, 목록(두 단계), 표, 코드 블록, 인용, 접는 칸(<details>), 굵게·기울임·코드·링크만 다룬다. 글은 모두 이스케이프한다.
 "use strict";
 (() => {
@@ -45,7 +45,7 @@
 
   let SHIFT = 0; // 가장 큰 제목이 <h2>가 되도록 단계를 당긴다(한국어 부분은 ###부터 시작).
   let HEADS = [];
-  let N2 = 0, N3 = 0; // 본문 제목 번호(목차와 같은 1., 1.1)
+  let N2 = 0, N3 = 0; // 본문 제목 번호(목차와 같은 1., 1B.1)
 
   function render(md) {
     const lines = md.replace(/\r/g, "").split("\n");

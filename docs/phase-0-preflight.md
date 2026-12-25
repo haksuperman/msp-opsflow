@@ -1,10 +1,10 @@
-# Phase 0 preflight
+# Phase 1A preflight
 
-[English](#phase-0-preflight) · [한국어](#한국어)
+[English](#phase-1a-preflight) · [한국어](#한국어)
 
 > Preflight checklist for the engineer-initiated intake path. See the [OCI rollout plan](oci-rollout-plan.md) for the phases.
 
-Phase 0 does not provision resources or connect a live integration. Record actual
+Phase 1A does not provision resources or connect a live integration. Record actual
 values in an approved private work location, never in this repository.
 
 | Check | Gate before the next phase |
@@ -40,7 +40,7 @@ values in an approved private work location, never in this repository.
 
 ## 한국어
 
-이 문서는 초기 환경 점검표입니다. Phase 0에서는 클라우드 리소스를 만들거나 실제 서비스에 연결하지 않습니다. 실제 설정값은 승인된 비공개 업무 공간에만 기록합니다. 요청은 엔지니어가 내부 폼에 내용을 붙여넣어 접수합니다. 구현 순서는 [OCI 구축 계획](oci-rollout-plan.md#한국어)을 따릅니다.
+이 문서는 초기 환경 점검표입니다. Phase 1A에서는 클라우드 리소스를 만들거나 실제 서비스에 연결하지 않습니다. 실제 설정값은 승인된 비공개 업무 공간에만 기록합니다. 요청은 엔지니어가 내부 폼에 내용을 붙여넣어 접수합니다. 구현 순서는 [OCI 구축 계획](oci-rollout-plan.md#한국어)을 따릅니다.
 
 | 항목 | 다음 단계 전 확인할 내용 |
 | --- | --- |

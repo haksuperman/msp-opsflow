@@ -1,201 +1,260 @@
-# Phase 5B guide: request-side follow-up alerts
+# Phase 5B guide: AI morning briefing
 
-[English](#phase-5b-guide-request-side-follow-up-alerts) · [한국어](#한국어) · [All phases](README.md)
+[English](#phase-5b-guide-ai-morning-briefing) · [한국어](#한국어) · [All phases](README.md)
 
 ## Scope
 
-- **How it behaves:** both rules find issues in Jira; one message per routed customer, titled by run time, with up to ten issues per section; an unrouted customer is recorded, not posted; each run writes one `alert_run` row and its `alert_sent` history; the workflow is published with a weekday 09:00 KST schedule.
-- Requirements are FU-02, FU-07 and FU-09 to FU-11 in the [requirements](../requirements.md). The SR side is not part of this guide.
-- Channel IDs, the Jira site address, cloud IDs and tokens stay out of this repository; they appear below as placeholders.
+- **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5A rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
+- **Not in this phase:** the daytime checks of [Phase 5C](phase-5c.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
+- AI proposes only: nothing is written to Jira. Real customer issues fall under PR-04 approval.
 
 ## Before you start
 
-- [Phase 5A](phase-5a.md) is complete: the request space has issues created through intake, and the OpsFlow database credential from [Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials) exists.
-- Rules: an open request with no assignee, and an open request with no Jira update for three business days (weekends and registered holidays excluded). No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
-- Sources: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+- [Phase 5A](phase-5a.md) is complete and published: `opsflow-followup-alert` posts the weekday briefing.
+- [Phase 4A, step 4A.4](phase-4a.md#4a4-ask-oci-generative-ai-for-the-draft) works: you know the GenAI URL and credential of `OCI GenAI - 초안 생성`.
+- Open the `opsflow-followup-alert` workflow and the VM shell in `<OPS_DIR>`.
+- Sources: [`0003_ai_briefing.sql`](../../db/migrations/0003_ai_briefing.sql), [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js), [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js), [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+
+> **Placeholder** `<OPS_DIR>`: the Compose folder ([Phase 1C, step 1C.1](phase-1c.md#1c1-generate-the-compose-files)).
 
 ## Workflow at a glance
 
-`Schedule - 평일 9시` (and `Trigger manually` for tests) → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → `Code - 알림 대상 계산` → `If - 보낼 메시지 있음`
+`Schedule - 평일 9시` → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → **`Postgres - AI 분석 캐시 읽기`** → **`Code - AI 분석 대상 고르기`** → **`If - AI 분석할 이슈 있음`**
 
-- true → `Slack - 알림 전송` → `Code - 기록 SQL 구성`
-- false → `Code - 기록 SQL 구성`
-- then `Postgres - 발송 기록 저장`
+- true → **`Jira - 최근 댓글 조회`** → **`Code - AI 요청 구성`** → **`OCI GenAI - 이슈 분석`** → **`Code - AI 결과 정리`** → **`Postgres - AI 분석 저장`** → `Code - 알림 대상 계산`
+- false → `Code - 알림 대상 계산`
+- then, as in Phase 5A: `If - 보낼 메시지 있음` → `Slack - 알림 전송` → `Code - 기록 SQL 구성` → `Postgres - 발송 기록 저장`
+
+New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - 기록 SQL 구성` still finds it.
 
 ## Steps
 
-### 5B.1 Check the rules in Jira (read only)
-
-- **Where:** Jira → search bar → **View all work items** → switch to **JQL**.
-- **Do:** run each query and note the counts.
-- **Paste:**
-
-  ```text
-  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND assignee is EMPTY
-  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND updated <= -3d
-  ```
-
-- **Success:** both return lists. `-3d` counts calendar days; business days are counted in n8n (step 5B.7).
-- **If it fails:** "The value does not exist for the field 'project'": the key is wrong or you cannot browse the space.
-
-> **Placeholder** `<JIRA_PROJECT_KEY>`: the key of the request space, the prefix of its issue keys (for example `<KEY>-12`). See [Phase 3, step 3.2](phase-3.md#32-create-the-request-space): Jira → **Spaces** → the space → **Space settings** → **Details** → *Key*.
-
-### 5B.2 Create the Slack app and invite it
-
-- **Where:** `https://api.slack.com/apps`, then Slack.
-- **Do:**
-  1. **Create New App** → **From scratch** → App Name `OpsFlow`, choose the workspace → **Create App**.
-  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`. (The settings page also uses `users:read`, `channels:read`, `groups:read` to show names; see [5F.5.2](phase-5f.md#5f52-show-slack-names-next-to-ids).)
-  3. **Install to Workspace** → **Allow**. Keep `<SLACK_BOT_TOKEN>` in a password manager only.
-  4. In each customer's internal alert channel run `/invite @OpsFlow`.
-  5. Note the channel's `<SLACK_CHANNEL_ID>`.
-- **Success:** the channel shows "OpsFlow was added".
-- **If it fails:** no **Install to Workspace** button: a workspace admin must approve the app.
-
-> **Placeholders**
-> - `<SLACK_BOT_TOKEN>`: the **Bot User OAuth Token** (`xoxb-…`) on the app's **OAuth & Permissions** page. Never paste it into chat, Jira or this repository.
-> - `<SLACK_CHANNEL_ID>`: in Slack, click the channel name → **About** → bottom of the panel, **Channel ID** (starts with `C`).
-
-### 5B.3 Register the bot token in n8n
-
-- **Where:** n8n → **Overview** → **Create** ▾ → **Create Credential** → **Slack API** → **Continue**.
-- **Do:** **Access Token** `<SLACK_BOT_TOKEN>`; name `opsflow-followup-slack-bot`; **Save**.
-- **Success:** "Connection tested successfully".
-- **If it fails:** `invalid_auth`: a wrong token, or a user token (`xoxp-`) instead of the bot token.
-
-### 5B.4 Set the Jira site address
+### 5B.1 Check the AI table and switch
 
 - **Where:** VM shell in `<OPS_DIR>`.
-- **Do:** store the Jira site used for issue links. The tables were made in [Phase 2, step 2.7](phase-2.md#27-create-every-table). The `\prompt` lines ask for the value on screen so it is not saved in shell history.
+- **Do:** the table `ai_issue_insight` and the switch `ai_enabled` were made in [Phase 1C, step 1C.7](phase-1c.md#1c7-create-every-table). Check them.
 - **Paste:**
 
   ```bash
-  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT enabled, ai_enabled, check_enabled FROM alert_setting;" -c '\d ai_issue_insight'
   ```
 
-  Then, inside `psql`:
+- **Success:** `ai_enabled` is `f`, so the briefing does not change yet, and the table has `promise_due` among its columns.
+- **If it fails:** a missing table or column: do step 1C.7.
 
-  ```text
-  \prompt 'Jira site (https://<JIRA_SITE>): ' site
-  UPDATE alert_setting SET jira_site_url = :'site', updated_at = now();
-  \q
+### 5B.2 Read the switch
+
+> **Pasted workflow** If you pasted `opsflow-followup-alert` in [5A.5b](phase-5a.md#5a5b-paste-the-workflow-quick-way), 5B.2 to 5B.9 are already in it. Go to **5B.10**. Without node changes, 5B.11 needs no new Publish.
+
+- **Where:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
+- **Do:** replace **Query** (fixed text) with the query below.
+- **Paste:**
+
+  ```sql
+  SELECT s.enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+    COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+    COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+    COALESCE((SELECT json_object_agg(l.new_issue_key, json_build_object('at', l.at, 'prev', c.updated_at))
+              FROM (SELECT new_issue_key, max(followup_sent_at) AS at FROM similar_issue_link WHERE followup_sent_at IS NOT NULL GROUP BY new_issue_key) l
+              JOIN similar_issue_card c ON c.issue_key = l.new_issue_key), '{}'::json) AS bot_touch
+  FROM alert_setting s WHERE s.id = 1;
   ```
 
-- **Success:** `UPDATE 1`. `enabled` stays `false` until step 5B.9.
-- **If it fails:** `relation "alert_setting" does not exist`: do step 2.7 of Phase 2.
+- **Success:** **Execute step** shows `ai_enabled: false` next to `enabled`.
+- **If it fails:** `column … does not exist`: the migrations of [Phase 1C, step 1C.7](phase-1c.md#1c7-create-every-table) were not all applied.
 
-> **Placeholders** `<OPS_DIR>` ([Phase 3, step 3.1](phase-3.md#31-check-the-compose-project)) and `<JIRA_SITE>` ([Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids)): type the full address, for example `https://<name>.atlassian.net`.
+### 5B.3 Search every open request
 
-### 5B.5 Route one customer
+- **Where:** `Jira - 후보 검색`.
+- **Do:** in the JSON body change only the `jql` line; keep `fields`, `expand`, `maxResults` and the pagination option from [Phase 5A, step 5A.7](phase-5a.md#5a7-find-candidates-and-build-messages).
+- **Paste:**
 
-- **Where:** a browser signed in to Jira, then the VM shell.
+  ```json
+  "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done ORDER BY updated ASC",
+  ```
+
+- **Success:** **Execute step** returns every open request, not only the two rules' hits. The rules are still computed in `Code - 알림 대상 계산`.
+- **If it fails:** a JSON error: check the comma at the end of the line and that the quotes are plain ASCII quotes.
+
+> **Placeholder** `<JIRA_PROJECT_KEY>`: the request space key, as in [Phase 5A, step 5A.1](phase-5a.md#5a1-check-the-rules-in-jira-read-only).
+
+### 5B.4 Read stored judgements
+
 - **Do:**
-  1. Open `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`, find `"고객사"`, and note the `"id"` next to the customer's `"value"`.
-  2. Insert the route inside `psql`:
-
-     ```text
-     \prompt 'Customer option ID: ' oid
-     \prompt 'Channel ID: ' cid
-     INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
-     \q
-     ```
-
-- **Success:** `INSERT 0 1` for the route.
-- **If it fails:** a check-constraint error means the channel ID has spaces or does not start with `C`.
-
-> **Placeholders** `<ISSUE_KEY>`: any issue in the space that has `고객사` on its edit screen, for example one created in Phase 5A. The customer option ID is the `id` (digits) in `allowedValues` of `고객사`; the channel ID is from step 5B.2.
-
-### 5B.5b Paste the workflow (quick way)
-
-- **Where:** the paste page of [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows), then n8n.
-- **Do:**
-  1. Paste `opsflow-followup-alert`. It already contains the AI briefing of Phase 5D, which stays off until 5D.10.
-  2. Run the `UPDATE` of 5B.9, item 4, to turn the alert on.
-  3. Press **Execute workflow**. This posts to the channel you routed in 5B.5.
-  4. **Publish** as in 5B.9, item 5.
-
-  Steps 5B.6 to 5B.9 explain each node.
-- **Success:** 18 nodes, no red warning. The briefing arrives in the routed channel, grouped by unassigned and not updated.
-- **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
-
-### 5B.6 Check delivery to the routed channel
-
-- **Where:** n8n → **Overview** → **Create Workflow**.
-- **Do:**
-  1. Name `opsflow-followup-alert`. Add **Trigger manually**.
-  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - 알림 설정 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
+  1. Remove the connection from `Jira - 후보 검색` to `Code - 알림 대상 계산`.
+  2. After `Jira - 후보 검색` add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 캐시 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
 
      ```sql
-     SELECT s.enabled, s.jira_site_url,
-       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
-       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
-     FROM alert_setting s WHERE s.id = 1;
+     SELECT issue_key, issue_updated, turn, status_line, next_action, comment_count, last_comment_at, promise_text, promise_due FROM ai_issue_insight;
      ```
 
-  3. Add **Slack** → *Send a message*, named `Slack - 알림 전송`: credential `opsflow-followup-slack-bot`; **Send Message To** `Channel`; **Channel** *By ID*, Expression `{{ $json.routes[0].channel_id }}` (for this check only); **Message Type** `Simple Text Message`; text `[OpsFlow] 알림 채널 연결 확인`; **Add option** → **Include Link to Workflow** off.
-  4. **Execute workflow**, then save. Do not publish yet.
-- **Success:** the message appears in the routed channel without the n8n footer.
-- **If it fails:** `not_in_channel`: the bot was not invited. `channel_not_found`: wrong channel ID.
+  3. **Settings:** **Always Output Data** on (an empty table must not stop the run), **Execute Once** on (the search returns one item per page).
+- **Success:** **Execute step** returns one empty item the first time.
+- **If it fails:** `relation "ai_issue_insight" does not exist`: run step 5B.1.
 
-> **Note** `opsflow-postgres` is the n8n Postgres credential for database `opsflow`, user `opsflow_n8n` ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Note** `opsflow-postgres` is the same Postgres credential as `Postgres - 알림 설정 읽기` ([Phase 5A, step 5A.6](phase-5a.md#5a6-check-delivery-to-the-routed-channel)).
 
-### 5B.7 Find candidates and build messages
+### 5B.5 Choose issues to analyse
 
 - **Do:**
-  1. Disconnect the Slack node for now.
-  2. After `Postgres - 알림 설정 읽기` add **HTTP Request**, named `Jira - 후보 검색`: **Method** `POST`; **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`; **Authentication** `opsflow-jira-bot-work`; **Send Body** on, *JSON*, *Using JSON* (fixed JSON):
+  1. Add **Code**, named `Code - AI 분석 대상 고르기`, *Run Once for All Items*, JavaScript. Paste [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js).
+  2. Add **If**, named `If - AI 분석할 이슈 있음`: value (Expression) `{{ $json.issue_key }}`, **String** → *is not empty*.
+  3. Connect the **false** output to `Code - 알림 대상 계산`.
+- **Success:** with `ai_enabled = false` the Code node returns `{ "skip_ai": true, "reason": "ai_disabled" }` and the item goes to **false**.
+- **If it fails:** "고객사 필드를 찾지 못했습니다": the search body lost `"expand": "names"`.
 
-     ```json
-     {
-       "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND (assignee is EMPTY OR updated <= -3d) ORDER BY updated ASC",
-       "fields": ["*all"],
-       "expand": "names",
-       "maxResults": 100
-     }
+### 5B.6 Fetch the latest comments
+
+- **Do:** on the **true** output add **HTTP Request**, named `Jira - 최근 댓글 조회`: **Method** `GET`; **URL** (Expression):
+
+  ```text
+  <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=50
+  ```
+
+  **Authentication**: the same credential as `Jira - 후보 검색` (`opsflow-jira-bot-work`). **Settings** → **On Error** → *Continue (using error output)* is **not** used; choose *Continue* so a failed call stays in the same output and order.
+- **Success:** one item per issue with `comments` (newest first) and `total`.
+- **If it fails:** 401 "scope does not match": the token needs the classic `read:jira-work` scope, or the granular comment scopes listed in the Jira reference below. A 404 for one issue: the issue was deleted after the search; it is analysed without comments and not stored.
+
+> **Placeholder** `<JIRA_API_BASE>` and credential `opsflow-jira-bot-work`: see [Phase 5A, step 5A.7](phase-5a.md#5a7-find-candidates-and-build-messages). In the URL field type the real base in place of `<JIRA_API_BASE>` and keep `{{ $json.issue_key }}` as it is.
+
+### 5B.7 Ask OCI Generative AI
+
+- **Do:**
+  1. Add **Code**, named `Code - AI 요청 구성`, *Run Once for All Items*, JavaScript. Paste [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js).
+  2. Add **HTTP Request**, named `OCI GenAI - 이슈 분석`: **Method** `POST`; **URL** `<OCI_GENAI_CHAT_URL>`; **Authentication** `opsflow-genai-api-key`; **Send Body** on, *JSON*, *Using JSON*, switched to **Expression**:
+
+     ```text
+     {{ JSON.stringify($json.genai_body) }}
      ```
 
-     **Add option** → **Pagination**: mode `Update a Parameter in Each Request`; type `Body`, name `nextPageToken`, value (Expression) `{{ $response.body.nextPageToken }}`; complete when `Other`, Expression `{{ $response.body.isLast !== false }}`; **Limit Pages Fetched** on, max `20`.
-  3. Add **Code**, named `Code - 알림 대상 계산`, *Run Once for All Items*, JavaScript. Paste [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js).
-  4. **Execute workflow**.
-- **Success:** the Code node returns one item per routed customer with `channel_id`, `text`, `records` and `run` (`run.unmapped` lists the unrouted customer's issues), or one `skip: true` item.
-- **If it fails:** 401 "scope does not match": search needs the classic `read:jira-work` scope or the granular set `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`.
+  3. **Add option** → **Batching**: **Items per Batch** `5`, **Batch Interval (ms)** `1000`. **Add option** → **Timeout** `60000`.
+  4. **Settings** → **On Error** → *Continue*.
+- **Success:** one item per issue with `choices[0].message.content` holding a JSON object with `status_line`, `turn`, `next_action`, `evidence`.
+- **If it fails:** a 401 or 404 points to the URL or credential; copy both from `OCI GenAI - 초안 생성`. 429: lower **Items per Batch** or raise the interval.
 
-> **Placeholder and credential**
-> - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`, the same base as the other Jira nodes ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)).
-> - `opsflow-jira-bot-work`: the service account credential with the classic `read:jira-work` scope ([Phase 3, step 3.8](phase-3.md#38-create-the-n8n-credentials)).
+> **Placeholder** `<OCI_GENAI_CHAT_URL>` and credential `opsflow-genai-api-key`: the **URL** and **Authentication**/**Credential** fields of `OCI GenAI - 초안 생성` in `opsflow-intake-draft-api` ([Phase 4A, step 4A.4](phase-4a.md#4a4-ask-oci-generative-ai-for-the-draft)).
 
-### 5B.8 Send and record
+### 5B.8 Check and store the answers
 
 - **Do:**
-  1. After `Code - 알림 대상 계산` add **If**, named `If - 보낼 메시지 있음`: value (Expression) `{{ $json.channel_id }}`, **String** → *is not empty*.
-  2. Connect `Slack - 알림 전송` to the **true** output: **Channel** *By ID* (Expression) `{{ $json.channel_id }}`; **Message Text** (Expression) `{{ $json.text }}`; **Settings** → **On Error** → *Continue*.
-  3. After Slack add **Code**, named `Code - 기록 SQL 구성`, *Run Once for All Items*, JavaScript. Paste [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js). Connect the If **false** output to it as well.
-  4. After it add **Postgres** → *Execute a SQL query*, named `Postgres - 발송 기록 저장`, **Query** (Expression) `{{ $json.sql }}`.
-  5. **Execute workflow** twice and save.
-- **Success:** each run posts one message per routed customer, titled `[OpsFlow] <customer> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST` (run time), with a header line and `[담당자 미배정]` and `[미업데이트 3영업일 경과]` sections of `- <issue key link> : <summary>`, up to ten lines each. Each run writes one `alert_run` row with `failed 0` and its `alert_sent` history rows. The second run posts the same list again; `alert_sent` is a history, not a repeat filter.
-- **If it fails:** a Slack error is kept and recorded as `failed` instead of stopping the run; check **Executions** for the error text.
+  1. Add **Code**, named `Code - AI 결과 정리`, *Run Once for All Items*, JavaScript. Paste [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js).
+  2. Add **Postgres** → *Execute a SQL query*, named `Postgres - AI 분석 저장`, credential `opsflow-postgres`, **Query** (Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** on, **On Error** *Continue*.
+  3. Connect it to `Code - 알림 대상 계산`.
+- **Success:** the Code node returns one item with `fresh` (judgements), `failed` and `sql`; the Postgres node returns `saved` equal to the number of `fresh` items whose comments were read.
+- **If it fails:** an item in `failed` with "AI 응답을 JSON으로 읽지 못했습니다": open `OCI GenAI - 이슈 분석` and read that item's `content`. A save error does not stop the briefing; check **Executions**.
 
-### 5B.9 Schedule and publish
+### 5B.9 Replace the briefing code
 
-- **Where:** n8n editor, then `psql` on the VM.
 - **Do:**
-  1. After `Postgres - 알림 설정 읽기` add **If**, named `If - 알림 켜짐`: `{{ $json.enabled }}` → **Boolean** → *is true*.
-  2. Add **Schedule Trigger**, named `Schedule - 평일 9시`: **Trigger Interval** *Custom (Cron)*, expression `0 9 * * 1-5`. Connect it to `Postgres - 알림 설정 읽기`.
-  3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
-  4. In `psql`: `UPDATE alert_setting SET enabled = true, updated_at = now();`
-  5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`; **Describe changes** one line naming the nodes, for example `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
-- **Success:** the Publish timeline shows `v1.0.0`; the next weekday at 09:00 KST the routed channel gets the briefing and **Executions** shows a run started by the schedule.
-- **If it fails:** no run at 09:00: check the workflow time zone and that the version is published, not only saved. A run with no message: check `enabled` and the run's `If - 알림 켜짐` output.
+  1. Open `Code - 알림 대상 계산`, select all, and paste the new [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js).
+  2. Open `Code - 기록 SQL 구성`, select all, and paste the new [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js) (it adds `detail.ai`).
+  3. Open `Slack - 알림 전송` and switch it to Slack blocks so bullets render: **Message Type** `Blocks`; **Blocks** (Expression) `{{ $json.blocks_json }}`; **Notification Text** (Expression) `{{ $json.text }}`. Keep **Channel** and the other options.
+  4. With `ai_enabled` still `false`, **Execute workflow**.
+- **Success:** the routed channel gets a message with the header `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, a line `담당자 미배정 n건 · 미업데이트 3영업일 경과 n건`, then the bold titles `🙋 [담당자 미배정] - n건` and `🕒 [미업데이트 3영업일 경과] - n건`, each followed by issue lines `이슈 키: 제목 [비고]` (no bullet; key not bold; flags shown as grey inline-code badges) with a blank line between issues. The new `alert_run` row has `detail.ai = {"enabled": false}`.
+- **If it fails:** "Referenced node is unexecuted" or a missing node name: compare node names with the list in *Workflow at a glance*.
+
+### 5B.10 Turn on AI and test with synthetic comments
+
+- **Where:** Jira request space, then `psql` on the VM, then n8n.
+- **Do:**
+  1. In three synthetic A고객사 issues add one comment each:
+
+     ```text
+     고객에게 로그 수집 방법을 안내함. 고객이 로그를 보내 주면 분석 예정
+     Oracle SR 등록함. Oracle 엔지니어 답변 대기 중
+     고객 요청대로 포트 오픈 작업 완료. 고객이 접속 확인했다고 회신함
+     ```
+
+  2. Turn AI on:
+
+     ```bash
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     ```
+
+  3. **Execute workflow**. Then **Execute workflow** again without changing Jira.
+- **Success:**
+  - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under the bold titles with an icon `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건`. Each issue is a plain line (no bullet) `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (key not bold; flags shown as grey inline-code badges) followed by two one-level bullets `상황: …` and `조치: …`; a blank line separates the issues and the groups. `상황` is what the AI read from the record; `조치` is the follow-up that situation calls for, starting with who acts (for example `MSP가 API 등록 여부를 확인하고 결과 회신`). The header ends with the date, and the line under it shows only the counts; a grey AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
+  - Second run: every open issue is analysed again (no judgement is reused), so the groups can differ slightly.
+- **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
+
+### 5B.11 Publish
+
+- **Do:** open **Publish** ▾ → **Publish Timeline** and check the previous version. **Publish** with **Version name** `v1.1.0 - AI 아침 브리핑 추가` (a new capability, so `Y` goes up; if `v1.1.0` is already in the timeline, use `v1.1.1 - 브리핑 가독성 개선`) and **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체, Slack - 알림 전송을 Blocks로`.
+- **Success:** the Publish timeline shows `v1.1.0`; the next weekday 09:00 KST briefing is grouped by turn.
+- **If it fails:** a 09:00 run without AI lines: check `ai_enabled` and the run's `If - AI 분석할 이슈 있음` output.
+
+### 5B.12 Check that people's names are masked
+
+People mentioned in Jira go to GenAI as `@MSP담당1`, `@MSP담당2` (AI-05; the same person keeps the same label within an issue), and so do their names where they are typed as text. Names typed as text without ever being mentioned, such as a customer's name, cannot be recognised and still go through. The prompt also tells the model not to use these labels in `상황` and `조치`.
+
+- **Where:** Jira request space, then *n8n editor → `opsflow-followup-alert`*.
+- **Do:**
+  1. In Jira, add the synthetic comment below to one open issue of a routed customer.
+  2. In n8n open `Code - AI 요청 구성` and select **Execute step**. n8n runs the nodes before it only; nothing is sent to Slack.
+- **Paste** (Jira comment, fixed text):
+
+  ```text
+  @<TEAMMATE> 로그 받으면 분석 부탁드립니다. <TEAMMATE>님 내일 오전 회신 예정
+  ```
+
+  > **Note:** `<TEAMMATE>` is a teammate in the Jira assignee group. In the comment editor type `@` and pick the person, then type the same display name as plain text after it.
+
+- **Success:** `genai_body.messages[1].content` shows `@MSP담당1 로그 받으면 …` and `@MSP담당1님 내일 오전 …`, and the teammate's name does not appear anywhere in that item.
+- **If it fails:** no item for the issue: its customer has no route; check `Code - AI 분석 대상 고르기`. A label shows up in Slack: note the stored `next_action` so the prompt can be adjusted.
+
+### 5B.13 Check that every open issue is analysed
+
+The AI judges every open issue again each morning; a judgement from an earlier run is never reused. The limit is 60 GenAI calls per morning; issues beyond that are listed under *AI 판단 없음* that day. `ai_issue_insight` is still written each run, because the 14:00 check ([Phase 5C](phase-5c.md)) reads today's judgement from it.
+
+- **Where:** *n8n editor → `opsflow-followup-alert`*.
+- **Do:** open `Code - AI 분석 대상 고르기` and select **Execute step**. Nothing is sent to Slack.
+- **Success:** one item per open issue of a connected customer, including issues that did not change since yesterday.
+- **If it fails:** `{ "skip_ai": true, "reason": "ai_disabled" }`: AI is off in `alert_setting`.
+
+### 5B.14 Tell a customer's request from a wait for the customer
+
+The prompt (AI-20) separates who registered a comment from who is speaking, because an engineer often pastes a customer's message as a comment. It asks for the latest open request (`last_request`: from whom, to whom) before the turn, and marks the latest comment. In code, if the AI says that request is for MSP to answer but still returns *waiting for the customer* or *can close*, the turn becomes *MSP's turn* and the two lines are replaced.
+
+The AI reads the whole record, not only the last comment: it first writes `flow`, one line per record with who asked whom and whether it was handled, and decides the turn from that. Up to 50 latest comments are read.
+
+Short comments with no subject are read as the engineer's own record: `고객 안내 완료 및 작업 일정 회신 대기` is *waiting for the customer*; `고객 안내 완료` alone depends on what the earlier records leave open (customer's answer: *waiting for the customer*; MSP work: *MSP's turn*; nothing: *can close*).
+
+- **Where:** Jira request space, then *n8n editor → `opsflow-followup-alert`*.
+- **Do:**
+  1. In Jira, add the two synthetic comments below, in this order, to one open test issue (issue 1) of a routed customer. On another open test issue (issue 2) add only: `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`. On two more open test issues whose description is a simple question, add only `고객 안내 완료 및 작업 일정 회신 대기` (issue 3) and only `고객 안내 완료` (issue 4).
+  2. In n8n open `Code - AI 결과 정리` and select **Execute step**. n8n runs the nodes before it only (GenAI is called once per open issue); nothing is sent to Slack or saved.
+     > **Note:** use **Execute step** inside the node. **Execute workflow** under the canvas runs everything and posts to every routed Slack channel.
+
+  3. Repeat **Execute step** twice more, because the model's answer can vary between runs.
+- **Paste** (two Jira comments, fixed text):
+
+  ```text
+  댓글 1: 보관 범위를 전체로 볼지 일부만 볼지 고객에게 문의함
+
+  댓글 2:
+  [백업 보관 정책 문의 회신]
+  일시: 2026-12-14 16:00 (KST)
+  확인자: A고객사 담당자
+  내용: 현재 백업 보관 정책이 어떻게 되어 있는지 확인이 필요합니다.
+  내부적으로 검토 후 회신 부탁드립니다.
+  ```
+
+- **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issues 2 and 3, `turn: done_candidate` for issue 4, and `failed` is empty. `flow` lists the records in order with who asked whom; for issue 1, comment 1 is MSP to the customer and handled, comment 2 is the customer to MSP. `turn_before_check` appears only where the code corrected the AI's answer.
+- **If it fails:** no `last_request` in the output, or its `to` is always `unknown`: the code in `Code - AI 요청 구성` or `Code - AI 결과 정리` differs from the repository files; paste them again. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
+- **Note:** `temperature` is 0 so that runs differ less.
 
 ## Exit check
 
-On a weekday at 09:00 KST each routed customer's channel gets one briefing listing every matching issue; unrouted customers and failures appear only in `alert_run` and **Executions**.
+With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the routed customer; every run analyses all open issues again (up to 60); with `ai_enabled = false` the Phase 5A briefing comes back unchanged.
 
 ## Notes
 
-- **Add a customer:** repeat steps 5B.2 (invite and channel ID) and 5B.5 (route). No workflow change is needed.
-- **Turn alerts off:** `UPDATE alert_setting SET enabled = false, updated_at = now();` The schedule still runs and stops at `If - 알림 켜짐`.
-- **AI briefing:** [Phase 5D](phase-5d.md) extends this workflow. The current `code-alert-targets.js` reads the search by node name and, while `ai_enabled` is off or missing, produces exactly the briefing described here, so it can also be pasted in step 5B.7.
+- **Turn AI off:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` The rule-only briefing continues.
+- **Re-analysis:** every run analyses all open issues again (up to 60), so a prompt change takes effect the next morning without clearing anything. Issues beyond 60 are listed under *AI 판단 없음* that day.
+- **Prompt changes** are a `Z` version bump (`v1.1.1 - …`) and go into `code-ai-request.js` in this repository first.
+- **Readability update (2026-12-16):** to move a workflow built before this update to Slack blocks (a bold `[<group>] - n건` title and bullets per group), the "MSP 차례" label and AI phrases that pair the current situation with the follow-up (`상황:` and `조치:` lines), paste the current [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) into `Code - AI 요청 구성` and [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js) into `Code - 알림 대상 계산`, switch `Slack - 알림 전송` to blocks as in step 5B.9, run `TRUNCATE ai_issue_insight;` so every issue is re-analysed with the new prompt, run the workflow once and publish `v1.1.1 - 브리핑 가독성 개선` (or `v1.1.0` if v1.1.0 was not published yet).
+- **Layout option:** `LAYOUT` at the top of `code-alert-targets.js` is `'list'` (default, the format above). `'table'` sends one Slack `table` block with a bold `[<group>] - n건` row per group. Slack accepts only one table block per message, so one table per group fails with `invalid_blocks` (seen on 2026-12-16).
+- **Check a format change before merging:** paste the message's `blocks` JSON (the `blocks_json` output of `Code - 알림 대상 계산`, or a synthetic sample) into Slack's Block Kit Builder. A local HTML preview does not show how Slack trims leading line breaks.
 
 ---
 
@@ -203,210 +262,272 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 ### 범위
 
-- **동작:** 두 규칙이 Jira에서 이슈를 찾음. 경로가 있는 고객사마다 실행 시각 제목의 메시지 1건, 구역마다 최대 10건. 경로 없는 고객사는 보내지 않고 기록만 함. 실행마다 `alert_run` 1줄과 `alert_sent` 이력을 남김. 평일 09:00 KST 예약으로 Publish함.
-- 요구사항은 [요구사항](../requirements.md#한국어)의 FU-02, FU-07, FU-09~11에 있습니다. SR 쪽은 이 가이드에 포함하지 않습니다.
-- 채널 ID, Jira 사이트 주소, cloud ID, 토큰은 저장소에 넣지 않고 아래에서 자리표시자로 씁니다.
+- **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5A의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
+- **이 Phase에 없는 것:** [Phase 5C](phase-5c.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
+- AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 실제 고객 이슈는 PR-04 승인 대상입니다.
 
 ### 시작 전에
 
-- [Phase 5A](phase-5a.md#한국어)를 마쳐 요청 스페이스에 접수로 만든 이슈가 있고, [Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)의 OpsFlow DB 자격 증명이 있습니다.
-- 규칙: 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
-- 소스: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+- [Phase 5A](phase-5a.md#한국어)를 마치고 Publish해 `opsflow-followup-alert`가 평일 브리핑을 보냅니다.
+- [Phase 4A의 4A.4](phase-4a.md#4a4-oci-generative-ai로-초안-만들기)가 동작해 `OCI GenAI - 초안 생성`의 GenAI 주소와 자격 증명을 압니다.
+- `opsflow-followup-alert` 워크플로와 `<OPS_DIR>`의 VM 셸을 열어 둡니다.
+- 소스: [`0003_ai_briefing.sql`](../../db/migrations/0003_ai_briefing.sql), [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js), [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js), [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
+
+> **참고** `<OPS_DIR>`: Compose 폴더([Phase 1C의 1C.1](phase-1c.md#1c1-compose-파일-만들기)).
 
 ### 워크플로 한눈에 보기
 
-`Schedule - 평일 9시`(시험용 `Trigger manually`) → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → `Code - 알림 대상 계산` → `If - 보낼 메시지 있음`
+`Schedule - 평일 9시` → `Postgres - 알림 설정 읽기` → `If - 알림 켜짐` → `Jira - 후보 검색` → **`Postgres - AI 분석 캐시 읽기`** → **`Code - AI 분석 대상 고르기`** → **`If - AI 분석할 이슈 있음`**
 
-- true → `Slack - 알림 전송` → `Code - 기록 SQL 구성`
-- false → `Code - 기록 SQL 구성`
-- 이어서 `Postgres - 발송 기록 저장`
+- true → **`Jira - 최근 댓글 조회`** → **`Code - AI 요청 구성`** → **`OCI GenAI - 이슈 분석`** → **`Code - AI 결과 정리`** → **`Postgres - AI 분석 저장`** → `Code - 알림 대상 계산`
+- false → `Code - 알림 대상 계산`
+- 이후는 Phase 5A와 같음: `If - 보낼 메시지 있음` → `Slack - 알림 전송` → `Code - 기록 SQL 구성` → `Postgres - 발송 기록 저장`
+
+굵은 글씨가 새 노드입니다. `Code - 기록 SQL 구성`이 계속 찾을 수 있도록 `Code - 알림 대상 계산`은 이름을 그대로 둡니다.
 
 ### 단계
 
-#### 5B.1 Jira에서 규칙 확인 (읽기만)
+#### 5B.1 AI 테이블과 스위치 확인
 
-- **화면:** Jira 검색창 → **모든 작업 항목 보기** → **JQL**로 전환.
-- **할 일:** 두 쿼리를 각각 실행하고 건수를 메모합니다.
-- **붙여 넣을 내용:**
-
-  ```text
-  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND assignee is EMPTY
-  project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND updated <= -3d
-  ```
-
-- **성공 시:** 두 쿼리 모두 목록이 나옵니다. `-3d`는 달력 기준이고 영업일 계산은 n8n에서 합니다(5B.7).
-- **실패 시 확인:** "The value does not exist for the field 'project'": 키가 틀렸거나 스페이스를 볼 권한이 없습니다.
-
-> **참고** `<JIRA_PROJECT_KEY>`: 요청 스페이스의 키, 즉 이슈 키 앞부분(예: `<KEY>-12`). [Phase 3의 3.2](phase-3.md#32-요청-스페이스-만들기) 참고. Jira → **스페이스** → 해당 스페이스 → **스페이스 설정** → **세부 정보** → *키*.
-
-#### 5B.2 Slack 앱 만들기와 초대
-
-- **화면:** `https://api.slack.com/apps`, 이어서 Slack.
-- **할 일:**
-  1. **Create New App** → **From scratch** → App Name `OpsFlow`, 워크스페이스 선택 → **Create App**.
-  2. **OAuth & Permissions** → **Bot Token Scopes** → **Add an OAuth Scope** → `chat:write`. (설정 화면이 이름을 보여 주려고 `users:read`, `channels:read`, `groups:read`도 씁니다. [5F.5.2](phase-5f.md#5f52-slack-id-옆에-이름-보이기) 참고.)
-  3. **Install to Workspace** → **허용**. `<SLACK_BOT_TOKEN>`은 비밀번호 관리자에만 둡니다.
-  4. 고객사별 내부 알림 채널에서 `/invite @OpsFlow`를 실행합니다.
-  5. 채널의 `<SLACK_CHANNEL_ID>`를 메모합니다.
-- **성공 시:** 채널에 OpsFlow가 추가됐다는 메시지가 보입니다.
-- **실패 시 확인:** **Install to Workspace** 버튼이 없으면 워크스페이스 관리자가 앱을 승인해야 합니다.
-
-> **참고**
-> - `<SLACK_BOT_TOKEN>`: 앱의 **OAuth & Permissions** 화면의 **Bot User OAuth Token**(`xoxb-…`). 채팅, Jira, 저장소에 붙여 넣지 않습니다.
-> - `<SLACK_CHANNEL_ID>`: Slack에서 채널 이름 클릭 → **정보(About)** → 패널 맨 아래 **채널 ID**(C로 시작).
-
-#### 5B.3 n8n에 봇 토큰 등록
-
-- **화면:** n8n → **Overview** → **Create** ▾ → **Create Credential** → **Slack API** → **Continue**.
-- **할 일:** **Access Token** `<SLACK_BOT_TOKEN>`, 이름 `opsflow-followup-slack-bot`, **Save**.
-- **성공 시:** "Connection tested successfully".
-- **실패 시 확인:** `invalid_auth`: 토큰이 틀렸거나 봇 토큰 대신 사용자 토큰(`xoxp-`)을 넣었습니다.
-
-#### 5B.4 Jira 사이트 주소 넣기
-
-- **화면:** VM 셸, `<OPS_DIR>`.
-- **할 일:** 이슈 링크에 쓸 Jira 사이트 주소를 넣습니다. 테이블은 [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)에서 만들었습니다. `\prompt`는 값을 화면에서 받아 셸 기록에 남기지 않습니다.
+- **화면:** `<OPS_DIR>`의 VM 셸.
+- **할 일:** `ai_issue_insight` 테이블과 `ai_enabled` 스위치는 [Phase 1C의 1C.7](phase-1c.md#1c7-테이블-모두-만들기)에서 만들었습니다. 확인만 합니다.
 - **붙여 넣을 내용:**
 
   ```bash
-  sudo docker compose exec postgres psql -n -U opsflow_n8n -d opsflow
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT enabled, ai_enabled, check_enabled FROM alert_setting;" -c '\d ai_issue_insight'
   ```
 
-  이어서 `psql` 안에서:
+- **성공 시:** `ai_enabled`가 `f`라 브리핑은 아직 그대로이고, 테이블 열에 `promise_due`가 있습니다.
+- **실패 시 확인:** 테이블이나 열이 없음: 1C.7을 먼저 합니다.
 
-  ```text
-  \prompt 'Jira 사이트 (https://<JIRA_SITE>): ' site
-  UPDATE alert_setting SET jira_site_url = :'site', updated_at = now();
-  \q
+#### 5B.2 스위치 읽기
+
+> **붙여 넣었다면** [5A.5b](phase-5a.md#5a5b-워크플로-붙여-넣기-빠른-방법)에서 `opsflow-followup-alert`를 붙여 넣었다면 5B.2~5B.9가 이미 들어 있습니다. **5B.10**으로 갑니다. 노드를 바꾸지 않았으면 5B.11의 Publish도 다시 하지 않습니다.
+
+- **화면:** n8n → `opsflow-followup-alert` → `Postgres - 알림 설정 읽기`.
+- **할 일:** **Query**(고정 값)를 아래 쿼리로 바꿉니다.
+- **붙여 넣을 내용:**
+
+  ```sql
+  SELECT s.enabled, s.ai_enabled, s.jira_site_url, s.jira_bot_account_id,
+    COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
+    COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays,
+    COALESCE((SELECT json_object_agg(l.new_issue_key, json_build_object('at', l.at, 'prev', c.updated_at))
+              FROM (SELECT new_issue_key, max(followup_sent_at) AS at FROM similar_issue_link WHERE followup_sent_at IS NOT NULL GROUP BY new_issue_key) l
+              JOIN similar_issue_card c ON c.issue_key = l.new_issue_key), '{}'::json) AS bot_touch
+  FROM alert_setting s WHERE s.id = 1;
   ```
 
-- **성공 시:** `UPDATE 1`. `enabled`는 5B.9 전까지 `false`입니다.
-- **실패 시 확인:** `relation "alert_setting" does not exist`: Phase 2의 2.7을 먼저 합니다.
+- **성공 시:** **Execute step** 결과에 `enabled` 옆에 `ai_enabled: false`가 보입니다.
+- **실패 시 확인:** `column … does not exist`: [Phase 1C의 1C.7](phase-1c.md#1c7-테이블-모두-만들기) 마이그레이션이 다 적용되지 않았습니다.
 
-> **참고** `<OPS_DIR>`([Phase 3의 3.1](phase-3.md#31-compose-프로젝트-확인)), `<JIRA_SITE>`([Phase 3의 3.4](phase-3.md#34-생성-메타데이터-읽고-id-적기)): 전체 주소를 입력합니다. 예: `https://<이름>.atlassian.net`.
+#### 5B.3 열린 요청 전체 검색
 
-#### 5B.5 고객사 경로 등록
+- **화면:** `Jira - 후보 검색`.
+- **할 일:** JSON 본문에서 `jql` 줄만 바꿉니다. `fields`, `expand`, `maxResults`, 페이지 처리 옵션은 [Phase 5A의 5A.7](phase-5a.md#5a7-후보-찾기와-메시지-만들기) 그대로 둡니다.
+- **붙여 넣을 내용:**
 
-- **화면:** Jira에 로그인된 브라우저, 이어서 VM 셸.
+  ```json
+  "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done ORDER BY updated ASC",
+  ```
+
+- **성공 시:** **Execute step**이 두 규칙에 걸린 건만이 아니라 열린 요청 전체를 돌려줍니다. 규칙은 계속 `Code - 알림 대상 계산`에서 계산합니다.
+- **실패 시 확인:** JSON 오류: 줄 끝 쉼표와 따옴표가 일반 ASCII 따옴표인지 확인합니다.
+
+> **자리표시자** `<JIRA_PROJECT_KEY>`: 요청 스페이스 키. [Phase 5A의 5A.1](phase-5a.md#5a1-jira에서-규칙-확인-읽기만)과 같습니다.
+
+#### 5B.4 저장된 판단 읽기
+
 - **할 일:**
-  1. `https://<JIRA_SITE>/rest/api/3/issue/<ISSUE_KEY>/editmeta`를 열고 `"고객사"`를 찾아, 해당 고객사 `"value"` 옆 `"id"`를 메모합니다.
-  2. `psql` 안에서 경로를 넣습니다.
-
-     ```text
-     \prompt '고객사 옵션 ID: ' oid
-     \prompt '채널 ID: ' cid
-     INSERT INTO alert_route (customer_option_id, customer_name, channel_id) VALUES (:'oid', 'A고객사', :'cid');
-     \q
-     ```
-
-- **성공 시:** 경로에 `INSERT 0 1`.
-- **실패 시 확인:** 체크 제약 오류는 채널 ID에 공백이 있거나 C로 시작하지 않는 경우입니다.
-
-> **참고** `<ISSUE_KEY>`: 편집 화면에 `고객사`가 있는 스페이스의 이슈 아무거나(예: Phase 5A에서 만든 이슈). 고객사 옵션 ID는 `고객사`의 `allowedValues` 안 `id`(숫자), 채널 ID는 5B.2에서 확인합니다.
-
-#### 5B.5b 워크플로 붙여 넣기 (빠른 방법)
-
-- **화면:** Phase 3 [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 붙여 넣기 화면, 이어서 n8n.
-- **할 일:**
-  1. `opsflow-followup-alert`를 붙여 넣습니다. Phase 5D의 AI 브리핑도 이미 들어 있고, 5D.10에서 켤 때까지 꺼져 있습니다.
-  2. 5B.9의 4번 `UPDATE`로 알림을 켭니다.
-  3. **Execute workflow**를 누릅니다. 5B.5에서 등록한 채널로 메시지가 갑니다.
-  4. 5B.9의 5번처럼 **Publish**합니다.
-
-  5B.6~5B.9는 노드별 설명입니다.
-- **성공 시:** 노드 18개, 빨간 경고 없음. 등록한 채널에 담당자 미배정, 미업데이트로 묶인 브리핑이 옵니다.
-- **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
-
-#### 5B.6 등록한 채널로 전송 확인
-
-- **화면:** n8n → **Overview** → **Create Workflow**.
-- **할 일:**
-  1. 이름 `opsflow-followup-alert`. **Trigger manually**를 추가합니다.
-  2. **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 알림 설정 읽기`로 합니다. Credential `opsflow-postgres`, **Query**(고정 텍스트):
+  1. `Jira - 후보 검색`에서 `Code - 알림 대상 계산`으로 가는 연결을 지웁니다.
+  2. `Jira - 후보 검색` 뒤에 **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 캐시 읽기`라는 이름으로 추가합니다. 자격 증명 `opsflow-postgres`, **Query**(고정 값):
 
      ```sql
-     SELECT s.enabled, s.jira_site_url,
-       COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
-       COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
-     FROM alert_setting s WHERE s.id = 1;
+     SELECT issue_key, issue_updated, turn, status_line, next_action, comment_count, last_comment_at, promise_text, promise_due FROM ai_issue_insight;
      ```
 
-  3. **Slack** → *Send a message*를 추가하고 이름을 `Slack - 알림 전송`으로 합니다. Credential `opsflow-followup-slack-bot`, **Send Message To** `Channel`, **Channel** *By ID*에 Expression `{{ $json.routes[0].channel_id }}`(이 확인용), **Message Type** `Simple Text Message`, 텍스트 `[OpsFlow] 알림 채널 연결 확인`, **Add option** → **Include Link to Workflow** 끄기.
-  4. **Execute workflow** 후 저장합니다. 아직 Publish하지 않습니다.
-- **성공 시:** 등록한 채널에 n8n 꼬리말 없이 메시지가 올라옵니다.
-- **실패 시 확인:** `not_in_channel`: 봇을 초대하지 않았습니다. `channel_not_found`: 채널 ID가 틀렸습니다.
+  3. **Settings:** **Always Output Data** 켬(빈 테이블이어도 실행이 멈추지 않게), **Execute Once** 켬(검색 결과가 페이지마다 item 하나).
+- **성공 시:** 처음에는 **Execute step**이 빈 item 하나를 돌려줍니다.
+- **실패 시 확인:** `relation "ai_issue_insight" does not exist`: 5B.1을 실행합니다.
 
-> **참고** `opsflow-postgres`는 DB `opsflow`, 사용자 `opsflow_n8n`용 n8n Postgres 자격 증명입니다([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **참고** `opsflow-postgres`는 `Postgres - 알림 설정 읽기`와 같은 Postgres 자격 증명입니다([Phase 5A의 5A.6](phase-5a.md#5a6-등록한-채널로-전송-확인)).
 
-#### 5B.7 후보 찾기와 메시지 만들기
+#### 5B.5 분석할 이슈 고르기
 
 - **할 일:**
-  1. Slack 노드 연결을 잠시 끊습니다.
-  2. `Postgres - 알림 설정 읽기` 뒤에 **HTTP Request**를 추가하고 이름을 `Jira - 후보 검색`으로 합니다. **Method** `POST`, **URL** `<JIRA_API_BASE>/rest/api/3/search/jql`, **Authentication** `opsflow-jira-bot-work`, **Send Body** 켜기, *JSON*, *Using JSON*(고정 JSON):
+  1. **Code**를 `Code - AI 분석 대상 고르기`라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-select.js`](../../workflows/opsflow-followup-alert/code-ai-select.js)를 붙여 넣습니다.
+  2. **If**를 `If - AI 분석할 이슈 있음`이라는 이름으로 추가합니다: 값(Expression) `{{ $json.issue_key }}`, **String** → *is not empty*.
+  3. **false** 출력을 `Code - 알림 대상 계산`에 연결합니다.
+- **성공 시:** `ai_enabled = false`이면 Code 노드가 `{ "skip_ai": true, "reason": "ai_disabled" }`를 돌려주고 item이 **false**로 갑니다.
+- **실패 시 확인:** "고객사 필드를 찾지 못했습니다": 검색 본문에서 `"expand": "names"`가 빠졌습니다.
 
-     ```json
-     {
-       "jql": "project = <JIRA_PROJECT_KEY> AND statusCategory != Done AND (assignee is EMPTY OR updated <= -3d) ORDER BY updated ASC",
-       "fields": ["*all"],
-       "expand": "names",
-       "maxResults": 100
-     }
+#### 5B.6 최신 댓글 가져오기
+
+- **할 일:** **true** 출력에 **HTTP Request**를 `Jira - 최근 댓글 조회`라는 이름으로 추가합니다. **Method** `GET`, **URL**(Expression):
+
+  ```text
+  <JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment?orderBy=-created&maxResults=50
+  ```
+
+  **Authentication**: `Jira - 후보 검색`과 같은 자격 증명(`opsflow-jira-bot-work`). **Settings** → **On Error**는 *Continue (using error output)*가 아니라 *Continue*를 골라, 실패한 호출도 같은 출력과 순서에 남게 합니다.
+- **성공 시:** 이슈마다 `comments`(최신순)와 `total`이 있는 item 하나.
+- **실패 시 확인:** 401 "scope does not match": 토큰에 Classic `read:jira-work` 범위나 아래 Jira 문서의 Granular 댓글 범위가 필요합니다. 한 이슈만 404: 검색 뒤에 지워진 이슈입니다. 댓글 없이 분석하고 저장하지 않습니다.
+
+> **자리표시자** `<JIRA_API_BASE>`와 자격 증명 `opsflow-jira-bot-work`: [Phase 5A의 5A.7](phase-5a.md#5a7-후보-찾기와-메시지-만들기) 참고. URL 칸에는 `<JIRA_API_BASE>` 자리에 실제 주소를 넣고 `{{ $json.issue_key }}`는 그대로 둡니다.
+
+#### 5B.7 OCI Generative AI에 묻기
+
+- **할 일:**
+  1. **Code**를 `Code - AI 요청 구성`이라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 붙여 넣습니다.
+  2. **HTTP Request**를 `OCI GenAI - 이슈 분석`이라는 이름으로 추가합니다. **Method** `POST`, **URL** `<OCI_GENAI_CHAT_URL>`, **Authentication** `opsflow-genai-api-key`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** 모드:
+
+     ```text
+     {{ JSON.stringify($json.genai_body) }}
      ```
 
-     **Add option** → **Pagination**: 모드 `Update a Parameter in Each Request`, Type `Body`, Name `nextPageToken`, Value(Expression) `{{ $response.body.nextPageToken }}`, 완료 조건 `Other`, Expression `{{ $response.body.isLast !== false }}`, **Limit Pages Fetched** 켜기, 최대 `20`.
-  3. **Code**를 추가하고 이름을 `Code - 알림 대상 계산`으로 합니다. *Run Once for All Items*, JavaScript. [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 붙여 넣습니다.
-  4. **Execute workflow**.
-- **성공 시:** Code 노드가 경로가 있는 고객사마다 항목 하나(`channel_id`, `text`, `records`, `run`. `run.unmapped`에 경로 없는 고객사 이슈)를 내거나, `skip: true` 항목 하나를 냅니다.
-- **실패 시 확인:** 401 "scope does not match": 검색에는 Classic `read:jira-work` 또는 Granular `read:issue-details:jira`, `read:issue-meta:jira`, `read:field-configuration:jira`, `read:audit-log:jira`, `read:avatar:jira`가 필요합니다.
+  3. **Add option** → **Batching**: **Items per Batch** `5`, **Batch Interval (ms)** `1000`. **Add option** → **Timeout** `60000`.
+  4. **Settings** → **On Error** → *Continue*.
+- **성공 시:** 이슈마다 `choices[0].message.content`에 `status_line`, `turn`, `next_action`, `evidence`가 담긴 JSON 객체가 있는 item 하나.
+- **실패 시 확인:** 401·404는 URL이나 자격 증명 문제입니다. `OCI GenAI - 초안 생성`에서 그대로 복사합니다. 429: **Items per Batch**를 줄이거나 간격을 늘립니다.
 
-> **자리표시자와 자격 증명**
-> - `<JIRA_API_BASE>`: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`. 다른 Jira 노드와 같은 주소입니다([Phase 3의 3.5](phase-3.md#35-cloud-id-찾기)).
-> - `opsflow-jira-bot-work`: Classic `read:jira-work` 범위를 가진 서비스 계정 자격 증명([Phase 3의 3.8](phase-3.md#38-n8n-자격-증명-만들기)).
+> **자리표시자** `<OCI_GENAI_CHAT_URL>`와 자격 증명 `opsflow-genai-api-key`: `opsflow-intake-draft-api`의 `OCI GenAI - 초안 생성` 노드의 **URL**, **Authentication**/**Credential** 칸([Phase 4A의 4A.4](phase-4a.md#4a4-oci-generative-ai로-초안-만들기)).
 
-#### 5B.8 전송과 기록
+#### 5B.8 답 확인과 저장
 
 - **할 일:**
-  1. `Code - 알림 대상 계산` 뒤에 **If**를 추가하고 이름을 `If - 보낼 메시지 있음`으로 합니다. 값(Expression) `{{ $json.channel_id }}`, **String** → *is not empty*.
-  2. `Slack - 알림 전송`을 **true** 출력에 연결합니다. **Channel** *By ID*(Expression) `{{ $json.channel_id }}`, **Message Text**(Expression) `{{ $json.text }}`, **Settings** → **On Error** → *Continue*.
-  3. Slack 뒤에 **Code**를 추가하고 이름을 `Code - 기록 SQL 구성`으로 합니다. *Run Once for All Items*, JavaScript. [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js)를 붙여 넣고, If의 **false** 출력도 여기에 연결합니다.
-  4. 그 뒤에 **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 발송 기록 저장`으로 합니다. **Query**(Expression) `{{ $json.sql }}`.
-  5. **Execute workflow**를 두 번 누르고 저장합니다.
-- **성공 시:** 실행마다 경로가 있는 고객사에 `[OpsFlow] <고객사> 미처리 이슈 브리핑 · <YYYY-MM-DD>(<요일>) <HH:mm> KST`(실행 시각) 메시지가 1건씩 갑니다. 머리글 한 줄, `[담당자 미배정]`과 `[미업데이트 3영업일 경과]` 구역에 `- <이슈 키 링크> : <제목>`이 구역마다 최대 10줄입니다. 실행마다 `alert_run` 1줄(`failed 0`)과 그 실행의 `alert_sent` 이력이 남습니다. 두 번째 실행도 같은 목록을 다시 보냅니다. `alert_sent`는 재발송을 막는 표가 아니라 이력입니다.
-- **실패 시 확인:** Slack 오류는 실행을 멈추지 않고 `failed`로 기록됩니다. 오류 내용은 **Executions**에서 확인합니다.
+  1. **Code**를 `Code - AI 결과 정리`라는 이름으로 추가합니다. *Run Once for All Items*, JavaScript. [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 붙여 넣습니다.
+  2. **Postgres** → *Execute a SQL query*를 `Postgres - AI 분석 저장`이라는 이름으로 추가합니다. 자격 증명 `opsflow-postgres`, **Query**(Expression) `{{ $json.sql }}`. **Settings:** **Always Output Data** 켬, **On Error** *Continue*.
+  3. `Code - 알림 대상 계산`에 연결합니다.
+- **성공 시:** Code 노드가 `fresh`(판단), `failed`, `sql`이 있는 item 하나를 돌려주고, Postgres 노드의 `saved`가 댓글까지 읽은 `fresh` 건수와 같습니다.
+- **실패 시 확인:** `failed`에 "AI 응답을 JSON으로 읽지 못했습니다"가 있으면 `OCI GenAI - 이슈 분석`에서 그 item의 `content`를 봅니다. 저장 오류가 나도 브리핑은 나갑니다. **Executions**를 확인합니다.
 
-#### 5B.9 예약과 Publish
+#### 5B.9 브리핑 코드 바꾸기
 
-- **화면:** n8n 편집기, 이어서 VM의 `psql`.
 - **할 일:**
-  1. `Postgres - 알림 설정 읽기` 뒤에 **If**를 추가하고 이름을 `If - 알림 켜짐`으로 합니다. `{{ $json.enabled }}` → **Boolean** → *is true*.
-  2. **Schedule Trigger**를 추가하고 이름을 `Schedule - 평일 9시`로 합니다. **Trigger Interval** *Custom (Cron)*, 식 `0 9 * * 1-5`. `Postgres - 알림 설정 읽기`에 연결합니다.
-  3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
-  4. `psql`에서 `UPDATE alert_setting SET enabled = true, updated_at = now();`
-  5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`, **Describe changes**에는 바뀐 노드를 한 줄로. 예: `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
-- **성공 시:** Publish 타임라인에 `v1.0.0`이 보이고, 다음 평일 09:00 KST에 등록된 채널로 브리핑이 오며 **Executions**에 예약으로 시작한 실행이 남습니다.
-- **실패 시 확인:** 9시에 실행이 없으면 워크플로 시간대와 저장이 아닌 Publish 여부를 확인합니다. 실행은 됐는데 메시지가 없으면 `enabled`와 그 실행의 `If - 알림 켜짐` 출력을 확인합니다.
+  1. `Code - 알림 대상 계산`을 열고 전체 선택 후 새 [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 붙여 넣습니다.
+  2. `Code - 기록 SQL 구성`을 열고 전체 선택 후 새 [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js)를 붙여 넣습니다(`detail.ai` 추가).
+  3. 불릿이 제대로 보이도록 `Slack - 알림 전송`을 열어 Slack 블록으로 바꿉니다: **Message Type** `Blocks`, **Blocks**(Expression) `{{ $json.blocks_json }}`, **Notification Text**(Expression) `{{ $json.text }}`. **Channel**과 다른 옵션은 그대로 둡니다.
+  4. `ai_enabled`가 아직 `false`인 상태로 **Execute workflow**를 누릅니다.
+- **성공 시:** 등록된 채널에 `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)` 제목, `담당자 미배정 n건 · 미업데이트 3영업일 경과 n건` 줄, 굵은 묶음 제목 `🙋 [담당자 미배정] - n건`, `🕒 [미업데이트 3영업일 경과] - n건`과 그 아래 `이슈 키: 제목 [비고]` 줄(불릿 없음, 이슈 키는 굵게 하지 않음, 비고는 회색 인라인 코드 배지)이 이슈 사이 빈 줄과 함께 옵니다. 새 `alert_run` 줄에 `detail.ai = {"enabled": false}`가 있습니다.
+- **실패 시 확인:** "Referenced node is unexecuted"나 노드 이름 오류: *워크플로 한눈에 보기*의 이름과 비교합니다.
+
+#### 5B.10 AI 켜고 가상 댓글로 시험
+
+- **화면:** Jira 요청 스페이스, VM의 `psql`, n8n.
+- **할 일:**
+  1. 가상 A고객사 이슈 세 개에 댓글을 하나씩 답니다.
+
+     ```text
+     고객에게 로그 수집 방법을 안내함. 고객이 로그를 보내 주면 분석 예정
+     Oracle SR 등록함. Oracle 엔지니어 답변 대기 중
+     고객 요청대로 포트 오픈 작업 완료. 고객이 접속 확인했다고 회신함
+     ```
+
+  2. AI를 켭니다.
+
+     ```bash
+     sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET ai_enabled = true, updated_at = now();"
+     ```
+
+  3. **Execute workflow**를 누르고, Jira를 바꾸지 않은 채 한 번 더 누릅니다.
+- **성공 시:**
+  - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 아이콘이 붙은 굵은 제목 `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건` 아래로 묶입니다. 이슈마다 `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (이슈 키는 굵게 하지 않음, 비고는 회색 인라인 코드 배지) 줄(불릿 없음)과 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`가 있고, 이슈 사이는 빈 줄로, 묶음은 구분선으로 나뉩니다. `상황`은 AI가 기록을 읽고 판단한 상황, `조치`는 그 상황에 이어 할 일이며 할 주체로 시작합니다(예: `MSP가 API 등록 여부를 확인하고 결과 회신`). 제목 끝에 날짜가, 그 아래 줄에 건수만, 끝에 회색 AI 안내 문구가 있습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
+  - 2회차: 열린 이슈를 모두 다시 분석합니다(어제 판단을 다시 쓰지 않음). 묶음이 조금 다를 수 있습니다.
+- **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
+
+#### 5B.11 Publish
+
+- **할 일:** **Publish** ▾ → **Publish Timeline**에서 직전 버전을 확인합니다. **Publish**에서 **Version name** `v1.1.0 - AI 아침 브리핑 추가`(기능 추가라 `Y`를 올립니다. Timeline에 `v1.1.0`이 이미 있으면 `v1.1.1 - 브리핑 가독성 개선`), **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체, Slack - 알림 전송을 Blocks로`.
+- **성공 시:** Publish timeline에 `v1.1.0`이 보이고, 다음 평일 09:00 KST 브리핑이 차례별로 묶여 옵니다.
+- **실패 시 확인:** 09시 실행에 AI 문구가 없으면 `ai_enabled`와 그 실행의 `If - AI 분석할 이슈 있음` 출력을 봅니다.
+
+#### 5B.12 사람 이름 가리기 확인
+
+Jira에서 멘션한 사람은 GenAI에 `@MSP담당1`, `@MSP담당2`로 보내고(AI-05. 한 이슈 안에서 같은 사람은 같은 표시), 그 사람의 이름이 글자로 적힌 곳도 같은 표시로 바꿉니다. 멘션한 적 없이 글자로만 적은 이름(예: 고객 이름)은 코드가 알아볼 수 없어 그대로 갑니다. 프롬프트에는 이 표시를 `상황`·`조치` 문구에 쓰지 말라는 줄이 있습니다.
+
+- **화면:** Jira 요청 스페이스, 이어서 *n8n 편집기 → `opsflow-followup-alert`*.
+- **할 일:**
+  1. Jira에서 경로가 있는 고객사의 열린 이슈 하나에 아래 가상 댓글을 답니다.
+  2. n8n에서 `Code - AI 요청 구성`을 열고 **Execute step**을 누릅니다. 앞 노드까지만 실행되고 Slack으로는 보내지 않습니다.
+- **붙여 넣을 내용**(Jira 댓글, 고정 값):
+
+  ```text
+  @<TEAMMATE> 로그 받으면 분석 부탁드립니다. <TEAMMATE>님 내일 오전 회신 예정
+  ```
+
+  > **참고:** `<TEAMMATE>`는 Jira 담당자 그룹에 있는 팀원입니다. 댓글 편집기에서 `@`를 치고 그 사람을 고른 뒤, 뒤에 같은 표시 이름을 글자로 한 번 더 적습니다.
+
+- **성공 시:** `genai_body.messages[1].content`에 `@MSP담당1 로그 받으면 …`, `@MSP담당1님 내일 오전 …`이 보이고, 그 항목 어디에도 팀원 이름이 없습니다.
+- **실패 시 확인:** 그 이슈 항목이 없음: 고객사 경로가 없습니다. `Code - AI 분석 대상 고르기`를 봅니다. Slack에 표시가 보임: 저장된 `next_action`을 적어 두고 프롬프트를 고칩니다.
+
+#### 5B.13 열린 이슈를 모두 분석하는지 확인
+
+AI가 매일 아침 열린 이슈를 모두 새로 판단하고, 전에 저장한 판단은 다시 쓰지 않습니다. 한도는 아침마다 GenAI 호출 60건이고, 넘는 이슈는 그날 *AI 판단 없음*에 둡니다. 14:00 업무 중 확인([Phase 5C](phase-5c.md#한국어))이 오늘 판단을 `ai_issue_insight`에서 읽기 때문에 저장은 실행마다 합니다.
+
+- **화면:** *n8n 편집기 → `opsflow-followup-alert`*.
+- **할 일:** `Code - AI 분석 대상 고르기`를 열고 **Execute step**을 누릅니다. Slack에는 아무것도 가지 않습니다.
+- **성공 시:** 연결된 고객사의 열린 이슈마다 항목이 하나씩 나오고, 어제와 바뀌지 않은 이슈도 들어 있습니다.
+- **실패 시 확인:** `{ "skip_ai": true, "reason": "ai_disabled" }`: `alert_setting`에서 AI가 꺼져 있습니다.
+
+#### 5B.14 고객의 요청과 고객 회신 대기 구분
+
+프롬프트(AI-20)는 댓글을 등록한 사람과 실제로 말한 쪽을 구분합니다. 엔지니어가 고객의 말을 댓글로 옮겨 적는 일이 많기 때문입니다. 차례보다 먼저 가장 나중의 열린 요청(`last_request`: 누가 누구에게)을 답하게 하고, 가장 최근 댓글을 표시합니다. 코드는 AI가 그 요청을 MSP가 답할 것으로 읽고도 *고객 회신 대기*나 *완료 처리 가능*으로 답하면 *MSP 차례*로 바로잡고 상황·조치 문구를 바꿉니다.
+
+AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `flow`에 기록마다 누가 누구에게 무엇을 요청했고 처리됐는지 한 줄씩 적고, 그 흐름으로 차례를 정합니다. 댓글은 최신 50개까지 읽습니다.
+
+주어 없이 짧게 적은 댓글은 엔지니어가 자기 처리 결과를 적은 것으로 읽습니다. `고객 안내 완료 및 작업 일정 회신 대기`는 *고객 회신 대기*입니다. `고객 안내 완료`만 있으면 앞 기록에 남은 일로 정합니다(고객 답이 남으면 *고객 회신 대기*, MSP 작업이 남으면 *MSP 차례*, 남은 일이 없으면 *완료 처리 가능*).
+
+- **화면:** Jira 요청 스페이스, 이어서 *n8n 편집기 → `opsflow-followup-alert`*.
+- **할 일:**
+  1. Jira에서 경로가 있는 고객사의 열린 테스트 이슈 하나(이슈 1)에 아래 가상 댓글 두 개를 순서대로 답니다. 다른 열린 테스트 이슈(이슈 2)에는 `A고객사에 점검 가능 시간 문의함. 답변 오면 일정 확정 예정`만 답니다. 본문이 단순 문의인 열린 테스트 이슈 두 개에는 각각 `고객 안내 완료 및 작업 일정 회신 대기`(이슈 3), `고객 안내 완료`(이슈 4)만 답니다.
+  2. n8n에서 `Code - AI 결과 정리`를 열고 **Execute step**을 누릅니다. 앞 노드까지만 실행되고(열린 이슈마다 GenAI 호출 1회) Slack 전송과 DB 저장은 하지 않습니다.
+     > **참고:** 노드 안의 **Execute step**을 씁니다. 캔버스 아래의 **Execute workflow**는 전체를 실행해 연결된 모든 Slack 채널에 발송합니다.
+
+  3. 모델 답은 실행마다 달라질 수 있으므로 **Execute step**을 두 번 더 누릅니다.
+- **붙여 넣을 내용**(Jira 댓글 두 개, 고정 값):
+
+  ```text
+  댓글 1: 보관 범위를 전체로 볼지 일부만 볼지 고객에게 문의함
+
+  댓글 2:
+  [백업 보관 정책 문의 회신]
+  일시: 2026-12-14 16:00 (KST)
+  확인자: A고객사 담당자
+  내용: 현재 백업 보관 정책이 어떻게 되어 있는지 확인이 필요합니다.
+  내부적으로 검토 후 회신 부탁드립니다.
+  ```
+
+- **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2와 3은 `turn: customer`, 이슈 4는 `turn: done_candidate`이며, `failed`가 비어 있습니다. `flow`에는 기록이 순서대로, 누가 누구에게 요청했는지와 함께 보입니다. 이슈 1은 댓글 1이 MSP가 고객에게 한 질문(처리됨), 댓글 2가 고객이 MSP에게 한 요청입니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
+- **실패 시 확인:** 출력에 `last_request`가 없거나 `to`가 모두 `unknown`: `Code - AI 요청 구성`이나 `Code - AI 결과 정리`의 코드가 저장소 파일과 다릅니다. 다시 붙여 넣습니다. 이슈 1이 `customer`: `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
+- **참고:** 실행마다 덜 달라지도록 `temperature`는 0입니다.
 
 ### 완료 확인
 
-평일 09:00 KST에 경로가 있는 고객사 채널마다 조건에 걸린 이슈 전체를 담은 브리핑이 1건씩 오고, 경로 없는 고객사와 실패는 `alert_run`과 **Executions**에만 남습니다.
+`ai_enabled = true`에서 수동 실행하면 등록된 고객사에 차례별 브리핑이 오고, 실행마다 열린 이슈를 모두 다시 분석하며(최대 60건), `ai_enabled = false`로 바꾸면 Phase 5A 브리핑이 그대로 돌아옵니다.
 
 ### 참고
 
-- **고객사 추가:** 5B.2(초대와 채널 ID)와 5B.5(경로 등록)를 반복합니다. 워크플로는 바꾸지 않습니다.
-- **알림 끄기:** `UPDATE alert_setting SET enabled = false, updated_at = now();` 예약 실행은 계속 돌지만 `If - 알림 켜짐`에서 멈춥니다.
-- **AI 브리핑:** [Phase 5D](phase-5d.md#한국어)가 이 워크플로를 확장합니다. 현재 `code-alert-targets.js`는 검색 결과를 노드 이름으로 읽고, `ai_enabled`가 꺼져 있거나 없으면 여기 적힌 브리핑을 그대로 만들므로 5B.7에 붙여 넣어도 됩니다.
+- **AI 끄기:** `UPDATE alert_setting SET ai_enabled = false, updated_at = now();` 규칙 브리핑은 계속 갑니다.
+- **다시 분석:** 실행마다 열린 이슈를 모두 다시 분석합니다(최대 60건). 프롬프트를 바꾸면 아무것도 지우지 않아도 다음 날 아침부터 반영됩니다. 60건을 넘는 이슈는 그날 *AI 판단 없음*에 둡니다.
+- **프롬프트 변경**은 `Z` 버전(`v1.1.1 - …`)이며, 이 저장소의 `code-ai-request.js`를 먼저 고칩니다.
+- **가독성 개선 (2026-12-16):** 이 개선 전에 만든 워크플로를 Slack 블록(묶음마다 굵은 `[묶음] - n건` 제목과 불릿), "MSP 차례" 이름, 지금 상황과 그에 따른 후속 조치를 짝지은 AI 문구(`상황:`·`조치:` 줄)로 바꾸려면 현재 [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)를 `Code - AI 요청 구성`에, [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js)를 `Code - 알림 대상 계산`에 붙여 넣고, `Slack - 알림 전송`을 5B.9처럼 블록으로 바꾸고, 모든 이슈를 새 프롬프트로 다시 분석하도록 `TRUNCATE ai_issue_insight;`를 실행한 뒤 한 번 실행하고 `v1.1.1 - 브리핑 가독성 개선`으로 Publish합니다(v1.1.0을 아직 Publish하지 않았다면 `v1.1.0`).
+- **형식 선택:** `code-alert-targets.js` 맨 위 `LAYOUT`은 `'list'`(기본, 위 형식)입니다. `'table'`은 Slack `table` 블록 하나에 묶음마다 굵은 `[<묶음>] - n건` 줄을 넣습니다. Slack은 메시지 하나에 표 블록을 하나만 받아, 묶음마다 표를 넣으면 `invalid_blocks`로 거부됩니다(2026-12-16 확인).
+- **형식 변경은 merge 전에 확인:** 메시지의 `blocks` JSON(`Code - 알림 대상 계산`의 `blocks_json` 출력 또는 가상 예시)을 Slack Block Kit Builder에 붙여 넣어 봅니다. 로컬 HTML 미리보기는 Slack이 줄 앞 줄바꿈을 지우는 동작을 보여 주지 못합니다.
 
 ---
 
 **References / 참고 문서**
 
-- [Slack API: Quickstart (create an app, bot token)](https://api.slack.com/quickstart)
-- [Slack API: chat.postMessage](https://api.slack.com/methods/chat.postMessage)
-- [n8n: Slack credentials](https://docs.n8n.io/integrations/builtin/credentials/slack/)
-- [n8n: Slack node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.slack/)
-- [n8n: Schedule Trigger](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.scheduletrigger/)
-- [n8n: HTTP Request node (pagination)](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
+- [Jira Cloud REST API v3: Issue comments (Get comments)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-comments/#api-rest-api-3-issue-issueidorkey-comment-get)
+- [Jira Cloud REST API v3: Issue search (`/search/jql`)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
+- [Atlassian Document Format](https://developer.atlassian.com/cloud/jira/platform/apis/document/structure/)
+- [OCI Generative AI: OpenAI gpt-oss-120b (model parameters)](https://docs.oracle.com/iaas/Content/generative-ai/openai-gpt-oss-120b.htm)
+- [OCI Generative AI documentation](https://docs.oracle.com/en-us/iaas/Content/generative-ai/home.htm)
+- [n8n: HTTP Request node (Batching, Timeout)](https://docs.n8n.io/integrations/builtin/core-nodes/n8n-nodes-base.httprequest/)
 - [n8n: Postgres node](https://docs.n8n.io/integrations/builtin/app-nodes/n8n-nodes-base.postgres/)
-- [Jira REST API v3: Search for issues using JQL (enhanced search)](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issue-search/)
-- [Jira: JQL fields reference](https://support.atlassian.com/jira-software-cloud/docs/jql-fields/)
-- [PostgreSQL: psql meta-commands (\prompt)](https://www.postgresql.org/docs/current/app-psql.html)
+- [n8n: Node settings (Always Output Data, Execute Once, On Error)](https://docs.n8n.io/workflows/components/nodes/#node-settings)
+- [n8n: Output of other nodes (`$("<node>")`)](https://docs.n8n.io/code/builtin/output-other-nodes/)
+- [Slack: Formatting text (mrkdwn)](https://api.slack.com/reference/surfaces/formatting)
+- [Slack: Rich text block](https://docs.slack.dev/reference/block-kit/blocks/rich-text-block)
+- [Slack: Table block](https://docs.slack.dev/reference/block-kit/blocks/table-block)
+- [Slack: Block Kit Builder](https://app.slack.com/block-kit-builder)

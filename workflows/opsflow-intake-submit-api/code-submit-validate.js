@@ -80,7 +80,7 @@ function groupMembers() {
     return members;
 }
 
-// 메일 파일로 접수한 경우(Phase 5C)만 mail이 온다. 없으면 기존과 같다.
+// 메일 파일로 접수한 경우(Phase 4C)만 mail이 온다. 없으면 기존과 같다.
 // message_key는 Message-ID(꺾쇠 포함) 또는 'nomid:'로 시작하는 대체 키(ML-07).
 let mail = null;
 if (body.mail != null) {
@@ -110,7 +110,7 @@ if (body.mail != null) {
   }
 }
 
-// JSM 요청 번호로 접수한 경우(Phase 5H)만 jsm이 온다. 접수 경로가 JSM이면 반드시 있어야 한다.
+// JSM 요청 번호로 접수한 경우(Phase 4D)만 jsm이 온다. 접수 경로가 JSM이면 반드시 있어야 한다.
 // key는 JSM 요청 번호(예: HELP-123), url은 그 요청의 Jira 주소(설정 화면의 Jira 주소가 없으면 빈 값).
 let jsm = null;
 const isJsm = str(body.source_channel) === "jsm";
@@ -172,6 +172,6 @@ return [{ json: {
   mail_subject_norm: guardMail?.subject_norm ?? "",
   mail_references_json: JSON.stringify(guardMail?.references ?? []),
   mail_quotes_json: JSON.stringify(guardMail?.quotes ?? []),
-  // Phase 5H 접수 ID 선점(2J)의 9번째 값. JSM이 아니면 빈 값.
+  // Phase 4D 접수 ID 선점(2J)의 9번째 값. JSM이 아니면 빈 값.
   jsm_key: jsm?.key ?? ""
 } }];

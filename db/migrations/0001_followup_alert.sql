@@ -1,4 +1,4 @@
--- OpsFlow Phase 5B: request-side follow-up alerts (opsflow database, owner opsflow_n8n)
+-- OpsFlow Phase 5A: request-side follow-up alerts (opsflow database, owner opsflow_n8n)
 -- 요청 쪽 후속 알림 테이블. 실제 채널 ID, 사이트 주소, 토큰은 이 파일에 넣지 않습니다.
 BEGIN;
 

@@ -340,8 +340,8 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 
 ---
 
-- [Phase 5A: intake web](phases/phase-5a.md)
-- [Phase 5D: AI briefing](phases/phase-5d.md)
-- [Phase 5E: daytime checks](phases/phase-5e.md)
-- [Phase 5I: similar issues](phases/phase-5i.md)
+- [Phase 4B: intake web](phases/phase-4b.md)
+- [Phase 5B: AI briefing](phases/phase-5b.md)
+- [Phase 5C: daytime checks](phases/phase-5c.md)
+- [Phase 7: similar issues](phases/phase-7.md)
 - [Admin manual](operations-runbook.md)
