@@ -55,10 +55,14 @@ const txt = (text, opt = {}) => {
 };
 const para = (...nodes) => ({ type: 'paragraph', content: nodes.filter(n => n && n.text !== '') });
 const bullets = items => ({ type: 'bulletList', content: items.map(blocks => ({ type: 'listItem', content: blocks })) });
-const plain = doc => doc.content.map(b => {
-  if (b.type === 'paragraph') return b.content.map(n => n.text).join('');
-  return b.content.map(li => '- ' + li.content.map(p => p.content.map(n => n.text).join('')).join('\n  ')).join('\n');
-}).join('\n');
+// 미리보기(preview)용 글. 하위 목록은 두 칸 들여 씁니다.
+const plainBlock = (b, depth) => {
+  if (b.type === 'paragraph') return '  '.repeat(depth) + b.content.map(n => n.text).join('');
+  return b.content.map(li => li.content.map((c, k) => (c.type === 'paragraph'
+    ? '  '.repeat(depth) + (k === 0 ? '- ' : '  ') + c.content.map(n => n.text).join('')
+    : plainBlock(c, depth + 1))).join('\n')).join('\n');
+};
+const plain = doc => doc.content.map(b => plainBlock(b, 0)).join('\n');
 
 const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
 const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 판단은 원본 이슈를 확인한 뒤 해 주세요.'));
@@ -86,7 +90,9 @@ const caseBlocks = c => {
     lines.push(para(txt(`지금까지 진행: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
   }
   if (c.check_first) lines.push(para(txt(`먼저 확인할 점: ${c.check_first}`)));
-  return lines.filter(Boolean);
+  // 첫 줄(이슈 키, 상태, 등급) 아래 항목은 하위 목록으로 둡니다.
+  const [head, ...rest] = lines.filter(Boolean);
+  return rest.length ? [head, bullets(rest.map(p => [p]))] : [head];
 };
 
 const comments = [];
