@@ -145,9 +145,8 @@ Within 5 minutes after a new issue is registered, `opsflow-bot` may leave one co
 
 | Part | Meaning |
 | --- | --- |
-| 같은 고객사 사례 / 다른 고객사 사례 | Whether the issue is at the same customer. Other customers' cases also show `고객사:` with the customer name |
-| 제목 | The title of that issue |
-| Issue key | Link to that issue |
+| 같은 고객사 사례 / 다른 고객사 사례 (customer) | Whether the issue is at the same customer. Other customers' cases are grouped by customer, with the name in brackets |
+| `<issue key> : [customer] title` | Link to that issue, its customer and title. The lines under it are sub-bullets |
 | 해결됨 / 진행 중 | Whether that issue is resolved or still open |
 | 같은 문제 / 참고할 만함 | *Same problem* or *worth a look* |
 | 근거 | One sentence on why it is similar, for example `둘 다 Object Storage 버킷의 백업 설정 요청`. A case is shown only when the target and the work (what you are trying to do) match, or the error code is the same |
@@ -318,9 +317,8 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 
 | 부분 | 뜻 |
 | --- | --- |
-| 같은 고객사 사례 / 다른 고객사 사례 | 같은 고객사의 이슈인지. 다른 고객사 사례에는 `고객사:`로 고객사 이름도 나옵니다 |
-| 제목 | 그 이슈의 제목 |
-| 이슈 키 | 그 이슈로 가는 링크 |
+| 같은 고객사 사례 / 다른 고객사 사례 (고객사) | 같은 고객사의 이슈인지. 다른 고객사 사례는 고객사별로 묶고 괄호에 이름을 적습니다 |
+| `이슈 키 : [고객사] 제목` | 그 이슈로 가는 링크, 고객사와 제목. 아래 항목은 하위 불릿입니다 |
 | 해결됨 / 진행 중 | 그 이슈가 해결됐는지, 아직 진행 중인지 |
 | 같은 문제 / 참고할 만함 | 같은 문제로 보이는지, 참고할 만한 정도인지 |
 | 근거 | 왜 비슷한지 한 문장. 예: `둘 다 Object Storage 버킷의 백업 설정 요청`. 대상과 작업 목적(하려는 일)이 같거나 오류 코드가 같을 때만 사례로 나옵니다 |
