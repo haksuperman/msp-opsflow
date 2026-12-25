@@ -3,13 +3,16 @@
 // 출력:
 //  - 댓글 쓰기가 켜져 있고 남길 댓글이 있으면: 댓글마다 { kind, issue_key, comment_body, ... }. 첫 항목에 run(처리 결과)
 //  - 아니면: { skip: true, write, run, preview } 하나. 댓글 쓰기가 꺼져 있을 때는 preview에서 댓글 내용을 확인합니다(dry run).
-// 약함(weak)으로 다시 매겨진 후보는 빼고, 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
+// 약함(weak)으로 다시 매겨진 후보는 빼고, 최대 3건을 보여 줍니다(1차는 5건까지 넓게 고름).
+// 근거는 AI가 쓴 한 문장(예: 둘 다 버킷 백업 설정 요청)으로 보여 주고, 없으면 같은 항목 이름을 씁니다.
+// 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
 // 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않고, AI가 정리한 증상과 링크만 씁니다.
 // Jira 링크 주소는 AI가 아니라 코드가 alert_setting.jira_site_url로 만듭니다.
 const MAX_FOLLOWUPS = 10;
+const MAX_SHOWN = 3;
 const GRADES = ['same', 'related'];
 const GRADE_LABEL = { same: '같은 문제', related: '참고할 만함' };
-const FIELD_LABEL = { target: '대상', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
+const FIELD_LABEL = { target: '대상', purpose: '작업 목적', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
 const ran = name => { try { return $(name).isExecuted; } catch (e) { return false; } };
 
 const setting = $('Postgres - 제안 설정 읽기').first().json;
@@ -63,7 +66,7 @@ const caseBlocks = c => {
   const state = c.issue_state === 'resolved'
     ? `해결됨${kstDate(c.resolved_at) ? `(${kstDate(c.resolved_at)})` : ''}`
     : '진행 중';
-  const why = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
     para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` · ${state} · ${GRADE_LABEL[c.grade]}${why ? ` · 근거: ${why}` : ''}`)),
     c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
@@ -109,14 +112,19 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
         const matched = (Array.isArray(v.matched) ? v.matched : []).filter(m => FIELD_LABEL[m]);
         const has = k => matched.includes(k);
         // 등급 기준을 코드로 한 번 더 지킵니다. AI가 기준보다 후하게 매긴 경우를 낮추거나 뺍니다.
-        // same: 대상과 증상이 같고 오류 코드나 계기 중 하나가 같음. related: 대상이 같거나 오류 코드가 같음.
+        // 대상만 같은 것은 통과하지 않습니다. 대상과 작업 목적(또는 증상)이 함께 같거나, 오류 코드가 같아야 합니다.
+        // 작업 요청(task)끼리는 작업 목적이 같아야 합니다(같은 버킷이라도 백업과 생성·권한은 다른 작업).
+        // same: 위 조건에 더해 오류 코드나 계기 중 하나도 같음.
+        const core = has('target') && (has('purpose') || has('symptom'));
+        const taskOk = !(c.request_type === 'task') || has('purpose') || has('error');
+        if (!(core || has('error')) || !taskOk) continue;
         let grade = v.grade;
-        if (grade === 'same' && !(has('target') && has('symptom') && (has('error') || has('trigger')))) grade = 'related';
-        if (grade === 'related' && !(has('target') || has('error'))) continue;
+        if (grade === 'same' && !(core && (has('error') || has('trigger')))) grade = 'related';
         shown.push({
           ...c,
           grade,
           matched,
+          reason: clean(v.reason, 80),
           symptom: clean(c.card.symptom, 120),
           cause: c.issue_state === 'resolved' ? clean(v.cause, 160) : '',
           action: c.issue_state === 'resolved' ? clean(v.action, 160) : '',
@@ -125,7 +133,9 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
         });
       }
       if (!shown.length) { noMatch.push({ issue_key: q.issue_key, attempts: q.attempts }); return; }
-      shown.sort((a, b) => (a.grade === b.grade ? 0 : a.grade === 'same' ? -1 : 1));
+      // 같은 문제 먼저, 같은 등급이면 같은 고객사 먼저(배열 정렬은 안정 정렬이라 AI가 고른 순서는 유지)
+      shown.sort((a, b) => (a.grade === b.grade ? (a.same_customer === b.same_customer ? 0 : a.same_customer ? -1 : 1) : a.grade === 'same' ? -1 : 1));
+      shown.splice(MAX_SHOWN);
       const same = shown.filter(c => c.same_customer);
       const other = shown.filter(c => !c.same_customer);
       const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`))];

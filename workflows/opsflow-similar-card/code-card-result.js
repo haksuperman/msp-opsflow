@@ -35,9 +35,11 @@ reqs.forEach((q, i) => {
       issue_state: q.issue_state,
       request_type: TYPES.includes(d.request_type) ? d.request_type : 'unclear',
       target: clean(d.target, 80),
+      purpose: clean(d.purpose, 80),
       symptom,
       error_text: clean(d.error_text, 120),
       trigger_condition: clean(d.trigger_condition, 120),
+      process: clean(d.process, 200),
       cause: clean(d.cause, 160),
       action: clean(d.action, 200),
       result: clean(d.result, 120),
@@ -48,13 +50,16 @@ reqs.forEach((q, i) => {
       source_hash: q.source_hash,
       card_model: String(q.genai_body && q.genai_body.model || ''),
     };
-    // 신규 이슈 질의와 같은 모양으로 만든 검색용 문장(원인·조치는 넣지 않음: 신규 이슈에는 아직 없으므로)
+    // 신규 이슈 질의와 같은 모양으로 만든 검색용 문장. 작업 목적과 진행 흐름까지 넣어 같은 서비스의 다른 작업과 구분합니다.
+    // 원인·조치·결과는 넣지 않습니다(신규 이슈에는 대개 아직 없으므로). 비교 단계에서 AI가 봅니다.
     card.embed_text = [
       `[${TYPE_LABEL[card.request_type]}] ${card.summary}`,
       `대상: ${card.target}`,
+      card.purpose ? `목적: ${card.purpose}` : '',
       `증상: ${card.symptom}`,
       card.error_text ? `오류: ${card.error_text}` : '',
       card.trigger_condition ? `계기: ${card.trigger_condition}` : '',
+      card.process ? `흐름: ${card.process}` : '',
     ].filter(Boolean).join('\n');
     cards.push(card);
   } catch (e) {

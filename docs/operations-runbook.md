@@ -159,9 +159,11 @@ A new issue normally gets the `opsflow-bot` comment within 5 minutes, or none wh
 | `no_match` | AI found nothing close enough | Nothing. To look again, see below |
 | `failed`, `attempts` below 4 | A call to AI or Jira failed; tried again in the next runs | Wait |
 | `failed`, `attempts` 4 | Every retry failed; the next morning briefing tags the issue `유사 이슈 확인 실패` | Read `detail`. A `403` means `opsflow-bot` may not comment in the space |
+| A comment showed a case that is a different task (same target) | Old cards without a work purpose are still in use, or AI misread the purpose | Run `SELECT count(*) FILTER (WHERE purpose <> ''), count(*) FROM similar_issue_card;`. If the first number is far below the second, *Remake every card* below. Otherwise send the two issue keys to whoever maintains the prompts |
 
 - **Look at one issue again:** `DELETE FROM similar_issue_run WHERE issue_key = '<ISSUE_KEY>';` It is handled in the next run if it was created within a day and is still open. If a similar issue is found, a real comment is left.
 - **Turn comments off:** run the `UPDATE` above with `false`. Cards keep being made.
+- **Remake every card:** turn comments off, then `UPDATE similar_card_cursor SET since = '2000-01-01';`. The card workflow remakes 30 cards per run (about five hours for 300 issues; **Execute workflow** in `opsflow-similar-card` makes it faster). Turn comments on again when the two numbers of the check above are close.
 - **Turn the whole feature off:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;`
 
 > **Placeholder** `<ISSUE_KEY>`: the key of the Jira issue, shown at the top of the issue.
@@ -851,9 +853,11 @@ sudo docker compose exec postgres psql -U opsflow_n8n -d opsflow
 | `no_match` | AI가 충분히 비슷한 사례를 찾지 못함 | 할 일 없음. 다시 보게 하려면 아래를 봅니다 |
 | `failed`, `attempts` 4 미만 | AI나 Jira 호출이 실패했고 다음 실행에서 다시 시도함 | 기다립니다 |
 | `failed`, `attempts` 4 | 재시도까지 모두 실패. 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시 | `detail`을 읽습니다. `403`이면 `opsflow-bot`이 스페이스에 댓글을 달 권한이 없습니다 |
+| 대상만 같고 다른 작업인 사례가 댓글에 나옴 | 작업 목적이 없는 옛 카드가 아직 쓰이거나, AI가 작업 목적을 잘못 읽음 | `SELECT count(*) FILTER (WHERE purpose <> ''), count(*) FROM similar_issue_card;`를 실행합니다. 앞 숫자가 뒤보다 많이 작으면 아래 *카드 모두 다시 만들기*를 합니다. 아니면 두 이슈 키를 프롬프트 관리자에게 보냅니다 |
 
 - **이슈 하나 다시 보기:** `DELETE FROM similar_issue_run WHERE issue_key = '<ISSUE_KEY>';` 만든 지 하루 안이고 열려 있으면 다음 실행에서 다시 처리합니다. 비슷한 이슈를 찾으면 실제 댓글이 달립니다.
 - **댓글만 끄기:** 위 `UPDATE`를 `false`로 실행합니다. 카드는 계속 만듭니다.
+- **카드 모두 다시 만들기:** 댓글을 끈 뒤 `UPDATE similar_card_cursor SET since = '2000-01-01';`를 실행합니다. 카드 워크플로가 실행마다 30개씩 다시 만듭니다(이슈 300건이면 5시간쯤, `opsflow-similar-card`에서 **Execute workflow**를 누르면 빨라짐). 위 확인의 두 숫자가 비슷해지면 댓글을 다시 켭니다.
 - **기능 전체 끄기:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;`
 
 > **자리표시자** `<ISSUE_KEY>`: Jira 이슈 키. 이슈 화면 맨 위에 있습니다.

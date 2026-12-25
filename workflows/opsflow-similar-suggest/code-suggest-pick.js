@@ -2,9 +2,9 @@
 // 입력: OCI GenAI - 1차 비교 결과(On Error: Continue). 순서는 Code - 1차 비교 요청과 같습니다.
 // 출력: 원본을 다시 읽을 (신규 이슈, 후보) 쌍마다 { issue_key, cand_key, ... }, 하나도 없으면 { skip: true, failed, no_match } 하나
 // AI가 목록에 없는 id를 내거나 등급이 맞지 않으면 버립니다.
-const MAX_MATCH = 3;
+const MAX_MATCH = 5;
 const GRADES = ['same', 'related'];
-const FIELDS = ['target', 'symptom', 'error', 'trigger', 'type'];
+const FIELDS = ['target', 'purpose', 'symptom', 'error', 'trigger', 'type'];
 const reqs = $('Code - 1차 비교 요청').all().map(i => i.json);
 const res = $input.all().map(i => i.json);
 let failed = (reqs[0] && reqs[0].failed) || [];
