@@ -618,7 +618,7 @@ Keep all eight n8n workflows published.
 | `opsflow-followup-alert` | Morning briefing | 09:00 on business days |
 | `opsflow-followup-checkpoint` | Daytime check, mentions the main and backup owner | 14:00 on business days |
 | `opsflow-similar-card` | AI cards used to find similar issues; replaces the provisional cards of new issues; writes nothing to Jira | Every 30 minutes |
-| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues and leaves one Jira comment by `opsflow-bot` (on since 2026-12-24), plus one follow-up when a listed open issue is resolved | Every 5 minutes |
+| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues and leaves one Jira comment by `opsflow-bot`, plus one follow-up when a listed open issue is resolved | Every 5 minutes |
 
 - **If one stops:** the intake web shows an error for the four `intake` workflows. For the two `followup` workflows, see *No morning briefing*.
 - **Publish version name:** `vX.Y.Z - <change summary>`. Raise Y for a feature and Z for a fix.
@@ -1312,7 +1312,7 @@ n8n 워크플로 8개를 모두 Publish해 둡니다.
 | `opsflow-followup-alert` | 아침 브리핑 | 영업일 09:00 |
 | `opsflow-followup-checkpoint` | 업무 중 확인(정·부 담당 멘션) | 영업일 14:00 |
 | `opsflow-similar-card` | 유사 이슈를 찾기 위한 AI 카드. 신규 이슈의 임시 카드를 정식 카드로 바꿈. Jira에는 쓰지 않음 | 30분마다 |
-| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치를 찾아 `opsflow-bot` 댓글 하나(2026-12-24부터 켜짐), 댓글에 나온 진행 중 이슈가 해결되면 후속 댓글 하나 | 5분마다 |
+| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치를 찾아 `opsflow-bot` 댓글 하나, 댓글에 나온 진행 중 이슈가 해결되면 후속 댓글 하나 | 5분마다 |
 
 - **멈췄을 때:** `intake` 4개가 멈추면 접수 웹에 오류가 보입니다. `followup` 2개는 「아침 브리핑이 오지 않음」을 봅니다.
 - **Publish 버전 이름:** `vX.Y.Z - 변경 요약`. 기능 추가는 Y, 수정은 Z를 올립니다.

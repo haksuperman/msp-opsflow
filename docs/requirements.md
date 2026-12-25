@@ -18,10 +18,10 @@ Customer requests and next actions are scattered across individual inboxes, mess
 | 1A. Mail-file intake | 5C | In operation: reading mail files, refusing registered mails, spotting replies, uploading files; candidates, GenAI help, linking and mail fields not built |
 | 2. Follow-up reminders | 5B | In operation on a weekday schedule; more than 100 results not verified |
 | 2A. AI briefing and signals | 5D–5E | In operation: 09:00 briefing and 14:00 check; rules for whose turn it is and for set dates (AI-20, AI-21) published 2026-12-22, scheduled runs still to be checked |
-| 2B. Similar issues and past fixes | 5I | Partly verified: running on the operations VM since 2026-12-21; turning on the Jira comments not yet confirmed |
+| 2B. Similar issues and past fixes | 5I | In operation |
 | 3. Oracle SR archive | 6 | **Out of OpsFlow scope** (2026-12-20, owner): SRFlow (a separate app) syncs SRs into the Jira SR space; SR-01 to SR-14 stay as reference for that app |
 | 4. Operation and expansion | 7–8 | In operation: operations environment built (2026-12-22), behind API Gateway, several customers connected |
-| 5. Admin page | 5F | In operation: settings page on the operations VM since 2026-12-20; the quiet-failure alert is optional and off |
+| 5. Admin page | 5F | In operation; the quiet-failure alert is optional and off |
 | 6. Sign-in and members | 5G | In operation in part: one sign-in, one member list, one shared team account; single sign-on not built |
 
 Priority and status here are a summary. The rollout plan is the record of what was verified.
@@ -108,7 +108,7 @@ The request space is an internal issue log: the assignee records progress as com
 
 ### 2B. Similar issues and past fixes
 
-Added 2026-12-21 at the owner's request. Status: both workflows run on the operations VM since 2026-12-21; turning on the Jira comments is not yet confirmed. Real data falls under PR-04. Build guide: [Phase 5I](phases/phase-5i.md).
+Added 2026-12-21 at the owner's request. Status: in operation. Real data falls under PR-04. Build guide: [Phase 5I](phases/phase-5i.md).
 
 - **SG-01** *Cards:* every issue in the request space, open or resolved, has a short AI card: request type, target, work purpose, symptom, error code or message, trigger, process (constraints found, options ruled out, agreed direction, read from the engineer comments), cause, action, result and whether the record is enough. The card keeps the customer as the Jira option ID, never the name, and drops the `[customer]` title prefix.
 - **SG-02** *Kept current:* one backfill reads every issue; afterwards a run every 30 minutes redoes only issues whose title, description, status, resolution or engineer comments changed.
@@ -267,10 +267,10 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 | 1A. 메일 파일 접수 | 5C | 운영 중: 메일 파일 읽기, 등록된 메일 거절, 회신 알아보기, 첨부 올리기. 후보·GenAI 보조·연결·메일 필드 미구축 |
 | 2. 지연 알림 | 5B | 평일 예약 운영 중. 100건 초과 미검증 |
 | 2A. AI 브리핑과 신호 알림 | 5D~5E | 운영 중: 09:00 브리핑과 14:00 확인. 차례 판단과 예정일 규칙(AI-20, AI-21)을 2026-12-22 Publish, 예약 실행은 확인 전 |
-| 2B. 유사 이슈와 조치 제안 | 5I | 일부 검증: 2026-12-21부터 운영 VM에서 실행. Jira 댓글 켜기는 확인 전 |
+| 2B. 유사 이슈와 조치 제안 | 5I | 운영 중 |
 | 3. Oracle SR 아카이브 | 6 | **OpsFlow 범위 밖**(2026-12-20, 소유자): 별도 앱 SRFlow가 SR을 Jira SR 스페이스로 동기화. SR-01~14는 그 앱의 참고로 남김 |
 | 4. 운영과 확장 | 7~8 | 운영 중: 운영 환경 구축 완료(2026-12-22), API Gateway로 접속, 여러 고객사 연결 |
-| 5. 관리자 페이지 | 5F | 운영 중: 2026-12-20부터 운영 VM의 설정 화면. 조용한 실패 알림은 선택이고 꺼 둠 |
+| 5. 관리자 페이지 | 5F | 운영 중. 조용한 실패 알림은 선택이고 꺼 둠 |
 | 6. 로그인과 회원 | 5G | 일부 운영 중: 로그인 하나, 회원 목록 하나, 팀 공용 계정 하나. SSO 미구축 |
 
 이 표의 우선순위와 상태는 요약입니다. 실제 검증 기록은 구축 계획을 기준으로 합니다.
@@ -357,7 +357,7 @@ Added 2026-12-19 at the owner's request: OpsFlow as a whole, not only the admin 
 
 #### 2B. 유사 이슈와 조치 제안
 
-2026-12-21 소유자 요청으로 추가. 상태: 2026-12-21부터 두 워크플로가 운영 VM에서 실행 중. Jira 댓글 켜기는 확인 전. 실데이터는 PR-04 대상. 구축 가이드: [Phase 5I](phases/phase-5i.md#한국어).
+2026-12-21 소유자 요청으로 추가. 상태: 운영 중. 실데이터는 PR-04 대상. 구축 가이드: [Phase 5I](phases/phase-5i.md#한국어).
 
 - **SG-01** *카드:* 요청 스페이스의 모든 이슈(열린 이슈와 해결된 이슈)에 짧은 AI 카드를 둡니다. 요청 종류, 대상, 작업 목적, 증상, 오류 코드·메시지, 계기, 진행 흐름(엔지니어 댓글에서 읽은 제약, 제외한 방안, 정한 방향), 원인, 조치, 결과, 기록 충분 여부입니다. 고객사는 이름이 아니라 Jira 옵션 ID로 두고, 제목의 `[고객사]` 머리말은 뗍니다.
 - **SG-02** *최신 유지:* 처음 한 번 모든 이슈를 읽고(백필), 그 뒤 30분마다 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
