@@ -67,9 +67,7 @@ const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
 const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 판단은 원본 이슈를 확인한 뒤 해 주세요.'));
 
 const caseBlocks = c => {
-  const state = c.issue_state === 'resolved'
-    ? `해결됨${kstDate(c.resolved_at) ? ` ${kstDate(c.resolved_at)}` : ''}`
-    : '진행 중';
+  const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
   const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
     // 첫 줄: 이슈 키 : [고객사] 제목
