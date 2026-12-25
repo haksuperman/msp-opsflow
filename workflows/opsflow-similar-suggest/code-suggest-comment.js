@@ -69,7 +69,7 @@ const FOOT = para(txt('OpsFlow가 AI로 분석한 유사 이슈 댓글이에요.
 const caseBlocks = c => {
   const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
   const fields = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
-  const why = c.reason || (fields ? `${fields}이(가) 같음` : '');
+  const why = c.reason || (fields ? `같은 항목: ${fields}` : '');
   const lines = [
     // 첫 줄: 이슈 키 : [고객사] 제목 (상태, 등급). 아래 하위 불릿은 비슷하다고 본 근거와 내용입니다.
     para(txt(c.issue_key, { href: link(c.issue_key) }),
