@@ -59,7 +59,7 @@ The goal: register only the **first mail** of a conversation, received or sent, 
 ### 2. Follow-up reminders
 
 - **FU-01** Customer-response due dates and SR next-action due dates are calculated separately.
-- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side: three business days with no Jira update, excluding weekends and the holidays registered in `alert_holiday`.
+- **FU-02** An explicit commitment comes first; otherwise a configurable fallback applies. Request side: three business days with no Jira update, excluding weekends and the holidays registered in `alert_holiday`. The morning briefing is not sent on those days either.
 - **FU-03** Bot comments, routine sync and the other track's updates never reset either clock.
 - **FU-04** *Withdrawn:* OpsFlow does not read the SR space, so it no longer groups a request and its linked SR into one notification.
 - **FU-05** Repeated runs do not send duplicate reminders for the same open action.
@@ -247,7 +247,7 @@ OpsFlow as a whole, not only the admin page, has sign-in and member management.
 #### 2. 지연 알림
 
 - **FU-01** 고객 응대 기한과 SR 다음 조치 기한을 따로 계산합니다. *SR 부분 폐기: OpsFlow는 요청 스페이스만 추적하고, SR 기한은 별도 SR 앱이 맡습니다.*
-- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽: 주말을 뺀 3영업일 동안 Jira 업데이트가 없을 때. `alert_holiday`에 등록한 휴일도 뺍니다.
+- **FU-02** 약속한 기한을 우선하고, 없으면 설정 가능한 기본값을 적용합니다. 요청 쪽: 주말을 뺀 3영업일 동안 Jira 업데이트가 없을 때. `alert_holiday`에 등록한 휴일도 뺍니다. 그날에는 아침 브리핑도 보내지 않습니다.
 - **FU-03** 봇 댓글, 정기 동기화, 상대편 기록의 갱신은 어느 쪽 기한도 초기화하지 않습니다.
 - **FU-04** *폐기:* OpsFlow는 SR 스페이스를 읽지 않으므로 요청과 연결된 SR을 한 알림으로 묶지 않습니다.
 - **FU-05** 재실행해도 같은 미해결 조치에 대한 알림을 중복으로 보내지 않습니다. *예외: 요청 쪽 알림은 평일 아침 브리핑으로, 실행마다 조건에 걸린 이슈 전체를 일부러 다시 보냅니다. `alert_sent`에 이력을 남깁니다.*
