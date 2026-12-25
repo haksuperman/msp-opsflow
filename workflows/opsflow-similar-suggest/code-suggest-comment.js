@@ -5,8 +5,7 @@
 //  - 아니면: { skip: true, write, run, preview } 하나. 댓글 쓰기가 꺼져 있을 때는 preview에서 댓글 내용을 확인합니다(dry run).
 // 약함(weak)으로 다시 매겨진 후보는 빼고, 최대 3건을 보여 줍니다(1차는 5건까지 넓게 고름).
 // 근거는 AI가 쓴 한 문장(예: 둘 다 버킷 백업 설정 요청)으로 보여 주고, 없으면 같은 항목 이름을 씁니다.
-// 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
-// 사례마다 '이슈 키 : [고객사] 제목'으로 쓰고, 다른 고객사 사례는 고객사별로 '다른 고객사 사례 (고객사)' 아래에 묶습니다(2026-12-25 결정).
+// 사례마다 '이슈 키 : [고객사] 제목 (상태, 등급)'으로 쓰고, 근거와 내용은 하위 불릿으로 씁니다. 같은 고객사 사례가 먼저 나옵니다(2026-12-25 결정).
 // 제목과 고객사 이름은 AI가 아니라 Jira 원본에서 코드가 가져옵니다.
 // Jira 링크 주소는 AI가 아니라 코드가 alert_setting.jira_site_url로 만듭니다.
 const MAX_FOLLOWUPS = 10;
@@ -69,14 +68,14 @@ const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요.
 
 const caseBlocks = c => {
   const state = c.issue_state === 'resolved'
-    ? `해결됨${kstDate(c.resolved_at) ? `(${kstDate(c.resolved_at)})` : ''}`
+    ? `해결됨${kstDate(c.resolved_at) ? ` ${kstDate(c.resolved_at)}` : ''}`
     : '진행 중';
   const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
     // 첫 줄: 이슈 키 : [고객사] 제목
+    // 첫 줄: 이슈 키 : [고객사] 제목 (상태, 등급). 아래 하위 불릿은 비슷하다고 본 근거와 내용입니다.
     para(txt(c.issue_key, { href: link(c.issue_key) }),
-      txt(c.title ? ` : ${c.customer_name ? `[${c.customer_name}] ` : ''}${c.title}` : '')),
-    para(txt(`${state} ${GRADE_LABEL[c.grade]}`)),
+      txt(`${c.title ? ` : ${c.customer_name ? `[${c.customer_name}] ` : ''}${c.title}` : ''} (${state}, ${GRADE_LABEL[c.grade]})`)),
     why ? para(txt(`근거: ${why}`)) : null,
     c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
@@ -147,24 +146,8 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
       // 같은 문제 먼저, 같은 등급이면 같은 고객사 먼저(배열 정렬은 안정 정렬이라 AI가 고른 순서는 유지)
       shown.sort((a, b) => (a.grade === b.grade ? (a.same_customer === b.same_customer ? 0 : a.same_customer ? -1 : 1) : a.grade === 'same' ? -1 : 1));
       shown.splice(MAX_SHOWN);
-      const same = shown.filter(c => c.same_customer);
-      const other = shown.filter(c => !c.same_customer);
-      const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`))];
-      if (same.length) {
-        content2.push(para(txt('같은 고객사 사례', { strong: true })));
-        content2.push(bullets(same.map(caseBlocks)));
-      }
-      // 다른 고객사 사례는 고객사별로 묶어 제목에 고객사 이름을 붙입니다. 이름을 못 읽은 사례는 이름 없이 묶습니다.
-      const byCustomer = new Map();
-      for (const c of other) {
-        const k = c.customer_name || '';
-        if (!byCustomer.has(k)) byCustomer.set(k, []);
-        byCustomer.get(k).push(c);
-      }
-      for (const [name, list] of byCustomer) {
-        content2.push(para(txt(name ? `다른 고객사 사례 (${name})` : '다른 고객사 사례', { strong: true })));
-        content2.push(bullets(list.map(caseBlocks)));
-      }
+      // 고객사 이름이 각 사례 제목 앞에 있으므로 같은/다른 고객사 묶음 제목은 두지 않고, 같은 고객사 사례를 먼저 씁니다(정렬은 위에서).
+      const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`)), bullets(shown.map(caseBlocks))];
       content2.push(FOOT);
       const doc = { type: 'doc', version: 1, content: content2 };
       comments.push({
