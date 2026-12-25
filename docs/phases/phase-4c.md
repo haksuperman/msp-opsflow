@@ -75,7 +75,7 @@ For a setup that has the Jira field `메일 제목`. The subject is already the 
 - **Where:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`, then Jira.
 - **Do:**
   1. In the Code node delete the two lines below. In your node the first line may hold a real `customfield_<number>` instead of the placeholder; delete it all the same.
-  2. **Publish**. If you are also doing [5A.5c](phase-4b.md#5a5c-show-the-source-text-below-a-divider), make both edits and publish once. Otherwise raise the last number of the version in the Publish Timeline, for example **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
+  2. **Publish**. If you are also doing [4B.5c](phase-4b.md#4b5c-show-the-source-text-below-a-divider), make both edits and publish once. Otherwise raise the last number of the version in the Publish Timeline, for example **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
   3. Register one synthetic mail in the intake web.
   4. Only after that works, delete the field in Jira: **⚙ Settings** → **Work items** → **Fields** → the `⋯` menu of `메일 제목` → move it to the trash. Before that, check that no filter, board or automation uses the field.
 - **Find and delete (JavaScript in the Code node):**
@@ -442,7 +442,7 @@ Jira에 `메일 제목` 필드가 있는 환경용입니다. 메일 제목은 �
 - **화면:** n8n → `opsflow-intake-submit-api` → `Code - Jira 등록 데이터 구성`, 이어서 Jira.
 - **할 일:**
   1. Code 노드에서 아래 두 줄을 지웁니다. 운영 중인 노드의 첫 줄에는 자리표시자 대신 실제 `customfield_<숫자>`가 있을 수 있습니다. 그래도 줄 전체를 지웁니다.
-  2. **Publish**합니다. [5A.5c](phase-4b.md#5a5c-원문을-구분선-아래에-표시)도 함께 한다면 둘 다 고친 뒤 한 번만 Publish합니다. 이것만 한다면 Publish Timeline의 직전 버전에서 끝 숫자를 올립니다. 예: **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
+  2. **Publish**합니다. [4B.5c](phase-4b.md#4b5c-원문을-구분선-아래에-표시)도 함께 한다면 둘 다 고친 뒤 한 번만 Publish합니다. 이것만 한다면 Publish Timeline의 직전 버전에서 끝 숫자를 올립니다. 예: **Version name** `vX.Y.Z - 메일 제목 필드 제거`, **Describe changes** `Code - Jira 등록 데이터 구성: 메일 제목 필드 넣기 삭제`.
   3. 접수 웹에서 가상 메일 1건을 등록합니다.
   4. 등록이 된 것을 본 뒤에만 Jira에서 필드를 지웁니다. **⚙ Settings** → **Work items** → **Fields** → `메일 제목`의 `⋯` 메뉴 → 휴지통으로 이동. 그 전에 이 필드를 쓰는 필터, 보드, 자동화가 없는지 봅니다.
 - **찾아서 지울 내용(Code 노드의 JavaScript):**
