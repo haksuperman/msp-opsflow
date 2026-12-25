@@ -64,7 +64,7 @@ const plainBlock = (b, depth) => {
 const plain = doc => doc.content.map(b => plainBlock(b, 0)).join('\n');
 
 const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
-const FOOT = para(txt('OpsFlow가 AI로 분석한 유사 이슈 댓글이에요. 원본 이슈를 확인하는 등 판단은 참고용으로 이용해 주세요.'));
+const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 원본 이슈를 확인한 뒤 판단해 주세요.'));
 
 const caseBlocks = c => {
   const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
