@@ -2,9 +2,8 @@
 
 [English](#phase-7-guide-open-opsflow-through-api-gateway) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Status (2026-12-22):** built and in use: people open OpsFlow through an OCI API Gateway limited to company IP ranges, and requests are registered from mail and JSM. Not reported back: whether the nginx log shows each person's address (7.5) and the settings of 7.7.
 - **What you build:** a public API Gateway in front of the private VM. HTTPS ends at the gateway; the gateway calls `frontend` on the VM's private address. n8n, PostgreSQL and `backend` stay closed.
 - **What `frontend` does behind the gateway:** it listens on the private address (`OPSFLOW_WEB_BIND`), takes the visitor's address from `X-Forwarded-For` only when the request comes from the gateway subnet (`OPSFLOW_TRUSTED_PROXY`), so the sign-in limit counts each person, and marks the sign-in cookie `Secure` (`OPSFLOW_COOKIE_SECURE=on`).
 - **Containers:** `frontend` (nginx) passes calls to `backend` (Node.js: member roles, settings, Slack names, JSM requests) and to `n8n` (AI drafts, Jira registration, alerts); `backend` and `n8n` both use `postgres`.
@@ -32,7 +31,6 @@
   5. **Compute** → **Instances** → the VM → **Networking** → **Network security groups** → **Edit** → add `<VM_NSG>`. On the same page note the private address `<VM_PRIVATE_IP>`.
 - **Success:** two subnets are *Available*: the VM subnet *Private*, the gateway subnet *Public*. The VM page lists `<VM_NSG>`.
 - **If it fails:** a public subnet cannot be created in a VCN without an internet gateway; add it first.
-- **Source:** Reconstructed from the API Gateway network examples.
 
 > **Placeholders**
 > - `<GATEWAY_SUBNET_CIDR>`: a small unused range inside the VCN, for example `10.1.2.0/24`.
@@ -60,7 +58,6 @@
 
 - **Success:** `frontend` shows `<VM_PRIVATE_IP>:8080->8080/tcp` instead of `127.0.0.1:8080`.
 - **If it fails:** `cannot assign requested address`: the private IP is wrong. `frontend` is `Restarting` and the log says `unknown "opsflow_trusted_proxy" variable`: `compose.override.yaml` is older than the template; run [Phase 5F, steps 5F.3.2 and 5F.3.3](phase-5f.md#5f32-start-backend) again.
-- **Source:** Recorded (2026-12-22, containers built from these files with stand-in addresses).
 
 > **Placeholder** `<OPS_DIR>`: the folder of the Compose project ([Phase 2, step 2.1](phase-2.md)).
 
@@ -79,7 +76,6 @@
   - The console refuses the prefix `/`: use `/opsflow` as the prefix and tell people `https://<GATEWAY_HOST>/opsflow/`. That needs a later change to OpsFlow's absolute paths (`/login/`, `/admin/`, `/api/…`), so prefer a host name of its own.
   - The browser shows `504` (timeout): the gateway could not connect to port 8080 on the VM. Check the VM NSG ingress (TCP 8080 from `<GATEWAY_SUBNET_CIDR>`), the gateway NSG egress (TCP 8080 to `<VM_SUBNET_CIDR>`), that the VM NSG is attached to the VM's VNIC, and whether `firewalld` on the VM blocks 8080.
   - The AI draft stops at about 10 seconds: the reading timeout was left at its default of 10 seconds. The draft can take up to 130 seconds.
-- **Source:** Reconstructed from the API Gateway HTTP backend and route documentation. The gateway allows a 20 MB request body, more than the 16 MB attachment limit of the intake web.
 
 > **Placeholders**
 > - `<GATEWAY_NAME>`: a name you choose, for example `opsflow-gw`.
@@ -98,7 +94,6 @@
      ```
 
 - **Success:** 5678 shows `127.0.0.1:5678`, 8080 shows `<VM_PRIVATE_IP>:8080`, and 5432 and 8090 do not appear (they stay inside Docker).
-- **Source:** Reconstructed.
 
 ### 7.5 Check through the gateway
 
@@ -120,7 +115,6 @@
 - **If it fails:**
   - The log lines start with a gateway subnet address: the gateway did not send `X-Forwarded-For`. Sign-in still works, but the limit of ten attempts a minute is then shared by everyone. Add a rate limiting policy on the deployment (per client IP) and note it in the rollout plan.
   - `/help/?doc=admin` opens the user guide: the gateway dropped the query string; check the route's URL.
-- **Source:** Reconstructed.
 
 ### 7.6 Register people, customers and holidays
 
@@ -134,7 +128,6 @@
   6. In n8n check that `opsflow-followup-alert` and `opsflow-followup-checkpoint` are published.
 - **Success:** every customer shows *연결됨* with names next to the IDs, **변경 기록** lists each change, and all three switches show *기본 적용*. The next business day at 09:00 every connected channel gets one briefing.
 - **If it fails:** no briefing: [admin manual, *No morning briefing*](../operations-runbook.md#no-morning-briefing).
-- **Source:** Reconstructed.
 
 ### 7.7 Set up the routine operation
 
@@ -145,7 +138,6 @@
   3. Plan a daily database dump to Object Storage before real data arrives (admin manual, *Known gaps*).
   4. Put the token expiry dates and the routine checks of the [admin manual](../operations-runbook.md#routine-checks) in the team calendar.
 - **Success:** `docker inspect` shows the log options; n8n **Executions** keeps no runs older than 14 days.
-- **Source:** Reconstructed from the Docker and n8n documentation.
 
 ## Exit check
 
@@ -157,9 +149,8 @@
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **상태 (2026-12-22):** 구축해서 사용 중: 회사 IP 대역만 허용한 OCI API Gateway로 OpsFlow를 열고, 메일과 JSM에서 요청을 등록합니다. 결과를 받지 못한 것: nginx 기록에 사람별 주소가 보이는지(7.5), 7.7의 설정.
 - **만드는 것:** 사설 VM 앞의 공개 API Gateway. HTTPS는 Gateway에서 끝나고, Gateway가 VM 사설 주소의 `frontend`를 부릅니다. n8n, PostgreSQL, `backend`는 계속 닫혀 있습니다.
 - **Gateway 뒤에서 `frontend`가 하는 일:** 사설 주소에서 받고(`OPSFLOW_WEB_BIND`), Gateway 서브넷에서 온 요청만 `X-Forwarded-For`의 접속자 주소를 믿어 로그인 횟수 제한을 사람마다 세고(`OPSFLOW_TRUSTED_PROXY`), 로그인 쿠키에 `Secure`를 붙입니다(`OPSFLOW_COOKIE_SECURE=on`).
 - **컨테이너:** `frontend`(nginx)가 `backend`(Node.js: 회원 역할, 설정, Slack 이름, JSM 요청)와 `n8n`(AI 초안, Jira 등록, 알림)을 부르고, `backend`와 `n8n`은 `postgres`를 씁니다.
@@ -187,7 +178,6 @@
   5. **Compute** → **Instances** → VM → **Networking** → **Network security groups** → **Edit**에서 `<VM_NSG>`를 추가합니다. 같은 화면에서 사설 주소 `<VM_PRIVATE_IP>`를 적어 둡니다.
 - **성공 시:** 서브넷 두 개가 *Available*. VM 서브넷은 *Private*, Gateway 서브넷은 *Public*. VM 화면에 `<VM_NSG>`가 보입니다.
 - **실패 시 확인:** 인터넷 게이트웨이가 없는 VCN에는 공개 서브넷을 만들 수 없습니다. 먼저 추가합니다.
-- **근거:** API Gateway 네트워크 예시 문서로 재구성.
 
 > **참고**
 > - `<GATEWAY_SUBNET_CIDR>`: VCN 안에서 쓰지 않는 작은 대역. 예: `10.1.2.0/24`.
@@ -215,7 +205,6 @@
 
 - **성공 시:** `frontend`에 `127.0.0.1:8080` 대신 `<VM_PRIVATE_IP>:8080->8080/tcp`가 보입니다.
 - **실패 시 확인:** `cannot assign requested address`: 사설 IP가 틀렸습니다. `frontend`가 `Restarting`이고 기록에 `unknown "opsflow_trusted_proxy" variable`: `compose.override.yaml`이 템플릿보다 옛 버전입니다. [Phase 5F의 5F.3.2와 5F.3.3](phase-5f.md#5f32-backend-띄우기)을 다시 합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너와 가상 주소).
 
 > **참고** `<OPS_DIR>`: Compose 프로젝트 폴더([Phase 2의 2.1](phase-2.md#한국어)).
 
@@ -234,7 +223,6 @@
   - 브라우저에 `504`(시간 초과): Gateway가 VM 8080에 연결하지 못했습니다. VM NSG 수신(`<GATEWAY_SUBNET_CIDR>`에서 TCP 8080), Gateway NSG 송신(`<VM_SUBNET_CIDR>`로 TCP 8080), VM VNIC에 VM NSG가 붙었는지, VM의 `firewalld`가 8080을 막는지 봅니다.
   - 콘솔이 접두사 `/`를 받지 않음: 접두사를 `/opsflow`로 두고 `https://<GATEWAY_HOST>/opsflow/`로 안내합니다. 이 경우 OpsFlow의 절대 경로(`/login/`, `/admin/`, `/api/…`)를 나중에 고쳐야 하므로, 전용 호스트 이름을 쓰는 편이 낫습니다.
   - AI 초안이 10초쯤에서 끊김: 응답 읽기 시간 제한이 기본값 10초로 남았습니다. 초안은 최대 130초 걸릴 수 있습니다.
-- **근거:** API Gateway HTTP 백엔드·경로 문서로 재구성. Gateway 요청 본문 한도는 20MB로, 접수 웹 첨부 한도 16MB보다 큽니다.
 
 > **참고**
 > - `<GATEWAY_NAME>`: 직접 정하는 이름. 예: `opsflow-gw`.
@@ -253,7 +241,6 @@
      ```
 
 - **성공 시:** 5678은 `127.0.0.1:5678`, 8080은 `<VM_PRIVATE_IP>:8080`. 5432와 8090은 안 보입니다(Docker 안에만 있음).
-- **근거:** 재구성.
 
 #### 7.5 Gateway로 확인
 
@@ -275,7 +262,6 @@
 - **실패 시 확인:**
   - 기록 줄이 Gateway 서브넷 주소로 시작: Gateway가 `X-Forwarded-For`를 보내지 않았습니다. 로그인은 되지만, 1분에 10번 제한을 모두가 나눠 씁니다. 배포에 접속자 IP별 Rate limiting 정책을 넣고 구축 계획에 적습니다.
   - `/help/?doc=admin`이 사용자 가이드를 엶: Gateway가 쿼리를 빠뜨렸습니다. 경로의 URL을 확인합니다.
-- **근거:** 재구성.
 
 #### 7.6 사람, 고객사, 휴무일 등록
 
@@ -289,7 +275,6 @@
   6. n8n에서 `opsflow-followup-alert`와 `opsflow-followup-checkpoint`가 Publish되어 있는지 봅니다.
 - **성공 시:** 모든 고객사가 *연결됨*이고 ID 옆에 이름이 보이며, **변경 기록**에 변경마다 줄이 있고, 세 스위치가 *기본 적용*입니다. 다음 영업일 09:00에 연결한 채널마다 브리핑이 하나씩 옵니다.
 - **실패 시 확인:** 브리핑이 오지 않음: [관리자 매뉴얼 「아침 브리핑이 오지 않음」](../operations-runbook.md#아침-브리핑이-오지-않음).
-- **근거:** 재구성.
 
 #### 7.7 평소 운영 준비
 
@@ -300,7 +285,6 @@
   3. 실데이터가 들어오기 전에 Object Storage로 하루 한 번 DB 덤프를 계획합니다(관리자 매뉴얼 「알려진 빈틈」).
   4. 토큰 만료일과 [관리자 매뉴얼](../operations-runbook.md#한국어)의 정기 확인을 팀 달력에 넣습니다.
 - **성공 시:** `docker inspect`에 로그 옵션이 보이고, n8n **Executions**에 14일보다 오래된 실행이 없습니다.
-- **근거:** Docker와 n8n 문서로 재구성.
 
 ### 완료 확인
 

@@ -2,10 +2,9 @@
 
 [English](#phase-0-guide-repository-and-preflight) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Done:** repository scaffold, first scope (one Jira space, synthetic data), public repository rules and the preflight checklist.
-- **Partly verified:** the automatic sensitive data check for pull requests (steps 0.8–0.11). It passed locally on every file and every commit, and on its first GitHub Actions run. The merge ruleset in step 0.9 is not set yet.
+- **What it builds:** repository scaffold, first scope (one Jira space, synthetic data), public repository rules and the preflight checklist.
 - **Not in scope:** creating cloud resources, testing a connector, or approval to process real customer data.
 - The gate for each check is in the [Phase 0 preflight checklist](../phase-0-preflight.md). This guide is the order to run them in.
 
@@ -34,7 +33,6 @@
   - `.env.example must be trackable`: `.gitignore` is ignoring the example file.
   - A `json.tool` error: `fixtures/intake-manual.synthetic.json` is not valid JSON.
   - Lines from `git diff --cached --check`: staged whitespace errors.
-- **Source:** Recorded (script in this repository).
 
 ### 0.2 Confirm GitHub secret protection
 
@@ -42,7 +40,6 @@
 - **Do:** check that secret scanning and push protection are enabled.
 - **Success:** both show as enabled.
 - **If it fails:** only the repository owner can change this setting. Do not push until it is enabled.
-- **Source:** Reconstructed. GitHub renames this menu from time to time; follow the push protection documentation under References.
 
 ### 0.3 Confirm region subscriptions
 
@@ -50,7 +47,6 @@
 - **Do:** find the Compute region and the GenAI inference region you plan to use.
 - **Success:** both are listed as subscribed.
 - **If it fails:** an unsubscribed region needs a tenancy administrator's approval. Do not subscribe on your own.
-- **Source:** Recorded ([preflight verification sequence](../phase-0-preflight.md#verification-sequence)).
 
 ### 0.4 Check Compute limits
 
@@ -58,7 +54,6 @@
 - **Do:** filter by the Compute service and the shape you plan to use; read the limit, usage and availability.
 - **Success:** at least 2 OCPUs and 16 GiB are available for the shape. This is a starting point for evaluation, not a committed size.
 - **If it fails:** request a limit increase through the approved process. A shape that is listed does not prove capacity at launch time.
-- **Source:** Recorded (preflight checklist).
 
 ### 0.5 Check the GenAI model
 
@@ -66,14 +61,12 @@
 - **Do:** confirm that the chosen on-demand chat model is listed and supports the API you plan to call. Do not type real case text into the playground.
 - **Success:** the model appears with chat support in that region.
 - **If it fails:** compare with the [model and endpoint regions](https://docs.oracle.com/en-us/iaas/Content/generative-ai/model-endpoint-regions.htm) list, and read [data handling](https://docs.oracle.com/en-us/iaas/Content/generative-ai/data-handling.htm) before any approval.
-- **Source:** Recorded (preflight checklist).
 
 ### 0.6 Name the Jira test target
 
 - **Where:** Jira Cloud.
 - **Do:** decide which internal Jira space receives test writes and where test notifications go. Creating the space is [Phase 3](phase-3.md).
 - **Success:** a test space and a test notification destination are named in your private notes. JSM is not a write target.
-- **Source:** Recorded (preflight checklist).
 
 ### 0.7 Review before committing
 
@@ -87,7 +80,6 @@
 
 - **Success:** no console output, identifiers, screenshots, internal addresses or credentials appear.
 - **If it fails:** unstage the file (`git restore --staged <file>`) and remove the private content.
-- **Source:** Recorded (preflight checklist and [public repository rules](../../SECURITY.md)).
 
 ### 0.8 Confirm the check runs on a pull request
 
@@ -105,7 +97,6 @@ Neither prints the matched text, because the Actions logs of a public repository
   - `FOUND <rule>: <file>:<line>` or `FOUND <rule>: commit message <sha> line <n>`: open that place, replace the value with a `<PLACEHOLDER>`, and push the fix. For a commit message, rewrite the commits of this pull request before merging. For `PR_TITLE` or `PR_BODY`, edit the pull request text; the check runs again.
   - Gitleaks reports `leaks found`: treat the value as exposed. Revoke or rotate the credential first, then remove it.
   - A synthetic value is flagged (for example a made-up UUID in a fixture): add `sensitive-scan: allow` at the end of that line and say why in the pull request.
-- **Source:** Recorded (workflow and script in this repository; local runs on the working tree and the whole history, and the first Actions run on the pull request that added it, on 2026-12-15).
 
 ### 0.9 Require the check before merging
 
@@ -113,7 +104,6 @@ Neither prints the matched text, because the Actions logs of a public repository
 - **Do:** **Ruleset name** `main protection`; **Enforcement status** `Active`; **Target branches** → **Add target** → **Include default branch**; turn on **Require status checks to pass** → **Add checks** → type `Secrets and identifiers` and pick it. Select **Create**.
 - **Success:** on an open pull request, the merge box lists **Secrets and identifiers** as required, and merging is blocked while it fails.
 - **If it fails:** the check name appears in the list only after it has run at least once (step 0.8).
-- **Source:** Reconstructed (GitHub documentation under References; confirm the labels on the real screen).
 
 ### 0.10 (Optional) Turn on the local pre-commit hook
 
@@ -137,7 +127,6 @@ Only needed if someone commits from a workstation. The same check runs before ea
   - `python3: command not found`: install Python 3, or skip this optional step and rely on step 0.8.
   - A commit is blocked by `FOUND ...`: fix the staged file. `git commit --no-verify` skips the hook, but the pull request check in step 0.8 still runs.
   - `git check-ignore` prints nothing: `.gitignore` lost the `.secrets/` rule. Do not commit; restore the rule first.
-- **Source:** Recorded (hook and script in this repository).
 
 ### 0.11 Check the whole history on demand
 
@@ -145,7 +134,6 @@ Only needed if someone commits from a workstation. The same check runs before ea
 - **Do:** choose branch `main` and **scope** `history` (every commit on every branch) or `tree` (current files only), then select **Run workflow**.
 - **Success:** the run is green.
 - **If it fails:** a value that is already in an old commit stays public even after a later commit deletes it. Deleting it from the files stops new copies; removing it from history needs a history rewrite and a force push, which only the repository owner decides. If it is a credential, revoke it first in every case.
-- **Source:** Recorded (workflow in this repository).
 
 ## Exit check
 
@@ -161,10 +149,9 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **완료:** 저장소 초기 구조, 첫 범위(Jira 스페이스 하나, 가상 데이터), 공개 저장소 기준, 사전 점검 목록.
-- **일부 검증:** PR 자동 민감 정보 검사(0.8–0.11). 로컬에서 모든 파일과 모든 커밋에 대해, 그리고 GitHub Actions 첫 실행에서 통과했습니다. 0.9의 머지 규칙 세트는 아직 설정하지 않았습니다.
+- **만드는 것:** 저장소 초기 구조, 첫 범위(Jira 스페이스 하나, 가상 데이터), 공개 저장소 기준, 사전 점검 목록.
 - **범위 밖:** 클라우드 리소스 생성, 연동 시험, 실제 고객 데이터 처리 승인.
 - 항목별 통과 기준은 [Phase 0 사전 점검](../phase-0-preflight.md#한국어)에 있습니다. 이 가이드는 점검 순서를 정리합니다.
 
@@ -193,7 +180,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
   - `.env.example must be trackable`: `.gitignore`가 예시 파일을 무시하고 있습니다.
   - `json.tool` 오류: `fixtures/intake-manual.synthetic.json`의 JSON 문법이 틀렸습니다.
   - `git diff --cached --check`가 출력한 줄: 스테이징된 변경에 공백 오류가 있습니다.
-- **근거:** 기록됨(이 저장소의 스크립트).
 
 #### 0.2 GitHub 비밀 보호 확인
 
@@ -201,7 +187,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** 비밀 검사(secret scanning)와 푸시 보호(push protection)가 켜져 있는지 봅니다.
 - **성공 시:** 둘 다 사용(Enabled)으로 표시됩니다.
 - **실패 시 확인:** 저장소 소유자만 바꿀 수 있습니다. 켜기 전에는 푸시하지 않습니다.
-- **근거:** 재구성. GitHub가 메뉴 이름을 가끔 바꾸므로 아래 참고 문서의 푸시 보호 문서를 따릅니다.
 
 #### 0.3 리전 구독 확인
 
@@ -209,7 +194,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** 쓸 Compute 리전과 GenAI 추론 리전을 찾습니다.
 - **성공 시:** 두 리전 모두 구독됨(Subscribed)으로 보입니다.
 - **실패 시 확인:** 구독되지 않은 리전은 테넌시 관리자 승인이 필요합니다. 임의로 구독하지 않습니다.
-- **근거:** 기록됨([사전 점검 확인 순서](../phase-0-preflight.md#확인-순서)).
 
 #### 0.4 Compute 한도 확인
 
@@ -217,7 +201,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** Compute 서비스와 쓸 Shape로 거른 뒤 한도, 사용량, 가용량을 봅니다.
 - **성공 시:** 해당 Shape에 2 OCPU·16 GiB 이상이 남아 있습니다. 검토 시작점이며 확정 크기가 아닙니다.
 - **실패 시 확인:** 승인된 절차로 한도 증설을 요청합니다. Shape가 목록에 보인다고 실제 생성 시점의 용량이 보장되지는 않습니다.
-- **근거:** 기록됨(사전 점검 목록).
 
 #### 0.5 GenAI 모델 확인
 
@@ -225,14 +208,12 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** 고른 온디맨드 채팅 모델이 목록에 있고, 호출할 API를 지원하는지 봅니다. 플레이그라운드에 실제 요청 내용을 넣지 않습니다.
 - **성공 시:** 그 리전에서 모델이 채팅 지원으로 표시됩니다.
 - **실패 시 확인:** [모델·엔드포인트 리전](https://docs.oracle.com/en-us/iaas/Content/generative-ai/model-endpoint-regions.htm) 목록과 비교하고, 승인 전에 [데이터 처리](https://docs.oracle.com/en-us/iaas/Content/generative-ai/data-handling.htm)를 읽습니다.
-- **근거:** 기록됨(사전 점검 목록).
 
 #### 0.6 Jira 테스트 대상 정하기
 
 - **화면:** Jira Cloud.
 - **할 일:** 테스트 쓰기를 받을 내부 Jira 스페이스와 테스트 알림 목적지를 정합니다. 스페이스 생성은 [Phase 3](phase-3.md#한국어)에서 합니다.
 - **성공 시:** 비공개 메모에 테스트 스페이스와 알림 목적지가 적혀 있습니다. JSM은 쓰기 대상이 아닙니다.
-- **근거:** 기록됨(사전 점검 목록).
 
 #### 0.7 커밋 전 검토
 
@@ -246,7 +227,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 
 - **성공 시:** 콘솔 출력, 식별자, 스크린샷, 내부 주소, 인증 정보가 없습니다.
 - **실패 시 확인:** `git restore --staged <파일>`로 스테이징을 풀고 비공개 내용을 지웁니다.
-- **근거:** 기록됨(사전 점검 목록과 [공개 저장소 보안 기준](../../SECURITY.md)).
 
 #### 0.8 PR에서 검사가 도는지 확인
 
@@ -264,7 +244,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
   - `FOUND <규칙>: <파일>:<줄>` 또는 `FOUND <규칙>: commit message <sha> line <n>`: 해당 위치의 값을 `<자리표시자>`로 바꾸고 다시 푸시합니다. 커밋 메시지라면 머지 전에 이 PR의 커밋을 고쳐 씁니다. `PR_TITLE`·`PR_BODY`라면 PR 제목·본문을 고치면 검사가 다시 돕니다.
   - Gitleaks가 `leaks found`를 보고: 값이 노출됐다고 보고, 먼저 해당 인증 정보를 폐기·교체한 뒤 지웁니다.
   - 가상 값이 걸림(예: 테스트 자료의 임의 UUID): 그 줄 끝에 `sensitive-scan: allow`를 붙이고 PR에 이유를 적습니다.
-- **근거:** 기록됨(이 저장소의 워크플로와 스크립트. 2026-12-15 로컬에서 현재 파일과 전체 기록에 실행했고, 이 검사를 추가한 PR에서 Actions 첫 실행 통과).
 
 #### 0.9 머지 전에 검사 통과를 필수로 설정
 
@@ -272,7 +251,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** **Ruleset name** `main protection`, **Enforcement status** `Active`, **Target branches** → **Add target** → **Include default branch**를 고르고, **Require status checks to pass**를 켠 뒤 **Add checks**에서 `Secrets and identifiers`를 입력해 고릅니다. **Create**를 누릅니다.
 - **성공 시:** 열린 PR의 머지 상자에 **Secrets and identifiers**가 필수(Required)로 보이고, 실패하면 머지할 수 없습니다.
 - **실패 시 확인:** 검사 이름은 한 번 이상 실행된 뒤에야 목록에 나옵니다(0.8).
-- **근거:** 재구성(아래 참고 문서의 GitHub 문서. 실제 화면의 이름을 확인하세요).
 
 #### 0.10 (선택) 로컬 pre-commit hook 켜기
 
@@ -296,7 +274,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
   - `python3: command not found`: Python 3를 설치하거나, 이 선택 단계를 건너뛰고 0.8에 맡깁니다.
   - `FOUND ...`로 커밋이 막힘: 스테이징한 파일을 고칩니다. `git commit --no-verify`로 hook을 건너뛸 수 있지만 0.8의 PR 검사는 그대로 돕니다.
   - `git check-ignore`가 아무것도 출력하지 않음: `.gitignore`에서 `.secrets/` 규칙이 빠졌습니다. 커밋하지 말고 규칙부터 되돌립니다.
-- **근거:** 기록됨(이 저장소의 hook과 스크립트).
 
 #### 0.11 필요할 때 전체 기록 검사
 
@@ -304,7 +281,6 @@ Every row of the [preflight checklist](../phase-0-preflight.md) has an answer in
 - **할 일:** 브랜치 `main`, **scope**는 `history`(모든 브랜치의 모든 커밋) 또는 `tree`(현재 파일만)를 고르고 **Run workflow**를 누릅니다.
 - **성공 시:** 실행 결과가 초록색입니다.
 - **실패 시 확인:** 예전 커밋에 들어간 값은 나중 커밋에서 지워도 공개된 채로 남습니다. 파일에서 지우면 새 복사본은 막지만, 기록에서 없애려면 기록 재작성과 force push가 필요하며 저장소 소유자가 결정합니다. 인증 정보라면 어느 경우든 먼저 폐기합니다.
-- **근거:** 기록됨(이 저장소의 워크플로).
 
 ### 완료 확인
 

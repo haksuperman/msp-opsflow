@@ -2,16 +2,15 @@
 
 [English](#phase-5i-guide-similar-issues-and-past-fixes) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Status (2026-12-25):** partly verified. Both workflows run in operation with comments on since 2026-12-24 (5I.9). Seen in operation: a same-target, different-task case was suggested; 5I.10 (flow cards) is built and checked locally to fix that, not yet applied on the VM. Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
   - `opsflow-similar-suggest` (every 5 minutes) summarises each new issue the same way, including the engineer comments it already has. It takes the 30 nearest cards by vector search plus up to 5 cards with the same error code, lets the AI pick up to five broadly, reads those originals and their engineer comments again from Jira, lets the AI check strictly once more, and shows at most three in the comment. It also stores a provisional card for each new issue right away, so new issues registered together, or one right after another, find each other without waiting for the card workflow; the card workflow replaces it with the full card on its next run.
 - **Comments start off.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Comments are turned on in 5I.9, after checking that the morning briefing, the daytime checks and the three-day rule leave out comments by `opsflow-bot` (SG-07).
 - **Flow cards (5I.10):** besides target and symptom, every card has a *purpose* (what the issue is trying to do, for example bucket backup or bucket creation and access) and a *process* (constraints found, options ruled out and why, the agreed direction), read from the engineer comments. The same target with a different purpose is a different task.
-- **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. A case is shown only when target and purpose (or symptom) match, or the error code matches even if the target differs. Between work requests the purpose (or the error code) must match. *Same problem* also needs an error code or trigger; otherwise it is *worth a look*. The new issue's own information decides; the candidate's flow only rules out other tasks and chooses what to show. The second check takes cause, action and progress from the candidate's own record only, and writes the reason as one sentence. Each case shows its title, and other customers' cases show the customer name, both taken by the code from the Jira original. The customer name is not sent to AI; the title goes to AI only without the `[customer]` prefix and with contacts and names hidden, as before.
+- **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. A case is shown only when target and purpose (or symptom) match, or the error code matches even if the target differs. Between work requests the purpose (or the error code) must match. *유사도 높음* (high similarity) also needs an error code or trigger; otherwise it is *유사도 보통* (medium similarity). The new issue's own information decides; the candidate's flow only rules out other tasks and chooses what to show. The second check takes cause, action and progress from the candidate's own record only, and writes the reason as one sentence. Each case shows its title, and other customers' cases show the customer name, both taken by the code from the Jira original. The customer name is not sent to AI; the title goes to AI only without the `[customer]` prefix and with contacts and names hidden, as before.
 - **Before the AI:** names in Jira mentions become `@MSP담당N`, and e-mail addresses, phone numbers, IP addresses and OCIDs written in the text become `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`. Links (including Jira addresses) become `[링크]`. Customer names registered in the admin page (`alert_route`) become `[고객사]` and OpsFlow member display names become `[담당자]`, ignoring spaces. A name followed by a job title (for example `<NAME> 선임`, `<NAME>님`) or right after a customer name becomes `[이름]`. A short form of a customer name that is not registered, and names written with no title, can remain.
 - **Stored:** one card and vector per issue, and only state values for suggestions (`similar_issue_run`, `similar_issue_link`). Suggestion text, issue text and comments are not stored.
 
@@ -53,7 +52,6 @@ Do this step at [Phase 3](phase-3.md), before creating the n8n credentials: ever
 - **Success:** the key is *Active* and the policy lists two statements. The key itself is tested by the first AI draft in [Phase 4](phase-4.md) and by step 5I.1.
 - **If it fails:** a later call answers 401 or 403: the compartment in the policy is not the one the call uses, or the OCID is wrong. Lost the secret: **API keys** → the key → rotate key one and copy the new secret.
 - **To replace the key later:** create a new key the same way, add its OCID to the policy, replace **Token** in the n8n credential `opsflow-genai-api-key` and **Save**, make one AI draft from a synthetic inquiry, and only then **Deactivate** the old key.
-- **Source:** Recorded (2026-12-21: key, two statements, AI draft works).
 
 > **Placeholders**
 > - `<COMPARTMENT_NAME>`: the compartment whose OCID the calls send. OCI Console → **Identity & Security** → **Compartments**. For a nested compartment write the path, for example `parent:child`, or use `compartment id <OCID>` instead of `compartment <COMPARTMENT_NAME>`.
@@ -65,7 +63,6 @@ Do this step at [Phase 3](phase-3.md), before creating the n8n credentials: ever
 - **Do:** paste `opsflow-similar-card` and `opsflow-similar-suggest` as two workflows. Then do 5I.2, 5I.3, 5I.5, 5I.7 and the steps after it. Skip 5I.1, 5I.4 and 5I.6: the first run in 5I.5 also shows whether the embedding model answers, and the failure notes of 5I.1 apply there.
 - **Success:** 17 and 27 nodes, no red warning.
 - **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
-- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
 
 ### 5I.1 Check the embedding model and the API key
 
@@ -92,7 +89,6 @@ Do this step at [Phase 3](phase-3.md), before creating the n8n credentials: ever
   - 401 or 403 with the same credential that works for chat: the API key may not be accepted by the embedding API. The fallback is a small embedding endpoint in the `backend` container that signs requests with the VM's instance principal; it is not built yet.
   - 404 or *model not found*: the model is not offered in that region or the URL path is wrong; send the model list from step 1.
   - 400 about `outputDimensions`: the model is not Embed 4; send the model ID.
-- **Source:** Recorded (2026-12-21: 1024 numbers returned in us-chicago-1 with the API key; the playground showed only Chat).
 
 > **Placeholders**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + the host of `<OCI_GENAI_CHAT_URL>` (for example `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. Copy the host from the **URL** of `OCI GenAI - 초안 생성`.
@@ -115,7 +111,6 @@ Do this step at [Phase 3](phase-3.md), before creating the n8n credentials: ever
 
 - **Success:** `1.0.0`, `4`, `f|f` (both switches off).
 - **If it fails:** an empty first line or an error about a missing table or column: do [Phase 2, step 2.7](phase-2.md#27-create-every-table).
-- **Source:** Recorded (2026-12-22, PostgreSQL 17 container with these files).
 
 ### 5I.3 Set the bot account ID
 
@@ -133,7 +128,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
 
 - **Success:** `UPDATE 1`.
 - **If it fails:** `violates check constraint`: the account ID has a space or a stray character. `syntax error at or near ":"`: the statement was passed with `-c`, which does not substitute variables; pipe it in as above.
-- **Source:** Recorded.
 
 > **Placeholder** `<JIRA_BOT_ACCOUNT_ID>`: the Jira account ID of `opsflow-bot`. Open an issue registered through the intake web (its reporter is `opsflow-bot`), click the reporter's name, and copy the part of the address after `/jira/people/` up to, not including, any `?` (for example `712020:` followed by a UUID). Do not commit it.
 
@@ -166,7 +160,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   13. Add **Schedule Trigger** `Schedule - 30분마다`: **Trigger Interval** *Minutes*, `30`. Connect it and `Trigger manually` to `Postgres - 카드 설정 읽기`. **Save**; do not publish yet.
 - **Success:** the workflow saves without red nodes.
 - **If it fails:** a Code node says a node name is missing: names must match exactly, including spaces.
-- **Source:** Reconstructed (Code nodes run locally with mock inputs).
 
 > **Placeholders** `<JIRA_API_BASE>` and `<JIRA_PROJECT_KEY>`: as in [Phase 5B](phase-5b.md); copy them from `Jira - 후보 검색` in `opsflow-followup-alert`.
 
@@ -189,7 +182,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
 
 - **Success:** each run makes up to 30 cards; the table lists the issues of the space with a short target and symptom and no names. A second run right after the last one makes no new cards.
 - **If it fails:** `failed` items in `Code - 카드 저장 SQL` say why (comments not read, AI answer, embedding); those issues are read again in the next run. A card that names a person or customer: send the issue key and the card.
-- **Source:** Reconstructed (locally: three synthetic issues made three cards; a second run made none; a comment by the bot account was left out).
 
 ### 5I.6 Build the suggestion workflow
 
@@ -220,7 +212,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   13. `Schedule - 5분마다` (*Minutes*, `5`) and `Trigger manually`, both to `Postgres - 제안 설정 읽기`. **Save**.
 - **Success:** the workflow saves without red nodes.
 - **If it fails:** as in 5I.4.
-- **Source:** Reconstructed (Code nodes and SQL run locally with mock inputs: dry run, comment, follow-up once, failure and one retry).
 
 ### 5I.7 Try with synthetic issues (dry run)
 
@@ -232,7 +223,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   4. Open `Code - 댓글 구성` → output → `preview` → `text`.
 - **Success:** `preview` holds a comment that starts `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`, puts the resolved issue under *같은 고객사 사례* or *다른 고객사 사례* with its link, grade, cause and fix, and shows no customer name for other customers. `Postgres - 처리 결과 기록` shows `runs_saved` ≥ 1; a second run right after handles nothing. Nothing is written to Jira.
 - **If it fails:** `Postgres - 후보 검색` returns nothing: the cards are missing or were made with another embedding model; run 5I.5. `failed` in `similar_issue_run` (`SELECT * FROM similar_issue_run;`) says which step failed; failed issues are tried again in the next runs, up to three more times; one that still fails is tagged `유사 이슈 확인 실패` in the next morning briefing.
-- **Source:** Reconstructed.
 
 ### 5I.8 Check the matches and publish
 
@@ -241,7 +231,6 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   2. Pass: at least 8 of the 10 find the right case, and at most one wrong case is shown overall. If not, send the issue keys and `preview` texts; the prompts are adjusted before going on.
   3. **Publish** both workflows. **Version name** `v1.0.0 - 유사 이슈 카드 추가` and `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`; **Describe changes** `새 워크플로: 이슈 카드와 벡터 30분마다 갱신` and `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
 - **Success:** both appear as published; the card workflow runs every 30 minutes and the suggestion workflow every 5 minutes without errors in **Executions**.
-- **Source:** Publish recorded (2026-12-21). Sub-steps 1 and 2 are not done yet.
 
 ### 5I.9 Turn comments on
 
@@ -261,7 +250,6 @@ The morning briefing and the daytime checks read Jira comments. The queries of [
 - **Success:** both nodes show `jira_bot_account_id` filled, and the alert one also shows `bot_touch` (`{}` until the first follow-up comment). `UPDATE 1`. The next new issue with a match gets a comment by `opsflow-bot` within 5 minutes, and `similar_issue_run` shows `commented` for it.
 - **If it fails:** `jira_bot_account_id` is empty: do 5I.3. The field is missing: the **Query** is not the one of 5D.2 or 5E.5. `failed` with `403` in `similar_issue_run.detail`: sub-step 2. To stop comments again, run the same `UPDATE` with `false`.
 - **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment. A new issue whose suggestion still fails after three retries (`failed`, `attempts` 4, field `similar_failed` of the query) is tagged `유사 이슈 확인 실패` once, in the next morning briefing; with `ai_enabled = false` only issues already listed in the briefing show the tag.
-- **Source:** Recorded: sub-step 1 (2026-12-22); comments on and the first real comments (2026-12-24, two similar issues of one customer registered minutes apart, each listed as the other's case).
 
 ### 5I.10 Switch to flow cards
 
@@ -302,7 +290,6 @@ Cards made before this step have no purpose or process, so a backup request coul
 - **Success:** block 1 shows `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`. Both workflows publish without errors. After block 2, `flow_cards` grows run by run until it is close to `all_cards` (cards of issues with too little text can keep an empty purpose). In the check, `preview` leaves out the different-purpose pair and shows the same-purpose pair with a one-sentence reason (`유사 판단 근거: 둘 다 …`). Block 3 shows `UPDATE 1`.
 - **If it fails:** `column "purpose" … already exists`: 0014 was already applied; go on. `column "purpose" does not exist` in `Postgres - 카드 저장` or `Postgres - 후보 검색`: block 1 was not run on this database. `flow_cards` stays at 0: the card workflow still has the old `Code - 카드 요청 구성` (no `CARD_VERSION`); paste it again and publish. Executions show `GenAI 호출 실패` with `429`: too many calls at once; wait for the next runs.
 - **While cards are being remade:** old cards have an empty purpose. The code does not count a field the card does not have, so an old card can only pass on an error code or on symptom; this is why comments stay off until `flow_cards` is close to `all_cards`.
-- **Source:** Checked locally (2026-12-25, PostgreSQL with pgvector and synthetic cards): 0014 applies; all cards are remade after the version change; the error-code search adds a far card with the same code ignoring case and spaces; a new issue with engineer comments puts them in the AI input and leaves out bot comments; a same-target, different-purpose candidate that the AI graded *worth a look* on target alone is dropped by the code. Not yet done on the operations VM.
 
 ## Exit check
 
@@ -324,16 +311,15 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **상태 (2026-12-25):** 일부 검증. 두 워크플로가 운영에서 돌고, 2026-12-24부터 댓글이 켜져 있습니다(5I.9). 운영에서 본 문제: 대상은 같지만 다른 작업인 사례가 제안됨. 이를 고치는 5I.10(흐름 카드)을 만들어 로컬에서 확인했고, VM에는 아직 적용하지 않았습니다. 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
   - `opsflow-similar-suggest`(5분마다)는 신규 이슈를 이미 달린 엔지니어 댓글까지 포함해 같은 모양으로 정리합니다. 벡터 검색으로 가까운 카드 30개에 오류 코드가 같은 카드를 최대 5개 더해, AI가 최대 5건을 넓게 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 엄격하게 한 번 더 확인하고, 댓글에는 최대 3건을 보여 줍니다. 신규 이슈의 임시 카드도 바로 저장해서, 함께 또는 연달아 등록된 신규 이슈끼리 카드 워크플로를 기다리지 않고 서로 찾습니다. 임시 카드는 카드 워크플로가 다음 실행에서 정식 카드로 바꿉니다.
 - **처음에는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글은 아침 브리핑, 업무 중 확인, 3영업일 규칙이 `opsflow-bot` 댓글을 빼는지(SG-07) 확인한 뒤 5I.9에서 켭니다.
 - **흐름 카드(5I.10):** 카드마다 대상과 증상에 더해 *작업 목적*(무엇을 하려는지, 예: 버킷 백업 설정, 버킷 생성과 접근 권한 설정)과 *진행 흐름*(확인한 제약, 제외한 방안과 이유, 정한 방향)을 엔지니어 댓글에서 읽어 담습니다. 대상이 같아도 작업 목적이 다르면 다른 작업입니다.
-- **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. 대상과 작업 목적(또는 증상)이 함께 같거나, 대상은 달라도 오류 코드가 같을 때만 보여 줍니다. 작업 요청끼리는 작업 목적(또는 오류 코드)이 같아야 합니다. *같은 문제*는 여기에 오류 코드나 계기 중 하나도 같아야 하고, 아니면 *참고할 만함*입니다. 판단은 신규 이슈에 있는 정보로 하고, 후보의 흐름은 다른 작업을 빼고 보여 줄 내용을 고르는 데만 씁니다. 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져오고, 근거를 한 문장으로 씁니다. 사례마다 제목을, 다른 고객사 사례에는 고객사 이름도 보여 주며, 둘 다 코드가 Jira 원본에서 가져옵니다. 고객사 이름은 AI에 보내지 않고, 제목은 전처럼 `[고객사]` 머리말을 떼고 연락처·이름을 가린 것만 AI에 보냅니다.
+- **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. 대상과 작업 목적(또는 증상)이 함께 같거나, 대상은 달라도 오류 코드가 같을 때만 보여 줍니다. 작업 요청끼리는 작업 목적(또는 오류 코드)이 같아야 합니다. *유사도 높음*은 여기에 오류 코드나 계기 중 하나도 같아야 하고, 아니면 *유사도 보통*입니다. 판단은 신규 이슈에 있는 정보로 하고, 후보의 흐름은 다른 작업을 빼고 보여 줄 내용을 고르는 데만 씁니다. 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져오고, 근거를 한 문장으로 씁니다. 사례마다 제목을, 다른 고객사 사례에는 고객사 이름도 보여 주며, 둘 다 코드가 Jira 원본에서 가져옵니다. 고객사 이름은 AI에 보내지 않고, 제목은 전처럼 `[고객사]` 머리말을 떼고 연락처·이름을 가린 것만 AI에 보냅니다.
 - **AI에 보내기 전:** Jira 멘션 이름은 `@MSP담당N`으로, 본문에 그냥 적힌 이메일, 전화번호, IP 주소, OCID는 `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`로 바꿉니다. 링크(Jira 주소 포함)는 `[링크]`로 바꿉니다. 관리자 페이지에 등록된 고객사 이름(`alert_route`)은 `[고객사]`로, OpsFlow 회원 표시 이름은 `[담당자]`로 바꾸며 띄어쓰기 차이는 무시합니다. 직함이 붙은 이름(예: `<NAME> 선임`, `<NAME>님`)과 고객사 이름 바로 뒤의 이름은 `[이름]`으로 바꿉니다. 등록되지 않은 고객사 줄임말과 직함 없이 적힌 이름은 남을 수 있습니다.
 - **저장하는 것:** 이슈마다 카드와 벡터 하나, 그리고 제안의 상태값(`similar_issue_run`, `similar_issue_link`)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
 
@@ -374,7 +360,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 키가 *Active*이고 정책에 문장 두 개가 있습니다. 키가 실제로 되는지는 [Phase 4](phase-4.md#한국어)의 첫 AI 초안과 5I.1에서 확인합니다.
 - **실패 시 확인:** 나중에 호출이 401·403: 정책의 컴파트먼트가 호출에 쓰는 컴파트먼트와 다르거나 OCID가 틀렸습니다. secret을 잃어버림: **API keys** → 키 → key one을 교체(rotate)하고 새 secret을 복사합니다.
 - **나중에 키를 바꿀 때:** 같은 방법으로 새 키를 만들고 정책에 그 OCID를 추가합니다. n8n 자격 증명 `opsflow-genai-api-key`의 **Token**을 바꾸고 **Save**한 뒤, 가상 문의로 AI 초안을 한 번 만들어 보고 나서 이전 키를 **Deactivate**합니다.
-- **근거:** 기록됨(2026-12-21: 키, 문장 두 개, AI 초안 동작).
 
 > **참고**
 > - `<COMPARTMENT_NAME>`: 호출에 넣는 OCID의 컴파트먼트. OCI 콘솔 → **Identity & Security** → **Compartments**. 하위 컴파트먼트는 `parent:child`처럼 경로로 쓰거나, `compartment <COMPARTMENT_NAME>` 대신 `compartment id <OCID>`를 씁니다.
@@ -386,7 +371,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **할 일:** `opsflow-similar-card`와 `opsflow-similar-suggest`를 워크플로 두 개로 붙여 넣습니다. 이어서 5I.2, 5I.3, 5I.5, 5I.7과 그 뒤 단계를 합니다. 5I.1, 5I.4, 5I.6은 건너뜁니다. 임베딩 모델이 답하는지는 5I.5의 첫 실행에서 함께 확인되고, 실패하면 5I.1의 실패 설명을 봅니다.
 - **성공 시:** 노드 17개와 27개, 빨간 경고 없음.
 - **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
-- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5I.1 임베딩 모델과 API 키 확인
 
@@ -413,7 +397,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   - 채팅에서는 되는 같은 자격 증명으로 401·403: 임베딩 API가 API 키를 받지 않을 수 있습니다. 대안은 `backend` 컨테이너에 VM의 인스턴스 주체로 서명하는 작은 임베딩 엔드포인트를 두는 것이고, 아직 만들지 않았습니다.
   - 404나 *model not found*: 그 리전에 모델이 없거나 URL 경로가 틀렸습니다. 1번의 모델 목록을 알려 주세요.
   - `outputDimensions` 관련 400: Embed 4가 아닙니다. 모델 ID를 알려 주세요.
-- **근거:** 기록(2026-12-21: us-chicago-1에서 API 키로 숫자 1024개 반환. Playground에는 Chat만 보임).
 
 > **참고**
 > - `<OCI_GENAI_EMBED_URL>`: `https://` + `<OCI_GENAI_CHAT_URL>`의 호스트(예: `inference.generativeai.<region>.oci.oraclecloud.com`) + `/20231130/actions/embedText`. 호스트는 `OCI GenAI - 초안 생성`의 **URL**에서 복사합니다.
@@ -436,7 +419,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 - **성공 시:** `1.0.0`, `4`, `f|f`(두 스위치 모두 꺼짐).
 - **실패 시 확인:** 첫 줄이 비어 있거나 테이블·컬럼이 없다는 오류: [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)을 합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 PostgreSQL 17 컨테이너).
 
 #### 5I.3 봇 계정 ID 넣기
 
@@ -454,7 +436,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 - **성공 시:** `UPDATE 1`.
 - **실패 시 확인:** `violates check constraint`: 계정 ID에 공백이나 다른 문자가 섞였습니다. `syntax error at or near ":"`: `-c`로 넘기면 변수가 치환되지 않습니다. 위처럼 파이프로 넘깁니다.
-- **근거:** 기록됨.
 
 > **참고** `<JIRA_BOT_ACCOUNT_ID>`: `opsflow-bot`의 Jira 계정 ID. 접수 웹으로 등록한 이슈(보고자가 `opsflow-bot`)를 열고 보고자 이름을 눌러, 주소의 `/jira/people/` 뒤부터 `?` 앞까지를 복사합니다(예: `712020:` 뒤에 UUID). 커밋하지 않습니다.
 
@@ -487,7 +468,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   13. **Schedule Trigger** `Schedule - 30분마다`: **Trigger Interval** *Minutes*, `30`. 이것과 `Trigger manually`를 `Postgres - 카드 설정 읽기`에 연결합니다. **Save**만 하고 아직 Publish하지 않습니다.
 - **성공 시:** 빨간 노드 없이 저장됩니다.
 - **실패 시 확인:** Code 노드가 노드 이름을 찾지 못한다고 하면 공백까지 이름이 정확히 같은지 봅니다.
-- **근거:** 재구성(Code 노드는 가짜 입력으로 로컬 실행).
 
 > **참고** `<JIRA_API_BASE>`, `<JIRA_PROJECT_KEY>`: [Phase 5B](phase-5b.md#한국어)와 같습니다. `opsflow-followup-alert`의 `Jira - 후보 검색`에서 복사합니다.
 
@@ -510,7 +490,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 - **성공 시:** 실행마다 카드가 최대 30개 생기고, 표에 스페이스의 이슈가 짧은 대상·증상과 함께 이름 없이 보입니다. 마지막 실행 직후 한 번 더 실행하면 새 카드가 없습니다.
 - **실패 시 확인:** `Code - 카드 저장 SQL`의 `failed` 항목이 이유(댓글 못 읽음, AI 응답, 임베딩)를 알려 줍니다. 그 이슈는 다음 실행에서 다시 읽습니다. 카드에 사람이나 고객사 이름이 들어갔으면 이슈 키와 카드를 알려 주세요.
-- **근거:** 재구성(로컬: 가상 이슈 3건에서 카드 3개, 두 번째 실행은 0개, 서비스 계정 댓글은 빠짐).
 
 #### 5I.6 제안 워크플로 만들기
 
@@ -541,7 +520,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   13. `Schedule - 5분마다`(*Minutes*, `5`)와 `Trigger manually`를 `Postgres - 제안 설정 읽기`에 연결하고 **Save**합니다.
 - **성공 시:** 빨간 노드 없이 저장됩니다.
 - **실패 시 확인:** 5I.4와 같습니다.
-- **근거:** 재구성(Code 노드와 SQL을 가짜 입력으로 로컬 실행: dry run, 댓글, 후속 한 번, 실패와 한 번 재시도).
 
 #### 5I.7 가상 이슈로 시험(dry run)
 
@@ -553,7 +531,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   4. `Code - 댓글 구성` → 출력 → `preview` → `text`를 엽니다.
 - **성공 시:** `preview`에 `[OpsFlow AI 제안] 비슷한 이슈 …건을 찾았어요.`로 시작하는 댓글이 있고, 해결된 이슈가 *같은 고객사 사례* 또는 *다른 고객사 사례* 아래 링크, 등급, 원인, 조치와 함께 있으며, 다른 고객사에는 고객사 이름이 없습니다. `Postgres - 처리 결과 기록`의 `runs_saved`가 1 이상이고, 바로 다시 실행하면 처리할 것이 없습니다. Jira에는 아무것도 쓰지 않습니다.
 - **실패 시 확인:** `Postgres - 후보 검색`이 비어 있음: 카드가 없거나 다른 임베딩 모델로 만들었습니다. 5I.5를 합니다. `similar_issue_run`의 `failed`(`SELECT * FROM similar_issue_run;`)가 실패한 단계를 알려 주고, 실패한 이슈는 다음 실행부터 최대 3번 더 시도하고, 그래도 실패하면 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 붙습니다.
-- **근거:** 재구성.
 
 #### 5I.8 찾은 사례 확인과 Publish
 
@@ -562,7 +539,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   2. 기준: 10건 중 8건 이상이 맞는 사례를 찾고, 전체에서 틀린 사례는 1건 이하입니다. 못 미치면 이슈 키와 `preview` 글을 알려 주세요. 다음으로 가기 전에 프롬프트를 고칩니다.
   3. 두 워크플로를 **Publish**합니다. **Version name**은 `v1.0.0 - 유사 이슈 카드 추가`와 `v1.0.0 - 유사 이슈 제안 추가(댓글 끔)`, **Describe changes**는 `새 워크플로: 이슈 카드와 벡터 30분마다 갱신`과 `새 워크플로: 신규 이슈 유사 사례 검색, 댓글은 dry run`.
 - **성공 시:** 둘 다 Publish된 것으로 보이고, **Executions**에 카드 워크플로가 30분마다, 제안 워크플로가 5분마다 오류 없이 돕니다.
-- **근거:** Publish는 기록됨(2026-12-21). 1~2번은 아직 하지 않았습니다.
 
 #### 5I.9 댓글 켜기
 
@@ -582,7 +558,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 두 노드에 `jira_bot_account_id`가 채워져 있고, 아침 브리핑 쪽에는 `bot_touch`도 보입니다(첫 후속 댓글 전에는 `{}`). `UPDATE 1`. 비슷한 사례가 있는 다음 신규 이슈에 5분 안에 `opsflow-bot` 댓글이 달리고, `similar_issue_run`에 `commented`로 남습니다.
 - **실패 시 확인:** `jira_bot_account_id`가 비어 있음: 5I.3을 합니다. 그 필드가 없음: **Query**가 5D.2나 5E.5의 것이 아닙니다. `similar_issue_run.detail`에 `403`과 함께 `failed`: 2번 권한이 없습니다. 댓글을 다시 끄려면 같은 `UPDATE`를 `false`로 실행합니다.
 - **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다. 제안이 재시도 3번 뒤에도 실패한 신규 이슈(`failed`, `attempts` 4, 쿼리의 `similar_failed`)는 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 한 번 붙습니다. `ai_enabled = false`이면 브리핑에 이미 나오는 이슈에만 붙습니다.
-- **근거:** 기록: 1번(2026-12-22), 댓글 켜기와 첫 실제 댓글(2026-12-24, 같은 고객사에서 몇 분 간격으로 등록된 비슷한 이슈 두 건이 서로를 사례로 표시).
 
 #### 5I.10 흐름 카드로 바꾸기
 
@@ -623,7 +598,6 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 블록 1에 `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`이 나옵니다. 두 워크플로가 오류 없이 Publish됩니다. 블록 2 뒤 `flow_cards`가 실행마다 늘어 `all_cards`에 가까워집니다(내용이 너무 적은 이슈는 작업 목적이 빈 채로 남을 수 있습니다). 확인에서 `preview`에 목적이 다른 쌍은 빠지고, 목적이 같은 쌍은 한 문장 근거(`유사 판단 근거: 둘 다 …`)와 함께 나옵니다. 블록 3에 `UPDATE 1`이 나옵니다.
 - **실패 시 확인:** `column "purpose" … already exists`: 0014가 이미 적용됐으니 계속합니다. `Postgres - 카드 저장`이나 `Postgres - 후보 검색`에서 `column "purpose" does not exist`: 이 DB에 블록 1을 실행하지 않았습니다. `flow_cards`가 0에서 늘지 않음: 카드 워크플로에 옛 `Code - 카드 요청 구성`(`CARD_VERSION` 없음)이 남아 있습니다. 다시 붙여 넣고 Publish합니다. Executions에 `429`와 함께 `GenAI 호출 실패`: 한꺼번에 너무 많이 불렀습니다. 다음 실행을 기다립니다.
 - **카드를 다시 만드는 동안:** 옛 카드는 작업 목적이 비어 있습니다. 코드는 카드에 없는 항목을 같다고 세지 않으므로, 옛 카드는 오류 코드나 증상이 같을 때만 통과할 수 있습니다. 그래서 `flow_cards`가 `all_cards`에 가까워질 때까지 댓글을 꺼 둡니다.
-- **근거:** 로컬 확인(2026-12-25, pgvector가 있는 PostgreSQL과 가상 카드): 0014 적용, 버전이 바뀐 뒤 카드 전체 다시 만듦, 오류 코드 검색이 대소문자·공백을 무시하고 먼 카드를 더함, 엔지니어 댓글이 있는 신규 이슈는 댓글을 AI 입력에 넣고 봇 댓글은 뺌, AI가 대상만으로 *참고할 만함*을 준 대상 같고 목적 다른 후보를 코드가 뺌. 운영 VM에는 아직 적용하지 않았습니다.
 
 ### 완료 확인
 

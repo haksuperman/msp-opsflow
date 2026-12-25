@@ -42,7 +42,7 @@ Arrows point from the caller to the system it calls. The dotted line is the oper
 | Manage customers and members, and fix problems | [Admin manual](docs/operations-runbook.md) |
 | Build it from scratch | [Phase guides](docs/phases/README.md#build-order-for-a-new-setup) |
 | Check the goals and scope | [Requirements](docs/requirements.md) |
-| Check the build record and verification results | [OCI rollout plan](docs/oci-rollout-plan.md) |
+| See the phases and what each adds | [OCI rollout plan](docs/oci-rollout-plan.md) |
 | Check what is safe to publish here | [Security](SECURITY.md) |
 
 ## 한국어
@@ -78,5 +78,5 @@ AI는 제안만 합니다. 고객 응대와 이슈 종료는 엔지니어가 하
 | 고객사·회원 관리하고 문제 해결하기 | [관리자 매뉴얼](docs/operations-runbook.md#한국어) |
 | 처음부터 구축하기 | [Phase별 가이드](docs/phases/README.md#신규-구축-순서) |
 | 목표와 범위 확인하기 | [요구사항](docs/requirements.md#한국어) |
-| 구축 기록과 검증 결과 확인하기 | [상세 구축 계획](docs/oci-rollout-plan.md#한국어) |
+| Phase 목록과 각 Phase가 더하는 기능 보기 | [상세 구축 계획](docs/oci-rollout-plan.md#한국어) |
 | 이 저장소에 공개해도 되는 정보 확인하기 | [보안 기준](SECURITY.md#한국어) |

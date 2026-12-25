@@ -2,10 +2,9 @@
 
 [English](#phase-5e-guide-daytime-checks) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Verified (2026-12-17):** steps 5E.1 to 5E.9 with synthetic data; one thread reply arrived. **Partly verified (2026-12-22):** the date rule (5E.11) in n8n. **Not verified:** a second run with nothing new, the promise rule in the check, and a scheduled 14:00 KST run with the current code.
-- **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs once a day at 14:00 KST on business days. After the 09:00 briefing has shown every open issue, it replies in that briefing's thread with the issues still left without a record or an assignee, and mentions the person who has to act. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals); design in the [rollout plan, Phase 5E](../oci-rollout-plan.md#phase-5e-daytime-checks).
+- **What it adds:** a second workflow, `opsflow-followup-checkpoint`, runs once a day at 14:00 KST on business days. After the 09:00 briefing has shown every open issue, it replies in that briefing's thread with the issues still left without a record or an assignee, and mentions the person who has to act. Requirements AI-07, AI-09 and AI-13 to AI-19 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Conditions** (business hours are 09:00–18:00 KST on business days; one business day is nine business hours):
 
   | Rule | When | Sentence in the reply |
@@ -53,7 +52,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 - **Success:** `check_enabled` is `f`; the table is listed.
 - **If it fails:** a missing table or column: do step 2.7.
-- **Source:** Recorded (2026-12-22, PostgreSQL 17 container).
 
 ### 5E.2 Check what the morning briefing stores
 
@@ -67,7 +65,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 - **Success:** `alert_message` has today's row for each routed customer with a `ts` like `1765843200.123450`; `ai_issue_insight` rows have `comment_count` filled.
 - **If it fails:** no `alert_message` row: open the output of `Slack - 알림 전송` and check that it shows `ts`; open `Postgres - 발송 기록 저장` and check `message_rows`.
-- **Source:** Recorded (2026-12-17).
 
 ### 5E.3 Set each customer's owners
 
@@ -87,7 +84,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 - **Success:** `UPDATE 1` per customer; the `SELECT` shows both IDs.
 - **If it fails:** `violates check constraint`: a Slack member ID starts with `U` or `W` and has capital letters and digits only; a channel ID (`C…`) is not accepted. A customer with no backup: leave `backup_slack_user` out of the `UPDATE`.
-- **Source:** Recorded (2026-12-17: one customer, main and backup owner both set to the operator for the test).
 
 > **Placeholders**
 > - `<OWNER_SLACK_MEMBER_ID>` and `<BACKUP_SLACK_MEMBER_ID>`: Slack profile → **⋮** → **Copy member ID** of the customer's main and backup owner.
@@ -100,7 +96,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 - **Do:** paste `opsflow-followup-checkpoint`, then go to **5E.8**. Steps 5E.4 to 5E.7 explain how it differs from the morning workflow.
 - **Success:** 18 nodes, no red warning. The schedule is `0 14 * * 1-5`.
 - **If it fails:** see the red-warning notes in [step 3.8b](phase-3.md#38b-enter-your-values-and-copy-the-workflows).
-- **Source:** Run on 2026-12-22: pasted into an empty n8n 3.4.4 and run to the end against mock Jira, GenAI and Slack servers. Not connected to the real services.
 
 ### 5E.4 Copy the workflow and set the schedule
 
@@ -111,7 +106,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
 - **Success:** the copy is saved and not published; the schedule shows the new expression.
 - **If it fails:** no **Duplicate** in the menu: open the workflow, then **⋯** → **Duplicate** in the editor.
-- **Source:** Recorded (2026-12-17).
 
 ### 5E.5 Read the check settings
 
@@ -130,7 +124,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   2. Rename `If - 알림 켜짐` to `If - 확인 켜짐`; condition `{{ $json.check_enabled }}` → **Boolean** → *is true*.
 - **Success:** **Execute step** shows `check_enabled: false`, `routes` with `owner` and `backup` from step 5E.3 and `briefings` with today's message.
 - **If it fails:** `column s.check_enabled does not exist`: do step 2.7 of Phase 2.
-- **Source:** Recorded (2026-12-17).
 
 ### 5E.6 Read assignment history
 
@@ -143,7 +136,6 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
 
 - **Success:** each issue in the output has `changelog.histories`; assignment changes have `items` with `field: "assignee"`.
 - **If it fails:** a JSON error: check the comma and plain ASCII quotes.
-- **Source:** Recorded (2026-12-17). Jira search returns only recent history entries per issue (about 40). If an issue's history is cut and no assignment is in it, the check skips *no first record* for that issue and lists it in `run.unknown`.
 
 ### 5E.7 Replace the message and history nodes
 
@@ -161,7 +153,7 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   5. Rename `Postgres - 발송 기록 저장` to `Postgres - 확인 기록 저장`; keep **Query** `{{ $json.sql }}`.
 - **Success:** the canvas matches *Workflow at a glance*.
 - **If it fails:** *Slack API* is not in the credential type list: choose *Generic Credential Type* → *Header Auth* with a new credential `Authorization: Bearer <SLACK_BOT_TOKEN>`, copying the token from `opsflow-followup-slack-bot`.
-- **Source:** Reconstructed. A plain HTTP call is used because the Slack node's *Message Timestamp to Reply To* field is a number, which can drop a trailing zero of the message ID.
+- **Note:** a plain HTTP call is used because the Slack node's *Message Timestamp to Reply To* field is a number, which can drop a trailing zero of the message ID.
 
 > **Placeholder** `<SLACK_BOT_TOKEN>`: the bot token (`xoxb-…`) stored in the n8n credential `opsflow-followup-slack-bot` ([Phase 5B](phase-5b.md)). Never paste it into a node field or this repository.
 
@@ -191,14 +183,12 @@ The checkpoint is a copy of the morning workflow: the AI nodes and their names s
   - `failed` with `not_in_channel` or `invalid_auth`: the bot or credential, as in Phase 5B.
   - The promise is missing: open `Code - AI 결과 정리` → `fresh` and check `promise_due`; if null, note the comment wording for prompt tuning.
   - Many issues in `run.unknown` with `no_current_ai_judgement`: AI analysis failed or more than 30 issues changed; they are checked after the next analysis.
-- **Source:** Recorded (2026-12-17: one thread reply under the briefing with the owner mention and seven issues, including unassigned, no first record and can close; the promise step was skipped because the morning briefing had already recorded that promise). The second run with nothing new is still to be checked.
 
 ### 5E.9 Publish
 
 - **Do:** **Publish** with **Version name** `v1.0.0 - 업무 중 확인 최초 배포` and **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`.
 - **Success:** the Publish timeline shows `v1.0.0`; at 14:00 KST on the next business day, **Executions** shows a run started by the schedule.
 - **If it fails:** no run: check the workflow time zone and that the version is published, not only saved.
-- **Source:** Recorded (2026-12-17 00:23 KST). Then `v1.0.1 - 답글 표시 정리(💬 사유·👉🏻 다음 조치)` at 01:16 with the display changes of PRs 42 to 45. The first scheduled 14:00 KST run is still to be checked.
 
 ### 5E.10 Check the copied AI nodes
 
@@ -208,7 +198,6 @@ The checkpoint workflow has its own copies of the AI nodes. It was duplicated fr
 - **Do:** open `Jira - 최근 댓글 조회` and check that **URL** ends with `maxResults=50`. Then open `Code - AI 결과 정리` and select **Execute step**. Nothing is sent to Slack or saved.
 - **Success:** the issues analysed in this run have `last_request` in `fresh`, and `failed` is empty. If there was nothing to analyse, the AI nodes do not run and there is nothing to check here.
 - **If it fails:** paste [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js) and [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js) again; see [step 5D.14](phase-5d.md#5d14-tell-a-customers-request-from-a-wait-for-the-customer).
-- **Source:** Reconstructed.
 
 ### 5E.11 Check issues that wait for a date by that date
 
@@ -220,7 +209,6 @@ An issue whose work date is set (for example a patch on Sunday) normally has no 
   2. Open `Code - 확인 대상 계산` and select **Execute step** inside the node; nothing is sent to Slack.
 - **Success:** the issue has `예정…이 다가왔어요`. An issue with a later date has `예정일 대기 중이에요` (or no line yet) and no `기록이 없어요`.
 - **If it fails:** an issue with a later date still has `기록이 없어요`: its `promise_due` in the output of `Code - AI 결과 정리` is empty, so the AI did not read a date. Check that the date is written in a comment.
-- **Source:** Recorded in part (2026-12-22): sub-step 2 returned an issue due the same day and one three business days ahead with the expected sentences. The scheduled 14:00 run, the second reminder and the waiting notice are still to be checked.
 
 > **Placeholder** `<DATE>`: the next business day, written like `12/23`.
 
@@ -240,10 +228,9 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **검증(2026-12-17):** 5E.1~5E.9를 가상 데이터로 실행, 스레드 답글 하나 도착. **일부 검증(2026-12-22):** 예정일 규칙(5E.11)을 n8n에서 확인. **미검증:** 새 것이 없는 두 번째 실행, 확인의 약속일 규칙, 현재 코드로 도는 14:00(KST) 예약 실행.
-- **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 14:00(KST)에 하루 한 번 돕니다. 09:00 브리핑으로 열린 이슈 전체를 먼저 본 뒤, 그때까지 기록이나 담당자 없이 남은 이슈를 그 브리핑의 스레드에 답글로 달고 해야 할 사람을 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19, 설계는 [구축 계획 Phase 5E](../oci-rollout-plan.md#phase-5e-업무-중-확인-알림)에 있습니다.
+- **추가하는 것:** 두 번째 워크플로 `opsflow-followup-checkpoint`가 영업일 14:00(KST)에 하루 한 번 돕니다. 09:00 브리핑으로 열린 이슈 전체를 먼저 본 뒤, 그때까지 기록이나 담당자 없이 남은 이슈를 그 브리핑의 스레드에 답글로 달고 해야 할 사람을 멘션합니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-07, AI-09, AI-13~19에 있습니다.
 - **조건**(업무 시간은 영업일 09:00~18:00 KST, 1영업일 = 업무 시간 9시간):
 
   | 규칙 | 조건 | 답글 문장 |
@@ -291,7 +278,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 - **성공 시:** `check_enabled`가 `f`이고 테이블이 보입니다.
 - **실패 시 확인:** 테이블이나 열이 없음: 2.7을 먼저 합니다.
-- **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
 
 #### 5E.2 아침 브리핑이 남기는 값 확인
 
@@ -305,7 +291,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 - **성공 시:** `alert_message`에 경로가 있는 고객사마다 오늘 날짜 줄이 있고 `ts`는 `1765843200.123450` 같은 모양입니다. `ai_issue_insight`의 `comment_count`가 채워져 있습니다.
 - **실패 시 확인:** `alert_message` 줄이 없음: `Slack - 알림 전송` 출력에 `ts`가 있는지, `Postgres - 발송 기록 저장`의 `message_rows`를 봅니다.
-- **근거:** 기록됨(2026-12-17).
 
 #### 5E.3 고객사별 정·부 담당 정하기
 
@@ -325,7 +310,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 - **성공 시:** 고객사마다 `UPDATE 1`, `SELECT`에 두 ID가 보입니다.
 - **실패 시 확인:** `violates check constraint`: Slack 멤버 ID는 `U`나 `W`로 시작하고 대문자와 숫자만 있습니다. 채널 ID(`C…`)는 넣을 수 없습니다. 부 담당이 없는 고객사는 `UPDATE`에서 `backup_slack_user`를 빼세요.
-- **근거:** 기록(2026-12-17 고객사 하나, 시험용으로 정·부 담당 모두 운영자 본인).
 
 > **참고**
 > - `<OWNER_SLACK_MEMBER_ID>`, `<BACKUP_SLACK_MEMBER_ID>`: 고객사 정 담당과 부 담당의 Slack 프로필 → **⋮** → **멤버 ID 복사**.
@@ -338,7 +322,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **할 일:** `opsflow-followup-checkpoint`를 붙여 넣고 **5E.8**로 갑니다. 5E.4~5E.7은 아침 워크플로와 무엇이 다른지 설명합니다.
 - **성공 시:** 노드 18개, 빨간 경고 없음. 예약은 `0 14 * * 1-5`.
 - **실패 시 확인:** [3.8b](phase-3.md#38b-값을-넣고-워크플로-복사하기)의 빨간 경고 설명을 봅니다.
-- **근거:** 실행함(2026-12-22): 빈 n8n 3.4.4에 붙여 넣고 가짜 Jira·GenAI·Slack 서버로 끝까지 실행. 실제 서비스와는 연결하지 않음.
 
 #### 5E.4 워크플로 복제와 예약
 
@@ -349,7 +332,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
   3. **⋯** → **Settings** → **Timezone** `Asia/Seoul` → **Save**.
 - **성공 시:** 복사본이 저장되고 Publish되지 않은 상태이며, 예약에 새 식이 보입니다.
 - **실패 시 확인:** 목록 메뉴에 **Duplicate**가 없으면 워크플로를 연 뒤 편집 화면의 **⋯** → **Duplicate**.
-- **근거:** 기록(2026-12-17).
 
 #### 5E.5 확인 설정 읽기
 
@@ -368,7 +350,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
   2. `If - 알림 켜짐`을 `If - 확인 켜짐`으로 바꾸고 조건을 `{{ $json.check_enabled }}` → **Boolean** → *is true*로 합니다.
 - **성공 시:** **Execute step**에 `check_enabled: false`, 5E.3에서 넣은 `owner`·`backup`이 든 `routes`, 오늘 메시지가 든 `briefings`가 보입니다.
 - **실패 시 확인:** `column s.check_enabled does not exist`: 5E.1을 실행합니다.
-- **근거:** 기록(2026-12-17).
 
 #### 5E.6 지정 이력 읽기
 
@@ -381,7 +362,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 
 - **성공 시:** 출력의 이슈마다 `changelog.histories`가 있고, 담당자 변경은 `items`에 `field: "assignee"`로 보입니다.
 - **실패 시 확인:** JSON 오류: 쉼표와 일반 ASCII 따옴표를 확인합니다.
-- **근거:** 기록(2026-12-17). Jira 검색은 이슈마다 최근 이력 일부(약 40개)만 돌려줍니다. 이력이 잘렸는데 그 안에 지정 기록이 없으면 그 이슈는 *첫 기록 없음*을 건너뛰고 `run.unknown`에 남깁니다.
 
 #### 5E.7 메시지·기록 노드 바꾸기
 
@@ -399,7 +379,7 @@ On synthetic data, each of the five conditions is reported once in the thread of
   5. `Postgres - 발송 기록 저장`을 `Postgres - 확인 기록 저장`으로 바꿉니다. **Query** `{{ $json.sql }}`는 그대로입니다.
 - **성공 시:** 캔버스가 *워크플로 한눈에 보기*와 같습니다.
 - **실패 시 확인:** Credential Type 목록에 *Slack API*가 없으면 *Generic Credential Type* → *Header Auth*로 새 자격 증명 `Authorization: Bearer <SLACK_BOT_TOKEN>`을 만듭니다. 토큰은 `opsflow-followup-slack-bot`의 값을 씁니다.
-- **근거:** 재구성. Slack 노드의 *Message Timestamp to Reply To* 칸은 숫자형이라 메시지 ID 끝의 0이 빠질 수 있어 HTTP 호출을 씁니다.
+- **참고:** Slack 노드의 *Message Timestamp to Reply To* 칸은 숫자형이라 메시지 ID 끝의 0이 빠질 수 있어 HTTP 호출을 씁니다.
 
 > **참고** `<SLACK_BOT_TOKEN>`: n8n 자격 증명 `opsflow-followup-slack-bot`에 저장된 봇 토큰(`xoxb-…`, [Phase 5B](phase-5b.md#한국어)). 노드 칸이나 저장소에 붙여 넣지 마세요.
 
@@ -429,14 +409,12 @@ On synthetic data, each of the five conditions is reported once in the thread of
   - `failed`에 `not_in_channel`이나 `invalid_auth`: Phase 5B처럼 봇 초대나 자격 증명을 확인합니다.
   - 약속이 안 나옴: `Code - AI 결과 정리` → `fresh`에서 `promise_due`를 봅니다. null이면 댓글 문구를 프롬프트 조정용으로 적어 둡니다.
   - `run.unknown`에 `no_current_ai_judgement`가 많음: AI 분석이 실패했거나 바뀐 이슈가 30건을 넘었습니다. 다음 분석 뒤에 확인합니다.
-- **근거:** 기록(2026-12-17 브리핑 스레드에 담당 멘션과 이슈 7건(미배정, 첫 기록 없음, 완료 처리 가능 포함)이 든 답글 하나. 약속일 시험은 아침 브리핑이 이미 그 약속을 기록해 건너뜀). 새 것이 없는 두 번째 실행은 아직 확인하지 않음.
 
 #### 5E.9 Publish
 
 - **할 일:** **Version name** `v1.0.0 - 업무 중 확인 최초 배포`, **Describe changes** `아침 브리핑 워크플로를 복제해 평일 14시 예약, 확인 설정 읽기, 변경 이력 검색, 확인 대상 계산, Slack 스레드 답글 전송, 확인 기록 노드 구성`으로 **Publish**합니다.
 - **성공 시:** Publish Timeline에 `v1.0.0`이 보이고, 다음 영업일 14:00(KST)에 **Executions**에 예약 실행이 보입니다.
 - **실패 시 확인:** 실행이 없으면 워크플로 시간대와, 저장만 하지 않고 Publish했는지 확인합니다.
-- **근거:** 기록(2026-12-17 00:23 KST). 이어서 01:16에 PR 42~45 표시 변경으로 `v1.0.1 - 답글 표시 정리(💬 사유·👉🏻 다음 조치)`. 첫 정기 실행(14:00 KST)은 아직 확인하지 않음.
 
 #### 5E.10 복제한 AI 노드 확인
 
@@ -446,7 +424,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
 - **할 일:** `Jira - 최근 댓글 조회`를 열어 **URL**이 `maxResults=50`으로 끝나는지 봅니다. 이어서 `Code - AI 결과 정리`를 열고 **Execute step**을 누릅니다. Slack 전송과 저장은 하지 않습니다.
 - **성공 시:** 이번에 분석한 이슈의 `fresh`에 `last_request`가 있고 `failed`가 비어 있습니다. 분석할 이슈가 없으면 AI 노드가 돌지 않으므로 확인할 것도 없습니다.
 - **실패 시 확인:** [`code-ai-request.js`](../../workflows/opsflow-followup-alert/code-ai-request.js)와 [`code-ai-result.js`](../../workflows/opsflow-followup-alert/code-ai-result.js)를 다시 붙여 넣습니다. [5D.14](phase-5d.md#5d14-고객의-요청과-고객-회신-대기-구분)도 봅니다.
-- **근거:** 재구성.
 
 #### 5E.11 예정일을 기다리는 이슈는 예정일로 확인
 
@@ -458,7 +435,6 @@ On synthetic data, each of the five conditions is reported once in the thread of
   2. `Code - 확인 대상 계산`을 열고 노드 안의 **Execute step**을 누릅니다. Slack으로는 보내지 않습니다.
 - **성공 시:** 그 이슈에 `예정…이 다가왔어요`가 있습니다. 예정일이 더 남은 이슈에는 `예정일 대기 중이에요`가 있거나 아직 줄이 없고, `기록이 없어요`는 없습니다.
 - **실패 시 확인:** 예정일이 더 남은 이슈에 `기록이 없어요`가 나오면 `Code - AI 결과 정리` 출력의 `promise_due`가 비어 있는 것입니다. AI가 날짜를 읽지 못했으니 댓글에 날짜가 적혀 있는지 확인합니다.
-- **근거:** 일부 기록(2026-12-22): 2번에서 당일 예정인 이슈와 3영업일 앞인 이슈가 예상한 문구로 나왔습니다. 14:00 예약 실행, 두 번째 알림, 대기 중 안내는 확인 전입니다.
 
 > **참고** `<DATE>`: 다음 영업일. `12/23`처럼 적습니다.
 

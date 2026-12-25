@@ -2,9 +2,8 @@
 
 [English](#phase-5d-guide-ai-morning-briefing) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Verified (2026-12-22):** the scheduled 09:00 briefing arrives with every open issue judged by AI. **Partly verified:** the whose-turn rules (5D.14) on 10 open issues; the synthetic comments of 5D.14 and the first scheduled briefing with these rules are still to be checked.
 - **What it adds:** the existing `opsflow-followup-alert` workflow reads every open request of each routed customer, asks OCI Generative AI for a one-line status, whose turn it is and the next action, and groups the morning briefing by turn. The two Phase 5B rules stay as markers on each line. Requirements AI-01 to AI-06 in [2A](../requirements.md#2a-ai-briefing-and-signals).
 - **Not in this phase:** the daytime checks of [Phase 5E](phase-5e.md) (unassigned, no first record, record gap, promise overdue, can close) and the planned AI-08, AI-11 and AI-12.
 - AI proposes only: nothing is written to Jira. Real customer issues fall under PR-04 approval.
@@ -42,7 +41,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 - **Success:** `ai_enabled` is `f`, so the briefing does not change yet, and the table has `promise_due` among its columns.
 - **If it fails:** a missing table or column: do step 2.7.
-- **Source:** Recorded (2026-12-22, PostgreSQL 17 container).
 
 ### 5D.2 Read the switch
 
@@ -64,7 +62,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 - **Success:** **Execute step** shows `ai_enabled: false` next to `enabled`.
 - **If it fails:** `column … does not exist`: the migrations of [Phase 2, step 2.7](phase-2.md#27-create-every-table) were not all applied.
-- **Source:** Reconstructed (the 5B query plus the AI switch and, for [Phase 5I](phase-5i.md), the bot account and the issues its comments touched; both are empty until then).
 
 ### 5D.3 Search every open request
 
@@ -78,7 +75,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
 
 - **Success:** **Execute step** returns every open request, not only the two rules' hits. The rules are still computed in `Code - 알림 대상 계산`.
 - **If it fails:** a JSON error: check the comma at the end of the line and that the quotes are plain ASCII quotes.
-- **Source:** Reconstructed.
 
 > **Placeholder** `<JIRA_PROJECT_KEY>`: the request space key, as in [Phase 5B, step 5B.1](phase-5b.md#5b1-check-the-rules-in-jira-read-only).
 
@@ -95,7 +91,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   3. **Settings:** **Always Output Data** on (an empty table must not stop the run), **Execute Once** on (the search returns one item per page).
 - **Success:** **Execute step** returns one empty item the first time.
 - **If it fails:** `relation "ai_issue_insight" does not exist`: run step 5D.1.
-- **Source:** Reconstructed.
 
 > **Note** `opsflow-postgres` is the same Postgres credential as `Postgres - 알림 설정 읽기` ([Phase 5B, step 5B.6](phase-5b.md#5b6-check-delivery-to-the-routed-channel)).
 
@@ -107,7 +102,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   3. Connect the **false** output to `Code - 알림 대상 계산`.
 - **Success:** with `ai_enabled = false` the Code node returns `{ "skip_ai": true, "reason": "ai_disabled" }` and the item goes to **false**.
 - **If it fails:** "고객사 필드를 찾지 못했습니다": the search body lost `"expand": "names"`.
-- **Source:** Reconstructed (code verified locally).
 
 ### 5D.6 Fetch the latest comments
 
@@ -120,7 +114,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   **Authentication**: the same credential as `Jira - 후보 검색` (`opsflow-jira-bot-work`). **Settings** → **On Error** → *Continue (using error output)* is **not** used; choose *Continue* so a failed call stays in the same output and order.
 - **Success:** one item per issue with `comments` (newest first) and `total`.
 - **If it fails:** 401 "scope does not match": the token needs the classic `read:jira-work` scope, or the granular comment scopes listed in the Jira reference below. A 404 for one issue: the issue was deleted after the search; it is analysed without comments and not stored.
-- **Source:** Reconstructed from the Jira REST reference; `orderBy=-created` is the documented way to get the newest comments first.
 
 > **Placeholder** `<JIRA_API_BASE>` and credential `opsflow-jira-bot-work`: see [Phase 5B, step 5B.7](phase-5b.md#5b7-find-candidates-and-build-messages). In the URL field type the real base in place of `<JIRA_API_BASE>` and keep `{{ $json.issue_key }}` as it is.
 
@@ -138,7 +131,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   4. **Settings** → **On Error** → *Continue*.
 - **Success:** one item per issue with `choices[0].message.content` holding a JSON object with `status_line`, `turn`, `next_action`, `evidence`.
 - **If it fails:** a 401 or 404 points to the URL or credential; copy both from `OCI GenAI - 초안 생성`. 429: lower **Items per Batch** or raise the interval.
-- **Source:** Reconstructed (same model and request shape as Phase 4).
 
 > **Placeholder** `<OCI_GENAI_CHAT_URL>` and credential `opsflow-genai-api-key`: the **URL** and **Authentication**/**Credential** fields of `OCI GenAI - 초안 생성` in `opsflow-intake-draft-api` ([Phase 4, step 4.4](phase-4.md#44-ask-oci-generative-ai-for-the-draft)).
 
@@ -150,7 +142,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   3. Connect it to `Code - 알림 대상 계산`.
 - **Success:** the Code node returns one item with `fresh` (judgements), `failed` and `sql`; the Postgres node returns `saved` equal to the number of `fresh` items whose comments were read.
 - **If it fails:** an item in `failed` with "AI 응답을 JSON으로 읽지 못했습니다": open `OCI GenAI - 이슈 분석` and read that item's `content`. A save error does not stop the briefing; check **Executions**.
-- **Source:** Reconstructed (code and SQL verified locally).
 
 ### 5D.9 Replace the briefing code
 
@@ -161,7 +152,6 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   4. With `ai_enabled` still `false`, **Execute workflow**.
 - **Success:** the routed channel gets a message with the header `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)`, a line `담당자 미배정 n건 · 미업데이트 3영업일 경과 n건`, then the bold titles `🙋 [담당자 미배정] - n건` and `🕒 [미업데이트 3영업일 경과] - n건`, each followed by issue lines `이슈 키: 제목 [비고]` (no bullet; key not bold; flags shown as grey inline-code badges) with a blank line between issues. The new `alert_run` row has `detail.ai = {"enabled": false}`.
 - **If it fails:** "Referenced node is unexecuted" or a missing node name: compare node names with the list in *Workflow at a glance*.
-- **Source:** Reconstructed (AI-off output verified locally against the 5B format).
 
 ### 5D.10 Turn on AI and test with synthetic comments
 
@@ -186,14 +176,12 @@ New nodes are in bold. `Code - 알림 대상 계산` keeps its name so `Code - �
   - First run: the briefing starts with `열린 이슈 N건 · …` and groups issues under the bold titles with an icon `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건`. Each issue is a plain line (no bullet) `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (key not bold; flags shown as grey inline-code badges) followed by two one-level bullets `상황: …` and `조치: …`; a blank line separates the issues and the groups. `상황` is what the AI read from the record; `조치` is the follow-up that situation calls for, starting with who acts (for example `MSP가 API 등록 여부를 확인하고 결과 회신`). The header ends with the date, and the line under it shows only the counts; a grey AI notice is at the end. The three issues above should land in *고객 회신 대기*, *Oracle 대기* and *완료 처리 가능*.
   - Second run: every open issue is analysed again (no judgement is reused), so the groups can differ slightly.
 - **If it fails:** every line under `[AI 판단 없음]`: check `failed` in `Code - AI 결과 정리` and the `ai` object in the newest `alert_run.detail`. An issue in the wrong group: note it with its comment text for prompt tuning; do not paste real data.
-- **Source:** Reconstructed. Record the result in the rollout plan.
 
 ### 5D.11 Publish
 
 - **Do:** open **Publish** ▾ → **Publish Timeline** and check the previous version. **Publish** with **Version name** `v1.1.0 - AI 아침 브리핑 추가` (a new capability, so `Y` goes up; if `v1.1.0` is already in the timeline, use `v1.1.1 - 브리핑 가독성 개선`) and **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체, Slack - 알림 전송을 Blocks로`.
 - **Success:** the Publish timeline shows `v1.1.0`; the next weekday 09:00 KST briefing is grouped by turn.
 - **If it fails:** a 09:00 run without AI lines: check `ai_enabled` and the run's `If - AI 분석할 이슈 있음` output.
-- **Source:** Reconstructed.
 
 ### 5D.12 Check that people's names are masked
 
@@ -213,7 +201,6 @@ People mentioned in Jira go to GenAI as `@MSP담당1`, `@MSP담당2` (AI-05; the
 
 - **Success:** `genai_body.messages[1].content` shows `@MSP담당1 로그 받으면 …` and `@MSP담당1님 내일 오전 …`, and the teammate's name does not appear anywhere in that item.
 - **If it fails:** no item for the issue: its customer has no route; check `Code - AI 분석 대상 고르기`. A label shows up in Slack: note the stored `next_action` so the prompt can be adjusted.
-- **Source:** Reconstructed. The masking was checked locally with Node and synthetic comments.
 
 ### 5D.13 Check that every open issue is analysed
 
@@ -223,7 +210,6 @@ The AI judges every open issue again each morning; a judgement from an earlier r
 - **Do:** open `Code - AI 분석 대상 고르기` and select **Execute step**. Nothing is sent to Slack.
 - **Success:** one item per open issue of a connected customer, including issues that did not change since yesterday.
 - **If it fails:** `{ "skip_ai": true, "reason": "ai_disabled" }`: AI is off in `alert_setting`.
-- **Source:** Recorded (2026-12-22): a run judged all 10 open issues, changed or not.
 
 ### 5D.14 Tell a customer's request from a wait for the customer
 
@@ -255,7 +241,7 @@ Short comments with no subject are read as the engineer's own record: `고객 �
 
 - **Success:** in all three runs `fresh` shows `turn: us` with `last_request.to: msp` for issue 1 and `turn: customer` for issues 2 and 3, `turn: done_candidate` for issue 4, and `failed` is empty. `flow` lists the records in order with who asked whom; for issue 1, comment 1 is MSP to the customer and handled, comment 2 is the customer to MSP. `turn_before_check` appears only where the code corrected the AI's answer.
 - **If it fails:** no `last_request` in the output, or its `to` is always `unknown`: the code in `Code - AI 요청 구성` or `Code - AI 결과 정리` differs from the repository files; paste them again. Issue 1 is `customer`: open `Code - AI 요청 구성` and check in `genai_body.messages[1].content` that comment 2 ends the list and is marked `가장 최근 댓글`. An item in `failed`: read its `error`.
-- **Source:** Recorded in part (2026-12-22): four runs on 10 open issues; the last two gave the expected turn for all 10 with `failed` empty. `temperature` is 0 so that runs differ less. The synthetic comments of sub-step 1 are still to be checked.
+- **Note:** `temperature` is 0 so that runs differ less.
 
 ## Exit check
 
@@ -274,9 +260,8 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **검증(2026-12-22):** 열린 이슈를 모두 AI로 판단한 09:00 예약 브리핑 도착. **일부 검증:** 차례 판단 규칙(5D.14)을 열린 이슈 10건으로 확인. 5D.14의 가상 댓글 시험과 이 규칙으로 나가는 첫 예약 브리핑은 확인 전.
 - **추가되는 것:** 기존 `opsflow-followup-alert` 워크플로가 경로가 있는 고객사의 열린 요청 전체를 읽고, OCI Generative AI에 지금 상황 한 줄·누구 차례인지·다음 조치를 물어 아침 브리핑을 차례별로 묶습니다. Phase 5B의 두 규칙은 줄의 표시로 남습니다. 요구사항은 [2A](../requirements.md#2a-ai-브리핑과-신호-알림)의 AI-01~06입니다.
 - **이 Phase에 없는 것:** [Phase 5E](phase-5e.md#한국어)의 업무 중 확인 알림(미배정, 첫 기록 없음, 기록 공백, 약속일 경과, 완료 처리 가능)과 예정 항목 AI-08·11·12.
 - AI는 제안만 하고 Jira에는 아무것도 쓰지 않습니다. 실제 고객 이슈는 PR-04 승인 대상입니다.
@@ -314,7 +299,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 - **성공 시:** `ai_enabled`가 `f`라 브리핑은 아직 그대로이고, 테이블 열에 `promise_due`가 있습니다.
 - **실패 시 확인:** 테이블이나 열이 없음: 2.7을 먼저 합니다.
-- **근거:** 기록됨(2026-12-22, PostgreSQL 17 컨테이너).
 
 #### 5D.2 스위치 읽기
 
@@ -336,7 +320,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 - **성공 시:** **Execute step** 결과에 `enabled` 옆에 `ai_enabled: false`가 보입니다.
 - **실패 시 확인:** `column … does not exist`: [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기) 마이그레이션이 다 적용되지 않았습니다.
-- **근거:** 재구성(5B 쿼리에 칸 하나 추가).
 
 #### 5D.3 열린 요청 전체 검색
 
@@ -350,7 +333,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
 
 - **성공 시:** **Execute step**이 두 규칙에 걸린 건만이 아니라 열린 요청 전체를 돌려줍니다. 규칙은 계속 `Code - 알림 대상 계산`에서 계산합니다.
 - **실패 시 확인:** JSON 오류: 줄 끝 쉼표와 따옴표가 일반 ASCII 따옴표인지 확인합니다.
-- **근거:** 재구성.
 
 > **자리표시자** `<JIRA_PROJECT_KEY>`: 요청 스페이스 키. [Phase 5B의 5B.1](phase-5b.md#5b1-jira에서-규칙-확인-읽기만)과 같습니다.
 
@@ -367,7 +349,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   3. **Settings:** **Always Output Data** 켬(빈 테이블이어도 실행이 멈추지 않게), **Execute Once** 켬(검색 결과가 페이지마다 item 하나).
 - **성공 시:** 처음에는 **Execute step**이 빈 item 하나를 돌려줍니다.
 - **실패 시 확인:** `relation "ai_issue_insight" does not exist`: 5D.1을 실행합니다.
-- **근거:** 재구성.
 
 > **참고** `opsflow-postgres`는 `Postgres - 알림 설정 읽기`와 같은 Postgres 자격 증명입니다([Phase 5B의 5B.6](phase-5b.md#5b6-등록한-채널로-전송-확인)).
 
@@ -379,7 +360,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   3. **false** 출력을 `Code - 알림 대상 계산`에 연결합니다.
 - **성공 시:** `ai_enabled = false`이면 Code 노드가 `{ "skip_ai": true, "reason": "ai_disabled" }`를 돌려주고 item이 **false**로 갑니다.
 - **실패 시 확인:** "고객사 필드를 찾지 못했습니다": 검색 본문에서 `"expand": "names"`가 빠졌습니다.
-- **근거:** 재구성(코드는 로컬 확인).
 
 #### 5D.6 최신 댓글 가져오기
 
@@ -392,7 +372,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   **Authentication**: `Jira - 후보 검색`과 같은 자격 증명(`opsflow-jira-bot-work`). **Settings** → **On Error**는 *Continue (using error output)*가 아니라 *Continue*를 골라, 실패한 호출도 같은 출력과 순서에 남게 합니다.
 - **성공 시:** 이슈마다 `comments`(최신순)와 `total`이 있는 item 하나.
 - **실패 시 확인:** 401 "scope does not match": 토큰에 Classic `read:jira-work` 범위나 아래 Jira 문서의 Granular 댓글 범위가 필요합니다. 한 이슈만 404: 검색 뒤에 지워진 이슈입니다. 댓글 없이 분석하고 저장하지 않습니다.
-- **근거:** Jira REST 문서로 재구성. `orderBy=-created`가 최신 댓글부터 받는 방법입니다.
 
 > **자리표시자** `<JIRA_API_BASE>`와 자격 증명 `opsflow-jira-bot-work`: [Phase 5B의 5B.7](phase-5b.md#5b7-후보-찾기와-메시지-만들기) 참고. URL 칸에는 `<JIRA_API_BASE>` 자리에 실제 주소를 넣고 `{{ $json.issue_key }}`는 그대로 둡니다.
 
@@ -410,7 +389,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   4. **Settings** → **On Error** → *Continue*.
 - **성공 시:** 이슈마다 `choices[0].message.content`에 `status_line`, `turn`, `next_action`, `evidence`가 담긴 JSON 객체가 있는 item 하나.
 - **실패 시 확인:** 401·404는 URL이나 자격 증명 문제입니다. `OCI GenAI - 초안 생성`에서 그대로 복사합니다. 429: **Items per Batch**를 줄이거나 간격을 늘립니다.
-- **근거:** 재구성(Phase 4와 같은 모델·요청 형식).
 
 > **자리표시자** `<OCI_GENAI_CHAT_URL>`와 자격 증명 `opsflow-genai-api-key`: `opsflow-intake-draft-api`의 `OCI GenAI - 초안 생성` 노드의 **URL**, **Authentication**/**Credential** 칸([Phase 4의 4.4](phase-4.md#44-oci-generative-ai로-초안-만들기)).
 
@@ -422,7 +400,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   3. `Code - 알림 대상 계산`에 연결합니다.
 - **성공 시:** Code 노드가 `fresh`(판단), `failed`, `sql`이 있는 item 하나를 돌려주고, Postgres 노드의 `saved`가 댓글까지 읽은 `fresh` 건수와 같습니다.
 - **실패 시 확인:** `failed`에 "AI 응답을 JSON으로 읽지 못했습니다"가 있으면 `OCI GenAI - 이슈 분석`에서 그 item의 `content`를 봅니다. 저장 오류가 나도 브리핑은 나갑니다. **Executions**를 확인합니다.
-- **근거:** 재구성(코드와 SQL은 로컬 확인).
 
 #### 5D.9 브리핑 코드 바꾸기
 
@@ -433,7 +410,6 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   4. `ai_enabled`가 아직 `false`인 상태로 **Execute workflow**를 누릅니다.
 - **성공 시:** 등록된 채널에 `A고객사 미처리 이슈 브리핑 · 2026-12-16(수)` 제목, `담당자 미배정 n건 · 미업데이트 3영업일 경과 n건` 줄, 굵은 묶음 제목 `🙋 [담당자 미배정] - n건`, `🕒 [미업데이트 3영업일 경과] - n건`과 그 아래 `이슈 키: 제목 [비고]` 줄(불릿 없음, 이슈 키는 굵게 하지 않음, 비고는 회색 인라인 코드 배지)이 이슈 사이 빈 줄과 함께 옵니다. 새 `alert_run` 줄에 `detail.ai = {"enabled": false}`가 있습니다.
 - **실패 시 확인:** "Referenced node is unexecuted"나 노드 이름 오류: *워크플로 한눈에 보기*의 이름과 비교합니다.
-- **근거:** 재구성(AI 꺼짐 출력은 로컬에서 5B 형식과 비교해 확인).
 
 #### 5D.10 AI 켜고 가상 댓글로 시험
 
@@ -458,14 +434,12 @@ With `ai_enabled = true`, a manual run posts a briefing grouped by turn for the 
   - 1회차: 브리핑이 `열린 이슈 N건 · …`로 시작하고 아이콘이 붙은 굵은 제목 `🛠️ [MSP 차례] - n건`, `✅ [완료 처리 가능] - n건`, `⏳ [고객 회신 대기] - n건`, `🎫 [Oracle 대기] - n건` 아래로 묶입니다. 이슈마다 `이슈 키(링크): 제목 [미배정] [N영업일 경과]` (이슈 키는 굵게 하지 않음, 비고는 회색 인라인 코드 배지) 줄(불릿 없음)과 그 아래 한 단계 불릿 두 줄 `상황: …`, `조치: …`가 있고, 이슈 사이는 빈 줄로, 묶음은 구분선으로 나뉩니다. `상황`은 AI가 기록을 읽고 판단한 상황, `조치`는 그 상황에 이어 할 일이며 할 주체로 시작합니다(예: `MSP가 API 등록 여부를 확인하고 결과 회신`). 제목 끝에 날짜가, 그 아래 줄에 건수만, 끝에 회색 AI 안내 문구가 있습니다. 위 세 이슈는 각각 *고객 회신 대기*, *Oracle 대기*, *완료 처리 가능*에 들어가야 합니다.
   - 2회차: 열린 이슈를 모두 다시 분석합니다(어제 판단을 다시 쓰지 않음). 묶음이 조금 다를 수 있습니다.
 - **실패 시 확인:** 모든 줄이 `[AI 판단 없음]`: `Code - AI 결과 정리`의 `failed`와 최신 `alert_run.detail`의 `ai`를 봅니다. 엉뚱한 묶음에 들어간 이슈: 프롬프트 조정을 위해 댓글 내용과 함께 메모합니다. 실데이터는 붙여 넣지 않습니다.
-- **근거:** 재구성. 결과는 구축 계획에 기록합니다.
 
 #### 5D.11 Publish
 
 - **할 일:** **Publish** ▾ → **Publish Timeline**에서 직전 버전을 확인합니다. **Publish**에서 **Version name** `v1.1.0 - AI 아침 브리핑 추가`(기능 추가라 `Y`를 올립니다. Timeline에 `v1.1.0`이 이미 있으면 `v1.1.1 - 브리핑 가독성 개선`), **Describe changes** `AI 분석 캐시 읽기·대상 고르기·최근 댓글 조회·GenAI 이슈 분석·결과 정리·저장 노드 추가, 후보 검색 JQL을 열린 이슈 전체로, 알림 대상 계산을 차례별 브리핑으로 교체, Slack - 알림 전송을 Blocks로`.
 - **성공 시:** Publish timeline에 `v1.1.0`이 보이고, 다음 평일 09:00 KST 브리핑이 차례별로 묶여 옵니다.
 - **실패 시 확인:** 09시 실행에 AI 문구가 없으면 `ai_enabled`와 그 실행의 `If - AI 분석할 이슈 있음` 출력을 봅니다.
-- **근거:** 재구성.
 
 #### 5D.12 사람 이름 가리기 확인
 
@@ -485,7 +459,6 @@ Jira에서 멘션한 사람은 GenAI에 `@MSP담당1`, `@MSP담당2`로 보내�
 
 - **성공 시:** `genai_body.messages[1].content`에 `@MSP담당1 로그 받으면 …`, `@MSP담당1님 내일 오전 …`이 보이고, 그 항목 어디에도 팀원 이름이 없습니다.
 - **실패 시 확인:** 그 이슈 항목이 없음: 고객사 경로가 없습니다. `Code - AI 분석 대상 고르기`를 봅니다. Slack에 표시가 보임: 저장된 `next_action`을 적어 두고 프롬프트를 고칩니다.
-- **근거:** 재구성. 가리기는 Node와 가상 댓글로 로컬 확인.
 
 #### 5D.13 열린 이슈를 모두 분석하는지 확인
 
@@ -495,7 +468,6 @@ AI가 매일 아침 열린 이슈를 모두 새로 판단하고, 전에 저장�
 - **할 일:** `Code - AI 분석 대상 고르기`를 열고 **Execute step**을 누릅니다. Slack에는 아무것도 가지 않습니다.
 - **성공 시:** 연결된 고객사의 열린 이슈마다 항목이 하나씩 나오고, 어제와 바뀌지 않은 이슈도 들어 있습니다.
 - **실패 시 확인:** `{ "skip_ai": true, "reason": "ai_disabled" }`: `alert_setting`에서 AI가 꺼져 있습니다.
-- **근거:** 기록됨(2026-12-22): 한 번 실행에 바뀌지 않은 이슈까지 열린 이슈 10건을 모두 판단.
 
 #### 5D.14 고객의 요청과 고객 회신 대기 구분
 
@@ -527,7 +499,7 @@ AI는 마지막 댓글만이 아니라 기록 전체를 읽습니다. 먼저 `fl
 
 - **성공 시:** 세 번 모두 `fresh`에서 이슈 1은 `turn: us`, `last_request.to: msp`이고 이슈 2와 3은 `turn: customer`, 이슈 4는 `turn: done_candidate`이며, `failed`가 비어 있습니다. `flow`에는 기록이 순서대로, 누가 누구에게 요청했는지와 함께 보입니다. 이슈 1은 댓글 1이 MSP가 고객에게 한 질문(처리됨), 댓글 2가 고객이 MSP에게 한 요청입니다. `turn_before_check`는 코드가 AI 답을 바로잡은 이슈에만 보입니다.
 - **실패 시 확인:** 출력에 `last_request`가 없거나 `to`가 모두 `unknown`: `Code - AI 요청 구성`이나 `Code - AI 결과 정리`의 코드가 저장소 파일과 다릅니다. 다시 붙여 넣습니다. 이슈 1이 `customer`: `Code - AI 요청 구성` 출력의 `genai_body.messages[1].content`에서 댓글 2가 맨 끝에 있고 `가장 최근 댓글` 표시가 붙었는지 봅니다. `failed`에 항목이 있으면 그 `error`를 봅니다.
-- **근거:** 일부 기록(2026-12-22): 열린 이슈 10건으로 네 번 실행했고, 마지막 두 번은 10건 모두 예상한 차례로 나왔으며 `failed`가 비어 있었습니다. 실행마다 덜 달라지도록 `temperature`는 0입니다. 1번의 가상 댓글 시험은 확인 전입니다.
+- **참고:** 실행마다 덜 달라지도록 `temperature`는 0입니다.
 
 ### 완료 확인
 

@@ -2,11 +2,9 @@
 
 [English](#phase-2-guide-n8n-postgresql-and-restore-drill) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Done:** n8n and PostgreSQL run with Docker Compose on the private VM, with separate databases for n8n and OpsFlow, and the original n8n Owner account exists.
-- **Verified:** a restore into a separate Compose project on the same VM, including sign-in with the original Owner account. See the [rollout plan](../oci-rollout-plan.md#phase-2-n8n-postgresql-and-restore-drill).
-- **Not verified:** recovery on another host, and decrypting and reusing real connector credentials.
+- **What it builds:** n8n and PostgreSQL run with Docker Compose on the private VM, with separate databases for n8n and OpsFlow, and the original n8n Owner account exists.
 - **Builds the whole database here.** Steps 2.6 and 2.7 create the second database role and every table once, so later phases only check that their tables exist.
 - **Do not repeat on a running system.** The steps are for a fresh setup. Running the preparation script again in another folder creates new passwords and a new encryption key.
 
@@ -33,7 +31,6 @@
   - `Usage: bash … NEW_DIRECTORY`: the folder argument is missing.
   - `mkdir: cannot create directory ... File exists`: the folder already exists and may hold a running system. Stop and do not delete it.
   - The script ends with no message: `openssl` is not installed.
-- **Source:** Recorded (script in this repository).
 
 > **Placeholder** `<OPS_DIR>`: the path of the new folder for this Compose project, for example `~/opsflow-ops`. Every later phase uses the same folder.
 >
@@ -52,7 +49,6 @@
 
 - **Success:** Compose reports `postgres` healthy and `n8n` started, and the readiness call prints `{"status":"ok"}`.
 - **If it fails:** run `sudo docker compose ps` and `sudo docker compose logs --tail 50 postgres n8n`. A failed `10-init.sh` shows in the postgres log on the first start only; after fixing it, the empty volume must be recreated, so do this only on a fresh setup.
-- **Source:** Reconstructed from the script and the [restore drill](../phase-2-restore-drill.md).
 
 ### 2.3 Check the database separation
 
@@ -65,7 +61,6 @@
 
 - **Success:** two lines, `n8n|n8n_app` and `opsflow|opsflow_n8n`.
 - **If it fails:** a missing line means `10-init.sh` did not run; see 2.2.
-- **Source:** Reconstructed from the script.
 
 ### 2.4 Create the n8n Owner account
 
@@ -73,14 +68,12 @@
 - **Do:** on **Set up owner account**, enter the operator's email, name and a new password, then continue. Store the password in the approved password manager.
 - **Success:** the n8n overview with an empty workflow list.
 - **If it fails:** a sign-in screen instead of the setup screen means an Owner already exists. You are on an existing instance; do not create another account.
-- **Source:** Reconstructed.
 
 ### 2.5 Back up and run the restore drill
 
 - **Where:** VM shell, then the Windows browser.
 - **Do:** follow the [restore drill](../phase-2-restore-drill.md) sections 1 to 3 in order. It contains the full commands, the extra `15678` forward and the stop command.
 - **Success:** both readiness checks pass, and the restored instance accepts the original Owner sign-in.
-- **Source:** Recorded ([verification commit](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7)).
 
 ### 2.6 Create the database role for `backend`
 
@@ -101,7 +94,6 @@
 
 - **Success:** `1`, `CREATE ROLE`, `GRANT`, then `opsflow_backend|t|f`.
 - **If it fails:** `role "opsflow_backend" already exists`: the role was made before; go on to 2.7. If its password no longer matches `.env`, run the same `printf … |` line with `ALTER ROLE opsflow_backend PASSWORD '%s';`.
-- **Source:** Recorded (2026-12-22, PostgreSQL 17 container with these files).
 
 ### 2.7 Create every table
 
@@ -126,7 +118,6 @@
   - `role "opsflow_backend" does not exist` on 0007: do 2.6 first.
   - A message about `pgvector` on 0012: the `CREATE EXTENSION` line did not run. `extension "vector" is not available`: `compose.yaml` does not use the `pgvector/pgvector` image that the preparation script writes.
   - A file that stops halfway rolls back as a whole. Do not run files that already ended with `COMMIT` again; run the rest from the one that failed, for example `for f in ~/opsflow-repo/db/migrations/001[2-9]_*.sql; do …`.
-- **Source:** Recorded (2026-12-22, PostgreSQL 17 container with these files).
 
 ## Exit check
 
@@ -142,11 +133,9 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **완료:** 사설 VM에서 Docker Compose로 n8n·PostgreSQL을 띄우고, n8n과 OpsFlow의 DB를 분리했으며, 원본 n8n Owner 계정을 만들었습니다.
-- **검증:** 같은 VM의 별도 Compose 프로젝트에 복원하고, 원본 Owner 계정으로 로그인했습니다. [구축 계획](../oci-rollout-plan.md#phase-2-n8npostgresql-구성과-복원-시험)을 참고하세요.
-- **미검증:** 다른 호스트에서의 복구, 실제 연동 인증 정보의 복호화와 재사용.
+- **만드는 것:** 사설 VM에서 Docker Compose로 n8n·PostgreSQL을 띄우고, n8n과 OpsFlow의 DB를 분리했으며, 원본 n8n Owner 계정을 만들었습니다.
 - **DB는 여기서 모두 만듭니다.** 2.6과 2.7에서 두 번째 DB 계정과 모든 테이블을 한 번에 만듭니다. 뒤 Phase에서는 테이블이 있는지만 확인합니다.
 - **쓰고 있는 시스템에서 반복하지 마세요.** 새로 구축할 때 쓰는 단계입니다. 준비 스크립트를 다른 폴더로 다시 실행하면 비밀번호와 암호화 키가 새로 만들어집니다.
 
@@ -173,7 +162,6 @@ Readiness passes, the two databases have separate owners, the Owner account exis
   - `Usage: bash … NEW_DIRECTORY`: 폴더 인자가 빠졌습니다.
   - `mkdir: cannot create directory ... File exists`: 폴더가 이미 있습니다. 쓰고 있는 시스템일 수 있으니 멈추고 지우지 않습니다.
   - 아무 메시지 없이 끝남: `openssl`이 설치되지 않았습니다.
-- **근거:** 기록됨(이 저장소의 스크립트).
 
 > **참고** `<OPS_DIR>`: 이 Compose 프로젝트를 둘 새 폴더의 경로. 예: `~/opsflow-ops`. 뒤 Phase도 모두 이 폴더를 씁니다.
 >
@@ -192,7 +180,6 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 
 - **성공 시:** Compose가 `postgres`는 healthy, `n8n`은 started로 보여 주고, readiness 호출이 `{"status":"ok"}`를 출력합니다.
 - **실패 시 확인:** `sudo docker compose ps`, `sudo docker compose logs --tail 50 postgres n8n`을 봅니다. `10-init.sh` 실패는 첫 시작 때만 postgres 로그에 나옵니다. 고친 뒤에는 빈 볼륨을 다시 만들어야 하므로 새로 구축할 때만 합니다.
-- **근거:** 스크립트와 [복원 절차](../phase-2-restore-drill.md#한국어)를 바탕으로 재구성.
 
 #### 2.3 DB 분리 확인
 
@@ -205,7 +192,6 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 
 - **성공 시:** `n8n|n8n_app`, `opsflow|opsflow_n8n` 두 줄이 나옵니다.
 - **실패 시 확인:** 줄이 빠졌으면 `10-init.sh`가 실행되지 않은 것입니다. 2.2를 참고하세요.
-- **근거:** 스크립트를 바탕으로 재구성.
 
 #### 2.4 n8n Owner 계정 만들기
 
@@ -213,14 +199,12 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 - **할 일:** **Set up owner account** 화면에 운영자 이메일, 이름, 새 비밀번호를 넣고 진행합니다. 비밀번호는 승인된 비밀번호 관리자에 보관합니다.
 - **성공 시:** 워크플로가 비어 있는 n8n 첫 화면이 나옵니다.
 - **실패 시 확인:** 설정 화면 대신 로그인 화면이 나오면 Owner가 이미 있습니다. 기존 인스턴스이므로 계정을 새로 만들지 않습니다.
-- **근거:** 재구성.
 
 #### 2.5 백업과 복원 시험
 
 - **화면:** VM 셸, 이어서 Windows 브라우저.
 - **할 일:** [복원 절차](../phase-2-restore-drill.md#한국어)의 1~3을 순서대로 따릅니다. 전체 명령, 추가 `15678` 포워딩, 중지 명령이 들어 있습니다.
 - **성공 시:** 두 readiness 확인이 통과하고, 복원본에서 원본 Owner 계정으로 로그인됩니다.
-- **근거:** 기록됨([검증 커밋](https://github.com/haksuperman/opsflow-repo/commit/905fe4b7)).
 
 #### 2.6 `backend`용 DB 계정 만들기
 
@@ -241,7 +225,6 @@ Readiness passes, the two databases have separate owners, the Owner account exis
 
 - **성공 시:** `1`, `CREATE ROLE`, `GRANT`, 이어서 `opsflow_backend|t|f`가 나옵니다.
 - **실패 시 확인:** `role "opsflow_backend" already exists`: 이미 만들었으니 2.7로 넘어갑니다. 비밀번호가 `.env`와 다르면 같은 `printf … |` 줄에서 `ALTER ROLE opsflow_backend PASSWORD '%s';`로 다시 맞춥니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 PostgreSQL 17 컨테이너).
 
 #### 2.7 테이블 모두 만들기
 
@@ -266,7 +249,6 @@ Readiness passes, the two databases have separate owners, the Owner account exis
   - 0007에서 `role "opsflow_backend" does not exist`: 2.6을 먼저 합니다.
   - 0012에서 `pgvector` 관련 메시지: `CREATE EXTENSION` 줄이 실행되지 않았습니다. `extension "vector" is not available`: `compose.yaml`의 이미지가 준비 스크립트가 쓰는 `pgvector/pgvector`가 아닙니다.
   - 중간에 멈춘 파일은 통째로 되돌려집니다. 이미 `COMMIT`으로 끝난 파일은 다시 실행하지 말고, 멈춘 파일부터 돌립니다. 예: `for f in ~/opsflow-repo/db/migrations/001[2-9]_*.sql; do …`.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 PostgreSQL 17 컨테이너).
 
 ### 완료 확인
 

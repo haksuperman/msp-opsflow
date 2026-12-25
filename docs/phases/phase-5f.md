@@ -2,12 +2,12 @@
 
 [English](#phase-5f-guide-web-entry-sign-in-and-settings-page) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Status (2026-12-22):** built and in use: the sign-in page, the settings page, the member list and the guides. 5F.8 (quiet-failure alert) is built but off. 5F.7 (picking owners from a Slack list) is not built.
+- **Scope:** 5F.8 (quiet-failure alert) is optional and off by default. 5F.7 (picking owners from a Slack list) is not built.
 - **What you build:** one nginx entry, `frontend`, that serves the intake web (`/`), the settings page (`/admin/`) and the guides (`/help/`) behind one sign-in, and the container `backend` ([`services/backend/`](../../services/backend/), Node.js) that the settings page talks to.
 - **When to do it:** do 5F.2.1 to 5F.3.5 at [Phase 5A, step 5A.9](phase-5a.md#5a9-serve-the-intake-web), and 5F.4.1 to 5F.5.2 after Phases [5B](phase-5b.md) and [5E](phase-5e.md). The [build order](README.md#build-order-for-a-new-setup) shows both.
-- Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members). Test results are in the [rollout plan, Phase 5F](../oci-rollout-plan.md#phase-5f-admin-page).
+- Requirements: AD-01 to AD-10 in [5. Admin page](../requirements.md#5-admin-page) and MB-01 to MB-06 in [6. Sign-in and members](../requirements.md#6-sign-in-and-members).
 - **Everyone who uses OpsFlow needs an account** in the sign-in file (5F.2.3); one shared team account is enough. The intake APIs do not check `opsflow_member` yet; that is step 5G.2.
 - **Step numbers:** a step number carries its stage first, so 5F.3.2 is step 2 of stage 5F.3.
 
@@ -40,7 +40,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
 
 - **Success:** three lines, each starting with `1`.
 - **If it fails:** `OPSFLOW_BACKEND_DB_PASSWORD` missing: do [Phase 2, step 2.6](phase-2.md#26-create-the-database-role-for-backend). `OPSFLOW_INTAKE_WEBHOOK_KEY` missing: do [Phase 4, step 4.1](phase-4.md#41-create-the-webhook-key-and-credential).
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 ### 5F.2.2 Register the first admin
 
@@ -59,7 +58,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
 
 - **Success:** `INSERT 0 1` twice, then `<ADMIN_LOGIN> | admin | t`.
 - **If it fails:** `relation "opsflow_member" does not exist`: do [Phase 2, step 2.7](phase-2.md#27-create-every-table). `violates check constraint "opsflow_member_login_check"`: the login may use only letters, digits, `.`, `_`, `@` and `-`, 2 to 64 characters.
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 > **Placeholders**
 > - `<ADMIN_LOGIN>`: the sign-in ID you will use in OpsFlow, for example your company account name without the domain. It must be exactly the user name you create in step 5F.2.3.
@@ -83,7 +81,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
 - **Success:** `grep -c` prints `1`; the script prints `added: <ADMIN_LOGIN>`; `list` shows the login; `ls -l` starts with `-rw-r--r--` (a file, not a directory).
 - **If it fails:** `비밀번호는 10자 이상이어야 합니다`: use a longer password. `… 가 폴더입니다`: an earlier start created a directory named `users`; `sudo rmdir frontend/auth/users` and run the `set` line again. `python3: command not found`: install it with `sudo dnf install -y python3`.
 - **Notes:** the login must be exactly the `opsflow_member.login` of step 5F.2.2 (case counts). Change a password with the same `set` line; remove an account with `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete frontend/auth/users <LOGIN>`. Both take effect on the next request without a restart, and the old sign-in of that account stops working at once. `<OPS_DIR>` is readable only by its owner, so mode `644` does not expose the hashes to other VM users; the container's nginx user needs to read the file.
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 ### 5F.3.1 Put the backend values in `.env`
 
@@ -113,7 +110,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
 
 - **Success:** eight lines, each starting with `1`: the seven keys above and `OPSFLOW_JIRA_BROWSE_BASE=` of step 5A.9. Values are not printed.
 - **If it fails:** a wrong value: run the block again; it replaces the old line.
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 > **Placeholders**
 > - *Jira API base*: `https://api.atlassian.com/ex/jira/<CLOUD_ID>` ([Phase 3, step 3.5](phase-3.md#35-find-the-cloud-id)).
@@ -142,7 +138,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
   - `… is required`: that key is missing from `.env` (5F.2.1 or 5F.2.3). Every `docker compose` command reads the whole override, so fix this first.
   - `npm error` during the build: the VM cannot reach `registry.npmjs.org`; check outbound HTTPS from the VM.
   - `{"status":"db_unavailable"}` or `password authentication failed` in the log: `OPSFLOW_BACKEND_DB_PASSWORD` differs from the password of the role; see [Phase 2, step 2.6](phase-2.md#26-create-the-database-role-for-backend).
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 ### 5F.3.3 Serve every page from one entry
 
@@ -173,7 +168,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
 - **If it fails:**
   - `frontend` restarts and `sudo docker compose logs --tail 20 frontend` shows `Is a directory`: the container started before the file was copied. `sudo docker compose stop frontend`, `sudo rmdir` that path, and run the block again.
   - `dlopen() … ngx_http_js_module.so failed`: the image is not the official `nginx:stable-alpine`; keep the image of the override.
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 ### 5F.3.4 Check sign-in and headers through nginx
 
@@ -207,7 +201,6 @@ Browser → `frontend` nginx (`127.0.0.1:8080`, one sign-in page `/login/` and o
   - `sign in 401` with the right password: the login differs from the line in `users` (case counts). `400`: the password contains `"` or `\`, which this line does not escape; check in the browser. `429`: more than ten attempts in a minute; wait a minute.
   - `/me` `502`: `backend` is not running. `403` with `not_registered`: the login in `users` and `opsflow_member.login` differ. `403` with `bad_key`: recreate both with `sudo docker compose up -d --force-recreate frontend backend`.
   - `"jira_error":"Jira HTTP 401"`: the email or token of 5F.3.1 is wrong. `"고객사 필드를 찾지 못했습니다."`: the customer field ID is wrong. Run 5F.3.1 again, then `sudo docker compose up -d backend`.
-- **Source:** Recorded (2026-12-22, containers built from these files), except `"jira_error":""`, which needs a real Jira.
 
 ### Sign-in helper for curl checks
 
@@ -224,7 +217,6 @@ Later phases check APIs through the entry with `-b "$j"`. Run this first in the 
 
 - **Success:** `sign in 200`.
 - **If it fails:** see 5F.3.4. After [Phase 7](phase-7.md) the entry no longer listens on `127.0.0.1`; use `h=https://<GATEWAY_HOST>` instead.
-- **Source:** Recorded (2026-12-22, containers built from these files; Jira and Slack values were stand-ins).
 
 > **Placeholder** `<GATEWAY_HOST>`: the public host name chosen in [Phase 7](phase-7.md).
 
@@ -237,7 +229,6 @@ Later phases check APIs through the entry with `-b "$j"`. Run this first in the 
   3. Read the sections from top to bottom, click the *OpsFlow* logo, then the gear icon, **사용자 가이드** and **관리자 가이드**, and finally the account name → **로그아웃**.
 - **Success:** **고객사 연결** lists every Jira Customer option (*채널 없음* until step 5F.4.1); **알림 설정** shows three switches with *기본 적용* and the Jira link address; **휴무일**, **회원** and **변경 기록** open. The logo opens the intake web without asking again, both guides open, and **로그아웃** returns to the sign-in page with *로그아웃했습니다.*
 - **If it fails:** a yellow note *Jira 고객사 선택지를 읽지 못해…*: see `jira_error` in 5F.3.4. *현황을 불러오지 못했습니다*: `backend` is not running. *접근 권한 없음*: the login is not in `opsflow_member` (5F.2.2). *가이드를 불러오지 못했습니다(HTTP 404)*: the manuals were not copied (5F.3.3). A sign-in lasts 12 hours; after that the page asks again.
-- **Source:** Recorded in part (sign-in, 2026-12-19); the page was checked in Chromium (2026-12-20).
 
 > **Placeholder** `<INTAKE_LOCAL_PORT>`: any free port on your PC, the same one as in [Phase 5A, step 5A.10](phase-5a.md#5a10-submit-from-the-browser).
 
@@ -264,7 +255,6 @@ Do this after [Phase 5B, step 5B.2](phase-5b.md) (Slack app). `admin` and `opera
 
 - **Success:** a green note *테스트 메시지를 보냈습니다…*; then *… 연결을 저장했습니다.* and *연결됨*; **변경 기록** shows `route.test` and `route.create` (`route.delete` after sub-step 5).
 - **If it fails:** *보내지 못했습니다(not_in_channel)…*: run `/invite @OpsFlow` in the channel. *(not_configured)*: the token is missing; do sub-step 1. *(invalid_auth)*: the token is wrong. A field turns red: the value is a name instead of an ID.
-- **Source:** Reconstructed; the API passes the automated tests of `backend` with a stand-in Slack.
 
 > **Placeholders**
 > - `<TEST_CHANNEL_ID>`: a Slack channel for this check with the bot invited (`/invite @OpsFlow`), not a customer's channel. Slack → the channel name → **About** → **Channel ID** (starts with `C`).
@@ -291,7 +281,6 @@ Every change writes one `admin_audit` row with the previous and new values.
   3. **회원**: open your own row, choose another role and click **저장**: while you are the only admin it answers *마지막 관리자입니다…*. Click **취소**.
 - **Success:** each change shows a short note at the bottom and appears in **변경 기록** (`holiday.add`, `holiday.delete`).
 - **If it fails:** *관리자만 바꿀 수 있는 설정입니다*: the signed-in member is not `admin`. `permission denied for table …` in `sudo docker compose logs backend`: a migration of [Phase 2, step 2.7](phase-2.md#27-create-every-table) is missing.
-- **Source:** Reconstructed; the rules pass the automated tests of `backend`, and the page was checked in Chromium.
 
 > **Placeholder** `<JIRA_SITE>`: see [Phase 3, step 3.4](phase-3.md#34-read-create-metadata-and-note-the-ids).
 >
@@ -305,7 +294,6 @@ The settings page shows `이름(ID)` for each channel and owner. `backend` asks 
 - **Do:** in **OAuth & Permissions** → **Bot Token Scopes**, check that `users:read`, `channels:read` and `groups:read` are there; add what is missing and click **Reinstall to Workspace**. Then reload `/admin/`.
 - **Success:** **고객사 연결** shows names with IDs in brackets; in **수정** a check mark and the name appear under each ID.
 - **If it fails:** a yellow note *Slack 이름을 보려면 봇에 … 권한이 필요합니다*: that scope is missing or the app was not reinstalled; IDs still work. *Slack에서 찾지 못함*: the ID is wrong or from another workspace.
-- **Source:** Reconstructed; checked with a stand-in Slack server and in Chromium.
 
 ### 5F.8.1 Turn on the quiet-failure alert (optional, off)
 
@@ -333,7 +321,6 @@ Each kind is posted at most once a day. The watch does not cover `backend` itsel
 
 - **Success:** the log shows `watch on: briefing 09:30, check 14:30 KST`.
 - **If it fails:** `watch off: OPSFLOW_OPS_CHANNEL_ID not set`: the ID is missing or is a channel name; it starts with `C` or `G`. `slack not_in_channel`: run `/invite @OpsFlow` in the channel. `slack not_configured`: the Slack token is missing (5F.4.1).
-- **Source:** Reconstructed; the rules pass the automated tests of `backend`.
 
 ### Update later
 
@@ -362,12 +349,12 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **상태 (2026-12-22):** 구축해서 사용 중: 로그인, 설정 화면, 회원 목록, 가이드. 5F.8(조용한 실패 알림)은 만들어 두고 꺼 둠. 5F.7(Slack 목록에서 담당자 고르기)은 미구축.
+- **범위:** 5F.8(조용한 실패 알림)은 선택이며 기본으로 꺼 둡니다. 5F.7(Slack 목록에서 담당자 고르기)은 만들지 않았습니다.
 - **만드는 것:** 접수 웹(`/`), 설정 화면(`/admin/`), 가이드(`/help/`)를 로그인 하나로 여는 nginx 입구 `frontend`와, 설정 화면이 부르는 `backend` 컨테이너([`services/backend/`](../../services/backend/), Node.js).
 - **하는 때:** 5F.2.1~5F.3.5는 [Phase 5A의 5A.9](phase-5a.md#5a9-접수-웹-띄우기)에서, 5F.4.1~5F.5.2는 [5B](phase-5b.md#한국어)와 [5E](phase-5e.md#한국어)를 마친 뒤에 합니다. 전체 순서는 [신규 구축 순서](README.md#신규-구축-순서)에 있습니다.
-- 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06. 시험 결과는 [구축 계획 Phase 5F](../oci-rollout-plan.md#phase-5f-관리자-페이지)에 있습니다.
+- 요구사항: [5. 관리자 페이지](../requirements.md#5-관리자-페이지)의 AD-01~10과 [6. 로그인과 회원](../requirements.md#6-로그인과-회원)의 MB-01~06.
 - **OpsFlow를 쓰는 사람은 모두 로그인 파일(5F.2.3)의 계정이 필요합니다.** 팀 공용 계정 하나로도 됩니다. 접수 API가 `opsflow_member`를 확인하는 것은 5G.2입니다.
 - **단계 번호:** 앞부분이 단계 묶음입니다. 5F.3.2는 5F.3의 2번째 작업입니다.
 
@@ -400,7 +387,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** 세 줄이 모두 `1`로 시작합니다.
 - **실패 시 확인:** `OPSFLOW_BACKEND_DB_PASSWORD`가 없음: [Phase 2의 2.6](phase-2.md#26-backend용-db-계정-만들기)을 합니다. `OPSFLOW_INTAKE_WEBHOOK_KEY`가 없음: [Phase 4의 4.1](phase-4.md#한국어)을 합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 #### 5F.2.2 첫 관리자 등록
 
@@ -419,7 +405,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** `INSERT 0 1`이 두 번, 이어서 `<ADMIN_LOGIN> | admin | t`.
 - **실패 시 확인:** `relation "opsflow_member" does not exist`: [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)을 합니다. `violates check constraint "opsflow_member_login_check"`: 로그인 ID는 영문, 숫자, `.`, `_`, `@`, `-`만 2~64자입니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 > **참고**
 > - `<ADMIN_LOGIN>`: OpsFlow에서 쓸 로그인 ID. 예: 도메인을 뺀 회사 계정 이름. 5F.2.3에서 만드는 사용자 이름과 정확히 같아야 합니다.
@@ -443,7 +428,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 - **성공 시:** `grep -c`가 `1`, 스크립트가 `added: <ADMIN_LOGIN>`, `list`에 그 로그인, `ls -l`이 `-rw-r--r--`로 시작(폴더가 아니라 파일).
 - **실패 시 확인:** `비밀번호는 10자 이상이어야 합니다`: 더 긴 비밀번호를 씁니다. `… 가 폴더입니다`: 예전에 컨테이너가 먼저 떠서 `users` 폴더가 생겼습니다. `sudo rmdir frontend/auth/users` 후 `set` 줄을 다시 실행합니다. `python3: command not found`: `sudo dnf install -y python3`로 설치합니다.
 - **참고:** 로그인 ID는 5F.2.2의 `opsflow_member.login`과 정확히 같아야 합니다(대소문자 구분). 비밀번호는 같은 `set` 줄로 바꾸고, 계정은 `sudo python3 ~/opsflow-repo/deploy/nginx/opsflow-passwd.py delete frontend/auth/users <LOGIN>`으로 지웁니다. 둘 다 재시작 없이 다음 요청부터 적용되고, 그 계정의 기존 로그인은 바로 풀립니다. `<OPS_DIR>`은 소유자만 읽을 수 있어 `644`로 두어도 다른 VM 사용자에게 해시가 보이지 않습니다. 컨테이너의 nginx 사용자가 읽어야 해서 이 권한이 필요합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 #### 5F.3.1 `.env`에 백엔드 값 넣기
 
@@ -473,7 +457,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** 여덟 줄이 모두 `1`로 시작합니다. 위의 키 일곱 개와 5A.9의 `OPSFLOW_JIRA_BROWSE_BASE=`입니다. 값은 나오지 않습니다.
 - **실패 시 확인:** 값을 잘못 넣었으면 블록을 다시 실행합니다. 예전 줄을 바꿔 넣습니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 > **참고**
 > - *Jira API base*: `https://api.atlassian.com/ex/jira/<CLOUD_ID>`([Phase 3의 3.5](phase-3.md#한국어)).
@@ -502,7 +485,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
   - `… is required`: 그 키가 `.env`에 없습니다(5F.2.1이나 5F.2.3). 모든 `docker compose` 명령이 override 전체를 읽으므로 먼저 고칩니다.
   - 빌드 중 `npm error`: VM이 `registry.npmjs.org`에 닿지 못합니다. VM의 바깥 HTTPS 연결을 확인합니다.
   - `{"status":"db_unavailable"}`나 로그의 `password authentication failed`: `OPSFLOW_BACKEND_DB_PASSWORD`가 DB 계정의 비밀번호와 다릅니다. [Phase 2의 2.6](phase-2.md#26-backend용-db-계정-만들기)을 봅니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 #### 5F.3.3 화면을 입구 하나로 띄우기
 
@@ -533,7 +515,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 - **실패 시 확인:**
   - `frontend`가 계속 재시작하고 `sudo docker compose logs --tail 20 frontend`에 `Is a directory`: 파일을 복사하기 전에 컨테이너가 떴습니다. `sudo docker compose stop frontend`, 그 경로를 `sudo rmdir`로 지우고 블록을 다시 실행합니다.
   - `dlopen() … ngx_http_js_module.so failed`: 이미지가 공식 `nginx:stable-alpine`이 아닙니다. override의 이미지를 그대로 씁니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 #### 5F.3.4 nginx로 로그인과 헤더 확인
 
@@ -567,7 +548,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
   - 맞는 비밀번호인데 `sign in 401`: 로그인 ID가 `users`의 줄과 다릅니다(대소문자 구분). `400`: 비밀번호의 `"`나 `\`를 이 줄이 처리하지 못합니다. 브라우저로 확인합니다. `429`: 1분에 10번 넘게 시도했습니다. 1분 기다립니다.
   - `/me`가 `502`: `backend`가 실행 중이 아닙니다. `403`과 `not_registered`: `users`의 로그인과 `opsflow_member.login`이 다릅니다. `403`과 `bad_key`: `sudo docker compose up -d --force-recreate frontend backend`로 둘 다 다시 만듭니다.
   - `"jira_error":"Jira HTTP 401"`: 5F.3.1의 이메일이나 토큰이 틀렸습니다. `"고객사 필드를 찾지 못했습니다."`: 고객사 필드 ID가 틀렸습니다. 5F.3.1을 다시 하고 `sudo docker compose up -d backend`를 실행합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너). 단 `"jira_error":""`는 실제 Jira가 있어야 확인됩니다.
 
 #### curl 확인용 로그인
 
@@ -584,7 +564,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** `sign in 200`.
 - **실패 시 확인:** 5F.3.4를 봅니다. [Phase 7](phase-7.md#한국어) 뒤에는 입구가 `127.0.0.1`에서 받지 않으므로 `h=https://<GATEWAY_HOST>`로 바꿉니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너. Jira와 Slack 값은 가상).
 
 > **참고** `<GATEWAY_HOST>`: [Phase 7](phase-7.md#한국어)에서 정한 공개 호스트 이름.
 
@@ -597,7 +576,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
   3. 위에서 아래로 영역을 읽고, *OpsFlow* 로고, 톱니바퀴, **사용자 가이드**, **관리자 가이드**를 차례로 누른 뒤 계정 이름 → **로그아웃**을 누릅니다.
 - **성공 시:** **고객사 연결**에 Jira 고객사 선택지가 모두 보입니다(5F.4.1 전에는 *채널 없음*). **알림 설정**에 *기본 적용*인 스위치 세 개와 Jira 링크 주소가 있고, **휴무일**, **회원**, **변경 기록**이 열립니다. 로고를 누르면 다시 묻지 않고 접수 웹이 열리고, 두 가이드가 열리고, **로그아웃**하면 로그인 페이지에 *로그아웃했습니다.*가 보입니다.
 - **실패 시 확인:** 노란 안내 *Jira 고객사 선택지를 읽지 못해…*: 5F.3.4의 `jira_error`를 봅니다. *현황을 불러오지 못했습니다*: `backend`가 실행 중이 아닙니다. *접근 권한 없음*: 로그인 ID가 `opsflow_member`에 없습니다(5F.2.2). *가이드를 불러오지 못했습니다(HTTP 404)*: 매뉴얼이 복사되지 않았습니다(5F.3.3). 로그인은 12시간 유지되고, 지나면 다시 묻습니다.
-- **근거:** 일부 기록(로그인, 2026-12-19). 화면은 Chromium에서 확인(2026-12-20).
 
 > **참고** `<INTAKE_LOCAL_PORT>`: 내 PC에서 비어 있는 포트. [Phase 5A의 5A.10](phase-5a.md#한국어)과 같은 포트를 씁니다.
 
@@ -624,7 +602,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** 초록 안내 *테스트 메시지를 보냈습니다…*, 이어서 *… 연결을 저장했습니다.*와 *연결됨*. **변경 기록**에 `route.test`와 `route.create`(5번 뒤에는 `route.delete`)가 있습니다.
 - **실패 시 확인:** *보내지 못했습니다(not_in_channel)…*: 채널에서 `/invite @OpsFlow`. *(not_configured)*: 토큰이 없습니다. 1번을 합니다. *(invalid_auth)*: 토큰이 틀렸습니다. 칸이 빨개지면 ID가 아니라 이름을 넣은 것입니다.
-- **근거:** 재구성. API는 가짜 Slack을 쓰는 `backend` 자동 테스트를 통과합니다.
 
 > **참고**
 > - `<TEST_CHANNEL_ID>`: 봇을 초대한(`/invite @OpsFlow`) 확인용 Slack 채널. 고객사 채널이 아닙니다. Slack → 채널 이름 → **정보** → **채널 ID**(`C`로 시작).
@@ -651,7 +628,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
   3. **회원**: 내 줄을 열어 다른 역할을 고르고 **저장**: 관리자가 나 하나뿐이면 *마지막 관리자입니다…*로 답합니다. **취소**를 누릅니다.
 - **성공 시:** 변경마다 아래쪽에 짧은 안내가 뜨고 **변경 기록**에 남습니다(`holiday.add`, `holiday.delete`).
 - **실패 시 확인:** *관리자만 바꿀 수 있는 설정입니다*: 로그인한 회원이 `admin`이 아닙니다. `sudo docker compose logs backend`에 `permission denied for table …`: [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)에서 빠진 마이그레이션이 있습니다.
-- **근거:** 재구성. 규칙은 `backend` 자동 테스트를 통과하고, 화면은 Chromium에서 확인했습니다.
 
 > **참고** `<JIRA_SITE>`: [Phase 3의 3.4](phase-3.md#한국어).
 >
@@ -665,7 +641,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 - **할 일:** **OAuth & Permissions** → **Bot Token Scopes**에 `users:read`, `channels:read`, `groups:read`가 있는지 봅니다. 빠진 것을 넣고 **Reinstall to Workspace**를 누른 뒤 `/admin/`을 새로 고칩니다.
 - **성공 시:** **고객사 연결**에 이름과 괄호 안 ID가 보이고, **수정**에서 ID 칸 아래에 체크 표시와 이름이 나옵니다.
 - **실패 시 확인:** 노란 안내 *Slack 이름을 보려면 봇에 … 권한이 필요합니다*: 그 권한이 없거나 앱을 다시 설치하지 않았습니다. ID는 그대로 동작합니다. *Slack에서 찾지 못함*: ID가 틀렸거나 다른 워크스페이스의 ID입니다.
-- **근거:** 재구성. 가짜 Slack 서버와 Chromium으로 확인했습니다.
 
 #### 5F.8.1 조용한 실패 알림 켜기(선택, 꺼 둠)
 
@@ -693,7 +668,6 @@ To bring in a new version, follow [admin manual, *Apply GitHub changes*](../oper
 
 - **성공 시:** 로그에 `watch on: briefing 09:30, check 14:30 KST`가 보입니다.
 - **실패 시 확인:** `watch off: OPSFLOW_OPS_CHANNEL_ID not set`: ID가 없거나 채널 이름을 넣었습니다. ID는 `C`나 `G`로 시작합니다. `slack not_in_channel`: 채널에서 `/invite @OpsFlow`. `slack not_configured`: Slack 토큰이 없습니다(5F.4.1).
-- **근거:** 재구성. 규칙은 `backend` 자동 테스트를 통과합니다.
 
 #### 나중에 갱신하기
 

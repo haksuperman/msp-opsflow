@@ -2,9 +2,8 @@
 
 [English](#phase-5h-guide-register-a-request-from-its-jsm-key) · [한국어](#한국어) · [All phases](README.md)
 
-## Status and scope
+## Scope
 
-- **Status (2026-12-22):** built and in use; the duplicate refusal and the attachments (5H.5, 5H.6) are not yet confirmed with a real JSM project.
 - **What it adds:** the intake page route **OCI-HelpCenter (JSM)**. It lists the JSM project's requests of the last 30 days (newest first, up to 50); the engineer ticks one and it becomes the source text of the draft. An older request can be loaded by its key (**목록에 없으면 요청 번호로 불러오기**).
 - **What is loaded:** only the request body the customer first wrote. Comments and internal notes stay in JSM, and the new issue links to the request.
 - **Attachments:** only files the customer attached when creating the request are copied: a file counts when its `created` time is at most 60 seconds after the request's. The request card says how many later files were left out. Limit 15MB per file. **메신저** and **유선** have a field **첨부파일 (선택)** for up to 20 files; they are not sent to the AI draft.
@@ -60,7 +59,6 @@
 
 - **Success:** `printenv` shows the keys you typed; three lines end with `401`; the last line is `0`.
 - **If it fails:** `404`: the nginx template is not the repository version; run [Phase 5F, step 5F.3.3](phase-5f.md#5f33-serve-every-page-from-one-entry) again. `relation "jsm_request" does not exist`: do [Phase 2, step 2.7](phase-2.md#27-create-every-table).
-- **Source:** Recorded (2026-12-22, containers built from these files).
 
 > **Placeholder** `<OPS_DIR>`: the folder of the Compose project ([Phase 2, step 2.1](phase-2.md)).
 
@@ -111,7 +109,6 @@
   3. Press **새 요청 접수**, pick **메신저**, paste made-up text, add one small file under **첨부파일 (선택)**, make the draft and register.
 - **Success:** in sub-step 2 the card lists only `first.txt` under *Jira에 올릴 파일 1개 (고객이 처음 요청할 때 올린 첨부)* and its note ends with *댓글 등 나중에 올린 첨부 1개는 옮기지 않음(JSM에서 확인)*; the new issue has only `first.txt`. In sub-step 3 the result screen says the file was attached.
 - **If it fails:** `first.txt` is missing and the note counts 2: the file was attached more than 60 seconds after the request was created; compare the times in the request's **History** and attach it in Jira by hand. *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend` (a 403 from Jira means the service account cannot see the attachment, 5H.1). *15MB 초과*: attach it in Jira by hand.
-- **Source:** Reconstructed; checked with a stand-in Jira and unit tests.
 
 ## Exit check
 
@@ -125,9 +122,8 @@
 
 ## 한국어
 
-### 상태와 범위
+### 범위
 
-- **상태 (2026-12-22):** 구축해서 사용 중. 중복 거절과 첨부(5H.5, 5H.6)는 실제 JSM 프로젝트로 확인하기 전입니다.
 - **추가하는 것:** 접수 웹의 **OCI-HelpCenter (JSM)** 경로. JSM 프로젝트의 최근 30일 요청(최신순, 최대 50건)이 목록으로 나오고, 엔지니어가 하나를 체크하면 초안의 원문이 됩니다. 더 오래된 요청은 번호로 불러옵니다(**목록에 없으면 요청 번호로 불러오기**).
 - **불러오는 것:** 고객이 처음 쓴 요청 본문만입니다. 댓글과 내부 메모는 JSM에 남고, 새 이슈에 요청 링크가 붙습니다.
 - **첨부파일:** 고객이 요청을 만들 때 올린 파일만 옮깁니다. 첨부 시각(`created`)이 요청 생성 시각에서 60초 안인 파일입니다. 나중에 올린 파일 수는 요청 카드에 보입니다. 파일당 15MB까지입니다. **메신저**와 **유선**에는 **첨부파일 (선택)** 칸(최대 20개)이 있고, 이 파일은 AI 초안에 넣지 않습니다.
@@ -183,7 +179,6 @@
 
 - **성공 시:** `printenv`에 입력한 키가 보이고, 세 줄이 `401`로 끝나고, 마지막 줄이 `0`입니다.
 - **실패 시 확인:** `404`: nginx 템플릿이 저장소 버전이 아닙니다. [Phase 5F의 5F.3.3](phase-5f.md#5f33-화면을-입구-하나로-띄우기)을 다시 합니다. `relation "jsm_request" does not exist`: [Phase 2의 2.7](phase-2.md#27-테이블-모두-만들기)을 합니다.
-- **근거:** 기록됨(2026-12-22, 이 파일들로 띄운 컨테이너).
 
 > **참고** `<OPS_DIR>`: Compose 프로젝트 폴더([Phase 2의 2.1](phase-2.md#한국어)).
 
@@ -234,7 +229,6 @@
   3. **새 요청 접수**를 누르고 **메신저**를 골라 지어낸 내용을 붙여 넣고, **첨부파일 (선택)**에 작은 파일 하나를 올린 뒤 초안을 만들고 등록합니다.
 - **성공 시:** 2에서 카드의 *Jira에 올릴 파일 1개 (고객이 처음 요청할 때 올린 첨부)* 아래에 `first.txt`만 보이고, 카드 설명 끝에 *댓글 등 나중에 올린 첨부 1개는 옮기지 않음(JSM에서 확인)*이 붙고, 새 이슈에 `first.txt`만 있습니다. 3에서는 결과 화면에 첨부했다고 나옵니다.
 - **실패 시 확인:** `first.txt`가 빠지고 2개로 세어짐: 요청 생성 60초 뒤에 붙은 파일입니다. JSM 요청의 **기록(History)**에서 시각을 비교하고 Jira에서 직접 첨부합니다. *실패 · JSM에서 내려받지 못함*: `sudo docker compose logs --tail 20 backend`(Jira가 403이면 서비스 계정이 첨부를 못 봄, 5H.1). *15MB 초과*: Jira에서 직접 첨부합니다.
-- **근거:** 재구성. 가짜 Jira와 단위 테스트로 확인했습니다.
 
 ### 완료 확인
 
