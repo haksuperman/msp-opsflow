@@ -21,6 +21,7 @@ To apply them all on a new setup, follow [Phase 2, steps 2.6 and 2.7](../docs/ph
 | [`0011_jsm_intake.sql`](migrations/0011_jsm_intake.sql) | Phase 5H: record of JSM requests already registered |
 | [`0012_similar_issue.sql`](migrations/0012_similar_issue.sql) | Phase 5I similar issues: switches, `similar_issue_card` (one AI card and vector per issue), `similar_card_cursor`, `similar_issue_run`, `similar_issue_link`. Needs the `vector` extension, created once as `postgres` (step 2.7) |
 | [`0013_similar_bot_account.sql`](migrations/0013_similar_bot_account.sql) | Phase 5I: `alert_setting.jira_bot_account_id`, the Jira account ID of `opsflow-bot`, set by hand ([guide 5I.3](../docs/phases/phase-5i.md#5i3-set-the-bot-account-id)) |
+| [`0014_similar_flow_card.sql`](migrations/0014_similar_flow_card.sql) | Phase 5I: `purpose` and `process` on `similar_issue_card`, so cards tell apart different work on the same target ([guide 5I.10](../docs/phases/phase-5i.md#5i10-switch-to-flow-cards)) |
 
 Migrations hold structure only, never channel IDs, site addresses or tokens. See the [Phase 2 restore drill](../docs/phase-2-restore-drill.md) for backup and restore. Never commit database dumps.
 
@@ -47,5 +48,6 @@ Migrations hold structure only, never channel IDs, site addresses or tokens. See
 | [`0011_jsm_intake.sql`](migrations/0011_jsm_intake.sql) | Phase 5H: 이미 등록한 JSM 요청 기록 |
 | [`0012_similar_issue.sql`](migrations/0012_similar_issue.sql) | Phase 5I 유사 이슈: 스위치, `similar_issue_card`(이슈마다 AI 카드와 벡터), `similar_card_cursor`, `similar_issue_run`, `similar_issue_link`. `vector` 확장이 필요하며 `postgres` 계정으로 한 번 만듦(2.7) |
 | [`0013_similar_bot_account.sql`](migrations/0013_similar_bot_account.sql) | Phase 5I: `opsflow-bot`의 Jira 계정 ID `alert_setting.jira_bot_account_id`. 직접 넣음([가이드 5I.3](../docs/phases/phase-5i.md#5i3-봇-계정-id-넣기)) |
+| [`0014_similar_flow_card.sql`](migrations/0014_similar_flow_card.sql) | Phase 5I: `similar_issue_card`에 작업 목적(`purpose`)과 진행 흐름(`process`) 추가. 같은 대상의 다른 작업을 구분([가이드 5I.10](../docs/phases/phase-5i.md#5i10-흐름-카드로-바꾸기)) |
 
 마이그레이션에는 구조만 두고 채널 ID, 사이트 주소, 토큰은 넣지 않습니다. 백업과 복원은 [Phase 2 복원 문서](../docs/phase-2-restore-drill.md#한국어)를 참고하세요. 데이터베이스 덤프는 커밋하지 않습니다.

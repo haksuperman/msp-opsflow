@@ -295,7 +295,7 @@ const judge = () => {
     ask("OCI GenAI - 1차 비교"),
     code("Code - 1차 결과 정리", f + "code-suggest-pick.js"),
     hasWork("If - 확인할 후보 있음"),
-    http("Jira - 후보 원본 조회", "GET", expr(`${API}/issue/{{ $json.cand_key }}?fields=summary,description,status,resolutiondate,comment`), "jira", {}, CONTINUE),
+    http("Jira - 후보 원본 조회", "GET", expr(`${API}/issue/{{ $json.cand_key }}?fields=*navigable,comment&expand=names`), "jira", {}, CONTINUE),
     code("Code - 2차 확인 요청", f + "code-suggest-verify.js"),
     ask("OCI GenAI - 2차 확인"),
     code(end, f + "code-suggest-comment.js"),

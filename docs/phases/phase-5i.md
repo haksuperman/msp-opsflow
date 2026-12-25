@@ -4,13 +4,14 @@
 
 ## Status and scope
 
-- **Status (2026-12-22):** partly verified. Both workflows are built, published and run in dry-run mode; bot comments are left out of the morning briefing and the daytime check. Not yet confirmed: turning the comments on and the first real comment. Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
+- **Status (2026-12-25):** partly verified. Both workflows run in operation with comments on since 2026-12-24 (5I.9). Seen in operation: a same-target, different-task case was suggested; 5I.10 (flow cards) is built and checked locally to fix that, not yet applied on the VM. Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
-  - `opsflow-similar-suggest` (every 5 minutes) summarises each new issue the same way, takes the 30 nearest cards by vector search, lets the AI pick at most three, reads those originals and their engineer comments again from Jira, lets the AI check once more, and builds the comment. It also stores a provisional card for each new issue right away, so new issues registered together, or one right after another, find each other without waiting for the card workflow; the card workflow replaces it with the full card on its next run.
+  - `opsflow-similar-suggest` (every 5 minutes) summarises each new issue the same way, including the engineer comments it already has. It takes the 30 nearest cards by vector search plus up to 5 cards with the same error code, lets the AI pick up to five broadly, reads those originals and their engineer comments again from Jira, lets the AI check strictly once more, and shows at most three in the comment. It also stores a provisional card for each new issue right away, so new issues registered together, or one right after another, find each other without waiting for the card workflow; the card workflow replaces it with the full card on its next run.
 - **Comments start off.** `similar_comment_enabled = false` builds the comment and shows it only in the n8n execution (dry run). Comments are turned on in 5I.9, after checking that the morning briefing, the daytime checks and the three-day rule leave out comments by `opsflow-bot` (SG-07).
-- **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. *Same problem* needs target, symptom and an error code or trigger; otherwise it drops to *worth a look*. *Worth a look* needs the same target or the same error code; otherwise the case is not shown. The second check takes cause, action and progress from the candidate's own record only.
+- **Flow cards (5I.10):** besides target and symptom, every card has a *purpose* (what the issue is trying to do, for example bucket backup or bucket creation and access) and a *process* (constraints found, options ruled out and why, the agreed direction), read from the engineer comments. The same target with a different purpose is a different task.
+- **Grades kept in code:** `Code - 댓글 구성` checks the AI's grade against the matched fields. A case is shown only when target and purpose (or symptom) match, or the error code matches even if the target differs. Between work requests the purpose (or the error code) must match. *Same problem* also needs an error code or trigger; otherwise it is *worth a look*. The new issue's own information decides; the candidate's flow only rules out other tasks and chooses what to show. The second check takes cause, action and progress from the candidate's own record only, and writes the reason as one sentence. Each case shows its title, and other customers' cases show the customer name, both taken by the code from the Jira original. The customer name is not sent to AI; the title goes to AI only without the `[customer]` prefix and with contacts and names hidden, as before.
 - **Before the AI:** names in Jira mentions become `@MSP담당N`, and e-mail addresses, phone numbers, IP addresses and OCIDs written in the text become `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`. Links (including Jira addresses) become `[링크]`. Customer names registered in the admin page (`alert_route`) become `[고객사]` and OpsFlow member display names become `[담당자]`, ignoring spaces. A name followed by a job title (for example `<NAME> 선임`, `<NAME>님`) or right after a customer name becomes `[이름]`. A short form of a customer name that is not registered, and names written with no title, can remain.
 - **Stored:** one card and vector per issue, and only state values for suggestions (`similar_issue_run`, `similar_issue_link`). Suggestion text, issue text and comments are not stored.
 
@@ -19,7 +20,7 @@
 - A VM shell in `<OPS_DIR>` and the n8n editor.
 - The morning briefing (Phase 5D) works, so `opsflow-genai-api-key`, `opsflow-jira-bot-work` and `opsflow-postgres` exist in n8n.
 - The repository clone `~/opsflow-repo` is up to date: `git -C ~/opsflow-repo pull --ff-only`.
-- Sources: [`0012_similar_issue.sql`](../../db/migrations/0012_similar_issue.sql); card workflow [`card-settings.sql`](../../workflows/opsflow-similar-card/card-settings.sql), [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js), [`code-card-candidates.js`](../../workflows/opsflow-similar-card/code-card-candidates.js), [`code-card-request.js`](../../workflows/opsflow-similar-card/code-card-request.js), [`code-card-result.js`](../../workflows/opsflow-similar-card/code-card-result.js), [`code-card-sql.js`](../../workflows/opsflow-similar-card/code-card-sql.js); suggestion workflow [`suggest-settings.sql`](../../workflows/opsflow-similar-suggest/suggest-settings.sql), [`code-suggest-select.js`](../../workflows/opsflow-similar-suggest/code-suggest-select.js), [`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js), [`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js), [`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js), [`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js), [`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js), [`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js), [`code-suggest-record-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-record-sql.js).
+- Sources: [`0012_similar_issue.sql`](../../db/migrations/0012_similar_issue.sql), [`0014_similar_flow_card.sql`](../../db/migrations/0014_similar_flow_card.sql); card workflow [`card-settings.sql`](../../workflows/opsflow-similar-card/card-settings.sql), [`code-card-search.js`](../../workflows/opsflow-similar-card/code-card-search.js), [`code-card-candidates.js`](../../workflows/opsflow-similar-card/code-card-candidates.js), [`code-card-request.js`](../../workflows/opsflow-similar-card/code-card-request.js), [`code-card-result.js`](../../workflows/opsflow-similar-card/code-card-result.js), [`code-card-sql.js`](../../workflows/opsflow-similar-card/code-card-sql.js); suggestion workflow [`suggest-settings.sql`](../../workflows/opsflow-similar-suggest/suggest-settings.sql), [`code-suggest-select.js`](../../workflows/opsflow-similar-suggest/code-suggest-select.js), [`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js), [`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js), [`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js), [`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js), [`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js), [`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js), [`code-suggest-record-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-record-sql.js).
 
 > **Placeholder** `<OPS_DIR>`: the folder of the Compose project ([Phase 2, step 2.1](phase-2.md)).
 
@@ -211,7 +212,7 @@ The workflows leave comments by `opsflow-bot` out of every AI input. They read i
   5. `Code - 신규 이슈 정리` ([`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js)), `If - 정리된 이슈 있음`, then `OCI GenAI - 질의 임베딩` (copy of `OCI GenAI - 카드 임베딩`, same Body Expression).
   6. `Code - 후보 검색 SQL` ([`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js)), `If - 검색할 이슈 있음`, then `Postgres - 후보 검색`: **Query** (Expression) `{{ $json.sql }}`; **Settings** → **Always Output Data** on.
   7. `Code - 1차 비교 요청` ([`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js)), `If - 비교할 후보 있음`, `OCI GenAI - 1차 비교` (copy of `OCI GenAI - 카드 요약`).
-  8. `Code - 1차 결과 정리` ([`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js)), `If - 확인할 후보 있음`, then `Jira - 후보 원본 조회`: `GET`, **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=summary,description,status,resolutiondate,comment`, `opsflow-jira-bot-work`, On Error *Continue*.
+  8. `Code - 1차 결과 정리` ([`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js)), `If - 확인할 후보 있음`, then `Jira - 후보 원본 조회`: `GET`, **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=*navigable,comment&expand=names`, `opsflow-jira-bot-work`, On Error *Continue*.
   9. `Code - 2차 확인 요청` ([`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js)), `OCI GenAI - 2차 확인` (copy of `OCI GenAI - 카드 요약`).
   10. `Code - 댓글 구성` ([`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js)). Connect the false sides of the five `If - … 있음` nodes to it.
   11. `If - 댓글 남김`, then `Jira - 제안 댓글 등록`: `POST`, **URL** (Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment`, `opsflow-jira-bot-work`, **Send Body** on, *JSON*, *Using JSON*, **Expression** `{{ JSON.stringify($json.comment_body) }}`; Batching `5` per `1000` ms; On Error *Continue*.
@@ -262,6 +263,47 @@ The morning briefing and the daytime checks read Jira comments. The queries of [
 - **What is left out:** comments by `opsflow-bot` are left out of the AI input, the comment count and the last comment time, so *no first record*, *record gap* and the promise check look only at people's comments. When a follow-up comment by `opsflow-bot` is the last change of an issue, the three-day rule counts from the last time the issue's card changed (people's records), not from the comment. Issues already handled as `dry_run` get no comment. A new issue whose suggestion still fails after three retries (`failed`, `attempts` 4, field `similar_failed` of the query) is tagged `유사 이슈 확인 실패` once, in the next morning briefing; with `ai_enabled = false` only issues already listed in the briefing show the tag.
 - **Source:** Recorded: sub-step 1 (2026-12-22); comments on and the first real comments (2026-12-24, two similar issues of one customer registered minutes apart, each listed as the other's case).
 
+### 5I.10 Switch to flow cards
+
+Cards made before this step have no purpose or process, so a backup request could be matched with a bucket-creation issue on the same bucket. This step adds the two columns, updates both workflows and remakes every card. Comments stay off until the new cards are checked.
+
+- **Where:** VM shell in `<OPS_DIR>`, then the n8n editor.
+- **Do:**
+  1. Turn comments off and add the columns (block 1).
+  2. In n8n open `opsflow-similar-card`. Paste the new code of [`code-card-request.js`](../../workflows/opsflow-similar-card/code-card-request.js), [`code-card-result.js`](../../workflows/opsflow-similar-card/code-card-result.js) and [`code-card-sql.js`](../../workflows/opsflow-similar-card/code-card-sql.js) into `Code - 카드 요청 구성`, `Code - 카드 결과 정리` and `Code - 카드 저장 SQL`. Or import the workflow again from [`workflows/setup.html`](../../workflows/setup.html) (5I.0b).
+  3. In `opsflow-similar-suggest` paste [`code-suggest-select.js`](../../workflows/opsflow-similar-suggest/code-suggest-select.js), [`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js), [`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js), [`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js), [`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js), [`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js) and [`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js) into the Code nodes of the same name (the comment at the top of each file names the node).
+     Then open `Jira - 후보 원본 조회` and change the end of the **URL** (Expression) from `?fields=summary,description,status,resolutiondate,comment` to `?fields=*navigable,comment&expand=names`, so the case title and the customer name can be shown. The whole field reads `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=*navigable,comment&expand=names`, with `<JIRA_API_BASE>` as it already is in the node.
+  4. **Publish** both. **Version name:** look up the last version in **Publish Timeline** and raise Y, for example `v1.3.0 - 흐름 카드(작업 목적·진행 흐름) 추가` and `v1.3.0 - 유사 판단에 작업 목적·댓글 흐름 반영`. **Describe changes:** `Code - 카드 요청 구성/결과 정리/저장 SQL: 작업 목적·진행 흐름 칸, 카드 버전 v2` and `Code 7개·후보 원본 조회 URL: 신규 이슈 댓글 읽기, 오류 코드 검색, 1차 5건·2차 엄격, 대상+목적 기준, 근거 문장, 제목·고객사 표시`.
+  5. Remake the cards (block 2). The card workflow remakes up to 30 cards per run, so a space of 300 issues takes about five hours; to go faster click **Execute workflow** in `opsflow-similar-card` a few times.
+  6. Check with synthetic issues as in 5I.7 and 5I.8: one pair with the same target and a different purpose (must not be shown) and one pair with the same purpose (must be shown). Then turn comments on (block 3).
+- **Paste:**
+
+  Block 1:
+
+  ```bash
+  cd <OPS_DIR>
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = false, updated_at = now() WHERE id = 1;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0014_similar_flow_card.sql
+  ```
+
+  Block 2:
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE similar_card_cursor SET since = '2000-01-01';"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT count(*) FILTER (WHERE purpose <> '') AS flow_cards, count(*) AS all_cards FROM similar_issue_card;"
+  ```
+
+  Block 3:
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
+  ```
+
+- **Success:** block 1 shows `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`. Both workflows publish without errors. After block 2, `flow_cards` grows run by run until it is close to `all_cards` (cards of issues with too little text can keep an empty purpose). In the check, `preview` leaves out the different-purpose pair and shows the same-purpose pair with a one-sentence reason (`유사 판단 근거: 둘 다 …`). Block 3 shows `UPDATE 1`.
+- **If it fails:** `column "purpose" … already exists`: 0014 was already applied; go on. `column "purpose" does not exist` in `Postgres - 카드 저장` or `Postgres - 후보 검색`: block 1 was not run on this database. `flow_cards` stays at 0: the card workflow still has the old `Code - 카드 요청 구성` (no `CARD_VERSION`); paste it again and publish. Executions show `GenAI 호출 실패` with `429`: too many calls at once; wait for the next runs.
+- **While cards are being remade:** old cards have an empty purpose. The code does not count a field the card does not have, so an old card can only pass on an error code or on symptom; this is why comments stay off until `flow_cards` is close to `all_cards`.
+- **Source:** Checked locally (2026-12-25, PostgreSQL with pgvector and synthetic cards): 0014 applies; all cards are remade after the version change; the error-code search adds a far card with the same code ignoring case and spaces; a new issue with engineer comments puts them in the AI input and leaves out bot comments; a same-target, different-purpose candidate that the AI graded *worth a look* on target alone is dropped by the code. Not yet done on the operations VM.
+
 ## Exit check
 
 The card table covers the issues of the space; a new synthetic issue gets a dry-run comment with the right past case within 5 minutes; nothing is written to Jira.
@@ -275,7 +317,8 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **Turn off:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;` Cards stay; nothing else changes.
 - **Remove:** `DROP TABLE similar_issue_link, similar_issue_run, similar_issue_card, similar_card_cursor; ALTER TABLE alert_setting DROP COLUMN similar_enabled, DROP COLUMN similar_comment_enabled;` The cards can always be made again from Jira.
 - **Another embedding model:** cards made with one model are not compared with another (`embed_model`). After a change set `UPDATE similar_card_cursor SET since = '2000-01-01';` and `DELETE FROM similar_issue_card;`, then run 5I.5 again.
-- **Limits** (top of each Code file): 30 cards per run, 5 new issues per run, 30 candidates, 3 cases, 10 follow-ups per run.
+- **Limits** (top of each Code file): 30 cards per run, 5 new issues per run, 30 candidates plus 5 with the same error code, 5 picks in the first check, 3 cases in the comment, 10 follow-ups per run.
+- **Card version:** when the card prompt or fields change, raise `CARD_VERSION` in `code-card-request.js` and reset the cursor (5I.10 block 2); every card is remade.
 
 ---
 
@@ -283,13 +326,14 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ### 상태와 범위
 
-- **상태 (2026-12-22):** 일부 검증. 두 워크플로를 구축해 Publish했고 dry run으로 돕니다. 아침 브리핑과 업무 중 확인에서 봇 댓글을 뺍니다. 확인 전: 댓글 켜기와 첫 실제 댓글. 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
+- **상태 (2026-12-25):** 일부 검증. 두 워크플로가 운영에서 돌고, 2026-12-24부터 댓글이 켜져 있습니다(5I.9). 운영에서 본 문제: 대상은 같지만 다른 작업인 사례가 제안됨. 이를 고치는 5I.10(흐름 카드)을 만들어 로컬에서 확인했고, VM에는 아직 적용하지 않았습니다. 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
-  - `opsflow-similar-suggest`(5분마다)는 신규 이슈를 같은 모양으로 정리하고, 벡터 검색으로 가까운 카드 30개를 골라 AI가 최대 3건을 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 한 번 더 확인한 뒤 댓글을 만듭니다. 신규 이슈의 임시 카드도 바로 저장해서, 함께 또는 연달아 등록된 신규 이슈끼리 카드 워크플로를 기다리지 않고 서로 찾습니다. 임시 카드는 카드 워크플로가 다음 실행에서 정식 카드로 바꿉니다.
+  - `opsflow-similar-suggest`(5분마다)는 신규 이슈를 이미 달린 엔지니어 댓글까지 포함해 같은 모양으로 정리합니다. 벡터 검색으로 가까운 카드 30개에 오류 코드가 같은 카드를 최대 5개 더해, AI가 최대 5건을 넓게 고르게 합니다. 고른 건의 원본과 엔지니어 댓글을 Jira에서 다시 읽어 AI가 엄격하게 한 번 더 확인하고, 댓글에는 최대 3건을 보여 줍니다. 신규 이슈의 임시 카드도 바로 저장해서, 함께 또는 연달아 등록된 신규 이슈끼리 카드 워크플로를 기다리지 않고 서로 찾습니다. 임시 카드는 카드 워크플로가 다음 실행에서 정식 카드로 바꿉니다.
 - **처음에는 댓글을 꺼 둡니다.** `similar_comment_enabled = false`이면 댓글을 만들어 n8n 실행 결과에만 보여 줍니다(dry run). 댓글은 아침 브리핑, 업무 중 확인, 3영업일 규칙이 `opsflow-bot` 댓글을 빼는지(SG-07) 확인한 뒤 5I.9에서 켭니다.
-- **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. *같은 문제*는 대상, 증상과 오류 코드나 계기 중 하나가 맞아야 하고, 아니면 *참고할 만함*으로 낮춥니다. *참고할 만함*은 대상이나 오류 코드가 같아야 하고, 아니면 보여 주지 않습니다. 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져옵니다.
+- **흐름 카드(5I.10):** 카드마다 대상과 증상에 더해 *작업 목적*(무엇을 하려는지, 예: 버킷 백업 설정, 버킷 생성과 접근 권한 설정)과 *진행 흐름*(확인한 제약, 제외한 방안과 이유, 정한 방향)을 엔지니어 댓글에서 읽어 담습니다. 대상이 같아도 작업 목적이 다르면 다른 작업입니다.
+- **등급은 코드로 한 번 더 확인:** `Code - 댓글 구성`이 AI가 매긴 등급을 맞은 항목과 대조합니다. 대상과 작업 목적(또는 증상)이 함께 같거나, 대상은 달라도 오류 코드가 같을 때만 보여 줍니다. 작업 요청끼리는 작업 목적(또는 오류 코드)이 같아야 합니다. *같은 문제*는 여기에 오류 코드나 계기 중 하나도 같아야 하고, 아니면 *참고할 만함*입니다. 판단은 신규 이슈에 있는 정보로 하고, 후보의 흐름은 다른 작업을 빼고 보여 줄 내용을 고르는 데만 씁니다. 2차 확인은 원인, 조치, 진행 내용을 후보 자신의 기록에서만 가져오고, 근거를 한 문장으로 씁니다. 사례마다 제목을, 다른 고객사 사례에는 고객사 이름도 보여 주며, 둘 다 코드가 Jira 원본에서 가져옵니다. 고객사 이름은 AI에 보내지 않고, 제목은 전처럼 `[고객사]` 머리말을 떼고 연락처·이름을 가린 것만 AI에 보냅니다.
 - **AI에 보내기 전:** Jira 멘션 이름은 `@MSP담당N`으로, 본문에 그냥 적힌 이메일, 전화번호, IP 주소, OCID는 `[이메일]`, `[전화번호]`, `[IP]`, `[OCID]`로 바꿉니다. 링크(Jira 주소 포함)는 `[링크]`로 바꿉니다. 관리자 페이지에 등록된 고객사 이름(`alert_route`)은 `[고객사]`로, OpsFlow 회원 표시 이름은 `[담당자]`로 바꾸며 띄어쓰기 차이는 무시합니다. 직함이 붙은 이름(예: `<NAME> 선임`, `<NAME>님`)과 고객사 이름 바로 뒤의 이름은 `[이름]`으로 바꿉니다. 등록되지 않은 고객사 줄임말과 직함 없이 적힌 이름은 남을 수 있습니다.
 - **저장하는 것:** 이슈마다 카드와 벡터 하나, 그리고 제안의 상태값(`similar_issue_run`, `similar_issue_link`)만 저장합니다. 제안 내용, 이슈 본문, 댓글은 저장하지 않습니다.
 
@@ -489,7 +533,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
   5. `Code - 신규 이슈 정리`([`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js)), `If - 정리된 이슈 있음`, `OCI GenAI - 질의 임베딩`(`OCI GenAI - 카드 임베딩` 복사, 같은 Body Expression).
   6. `Code - 후보 검색 SQL`([`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js)), `If - 검색할 이슈 있음`, `Postgres - 후보 검색`: **Query**(Expression) `{{ $json.sql }}`, **Settings** → **Always Output Data** 켬.
   7. `Code - 1차 비교 요청`([`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js)), `If - 비교할 후보 있음`, `OCI GenAI - 1차 비교`(`OCI GenAI - 카드 요약` 복사).
-  8. `Code - 1차 결과 정리`([`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js)), `If - 확인할 후보 있음`, `Jira - 후보 원본 조회`: `GET`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=summary,description,status,resolutiondate,comment`, `opsflow-jira-bot-work`, On Error *Continue*.
+  8. `Code - 1차 결과 정리`([`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js)), `If - 확인할 후보 있음`, `Jira - 후보 원본 조회`: `GET`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=*navigable,comment&expand=names`, `opsflow-jira-bot-work`, On Error *Continue*.
   9. `Code - 2차 확인 요청`([`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js)), `OCI GenAI - 2차 확인`(`OCI GenAI - 카드 요약` 복사).
   10. `Code - 댓글 구성`([`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js)). `If - … 있음` 다섯 개의 false 쪽을 여기에 연결합니다.
   11. `If - 댓글 남김`, 이어서 `Jira - 제안 댓글 등록`: `POST`, **URL**(Expression) `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.issue_key }}/comment`, `opsflow-jira-bot-work`, **Send Body** 켬, *JSON*, *Using JSON*, **Expression** `{{ JSON.stringify($json.comment_body) }}`, Batching `5`개 `1000` ms, On Error *Continue*.
@@ -540,6 +584,47 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **빼는 범위:** `opsflow-bot` 댓글은 AI 입력, 댓글 수, 마지막 댓글 시각에서 빠지므로 *첫 기록 없음*, *기록 공백*, 약속 확인은 사람 댓글만 봅니다. `opsflow-bot`의 후속 댓글이 이슈의 마지막 변경이면, 3영업일 규칙은 그 댓글이 아니라 이슈 카드가 마지막으로 바뀐 시각(사람의 기록)부터 셉니다. 이미 `dry_run`으로 처리된 이슈에는 댓글이 달리지 않습니다. 제안이 재시도 3번 뒤에도 실패한 신규 이슈(`failed`, `attempts` 4, 쿼리의 `similar_failed`)는 다음 아침 브리핑에 `유사 이슈 확인 실패` 표시가 한 번 붙습니다. `ai_enabled = false`이면 브리핑에 이미 나오는 이슈에만 붙습니다.
 - **근거:** 기록: 1번(2026-12-22), 댓글 켜기와 첫 실제 댓글(2026-12-24, 같은 고객사에서 몇 분 간격으로 등록된 비슷한 이슈 두 건이 서로를 사례로 표시).
 
+#### 5I.10 흐름 카드로 바꾸기
+
+이 단계 전에 만든 카드에는 작업 목적과 진행 흐름이 없어서, 백업 요청에 같은 버킷의 생성·권한 이슈가 비슷하다고 나올 수 있습니다. 이 단계에서 칸 두 개를 더하고 두 워크플로를 바꾼 뒤 카드를 모두 다시 만듭니다. 새 카드를 확인할 때까지 댓글은 꺼 둡니다.
+
+- **화면:** `<OPS_DIR>`의 VM 셸, 이어서 n8n 편집기.
+- **할 일:**
+  1. 댓글을 끄고 칸을 더합니다(블록 1).
+  2. n8n에서 `opsflow-similar-card`를 엽니다. [`code-card-request.js`](../../workflows/opsflow-similar-card/code-card-request.js), [`code-card-result.js`](../../workflows/opsflow-similar-card/code-card-result.js), [`code-card-sql.js`](../../workflows/opsflow-similar-card/code-card-sql.js)의 새 코드를 `Code - 카드 요청 구성`, `Code - 카드 결과 정리`, `Code - 카드 저장 SQL`에 붙여 넣습니다. 또는 [`workflows/setup.html`](../../workflows/setup.html)에서 워크플로를 다시 가져옵니다(5I.0b).
+  3. `opsflow-similar-suggest`에서 [`code-suggest-select.js`](../../workflows/opsflow-similar-suggest/code-suggest-select.js), [`code-suggest-query.js`](../../workflows/opsflow-similar-suggest/code-suggest-query.js), [`code-suggest-search-sql.js`](../../workflows/opsflow-similar-suggest/code-suggest-search-sql.js), [`code-suggest-compare.js`](../../workflows/opsflow-similar-suggest/code-suggest-compare.js), [`code-suggest-pick.js`](../../workflows/opsflow-similar-suggest/code-suggest-pick.js), [`code-suggest-verify.js`](../../workflows/opsflow-similar-suggest/code-suggest-verify.js), [`code-suggest-comment.js`](../../workflows/opsflow-similar-suggest/code-suggest-comment.js)를 이름이 같은 Code 노드에 붙여 넣습니다(각 파일 첫 줄 주석에 노드 이름이 있습니다).
+     이어서 `Jira - 후보 원본 조회`를 열고 **URL**(Expression) 끝을 `?fields=summary,description,status,resolutiondate,comment`에서 `?fields=*navigable,comment&expand=names`로 바꿉니다. 사례 제목과 고객사 이름을 보여 주기 위해서입니다. 전체 값은 `<JIRA_API_BASE>/rest/api/3/issue/{{ $json.cand_key }}?fields=*navigable,comment&expand=names`이고, `<JIRA_API_BASE>`는 노드에 이미 있는 값 그대로 둡니다.
+  4. 둘 다 **Publish**합니다. **Version name:** **Publish Timeline**에서 직전 버전을 보고 Y를 올립니다. 예: `v1.3.0 - 흐름 카드(작업 목적·진행 흐름) 추가`, `v1.3.0 - 유사 판단에 작업 목적·댓글 흐름 반영`. **Describe changes:** `Code - 카드 요청 구성/결과 정리/저장 SQL: 작업 목적·진행 흐름 칸, 카드 버전 v2`, `Code 7개·후보 원본 조회 URL: 신규 이슈 댓글 읽기, 오류 코드 검색, 1차 5건·2차 엄격, 대상+목적 기준, 근거 문장, 제목·고객사 표시`.
+  5. 카드를 다시 만듭니다(블록 2). 카드 워크플로는 실행마다 30개씩 다시 만들므로 이슈 300건이면 5시간쯤 걸립니다. 빨리 하려면 `opsflow-similar-card`에서 **Execute workflow**를 몇 번 누릅니다.
+  6. 5I.7, 5I.8처럼 가상 이슈로 확인합니다. 대상은 같고 작업 목적이 다른 쌍(나오면 안 됨) 하나와 작업 목적이 같은 쌍(나와야 함) 하나를 씁니다. 그다음 댓글을 켭니다(블록 3).
+- **붙여 넣을 내용:**
+
+  블록 1:
+
+  ```bash
+  cd <OPS_DIR>
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = false, updated_at = now() WHERE id = 1;"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -v ON_ERROR_STOP=1 < ~/opsflow-repo/db/migrations/0014_similar_flow_card.sql
+  ```
+
+  블록 2:
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE similar_card_cursor SET since = '2000-01-01';"
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "SELECT count(*) FILTER (WHERE purpose <> '') AS flow_cards, count(*) AS all_cards FROM similar_issue_card;"
+  ```
+
+  블록 3:
+
+  ```bash
+  sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c "UPDATE alert_setting SET similar_comment_enabled = true, updated_at = now() WHERE id = 1;"
+  ```
+
+- **성공 시:** 블록 1에 `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`이 나옵니다. 두 워크플로가 오류 없이 Publish됩니다. 블록 2 뒤 `flow_cards`가 실행마다 늘어 `all_cards`에 가까워집니다(내용이 너무 적은 이슈는 작업 목적이 빈 채로 남을 수 있습니다). 확인에서 `preview`에 목적이 다른 쌍은 빠지고, 목적이 같은 쌍은 한 문장 근거(`유사 판단 근거: 둘 다 …`)와 함께 나옵니다. 블록 3에 `UPDATE 1`이 나옵니다.
+- **실패 시 확인:** `column "purpose" … already exists`: 0014가 이미 적용됐으니 계속합니다. `Postgres - 카드 저장`이나 `Postgres - 후보 검색`에서 `column "purpose" does not exist`: 이 DB에 블록 1을 실행하지 않았습니다. `flow_cards`가 0에서 늘지 않음: 카드 워크플로에 옛 `Code - 카드 요청 구성`(`CARD_VERSION` 없음)이 남아 있습니다. 다시 붙여 넣고 Publish합니다. Executions에 `429`와 함께 `GenAI 호출 실패`: 한꺼번에 너무 많이 불렀습니다. 다음 실행을 기다립니다.
+- **카드를 다시 만드는 동안:** 옛 카드는 작업 목적이 비어 있습니다. 코드는 카드에 없는 항목을 같다고 세지 않으므로, 옛 카드는 오류 코드나 증상이 같을 때만 통과할 수 있습니다. 그래서 `flow_cards`가 `all_cards`에 가까워질 때까지 댓글을 꺼 둡니다.
+- **근거:** 로컬 확인(2026-12-25, pgvector가 있는 PostgreSQL과 가상 카드): 0014 적용, 버전이 바뀐 뒤 카드 전체 다시 만듦, 오류 코드 검색이 대소문자·공백을 무시하고 먼 카드를 더함, 엔지니어 댓글이 있는 신규 이슈는 댓글을 AI 입력에 넣고 봇 댓글은 뺌, AI가 대상만으로 *참고할 만함*을 준 대상 같고 목적 다른 후보를 코드가 뺌. 운영 VM에는 아직 적용하지 않았습니다.
+
 ### 완료 확인
 
 카드 표가 스페이스의 이슈를 덮고, 신규 가상 이슈에 5분 안에 맞는 과거 사례가 담긴 dry run 댓글이 만들어지며, Jira에는 아무것도 쓰지 않습니다.
@@ -553,7 +638,8 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **끄기:** `UPDATE alert_setting SET similar_enabled = false, updated_at = now() WHERE id = 1;` 카드는 남고 다른 것은 바뀌지 않습니다.
 - **없애기:** `DROP TABLE similar_issue_link, similar_issue_run, similar_issue_card, similar_card_cursor; ALTER TABLE alert_setting DROP COLUMN similar_enabled, DROP COLUMN similar_comment_enabled;` 카드는 Jira에서 언제든 다시 만들 수 있습니다.
 - **다른 임베딩 모델:** 한 모델로 만든 카드는 다른 모델과 비교하지 않습니다(`embed_model`). 모델을 바꾸면 `UPDATE similar_card_cursor SET since = '2000-01-01';`과 `DELETE FROM similar_issue_card;`를 실행하고 5I.5를 다시 합니다.
-- **한도**(각 Code 파일 맨 위): 실행마다 카드 30개, 신규 이슈 5건, 후보 30개, 사례 3건, 후속 댓글 10개.
+- **한도**(각 Code 파일 맨 위): 실행마다 카드 30개, 신규 이슈 5건, 후보 30개와 오류 코드가 같은 카드 5개, 1차에서 5건, 댓글에 사례 3건, 후속 댓글 10개.
+- **카드 버전:** 카드 프롬프트나 칸을 바꾸면 `code-card-request.js`의 `CARD_VERSION`을 올리고 커서를 되돌립니다(5I.10 블록 2). 카드가 모두 다시 만들어집니다.
 
 ---
 

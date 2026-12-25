@@ -35,16 +35,21 @@ reqs.forEach((q, i) => {
       attempts: q.attempts,
       request_type: TYPES.includes(d.request_type) ? d.request_type : 'unclear',
       target: clean(d.target, 80),
+      purpose: clean(d.purpose, 80),
       symptom,
       error_text: clean(d.error_text, 120),
       trigger_condition: clean(d.trigger_condition, 120),
+      process: clean(d.process, 200),
+      comments: q.comments || [],
     };
     card.embed_text = [
       `[${TYPE_LABEL[card.request_type]}] ${card.summary}`,
       `대상: ${card.target}`,
+      card.purpose ? `목적: ${card.purpose}` : '',
       `증상: ${card.symptom}`,
       card.error_text ? `오류: ${card.error_text}` : '',
       card.trigger_condition ? `계기: ${card.trigger_condition}` : '',
+      card.process ? `흐름: ${card.process}` : '',
     ].filter(Boolean).join('\n');
     queries.push(card);
   } catch (e) {

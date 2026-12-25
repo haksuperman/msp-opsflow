@@ -3,13 +3,16 @@
 // 출력:
 //  - 댓글 쓰기가 켜져 있고 남길 댓글이 있으면: 댓글마다 { kind, issue_key, comment_body, ... }. 첫 항목에 run(처리 결과)
 //  - 아니면: { skip: true, write, run, preview } 하나. 댓글 쓰기가 꺼져 있을 때는 preview에서 댓글 내용을 확인합니다(dry run).
-// 약함(weak)으로 다시 매겨진 후보는 빼고, 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
-// 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않고, AI가 정리한 증상과 링크만 씁니다.
+// 약함(weak)으로 다시 매겨진 후보는 빼고, 최대 3건을 보여 줍니다(1차는 5건까지 넓게 고름).
+// 근거는 AI가 쓴 한 문장(예: 둘 다 버킷 백업 설정 요청)으로 보여 주고, 없으면 같은 항목 이름을 씁니다.
+// 사례마다 '이슈 키 : [고객사] 제목 (상태, 등급)'으로 쓰고, 근거와 내용은 하위 불릿으로 씁니다. 같은 고객사 사례가 먼저 나옵니다(2026-12-25 결정).
+// 제목과 고객사 이름은 AI가 아니라 Jira 원본에서 코드가 가져옵니다.
 // Jira 링크 주소는 AI가 아니라 코드가 alert_setting.jira_site_url로 만듭니다.
 const MAX_FOLLOWUPS = 10;
+const MAX_SHOWN = 3;
 const GRADES = ['same', 'related'];
 const GRADE_LABEL = { same: '같은 문제', related: '참고할 만함' };
-const FIELD_LABEL = { target: '대상', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
+const FIELD_LABEL = { target: '대상', purpose: '작업 목적', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
 const ran = name => { try { return $(name).isExecuted; } catch (e) { return false; } };
 
 const setting = $('Postgres - 제안 설정 읽기').first().json;
@@ -51,22 +54,29 @@ const txt = (text, opt = {}) => {
 };
 const para = (...nodes) => ({ type: 'paragraph', content: nodes.filter(n => n && n.text !== '') });
 const bullets = items => ({ type: 'bulletList', content: items.map(blocks => ({ type: 'listItem', content: blocks })) });
-const plain = doc => doc.content.map(b => {
-  if (b.type === 'paragraph') return b.content.map(n => n.text).join('');
-  return b.content.map(li => '- ' + li.content.map(p => p.content.map(n => n.text).join('')).join('\n  ')).join('\n');
-}).join('\n');
+// 미리보기(preview)용 글. 하위 목록은 두 칸 들여 씁니다.
+const plainBlock = (b, depth) => {
+  if (b.type === 'paragraph') return '  '.repeat(depth) + b.content.map(n => n.text).join('');
+  return b.content.map(li => li.content.map((c, k) => (c.type === 'paragraph'
+    ? '  '.repeat(depth) + (k === 0 ? '- ' : '  ') + c.content.map(n => n.text).join('')
+    : plainBlock(c, depth + 1))).join('\n')).join('\n');
+};
+const plain = doc => doc.content.map(b => plainBlock(b, 0)).join('\n');
 
 const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
-const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 판단은 원본 이슈를 확인한 뒤 해 주세요.'));
+const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 원본 이슈를 확인한 뒤 판단해 주세요.'));
 
 const caseBlocks = c => {
-  const state = c.issue_state === 'resolved'
-    ? `해결됨${kstDate(c.resolved_at) ? `(${kstDate(c.resolved_at)})` : ''}`
-    : '진행 중';
-  const why = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
+  const fields = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const why = c.reason || (fields ? `같은 항목: ${fields}` : '');
   const lines = [
-    para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` · ${state} · ${GRADE_LABEL[c.grade]}${why ? ` · 근거: ${why}` : ''}`)),
-    c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
+    // 첫 줄: 이슈 키 : [고객사] 제목 (상태, 등급). 아래 하위 불릿은 비슷하다고 본 근거와 내용입니다.
+    para(txt(c.issue_key, { href: link(c.issue_key) }),
+      txt(`${c.title ? ` : ${c.customer_name ? `[${c.customer_name}] ` : ''}${c.title}` : ''} (${state}, ${GRADE_LABEL[c.grade]})`)),
+    why ? para(txt(`유사 판단 근거: ${why}`)) : null,
+    // 증상은 제목과 겹치는 일이 많아, 제목을 못 읽었을 때만 씁니다.
+    !c.title && c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
   if (c.issue_state === 'resolved') {
     if (c.cause || c.action) {
@@ -76,10 +86,12 @@ const caseBlocks = c => {
       lines.push(para(txt('기록된 원인·조치가 없어요. 원본 이슈를 확인해 주세요.')));
     }
   } else {
-    lines.push(para(txt(`지금까지 진행: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
+    lines.push(para(txt(`진행 상황: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
   }
   if (c.check_first) lines.push(para(txt(`먼저 확인할 점: ${c.check_first}`)));
-  return lines.filter(Boolean);
+  // 첫 줄(이슈 키, 상태, 등급) 아래 항목은 하위 목록으로 둡니다.
+  const [head, ...rest] = lines.filter(Boolean);
+  return rest.length ? [head, bullets(rest.map(p => [p]))] : [head];
 };
 
 const comments = [];
@@ -109,14 +121,19 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
         const matched = (Array.isArray(v.matched) ? v.matched : []).filter(m => FIELD_LABEL[m]);
         const has = k => matched.includes(k);
         // 등급 기준을 코드로 한 번 더 지킵니다. AI가 기준보다 후하게 매긴 경우를 낮추거나 뺍니다.
-        // same: 대상과 증상이 같고 오류 코드나 계기 중 하나가 같음. related: 대상이 같거나 오류 코드가 같음.
+        // 대상만 같은 것은 통과하지 않습니다. 대상과 작업 목적(또는 증상)이 함께 같거나, 오류 코드가 같아야 합니다.
+        // 작업 요청(task)끼리는 작업 목적이 같아야 합니다(같은 버킷이라도 백업과 생성·권한은 다른 작업).
+        // same: 위 조건에 더해 오류 코드나 계기 중 하나도 같음.
+        const core = has('target') && (has('purpose') || has('symptom'));
+        const taskOk = !(c.request_type === 'task') || has('purpose') || has('error');
+        if (!(core || has('error')) || !taskOk) continue;
         let grade = v.grade;
-        if (grade === 'same' && !(has('target') && has('symptom') && (has('error') || has('trigger')))) grade = 'related';
-        if (grade === 'related' && !(has('target') || has('error'))) continue;
+        if (grade === 'same' && !(core && (has('error') || has('trigger')))) grade = 'related';
         shown.push({
           ...c,
           grade,
           matched,
+          reason: clean(v.reason, 80),
           symptom: clean(c.card.symptom, 120),
           cause: c.issue_state === 'resolved' ? clean(v.cause, 160) : '',
           action: c.issue_state === 'resolved' ? clean(v.action, 160) : '',
@@ -125,18 +142,11 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
         });
       }
       if (!shown.length) { noMatch.push({ issue_key: q.issue_key, attempts: q.attempts }); return; }
-      shown.sort((a, b) => (a.grade === b.grade ? 0 : a.grade === 'same' ? -1 : 1));
-      const same = shown.filter(c => c.same_customer);
-      const other = shown.filter(c => !c.same_customer);
-      const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`))];
-      if (same.length) {
-        content2.push(para(txt('같은 고객사 사례', { strong: true })));
-        content2.push(bullets(same.map(caseBlocks)));
-      }
-      if (other.length) {
-        content2.push(para(txt('다른 고객사 사례', { strong: true })));
-        content2.push(bullets(other.map(caseBlocks)));
-      }
+      // 같은 문제 먼저, 같은 등급이면 같은 고객사 먼저(배열 정렬은 안정 정렬이라 AI가 고른 순서는 유지)
+      shown.sort((a, b) => (a.grade === b.grade ? (a.same_customer === b.same_customer ? 0 : a.same_customer ? -1 : 1) : a.grade === 'same' ? -1 : 1));
+      shown.splice(MAX_SHOWN);
+      // 고객사 이름이 각 사례 제목 앞에 있으므로 같은/다른 고객사 묶음 제목은 두지 않고, 같은 고객사 사례를 먼저 씁니다(정렬은 위에서).
+      const content2 = [para(HEAD, txt(` 비슷한 이슈 ${shown.length}건을 찾았어요.`)), bullets(shown.map(caseBlocks))];
       content2.push(FOOT);
       const doc = { type: 'doc', version: 1, content: content2 };
       comments.push({
