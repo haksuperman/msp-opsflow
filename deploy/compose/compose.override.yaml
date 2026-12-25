@@ -1,5 +1,5 @@
-# OpsFlow 웹 입구(frontend): 접수 웹(/)과 설정 화면(/admin/)을 한 nginx 서비스로 연다(Phase 5F·5G).
-# 백엔드(backend): 설정 화면이 부르는 작은 Node.js 서버. <OPS_DIR>/backend에 services/backend를 복사해 빌드한다(5F.3).
+# OpsFlow 웹 입구(frontend): 접수 웹(/)과 설정 화면(/admin/)을 한 nginx 서비스로 연다(Phase 3).
+# 백엔드(backend): 설정 화면이 부르는 작은 Node.js 서버. <OPS_DIR>/backend에 services/backend를 복사해 빌드한다(3.4–3.8).
 # Compose 폴더(<OPS_DIR>)에 compose.override.yaml로 둔다. 기존 compose.yaml은 고치지 않는다.
 # 값은 같은 폴더의 비공개 .env에서 읽는다. frontend/nginx.conf는 컨테이너를 띄우기 전에 복사한다
 # (없으면 Docker가 같은 이름의 빈 폴더를 만들어 nginx가 시작하지 못한다).
@@ -11,7 +11,7 @@ services:
     depends_on:
       - n8n
       - backend
-    # 기본: 127.0.0.1(SSH 포워딩). API Gateway(Phase 7): OPSFLOW_WEB_BIND=<VM 사설 IP>로 API Gateway만 받게 열고, VM NSG로 Gateway 서브넷만 허용한다.
+    # 기본: 127.0.0.1(SSH 포워딩). API Gateway(Phase 8): OPSFLOW_WEB_BIND=<VM 사설 IP>로 API Gateway만 받게 열고, VM NSG로 Gateway 서브넷만 허용한다.
     ports:
       - "${OPSFLOW_WEB_BIND:-127.0.0.1}:8080:8080"
     environment:
@@ -19,9 +19,9 @@ services:
       OPSFLOW_BACKEND_KEY: ${OPSFLOW_BACKEND_KEY:?OPSFLOW_BACKEND_KEY is required}
       OPSFLOW_SESSION_SECRET: ${OPSFLOW_SESSION_SECRET:?OPSFLOW_SESSION_SECRET is required}
       OPSFLOW_JIRA_BROWSE_BASE: ${OPSFLOW_JIRA_BROWSE_BASE:-}
-      # Phase 7: API Gateway 서브넷 CIDR. 이 주소에서 온 요청만 X-Forwarded-For의 접속자 IP를 믿는다.
+      # Phase 8: API Gateway 서브넷 CIDR. 이 주소에서 온 요청만 X-Forwarded-For의 접속자 IP를 믿는다.
       OPSFLOW_TRUSTED_PROXY: ${OPSFLOW_TRUSTED_PROXY:-127.0.0.1/32}
-      # Phase 7: on. HTTPS는 Gateway에서 끝나고 nginx는 HTTP로 받으므로 로그인 쿠키에 Secure를 직접 붙인다.
+      # Phase 8: on. HTTPS는 Gateway에서 끝나고 nginx는 HTTP로 받으므로 로그인 쿠키에 Secure를 직접 붙인다.
       OPSFLOW_COOKIE_SECURE: ${OPSFLOW_COOKIE_SECURE:-off}
       NGINX_ENVSUBST_FILTER: "^OPSFLOW_"
     volumes:
@@ -54,9 +54,9 @@ services:
       OPSFLOW_JIRA_PROJECT_KEY: ${OPSFLOW_JIRA_PROJECT_KEY:-}
       OPSFLOW_JIRA_ISSUE_TYPE_ID: ${OPSFLOW_JIRA_ISSUE_TYPE_ID:-}
       OPSFLOW_JIRA_CUSTOMER_FIELD: ${OPSFLOW_JIRA_CUSTOMER_FIELD:-}
-      # JSM 요청을 불러올 JSM 프로젝트 키(쉼표로 구분, Phase 5H). 비어 있으면 접수 웹의 JSM 불러오기가 꺼집니다.
+      # JSM 요청을 불러올 JSM 프로젝트 키(쉼표로 구분, Phase 4D). 비어 있으면 접수 웹의 JSM 불러오기가 꺼집니다.
       OPSFLOW_JSM_PROJECT_KEYS: ${OPSFLOW_JSM_PROJECT_KEYS:-}
-      # 조용한 실패 감시(5F.8). 비워 두면 감시를 끕니다.
+      # 조용한 실패 감시(6.4). 비워 두면 감시를 끕니다.
       OPSFLOW_OPS_CHANNEL_ID: ${OPSFLOW_OPS_CHANNEL_ID:-}
       OPSFLOW_WATCH_BRIEFING_AT: ${OPSFLOW_WATCH_BRIEFING_AT:-09:30}
       OPSFLOW_WATCH_CHECK_AT: ${OPSFLOW_WATCH_CHECK_AT:-14:30}

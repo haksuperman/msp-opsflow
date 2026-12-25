@@ -1,4 +1,4 @@
-// OpsFlow 설정 화면(/admin/, Phase 5F.2~5F.4): 로그인한 사용자와 역할, 고객사 연결(관리자·운영자는 연결·수정·테스트 메시지·연결 해제), 알림 설정, 최근 실행, 변경 기록.
+// OpsFlow 설정 화면(/admin/, Phase 3.1–3.3~6.1): 로그인한 사용자와 역할, 고객사 연결(관리자·운영자는 연결·수정·테스트 메시지·연결 해제), 알림 설정, 최근 실행, 변경 기록.
 // 모양은 접수 웹과 같은 틀(어두운 상단 띠, 흰 패널)을 쓴다.
 // ?mock=admin|operator|engineer|viewer|forbidden 은 API를 부르지 않고 가상 응답으로 화면만 확인한다.
 "use strict";
@@ -328,7 +328,7 @@ async function loadOverview(useMock) {
     : '<p class="empty">변경 기록이 없습니다.</p>');
 }
 
-// ---------- 알림 스위치·Jira 주소·AI 판단·휴무일·회원(5F.5·5G.4) ----------
+// ---------- 알림 스위치·Jira 주소·AI 판단·휴무일·회원(6.2–6.3·6.2) ----------
 const $id = x => document.getElementById(x);
 let SETTINGS = {};
 let HOLIDAYS = [];
@@ -595,7 +595,7 @@ function mockSettings(p) {
   return { status: 200, body: { status: "ok", action: p.action, result: "saved", data } };
 }
 
-// ---------- 고객사 연결 수정(5F.4): 관리자·운영자만 ----------
+// ---------- 고객사 연결 수정(6.1): 관리자·운영자만 ----------
 const FIELDS = ["channel_id", "owner", "backup", "reason"];
 let editing = null;
 let lastFocus = null;
@@ -630,7 +630,7 @@ function closeEditor() {
   if (lastFocus && lastFocus.focus) lastFocus.focus();
 }
 
-// 수정 패널: ID를 넣으면 칸 아래에 Slack 이름을 보여 준다(입력을 멈추고 0.4초 뒤).
+// 수정 패널: ID를 넣으면 칸 아래에 Slack 이름을 보여 준다(입력을 멈추고 1A.4초 뒤).
 const sidTimers = {};
 async function showSidHint(field) {
   const el = document.querySelector(`[data-sid-for="${field}"]`);

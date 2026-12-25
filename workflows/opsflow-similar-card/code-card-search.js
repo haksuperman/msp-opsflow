@@ -7,7 +7,7 @@
 const setting = $input.first().json;
 const botId = String(setting.jira_bot_account_id || '');
 if (!botId) {
-  throw new Error('alert_setting.jira_bot_account_id가 비어 있습니다. Phase 5I 가이드 5I.3에서 서비스 계정 ID를 넣으세요.');
+  throw new Error('alert_setting.jira_bot_account_id가 비어 있습니다. Phase 7 가이드 7.3에서 서비스 계정 ID를 넣으세요.');
 }
 const since = new Date(setting.since);
 if (isNaN(since)) throw new Error('similar_card_cursor.since 값을 읽지 못했습니다.');

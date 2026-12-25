@@ -28,4 +28,4 @@ Write the PR title and body in Korean. Never include real customer or vendor dat
 - [ ] 가상 데이터만 사용, 실제 ID·토큰·주소·고객사 이름 없음 / Synthetic data only
 - [ ] **Sensitive data check**가 통과함(PR 제목·본문·커밋 메시지 포함) / The Sensitive data check passed (title, body and commit messages included)
 - [ ] n8n을 Publish했다면 Version name(`vX.Y.Z - 변경 요약`)과 Describe changes를 적음 / n8n publish name and description recorded
-- [ ] 검증 결과는 구축 계획(`docs/oci-rollout-plan.md`)에 기록함 / Verification results recorded in the rollout plan
+- [ ] 문서에는 기능과 구축·사용 방법만 적고, 적용 날짜나 진행 상황은 적지 않음 / Docs describe features and how to build and use them, not when they were applied

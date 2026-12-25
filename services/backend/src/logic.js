@@ -1,4 +1,4 @@
-// OpsFlow 백엔드의 판단 규칙(Phase 5F·5G). DB·Slack·Jira를 부르지 않는 순수 함수만 둔다.
+// OpsFlow 백엔드의 판단 규칙(Phase 3). DB·Slack·Jira를 부르지 않는 순수 함수만 둔다.
 // 2026-12-20 n8n 워크플로 opsflow-admin-api의 Code 노드에서 옮겼다. 규칙은 그대로이고,
 // 입력 값은 SQL 문자열에 넣지 않고 $1 매개변수(JSON 하나)로 넘긴다.
 "use strict";
@@ -114,12 +114,12 @@ function overviewBody(role, data, jiraOptions, jiraError) {
     customers,
     audit: Array.isArray(data.audit) ? data.audit : [],
     holidays: Array.isArray(data.holidays) ? data.holidays : [],
-    // 회원 목록은 관리자에게만 보낸다(5G.4).
+    // 회원 목록은 관리자에게만 보낸다(6.2).
     members: role === "admin" && Array.isArray(data.members) ? data.members : null,
   };
 }
 
-// 고객사 연결 수정(5F.4). row: { member, route }. 반환: fail | { ok, action, target, sql?, params?, test? }
+// 고객사 연결 수정(6.1). row: { member, route }. 반환: fail | { ok, action, target, sql?, params?, test? }
 function routeRequest(login, body, row) {
   const g = gate(login, row.member);
   if (!g.ok) return g;
@@ -262,7 +262,7 @@ function slackResult(error) {
     : { ok: true };
 }
 
-// 설정 변경(5F.5·5G.4). row: { member, settings, target, admin_count, holiday }
+// 설정 변경(6.2–6.3·6.2). row: { member, settings, target, admin_count, holiday }
 // ai_reset은 2026-12-20에 뺐다: AI 판단은 매일 아침 새로 하므로 지울 필요가 없다.
 const ADMIN_ONLY = ["switches", "jira_url", "member_save"];
 const SETTINGS_ACTIONS = [...ADMIN_ONLY, "holiday_add", "holiday_delete"];
@@ -303,7 +303,7 @@ function settingsRequest(login, body, row) {
     if (action === "holiday_delete" && !errors.date && !row.holiday) errors.date = "등록되지 않은 날짜입니다.";
     p = { actor: login, date, name, reason, target: date };
   } else {
-    // member_save: 추가 또는 수정. 켜진 마지막 관리자는 역할을 내리거나 끌 수 없다(5G.4).
+    // member_save: 추가 또는 수정. 켜진 마지막 관리자는 역할을 내리거나 끌 수 없다(6.2).
     const who = str(body.login);
     if (!LOGIN_RE.test(who)) errors.login = "로그인 ID는 영문자·숫자·. _ @ - 로 2~64자입니다.";
     const role = str(body.role);
@@ -371,7 +371,7 @@ SELECT 'saved' AS result, (SELECT j FROM up) AS data, (SELECT id FROM au) AS aud
   return { ok: true, action, sql, params: [JSON.stringify(p)] };
 }
 
-// ---- JSM 요청 불러오기(Phase 5H) ----
+// ---- JSM 요청 불러오기(Phase 4D) ----
 // 요청 번호(예: HELP-123)를 대문자로 맞추고, 허용한 JSM 프로젝트인지 본다.
 const JSM_KEY_RE = /^[A-Z][A-Z0-9_]{0,9}-[1-9][0-9]{0,8}$/;
 const JSM_MAX_TEXT = 20000;

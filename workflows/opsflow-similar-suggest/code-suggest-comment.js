@@ -11,7 +11,7 @@
 const MAX_FOLLOWUPS = 10;
 const MAX_SHOWN = 3;
 const GRADES = ['same', 'related'];
-const GRADE_LABEL = { same: '같은 문제', related: '참고할 만함' };
+const GRADE_LABEL = { same: '유사도 높음', related: '유사도 보통' };
 const FIELD_LABEL = { target: '대상', purpose: '작업 목적', symptom: '증상', error: '오류 코드', trigger: '계기', type: '요청 종류' };
 const ran = name => { try { return $(name).isExecuted; } catch (e) { return false; } };
 
@@ -142,7 +142,7 @@ if (ran('OCI GenAI - 2차 확인') && ran('Code - 2차 확인 요청')) {
         });
       }
       if (!shown.length) { noMatch.push({ issue_key: q.issue_key, attempts: q.attempts }); return; }
-      // 같은 문제 먼저, 같은 등급이면 같은 고객사 먼저(배열 정렬은 안정 정렬이라 AI가 고른 순서는 유지)
+      // 유사도 높음 먼저, 같은 등급이면 같은 고객사 먼저(배열 정렬은 안정 정렬이라 AI가 고른 순서는 유지)
       shown.sort((a, b) => (a.grade === b.grade ? (a.same_customer === b.same_customer ? 0 : a.same_customer ? -1 : 1) : a.grade === 'same' ? -1 : 1));
       shown.splice(MAX_SHOWN);
       // 고객사 이름이 각 사례 제목 앞에 있으므로 같은/다른 고객사 묶음 제목은 두지 않고, 같은 고객사 사례를 먼저 씁니다(정렬은 위에서).

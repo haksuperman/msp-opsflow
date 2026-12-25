@@ -1,4 +1,4 @@
--- OpsFlow Phase 5D: AI morning briefing (opsflow database, owner opsflow_n8n)
+-- OpsFlow Phase 5B: AI morning briefing (opsflow database, owner opsflow_n8n)
 -- AI 아침 브리핑. 이슈별 마지막 AI 판단을 저장해 Jira updated가 바뀐 이슈만 다시 분석합니다.
 -- 이슈 본문·댓글 원문은 저장하지 않습니다. 실제 고객 데이터는 PR-04 승인 전에는 넣지 않습니다.
 BEGIN;

@@ -2,8 +2,8 @@
 -- 이미 쓰고 있는 DB에서는 1)을 실행하지 않는다. 실제 구조는 아래 명령으로 본다.
 --   sudo docker compose exec -T postgres psql -U opsflow_n8n -d opsflow -c '\d jira_submission_guard'
 -- updated_at 열이 없는 DB도 있어 3)·3C)는 updated_at을 바꾸지 않는다.
--- 새로 구축할 때만 1)을 실행한다(Phase 2 가이드 2.7). 2)와 3)은 n8n Postgres 노드의 Query에 넣는다.
--- Phase 5C(메일 파일 접수) 이후에는 2)·3) 대신 2C)·3C)를 쓴다. 메일 기록 테이블은 db/migrations/0005_mail_intake.sql과 0006_mail_customer.sql.
+-- 새로 구축할 때만 1)을 실행한다(Phase 1C 가이드 1C.7). 2)와 3)은 n8n Postgres 노드의 Query에 넣는다.
+-- Phase 4C(메일 파일 접수) 이후에는 2)·3) 대신 2C)·3C)를 쓴다. 메일 기록 테이블은 db/migrations/0005_mail_intake.sql과 0006_mail_customer.sql.
 
 -- 1) 테이블 (새로 구축할 때만)
 CREATE TABLE IF NOT EXISTS jira_submission_guard (
@@ -23,7 +23,7 @@ WITH claimed AS (
 )
 SELECT EXISTS (SELECT 1 FROM claimed) AS should_create;
 
--- 2C) Postgres - 접수 ID 선점, Phase 5C 이후 (메일 파일 접수와 붙여넣기 접수 모두)
+-- 2C) Postgres - 접수 ID 선점, Phase 4C 이후 (메일 파일 접수와 붙여넣기 접수 모두)
 --     Query Parameters (Expression):
 --     {{ [ $('Code - 등록 요청 검증').first().json.intake_id, $('Code - 등록 요청 검증').first().json.mail_message_key, $('Code - 등록 요청 검증').first().json.mail_sender, $('Code - 등록 요청 검증').first().json.mail_sent_at, $('Code - 등록 요청 검증').first().json.mail_subject_norm, $('Code - 등록 요청 검증').first().json.customer, $('Code - 등록 요청 검증').first().json.mail_references_json, $('Code - 등록 요청 검증').first().json.mail_quotes_json ] }}
 --     메일이 없으면($2 = '') 기존 2)와 같다. 메일이 있으면 같은 고객사(또는 고객사 없이 기록된 옛 행)의 기록과 다시 대조한다.
@@ -74,7 +74,7 @@ UPDATE jira_submission_guard
  WHERE submission_id = $1 AND status = 'pending'
 RETURNING status;
 
--- 3C) Postgres - Jira 키 저장, Phase 5C 이후 (Query Parameters는 3)과 같다)
+-- 3C) Postgres - Jira 키 저장, Phase 4C 이후 (Query Parameters는 3)과 같다)
 --     접수 ID 행과, 같은 접수 ID로 기록한 메일 행에 Jira 키를 함께 넣는다. 메일이 없으면 3)과 같다.
 WITH g AS (
   UPDATE jira_submission_guard
@@ -88,7 +88,7 @@ WITH g AS (
 )
 SELECT status FROM g;
 
--- 2J) Postgres - 접수 ID 선점, Phase 5H 이후 (메일·붙여넣기·JSM 요청 모두). 2C)에 JSM 요청 번호($9)를 더했다.
+-- 2J) Postgres - 접수 ID 선점, Phase 4D 이후 (메일·붙여넣기·JSM 요청 모두). 2C)에 JSM 요청 번호($9)를 더했다.
 --     JSM 기록 테이블은 db/migrations/0011_jsm_intake.sql.
 --     Query Parameters (Expression): 2C)의 목록 끝에 $('Code - 등록 요청 검증').first().json.jsm_key 를 더한다.
 --     JSM이 아니면($9 = '') 2C)와 같다. JSM이면 같은 요청 번호가 이미 있는지 보고, 없을 때만 JSM 행과 접수 ID를 함께 선점한다.
@@ -140,7 +140,7 @@ SELECT EXISTS (SELECT 1 FROM claimed) AS should_create,
        (SELECT jira_key FROM jsm_hit LIMIT 1) AS jsm_jira_key,
        (SELECT g.jira_key FROM jira_submission_guard g WHERE g.submission_id = $1) AS guard_jira_key;
 
--- 3J) Postgres - Jira 키 저장, Phase 5H 이후 (Query Parameters는 3)과 같다)
+-- 3J) Postgres - Jira 키 저장, Phase 4D 이후 (Query Parameters는 3)과 같다)
 --     3C)에 더해 같은 접수 ID로 기록한 JSM 행에도 Jira 키를 넣는다.
 WITH g AS (
   UPDATE jira_submission_guard

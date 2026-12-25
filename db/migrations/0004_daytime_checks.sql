@@ -1,4 +1,4 @@
--- OpsFlow Phase 5E: daytime checks (opsflow database, owner opsflow_n8n)
+-- OpsFlow Phase 5C: daytime checks (opsflow database, owner opsflow_n8n)
 -- 업무 중 확인(영업일 14:00 하루 한 번). 아침 브리핑 메시지에 스레드 답글로 고객사 정·부 담당을 멘션합니다.
 -- Slack 멤버 ID는 운영자가 직접 넣고 저장소에는 넣지 않습니다.
 BEGIN;

@@ -21,7 +21,6 @@ For whoever runs OpsFlow. Team members who only use OpsFlow read the [user manua
 
 ### Rules to keep
 
-- **Status (2026-12-22):** in operation.
 - **Customer data:** real customer data is used only within the approval of requirement PR-04 (region, retention, access, deletion). That approval is not recorded yet (*Known gaps*). Tests use synthetic data.
 - **Secrets:** never paste tokens, keys, real channel or member IDs into GitHub, Jira comments or chat.
 - **Make changes on the settings page.** **변경 기록** keeps who changed what and when. Use `psql` only when the settings page is down. A `psql` change is not recorded there, so write the reason in the team log.
@@ -291,7 +290,7 @@ To resume, run it with `true` instead of `false`. For `<CUSTOMER_OPTION_ID>`, se
 
 ### Add a holiday
 
-Weekends are skipped automatically. Public holidays are skipped only when they are registered. Christmas (2026-12-25) and New Year's Day (2027-01-01) are registered now.
+Weekends are skipped automatically. Public holidays are skipped only when they are registered.
 
 - **Where:** settings page → **휴무일**.
 - **Do:** type the date (for example `2027-02-08` or `2.8`) or pick it in the calendar, type the name and click **추가**. **삭제** removes one.
@@ -618,7 +617,7 @@ Keep all eight n8n workflows published.
 | `opsflow-followup-alert` | Morning briefing | 09:00 on business days |
 | `opsflow-followup-checkpoint` | Daytime check, mentions the main and backup owner | 14:00 on business days |
 | `opsflow-similar-card` | AI cards used to find similar issues; replaces the provisional cards of new issues; writes nothing to Jira | Every 30 minutes |
-| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues and leaves one Jira comment by `opsflow-bot` (on since 2026-12-24), plus one follow-up when a listed open issue is resolved | Every 5 minutes |
+| `opsflow-similar-suggest` | Finds similar issues and past fixes for new issues and leaves one Jira comment by `opsflow-bot`, plus one follow-up when a listed open issue is resolved | Every 5 minutes |
 
 - **If one stops:** the intake web shows an error for the four `intake` workflows. For the two `followup` workflows, see *No morning briefing*.
 - **Publish version name:** `vX.Y.Z - <change summary>`. Raise Y for a feature and Z for a fix.
@@ -651,7 +650,7 @@ OpsFlow fills these fields when it creates an issue (type `작업`). All of them
 | Attachments | Files in the mail, JSM request attachments, files added by hand. Pictures found only in an earlier mail are left out unless the engineer includes the quoted mails |
 
 - **Source text in 설명:** normal text, so tables and pictures can be added in Jira. Text copied from a spreadsheet becomes a table. Very long text or a large table stays in a code block because of Jira's length limit; that is not an error. Issues registered before 2026-12-24 keep the code block.
-- **메일 제목 field:** no longer filled since 2026-12-24; the subject is in the first line of the source text. Before deleting the field in Jira, register one mail and see that it works. If you go back to an n8n version from before that date, mail registration may need the field again.
+- **메일 제목 field:** not filled; the subject is in the first line of the source text. Before deleting the field in Jira, register one mail and see that it works. If you go back to an n8n version from before that date, mail registration may need the field again.
 - **You may change** the name of a field.
 - **Do not change** option names: they must match the intake page. If a field is recreated and its ID changes, also change the ID in `FIELD` at the top of the n8n node `Code - Jira 등록 데이터 구성` (`opsflow-intake-submit-api`) and **Publish**.
 
@@ -667,8 +666,6 @@ These rules are set in Jira. Whether they are on is not recorded here.
 
 ## Known gaps
 
-As of the review on 2026-12-22.
-
 **Watch out for**
 
 - **A suggestion run longer than 5 minutes can overlap the next one,** and the same new issue may then get two comments. Runs usually end within a few minutes. If **Executions** of `opsflow-similar-suggest` shows runs over 4 minutes, ask for overlap protection.
@@ -682,15 +679,6 @@ As of the review on 2026-12-22.
 - An encrypted backup off the VM.
 - Retention and deletion rules for mail records, AI judgements and run history.
 
-**Not yet confirmed**
-
-- The 14:00 run with the 2026-12-22 rules
-- Similar-issue match check with known answers; English customer names in issue text are not hidden from AI
-- JSM duplicate refusal and attachments
-- The participant field
-- The 2026-12-24 intake changes in real use: source text below a divider, pictures of earlier mails left out, mail registration without the 메일 제목 field
-- Deactivating the previous GenAI key
-- A second engineer's access
 
 ---
 
@@ -715,7 +703,6 @@ OpsFlow를 운영하는 사람을 위한 안내입니다. OpsFlow를 쓰기만 �
 
 #### 꼭 지킬 것
 
-- **상태(2026-12-22):** 운영 중입니다.
 - **고객 데이터:** 실제 고객 데이터는 요구사항 PR-04의 승인(리전, 보존, 접근, 삭제) 범위에서만 씁니다. 이 승인은 아직 기록되어 있지 않습니다(「알려진 빈틈」). 시험은 가상 데이터로 합니다.
 - **비밀 값:** 토큰, 키, 실제 채널·멤버 ID를 GitHub, Jira 댓글, 채팅에 붙여 넣지 않습니다.
 - **변경은 설정 화면에서 합니다.** 누가, 언제, 무엇을 바꿨는지 **변경 기록**에 남습니다. `psql`은 설정 화면이 멈췄을 때만 씁니다. `psql`로 바꾼 것은 남지 않으니 팀 기록에 사유를 따로 적습니다.
@@ -985,7 +972,7 @@ UPDATE alert_route SET enabled = false, updated_at = now() WHERE customer_option
 
 #### 휴무일 추가
 
-주말은 자동으로 건너뜁니다. 공휴일은 등록한 날만 건너뜁니다. 지금은 성탄절(2026-12-25)과 신정(2027-01-01)이 등록되어 있습니다.
+주말은 자동으로 건너뜁니다. 공휴일은 등록한 날만 건너뜁니다.
 
 - **화면:** 설정 화면 → **휴무일**.
 - **할 일:** 날짜를 입력하거나(예: `2027-02-08`, `2.8`) 달력에서 고르고, 이름을 적고 **추가**를 누릅니다. 지울 때는 **삭제**를 누릅니다.
@@ -1312,7 +1299,7 @@ n8n 워크플로 8개를 모두 Publish해 둡니다.
 | `opsflow-followup-alert` | 아침 브리핑 | 영업일 09:00 |
 | `opsflow-followup-checkpoint` | 업무 중 확인(정·부 담당 멘션) | 영업일 14:00 |
 | `opsflow-similar-card` | 유사 이슈를 찾기 위한 AI 카드. 신규 이슈의 임시 카드를 정식 카드로 바꿈. Jira에는 쓰지 않음 | 30분마다 |
-| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치를 찾아 `opsflow-bot` 댓글 하나(2026-12-24부터 켜짐), 댓글에 나온 진행 중 이슈가 해결되면 후속 댓글 하나 | 5분마다 |
+| `opsflow-similar-suggest` | 신규 이슈의 유사 이슈와 지난 조치를 찾아 `opsflow-bot` 댓글 하나, 댓글에 나온 진행 중 이슈가 해결되면 후속 댓글 하나 | 5분마다 |
 
 - **멈췄을 때:** `intake` 4개가 멈추면 접수 웹에 오류가 보입니다. `followup` 2개는 「아침 브리핑이 오지 않음」을 봅니다.
 - **Publish 버전 이름:** `vX.Y.Z - 변경 요약`. 기능 추가는 Y, 수정은 Z를 올립니다.
@@ -1345,7 +1332,7 @@ OpsFlow가 이슈(유형 `작업`)를 만들 때 채우는 필드입니다. 모�
 | 첨부 | 메일에 든 파일, JSM 요청 첨부, 직접 올린 파일. 이전 메일에만 있는 사진은 엔지니어가 이전 메일 인용을 넣을 때만 올림 |
 
 - **설명의 원문:** 일반 본문이라 Jira에서 표와 사진을 넣을 수 있습니다. 엑셀에서 복사한 표는 표로 들어갑니다. 아주 긴 원문이나 큰 표는 Jira 글자 수 한도 때문에 코드 블록으로 들어가며, 오류가 아닙니다. 2026-12-24 전에 등록한 이슈는 코드 블록 그대로입니다.
-- **메일 제목 필드:** 2026-12-24부터 값을 넣지 않습니다. 제목은 원문 첫 줄에 있습니다. Jira에서 필드를 지우기 전에 메일 1건이 정상 등록되는지 봅니다. 그 전의 n8n 버전으로 되돌리면 메일 등록에 이 필드가 다시 필요할 수 있습니다.
+- **메일 제목 필드:** 값을 넣지 않습니다. 제목은 원문 첫 줄에 있습니다. Jira에서 필드를 지우기 전에 메일 1건이 정상 등록되는지 봅니다. 그 전의 n8n 버전으로 되돌리면 메일 등록에 이 필드가 다시 필요할 수 있습니다.
 - **바꿔도 되는 것:** 필드 이름.
 - **바꾸면 안 되는 것:** 선택지 이름은 접수 화면과 같아야 합니다. 필드를 새로 만들어 ID가 바뀌면 n8n `opsflow-intake-submit-api`의 `Code - Jira 등록 데이터 구성` 맨 위 `FIELD`에 있는 ID도 고치고 **Publish**해야 합니다.
 
@@ -1361,8 +1348,6 @@ Jira에서 따로 설정하는 규칙입니다. 켜져 있는지는 여기 기�
 
 ### 알려진 빈틈
 
-2026-12-22 검토 기준입니다.
-
 **운영할 때 조심할 것**
 
 - **제안 실행이 5분보다 오래 걸리면 다음 실행과 겹칠 수 있고,** 그러면 같은 신규 이슈에 댓글이 두 번 달릴 수 있습니다. 보통은 몇 분 안에 끝납니다. `opsflow-similar-suggest`의 **Executions**에 4분이 넘는 실행이 보이면 겹침 방지를 요청합니다.
@@ -1376,15 +1361,6 @@ Jira에서 따로 설정하는 규칙입니다. 켜져 있는지는 여기 기�
 - VM 밖 암호화 백업.
 - 메일 기록, AI 판단, 실행 기록의 보존·삭제 규칙.
 
-**아직 확인하지 않은 것**
-
-- 2026-12-22 규칙으로 도는 14:00 실행
-- 정답을 아는 유사 이슈 사례 확인. 이슈 본문의 영어 고객사 이름은 AI에 보내기 전에 가리지 못함
-- JSM 중복 거절과 첨부
-- 참여자 필드
-- 2026-12-24 접수 변경의 실제 사용 결과: 구분선 아래 원문, 이전 메일의 사진 빼기, 메일 제목 필드 없이 메일 등록
-- 이전 GenAI 키 비활성화
-- 두 번째 엔지니어의 접근
 
 ---
 

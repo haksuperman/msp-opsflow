@@ -9,7 +9,7 @@
     submit: "/api/intake/v1/submit",
     mailCheck: "/api/intake/v1/mail-check",
     attach: "/api/intake/v1/attach",
-    // JSM 요청 불러오기(Phase 5H). 백엔드가 같은 Jira 사이트에서 읽는다.
+    // JSM 요청 불러오기(Phase 4D). 백엔드가 같은 Jira 사이트에서 읽는다.
     jsm: "/api/backend/v1/jsm-request",
     jsmAttach: "/api/backend/v1/jsm-attachment",
     jsmList: "/api/backend/v1/jsm-requests"
@@ -376,7 +376,7 @@
     updateDraftGate();
   }
 
-  // ---------- 1-1b. JSM 요청 번호로 불러오기 (Phase 5H) ----------
+  // ---------- 1-1b. JSM 요청 번호로 불러오기 (Phase 4D) ----------
   const jsmKeyInput = $("#jsm-key");
   const JSM_ERRORS = {
     bad_key: "요청 번호 형식이 아닙니다. 예: HELP-123",

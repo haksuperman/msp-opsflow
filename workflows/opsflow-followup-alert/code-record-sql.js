@@ -5,7 +5,7 @@ const run = targets[0].run;
 const results = $input.all().map(i => i.json);
 
 const sentRecords = [];
-// 업무 중 확인(Phase 5E)이 스레드 답글을 달 수 있게 고객사별 브리핑 메시지 ts를 남김
+// 업무 중 확인(Phase 5C)이 스레드 답글을 달 수 있게 고객사별 브리핑 메시지 ts를 남김
 const messages = [];
 const failed = [];
 if (!targets[0].skip) {

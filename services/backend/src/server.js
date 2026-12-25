@@ -1,11 +1,11 @@
-// OpsFlow 백엔드 서버(Phase 5F). Docker 내부망에서만 받고, frontend nginx가 로그인을 확인한 요청만 넘긴다.
+// OpsFlow 백엔드 서버(Phase 3). Docker 내부망에서만 받고, frontend nginx가 로그인을 확인한 요청만 넘긴다.
 //   GET  /v1/me        로그인한 회원과 역할
 //   GET  /v1/overview  설정 화면 현황(고객사 연결, 스위치, 휴무일, 회원, 변경 기록)
-//   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(5F.4)
-//   POST /v1/settings  스위치·Jira 주소·휴무일·회원(5F.5, 5G.4)
+//   POST /v1/route     고객사 연결 저장·테스트 메시지·해제(6.1)
+//   POST /v1/settings  스위치·Jira 주소·휴무일·회원(6.2–6.3, 6.2)
 //   GET  /v1/slack-names?ids=U…,C…  Slack 멤버·채널 ID의 이름(2026-12-20). 권한이 없으면 ID만
 //   GET  /v1/jsm-requests           최근 30일 JSM 요청 목록(최대 50건, 등록 여부 표시). 접수 권한 필요
-//   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 5H). 접수 권한 필요
+//   GET  /v1/jsm-request?key=HELP-1  JSM 요청을 읽어 접수 원문으로(Phase 4D). 접수 권한 필요
 //   GET  /v1/jsm-attachment?key=HELP-1&id=123  그 JSM 요청을 처음 접수할 때 올린 첨부파일 내용(15MB까지). 접수 권한 필요
 //   GET  /healthz      DB 연결 확인(로그인 필요 없음, 값은 돌려주지 않음)
 // 함께 조용한 실패 감시(watch.js)를 5분마다 돌린다. OPSFLOW_OPS_CHANNEL_ID가 없으면 끈다.

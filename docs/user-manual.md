@@ -16,7 +16,6 @@ For team members who use OpsFlow every day. Whoever runs OpsFlow reads the [admi
 - **AI only proposes.** Check what AI wrote before you rely on it.
 - **Nothing goes into Jira** until you press **Jira에 등록**. The briefing never changes Jira. The only thing OpsFlow writes by itself is the similar-issue comment by `opsflow-bot`.
 - **Customer data:** use real customer mail and issues only within the approved scope (requirement PR-04). If you are not sure what it covers, ask the admin.
-- **Status (2026-12-22):** in operation.
 
 ## Sign in
 
@@ -147,7 +146,7 @@ Within 5 minutes after a new issue is registered, `opsflow-bot` may leave one co
 | --- | --- |
 | `<issue key> : [customer] title (state, grade)` | Link to that issue, its customer and title. Cases of your own customer come first. The lines under it are sub-bullets |
 | 해결됨 / 진행 중 (in brackets) | Whether that issue is resolved or still open |
-| 같은 문제 / 참고할 만함 (in brackets) | *Same problem* or *worth a look* |
+| 유사도 높음 / 유사도 보통 (in brackets) | How similar it is: *high* also shares the error code or trigger; *medium* shares the target and the work |
 | 유사 판단 근거 | One sentence on why it was judged similar, for example `둘 다 Object Storage 버킷의 백업 설정 요청`. A case is shown only when the target and the work (what you are trying to do) match, or the error code is the same |
 | 당시 원인, 당시 조치 / 진행 상황 | How it was solved, or how far an open one has got |
 | 먼저 확인할 점 | What to check first on the new issue |
@@ -187,7 +186,6 @@ OpsFlow를 매일 쓰는 팀원을 위한 안내입니다. OpsFlow를 운영하�
 - **AI는 제안만 합니다.** AI가 쓴 내용은 확인하고 씁니다.
 - **Jira에 등록**을 누르기 전에는 **Jira에 아무것도 들어가지 않습니다.** 브리핑도 Jira를 바꾸지 않습니다. OpsFlow가 스스로 쓰는 것은 `opsflow-bot`의 유사 이슈 댓글뿐입니다.
 - **고객 데이터:** 실제 고객 메일과 이슈는 승인된 범위(요구사항 PR-04)에서만 씁니다. 범위를 모르면 관리자에게 묻습니다.
-- **상태(2026-12-22):** 운영 중입니다.
 
 ### 로그인
 
@@ -318,7 +316,7 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 | --- | --- |
 | `이슈 키 : [고객사] 제목 (상태, 등급)` | 그 이슈로 가는 링크, 고객사와 제목. 같은 고객사 사례가 먼저 나옵니다. 아래 항목은 하위 불릿입니다 |
 | 괄호 안 해결됨 / 진행 중 | 그 이슈가 해결됐는지, 아직 진행 중인지 |
-| 괄호 안 같은 문제 / 참고할 만함 | 같은 문제로 보이는지, 참고할 만한 정도인지 |
+| 괄호 안 유사도 높음 / 유사도 보통 | 얼마나 비슷한지. *높음*은 오류 코드나 계기까지 같고, *보통*은 대상과 작업이 같음 |
 | 유사 판단 근거 | 어떤 점이 같아 비슷하다고 판단했는지 한 문장. 예: `둘 다 Object Storage 버킷의 백업 설정 요청`. 대상과 작업 목적(하려는 일)이 같거나 오류 코드가 같을 때만 사례로 나옵니다 |
 | 당시 원인, 당시 조치 / 진행 상황 | 어떻게 해결했는지, 진행 중이면 어디까지 했는지 |
 | 먼저 확인할 점 | 새 이슈에서 먼저 확인할 것 |
@@ -342,8 +340,8 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 
 ---
 
-- [Phase 5A: intake web](phases/phase-5a.md)
-- [Phase 5D: AI briefing](phases/phase-5d.md)
-- [Phase 5E: daytime checks](phases/phase-5e.md)
-- [Phase 5I: similar issues](phases/phase-5i.md)
+- [Phase 4B: intake web](phases/phase-4b.md)
+- [Phase 5B: AI briefing](phases/phase-5b.md)
+- [Phase 5C: daytime checks](phases/phase-5c.md)
+- [Phase 7: similar issues](phases/phase-7.md)
 - [Admin manual](operations-runbook.md)

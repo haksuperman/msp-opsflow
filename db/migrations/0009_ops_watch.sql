@@ -1,4 +1,4 @@
--- OpsFlow Phase 5F.8: quiet-failure watch for the morning briefing and the daytime check
+-- OpsFlow Phase 6.4: quiet-failure watch for the morning briefing and the daytime check
 -- 아침 브리핑과 업무 중 확인이 조용히 멈추거나 실패하면 운영 채널에 알리는 감시의 기록 테이블입니다.
 -- 하루에 같은 종류의 알림은 한 번만 보내도록 (날짜, 종류)를 키로 둡니다.
 -- opsflow_n8n(테이블 소유자)으로 0008 다음에 한 번 실행합니다.

@@ -12,7 +12,7 @@ const DIR = __dirname;
 const read = f => fs.readFileSync(path.join(DIR, f), "utf8").replace(/\r/g, "");
 const expr = s => "=" + s;
 
-// ---- 자격 증명: 저장할 때 n8n이 이름으로 찾아 연결한다(Phase 3의 3.8, 4.1, 5B.3에서 만든 이름) ----
+// ---- 자격 증명: 저장할 때 n8n이 이름으로 찾아 연결한다(Phase 2B의 2B.8, 4A.1, 2A.3에서 만든 이름) ----
 const CRED = {
   jira: { httpBasicAuth: { id: null, name: "opsflow-jira-bot-work" } },
   group: { httpBasicAuth: { id: null, name: "opsflow-jira-bot-group-read" } },

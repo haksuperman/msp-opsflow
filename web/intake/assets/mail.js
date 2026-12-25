@@ -1,4 +1,4 @@
-// OpsFlow 접수 웹: 메일 파일(.eml, .msg) 분석 (Phase 5C, ML-01)
+// OpsFlow 접수 웹: 메일 파일(.eml, .msg) 분석 (Phase 4C, ML-01)
 // 파일은 브라우저 안에서만 읽고 서버로 보내지 않는다. 분석 라이브러리(assets/vendor/mail-parsers.js)는
 // 파일을 처음 놓았을 때만 불러온다. 화면 표시는 app.js가 textContent로만 한다.
 (() => {
@@ -481,7 +481,7 @@
   }
 
   // 「상세 내용」에 넣을 글: 메일 머리글 몇 줄과 새로 쓴 부분. 인용은 includeQuoted일 때만 붙인다.
-  // 상세 내용은 Jira 설명에 들어가고 5D AI 브리핑이 GenAI로 보내므로, 메일 주소는 빼고 이름만 적는다.
+  // 상세 내용은 Jira 설명에 들어가고 5B AI 브리핑이 GenAI로 보내므로, 메일 주소는 빼고 이름만 적는다.
   function composeSource(mail, includeQuoted) {
     const names = list => list.map(nameOnly).join(", ");
     const head = [

@@ -1,6 +1,6 @@
 // Code - 초안 응답 구성 (opsflow-intake-draft-api)
 // Mode: Run Once for All Items, Language: JavaScript
-// <CF_CUSTOMER>, <CF_ORIGIN>: Jira 필드 ID. 확인 위치는 docs/phases/phase-3.md 3.2~3.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
+// <CF_CUSTOMER>, <CF_ORIGIN>: Jira 필드 ID. 확인 위치는 docs/phases/phase-2b.md 2B.2~2B.4단계(필드 ID·프로젝트 키·업무 유형 ID)를 참고한다.
 const FIELD = {
   customer: "<CF_CUSTOMER>",   // 고객사
   origin: "<CF_ORIGIN>"        // 발생 경로

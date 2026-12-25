@@ -1,8 +1,8 @@
-# Phase 2: backup and restore drill
+# Phase 1C: backup and restore drill
 
-[English](#phase-2-backup-and-restore-drill) · [한국어](#한국어)
+[English](#phase-1c-backup-and-restore-drill) · [한국어](#한국어)
 
-This drill assumes a fresh setup with an owner account and no active workflows, real credentials, or customer data ([Phase 2, step 2.5](phases/phase-2.md#25-back-up-and-run-the-restore-drill)). Do not make changes in the editor during the snapshot. The two logical dumps and the volume archive are separate snapshots; for a running deployment, plan a coordinated backup window instead. Run the commands on the Linux VM using Bash.
+This drill assumes a fresh setup with an owner account and no active workflows, real credentials, or customer data ([Phase 1C, step 1C.5](phases/phase-1c.md#1c5-back-up-and-run-the-restore-drill)). Do not make changes in the editor during the snapshot. The two logical dumps and the volume archive are separate snapshots; for a running deployment, plan a coordinated backup window instead. Run the commands on the Linux VM using Bash.
 
 ## 1. Take a restricted backup
 
@@ -64,7 +64,7 @@ In the first line, replace the example path with the backup directory printed ab
 )
 ```
 
-PostgreSQL creates the two roles and databases from the initialization script before restore. Database dumps alone do not recreate global roles. A dump taken after [step 2.6](phases/phase-2.md#26-create-the-database-role-for-backend) also needs the role `opsflow_backend`: before the two `pg_restore` lines run `drill exec -T postgres psql -U postgres -c "CREATE ROLE opsflow_backend LOGIN;"`. If the drill fails partway through, stop and inspect it rather than relaunching the restore over partially restored databases.
+PostgreSQL creates the two roles and databases from the initialization script before restore. Database dumps alone do not recreate global roles. A dump taken after [step 1C.6](phases/phase-1c.md#1c6-create-the-database-role-for-backend) also needs the role `opsflow_backend`: before the two `pg_restore` lines run `drill exec -T postgres psql -U postgres -c "CREATE ROLE opsflow_backend LOGIN;"`. If the drill fails partway through, stop and inspect it rather than relaunching the restore over partially restored databases.
 
 ## 3. Verify and stop the drill
 
@@ -84,7 +84,7 @@ References: [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.h
 
 ## 한국어
 
-이 가이드는 n8n Owner 계정만 만들어 둔 새 환경을 기준으로 합니다([Phase 2의 2.5](phases/phase-2.md#25-백업과-복원-시험)). 활성 워크플로, 실제 연동 인증 정보, 고객 데이터가 있다면 이 절차를 그대로 실행하지 마세요. 백업 중에는 n8n 화면에서 설정이나 워크플로를 변경하지 마세요. DB 두 개와 n8n 볼륨은 각각 다른 시점에 백업되므로, 실운영 환경에서는 작업을 멈추는 등 백업 시점을 맞추는 절차가 필요합니다.
+이 가이드는 n8n Owner 계정만 만들어 둔 새 환경을 기준으로 합니다([Phase 1C의 1C.5](phases/phase-1c.md#1c5-백업과-복원-시험)). 활성 워크플로, 실제 연동 인증 정보, 고객 데이터가 있다면 이 절차를 그대로 실행하지 마세요. 백업 중에는 n8n 화면에서 설정이나 워크플로를 변경하지 마세요. DB 두 개와 n8n 볼륨은 각각 다른 시점에 백업되므로, 실운영 환경에서는 작업을 멈추는 등 백업 시점을 맞추는 절차가 필요합니다.
 
 ### 1. VM에서 백업 만들기
 
@@ -148,7 +148,7 @@ Tabby에서 Private VM에 접속한 뒤 아래 명령을 실행하세요. Postgr
 )
 ```
 
-복원용 PostgreSQL은 먼저 초기화 스크립트로 DB 두 개와 접속 계정을 만듭니다. DB 덤프만으로는 서버 수준의 계정이 복원되지 않기 때문이에요. [2.6](phases/phase-2.md#26-backend용-db-계정-만들기) 이후에 만든 덤프는 `opsflow_backend` 계정도 필요하므로, `pg_restore` 두 줄 앞에서 `drill exec -T postgres psql -U postgres -c "CREATE ROLE opsflow_backend LOGIN;"`을 실행하세요. 중간에 실패하면 그대로 재실행하지 말고 어느 명령에서 멈췄는지 확인하세요. 일부만 복원된 DB에 같은 덤프를 다시 넣으면 오류가 날 수 있어요.
+복원용 PostgreSQL은 먼저 초기화 스크립트로 DB 두 개와 접속 계정을 만듭니다. DB 덤프만으로는 서버 수준의 계정이 복원되지 않기 때문이에요. [1C.6](phases/phase-1c.md#1c6-backend용-db-계정-만들기) 이후에 만든 덤프는 `opsflow_backend` 계정도 필요하므로, `pg_restore` 두 줄 앞에서 `drill exec -T postgres psql -U postgres -c "CREATE ROLE opsflow_backend LOGIN;"`을 실행하세요. 중간에 실패하면 그대로 재실행하지 말고 어느 명령에서 멈췄는지 확인하세요. 일부만 복원된 DB에 같은 덤프를 다시 넣으면 오류가 날 수 있어요.
 
 ### 3. Windows에서 로그인 확인 후 복원본 중지하기
 
