@@ -4,6 +4,7 @@
 // 후보 원본(본문, 엔지니어 댓글)을 지금 Jira에서 다시 읽어 AI가 한 번 더 확인합니다. 카드가 늦게 갱신됐어도 최신 내용으로 판단합니다.
 // - 서비스 계정(opsflow-bot)이 쓴 댓글(이전 AI 제안 포함)은 작성자 ID로 걸러 AI에 보내지 않습니다.
 // - 사람 이름은 @MSP담당1 같은 표시로 바꿉니다(AI-05). 제목 앞 [고객사] 머리말은 뗍니다.
+// - 댓글에 보여 줄 후보의 제목과 고객사 이름(Jira '고객사' 필드 값)은 cases에만 담고 AI에는 보내지 않습니다.
 const MODEL = 'openai.gpt-oss-120b';
 const MAX_DESC = 2500;
 const MAX_COMMENT = 800;
@@ -130,12 +131,16 @@ for (const [issueKey, g] of groups) {
     const f = ok ? raw.fields : {};
     const comments = ok && f.comment && Array.isArray(f.comment.comments) ? f.comment.comments : [];
     const human = comments.filter(cm => !(cm.author && String(cm.author.accountId) === String(botId))).slice(-MAX_COMMENTS);
+    const custId = ok && raw.names ? Object.keys(raw.names).find(k => raw.names[k] === '고객사') : null;
+    const custVal = custId ? f[custId] : null;
     const doneNow = ok ? (f.status && f.status.statusCategory && f.status.statusCategory.key === 'done') : cand.issue_state === 'resolved';
     const resolvedAt = ok ? (f.resolutiondate || null) : (cand.resolved_at || null);
     cases.push({
       id, issue_key: cand.issue_key, same_customer: cand.same_customer, request_type: cand.request_type,
       issue_state: doneNow ? 'resolved' : 'open', resolved_at: resolvedAt,
       grade1: cand.grade1, matched1: cand.matched1,
+      title: ok ? stripCustomer(f.summary).slice(0, 120) : '',
+      customer_name: custVal && typeof custVal.value === 'string' ? custVal.value.slice(0, 60) : '',
       card: { symptom: cand.symptom, target: cand.target, purpose: cand.purpose || '', cause: cand.cause, action: cand.action },
       source_ok: !!ok,
     });

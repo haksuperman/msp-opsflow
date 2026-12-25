@@ -6,7 +6,8 @@
 // 약함(weak)으로 다시 매겨진 후보는 빼고, 최대 3건을 보여 줍니다(1차는 5건까지 넓게 고름).
 // 근거는 AI가 쓴 한 문장(예: 둘 다 버킷 백업 설정 요청)으로 보여 주고, 없으면 같은 항목 이름을 씁니다.
 // 같은 고객사 사례와 다른 고객사 사례로 나눠 보여 줍니다.
-// 다른 고객사 사례에는 고객사 이름과 원래 제목을 쓰지 않고, AI가 정리한 증상과 링크만 씁니다.
+// 사례마다 제목을 보여 주고, 다른 고객사 사례에는 고객사 이름(Jira '고객사' 필드 값)도 보여 줍니다(2026-12-25 결정).
+// 제목과 고객사 이름은 AI가 아니라 Jira 원본에서 코드가 가져옵니다.
 // Jira 링크 주소는 AI가 아니라 코드가 alert_setting.jira_site_url로 만듭니다.
 const MAX_FOLLOWUPS = 10;
 const MAX_SHOWN = 3;
@@ -69,6 +70,8 @@ const caseBlocks = c => {
   const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
     para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` ${state} ${GRADE_LABEL[c.grade]}`)),
+    !c.same_customer && c.customer_name ? para(txt(`고객사: ${c.customer_name}`)) : null,
+    c.title ? para(txt(`제목: ${c.title}`)) : null,
     why ? para(txt(`근거: ${why}`)) : null,
     c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
