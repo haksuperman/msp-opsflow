@@ -4,7 +4,7 @@
 
 ## Status and scope
 
-- **Status (2026-12-25):** partly verified. Both workflows run in operation with comments on since 2026-12-24 (5I.9). Seen in operation: a same-target, different-task case was suggested; 5I.10 (flow cards) fixes that: on 2026-12-25 comments were turned off, 0014 applied and both workflows published on the operations VM; the cards are being remade, and comments go back on after the preview check. Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
+- **Status (2026-12-25):** partly verified. Both workflows run in operation with comments on since 2026-12-24 (5I.9). Seen in operation: a same-target, different-task case was suggested; 5I.10 (flow cards) fixes that: applied on the operations VM on 2026-12-25 (comments off, 0014, both workflows published, cards remade, preview checked, comments back on). Not measured: the quality of the matches (5I.8). Real customer issues fall under PR-04.
 - **What it adds:** when a new issue is registered in the request space, OpsFlow looks for similar issues at the same customer and at other customers, and leaves one Jira comment on the new issue: how each case was solved (or how far an open one has got) and a link. When an open case from that comment is resolved later, one follow-up comment passes on its cause and fix. Requirements SG-01 to SG-09 in [2B](../requirements.md#2b-similar-issues-and-past-fixes).
 - **How:** two workflows.
   - `opsflow-similar-card` (every 30 minutes) keeps a short AI card for every issue, open or resolved, with a vector for search. The first runs read every issue (backfill); afterwards only issues whose title, description, status, resolution or engineer comments changed are redone.
@@ -302,7 +302,7 @@ Cards made before this step have no purpose or process, so a backup request coul
 - **Success:** block 1 shows `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`. Both workflows publish without errors. After block 2, `flow_cards` grows run by run until it is close to `all_cards` (cards of issues with too little text can keep an empty purpose). In the check, `preview` leaves out the different-purpose pair and shows the same-purpose pair with a one-sentence reason (`유사 판단 근거: 둘 다 …`). Block 3 shows `UPDATE 1`.
 - **If it fails:** `column "purpose" … already exists`: 0014 was already applied; go on. `column "purpose" does not exist` in `Postgres - 카드 저장` or `Postgres - 후보 검색`: block 1 was not run on this database. `flow_cards` stays at 0: the card workflow still has the old `Code - 카드 요청 구성` (no `CARD_VERSION`); paste it again and publish. Executions show `GenAI 호출 실패` with `429`: too many calls at once; wait for the next runs.
 - **While cards are being remade:** old cards have an empty purpose. The code does not count a field the card does not have, so an old card can only pass on an error code or on symptom; this is why comments stay off until `flow_cards` is close to `all_cards`.
-- **Source:** Checked locally (2026-12-25, PostgreSQL with pgvector and synthetic cards): 0014 applies; all cards are remade after the version change; the error-code search adds a far card with the same code ignoring case and spaces; a new issue with engineer comments puts them in the AI input and leaves out bot comments; a same-target, different-purpose candidate that the AI graded *worth a look* on target alone is dropped by the code. Recorded on the operations VM (2026-12-25): sub-steps 1 to 4 (comments off, 0014, both workflows pasted and published). Not yet: sub-steps 5 and 6.
+- **Source:** Checked locally (2026-12-25, PostgreSQL with pgvector and synthetic cards): 0014 applies; all cards are remade after the version change; the error-code search adds a far card with the same code ignoring case and spaces; a new issue with engineer comments puts them in the AI input and leaves out bot comments; a same-target, different-purpose candidate that the AI graded *worth a look* on target alone is dropped by the code. Recorded on the operations VM (2026-12-25): sub-steps 1 to 6: comments off, 0014, both workflows pasted and published; cursor reset and 56 of 57 cards remade with a purpose (the last one had too little text); the new issue that had been shown a same-target, different-task case was run again with comments off and came out `no_match`; comments back on. Not yet seen in operation: a new-format comment on a real match.
 
 ## Exit check
 
@@ -326,7 +326,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 
 ### 상태와 범위
 
-- **상태 (2026-12-25):** 일부 검증. 두 워크플로가 운영에서 돌고, 2026-12-24부터 댓글이 켜져 있습니다(5I.9). 운영에서 본 문제: 대상은 같지만 다른 작업인 사례가 제안됨. 이를 고치는 5I.10(흐름 카드)을 2026-12-25 운영 VM에 적용 중입니다. 댓글을 끄고 0014를 적용했으며 두 워크플로를 Publish했습니다. 카드를 다시 만드는 중이고, 미리보기 확인 뒤 댓글을 다시 켭니다. 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
+- **상태 (2026-12-25):** 일부 검증. 두 워크플로가 운영에서 돌고, 2026-12-24부터 댓글이 켜져 있습니다(5I.9). 운영에서 본 문제: 대상은 같지만 다른 작업인 사례가 제안됨. 이를 고치는 5I.10(흐름 카드)을 2026-12-25 운영 VM에 적용했습니다(댓글 끄기, 0014, 두 워크플로 Publish, 카드 다시 만들기, 미리보기 확인, 댓글 다시 켜기). 재지 않음: 찾은 사례의 품질(5I.8). 실제 고객 이슈는 PR-04 대상입니다.
 - **추가하는 것:** 요청 스페이스에 신규 이슈가 등록되면 같은 고객사와 다른 고객사의 비슷한 이슈를 찾아, 신규 이슈에 Jira 댓글 하나를 남깁니다. 사례마다 어떻게 해결했는지(진행 중이면 어디까지 했는지)와 링크를 적습니다. 그 댓글의 진행 중 사례가 나중에 해결되면 원인과 조치를 담은 후속 댓글을 한 번 남깁니다. 요구사항은 [2B](../requirements.md#2b-유사-이슈와-조치-제안)의 SG-01~09입니다.
 - **방식:** 워크플로 두 개입니다.
   - `opsflow-similar-card`(30분마다)는 열린 이슈와 해결된 이슈 모두에 짧은 AI 카드와 검색용 벡터를 둡니다. 처음에는 모든 이슈를 읽고(백필), 그 뒤에는 제목, 본문, 상태, 해결, 엔지니어 댓글이 바뀐 이슈만 다시 만듭니다.
@@ -623,7 +623,7 @@ The card table covers the issues of the space; a new synthetic issue gets a dry-
 - **성공 시:** 블록 1에 `UPDATE 1`, `BEGIN`, `ALTER TABLE`, `COMMIT`이 나옵니다. 두 워크플로가 오류 없이 Publish됩니다. 블록 2 뒤 `flow_cards`가 실행마다 늘어 `all_cards`에 가까워집니다(내용이 너무 적은 이슈는 작업 목적이 빈 채로 남을 수 있습니다). 확인에서 `preview`에 목적이 다른 쌍은 빠지고, 목적이 같은 쌍은 한 문장 근거(`유사 판단 근거: 둘 다 …`)와 함께 나옵니다. 블록 3에 `UPDATE 1`이 나옵니다.
 - **실패 시 확인:** `column "purpose" … already exists`: 0014가 이미 적용됐으니 계속합니다. `Postgres - 카드 저장`이나 `Postgres - 후보 검색`에서 `column "purpose" does not exist`: 이 DB에 블록 1을 실행하지 않았습니다. `flow_cards`가 0에서 늘지 않음: 카드 워크플로에 옛 `Code - 카드 요청 구성`(`CARD_VERSION` 없음)이 남아 있습니다. 다시 붙여 넣고 Publish합니다. Executions에 `429`와 함께 `GenAI 호출 실패`: 한꺼번에 너무 많이 불렀습니다. 다음 실행을 기다립니다.
 - **카드를 다시 만드는 동안:** 옛 카드는 작업 목적이 비어 있습니다. 코드는 카드에 없는 항목을 같다고 세지 않으므로, 옛 카드는 오류 코드나 증상이 같을 때만 통과할 수 있습니다. 그래서 `flow_cards`가 `all_cards`에 가까워질 때까지 댓글을 꺼 둡니다.
-- **근거:** 로컬 확인(2026-12-25, pgvector가 있는 PostgreSQL과 가상 카드): 0014 적용, 버전이 바뀐 뒤 카드 전체 다시 만듦, 오류 코드 검색이 대소문자·공백을 무시하고 먼 카드를 더함, 엔지니어 댓글이 있는 신규 이슈는 댓글을 AI 입력에 넣고 봇 댓글은 뺌, AI가 대상만으로 *참고할 만함*을 준 대상 같고 목적 다른 후보를 코드가 뺌. 운영 VM 기록(2026-12-25): 1~4번(댓글 끄기, 0014, 두 워크플로 붙여 넣기와 Publish). 아직: 5~6번.
+- **근거:** 로컬 확인(2026-12-25, pgvector가 있는 PostgreSQL과 가상 카드): 0014 적용, 버전이 바뀐 뒤 카드 전체 다시 만듦, 오류 코드 검색이 대소문자·공백을 무시하고 먼 카드를 더함, 엔지니어 댓글이 있는 신규 이슈는 댓글을 AI 입력에 넣고 봇 댓글은 뺌, AI가 대상만으로 *참고할 만함*을 준 대상 같고 목적 다른 후보를 코드가 뺌. 운영 VM 기록(2026-12-25): 1~6번. 댓글 끄기, 0014, 두 워크플로 붙여 넣기와 Publish. 커서를 되돌려 카드 57개 중 56개를 작업 목적과 함께 다시 만듦(나머지 1개는 내용이 너무 짧음). 대상은 같고 작업이 다른 사례를 제안받았던 신규 이슈를 댓글 끈 채 다시 돌려 `no_match` 확인. 댓글 다시 켬. 아직 운영에서 못 봄: 정말 비슷한 사례에 새 형식 댓글이 달리는 모습.
 
 ### 완료 확인
 

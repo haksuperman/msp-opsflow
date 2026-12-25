@@ -155,7 +155,6 @@ Within 5 minutes after a new issue is registered, `opsflow-bot` may leave one co
 - **It is a hint, not an answer.** Open the linked issue before you follow it.
 - **Comments help the match.** The comparison reads the engineer comments too (what was found, what was ruled out, what was agreed), both on the new issue and on past ones.
 - **No comment** means AI found nothing close enough. It leaves nothing rather than a weak match.
-- **Paused from 2026-12-25:** while the past-issue records are rebuilt to compare the work purpose and the comment history, no new comments are left. They start again after a check; you will be told.
 - **Follow-up:** if a listed issue was still open and is resolved later, the new issue gets one more comment with its cause and fix.
 - **Comments by `opsflow-bot` do not count as your record.** The briefing and the 14:00 check still wait for a comment from a person.
 - **Wrong or unhelpful?** Tell the person who runs OpsFlow with the issue key. Do not delete the comment.
@@ -327,7 +326,6 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 - **참고용이지 정답이 아닙니다.** 따라 하기 전에 링크된 이슈를 직접 엽니다.
 - **댓글이 비교에 쓰입니다.** 신규 이슈와 지난 이슈 모두 엔지니어 댓글(확인한 것, 제외한 방안, 정한 방향)까지 읽어 비교합니다.
 - **댓글이 없으면** AI가 충분히 비슷한 사례를 찾지 못한 것입니다. 애매한 사례는 보여 주지 않습니다.
-- **2026-12-25부터 잠시 멈춤:** 작업 목적과 댓글 흐름까지 비교하도록 지난 이슈 기록을 다시 만드는 동안 새 댓글이 달리지 않습니다. 확인을 마치면 다시 달리며, 따로 알려 드립니다.
 - **후속 댓글:** 댓글에 나온 진행 중 이슈가 나중에 해결되면, 새 이슈에 그 원인과 조치를 담은 댓글이 한 번 더 달립니다.
 - **`opsflow-bot` 댓글은 내 기록으로 세지 않습니다.** 아침 브리핑과 14:00 확인은 여전히 사람의 댓글을 기다립니다.
 - **틀리거나 도움이 안 되면** 이슈 키와 함께 OpsFlow 운영 담당에게 알립니다. 댓글은 지우지 않습니다.
