@@ -12,7 +12,7 @@
 
 - [Phase 2A](phase-2a.md) is complete: the Slack app is in each customer's alert channel and the credential `opsflow-followup-slack-bot` exists.
 - [Phase 4B](phase-4b.md) is complete: the request space has issues created through intake, and the OpsFlow database credential from [Phase 2B, step 2B.8](phase-2b.md#2b8-create-the-n8n-credentials) exists.
-- Rules: an open request with no assignee, and an open request with no Jira update for three business days (weekends and registered holidays excluded). No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
+- Rules: an open request with no assignee, and an open request with no Jira update for three business days (weekends and registered holidays excluded). No briefing is sent on a registered holiday. No due dates, no two-business-day stage, no shared channel. Every weekday run is a morning briefing that lists every matching issue again.
 - Sources: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ## Workflow at a glance
@@ -104,7 +104,8 @@
   2. Add **Postgres** → *Execute a SQL query*, named `Postgres - 알림 설정 읽기`, credential `opsflow-postgres`, **Query** (fixed text):
 
      ```sql
-     SELECT s.enabled, s.jira_site_url,
+     SELECT (s.enabled AND NOT EXISTS (SELECT 1 FROM alert_holiday WHERE holiday = (now() AT TIME ZONE 'Asia/Seoul')::date)) AS enabled,
+       s.jira_site_url,
        COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
        COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
      FROM alert_setting s WHERE s.id = 1;
@@ -112,6 +113,8 @@
 
   3. Add **Slack** → *Send a message*, named `Slack - 알림 전송`: credential `opsflow-followup-slack-bot`; **Send Message To** `Channel`; **Channel** *By ID*, Expression `{{ $json.routes[0].channel_id }}` (for this check only); **Message Type** `Simple Text Message`; text `[OpsFlow] 알림 채널 연결 확인`; **Add option** → **Include Link to Workflow** off.
   4. **Execute workflow**, then save. Do not publish yet.
+
+  `enabled` in the query is `true` only when the switch is on and today (KST) is not in `alert_holiday`, so step 5A.9 stops the run on a registered holiday.
 - **Success:** the message appears in the routed channel without the n8n footer.
 - **If it fails:** `not_in_channel`: the bot was not invited. `channel_not_found`: wrong channel ID.
 
@@ -163,7 +166,7 @@
   4. In `psql`: `UPDATE alert_setting SET enabled = true, updated_at = now();`
   5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`; **Describe changes** one line naming the nodes, for example `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
 - **Success:** the Publish timeline shows `v1.0.0`; the next weekday at 09:00 KST the routed channel gets the briefing and **Executions** shows a run started by the schedule.
-- **If it fails:** no run at 09:00: check the workflow time zone and that the version is published, not only saved. A run with no message: check `enabled` and the run's `If - 알림 켜짐` output.
+- **If it fails:** no run at 09:00: check the workflow time zone and that the version is published, not only saved. A run with no message: check `enabled` and the run's `If - 알림 켜짐` output. `enabled` is also `false` on a day registered in `alert_holiday`, for scheduled and manual runs alike.
 
 ## Exit check
 
@@ -189,7 +192,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
 - [Phase 2A](phase-2a.md#한국어)를 마쳐 Slack 앱이 각 고객사 알림 채널에 있고 `opsflow-followup-slack-bot` 자격 증명이 있습니다.
 - [Phase 4B](phase-4b.md#한국어)를 마쳐 요청 스페이스에 접수로 만든 이슈가 있고, [Phase 2B의 2B.8](phase-2b.md#2b8-n8n-자격-증명-만들기)의 OpsFlow DB 자격 증명이 있습니다.
-- 규칙: 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
+- 규칙: 담당자가 없는 미완료 요청, 3영업일(주말과 등록한 휴일 제외) 동안 Jira 업데이트가 없는 미완료 요청. 등록한 휴일에는 브리핑을 보내지 않습니다. 기한은 쓰지 않고, 2영업일 단계와 공통 채널은 없습니다. 평일 실행마다 조건에 걸린 이슈 전체를 다시 보내는 아침 브리핑입니다.
 - 소스: [`0001_followup_alert.sql`](../../db/migrations/0001_followup_alert.sql), [`0002_followup_alert_history.sql`](../../db/migrations/0002_followup_alert_history.sql), [`code-alert-targets.js`](../../workflows/opsflow-followup-alert/code-alert-targets.js), [`code-record-sql.js`](../../workflows/opsflow-followup-alert/code-record-sql.js).
 
 ### 워크플로 한눈에 보기
@@ -281,7 +284,8 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
   2. **Postgres** → *Execute a SQL query*를 추가하고 이름을 `Postgres - 알림 설정 읽기`로 합니다. Credential `opsflow-postgres`, **Query**(고정 텍스트):
 
      ```sql
-     SELECT s.enabled, s.jira_site_url,
+     SELECT (s.enabled AND NOT EXISTS (SELECT 1 FROM alert_holiday WHERE holiday = (now() AT TIME ZONE 'Asia/Seoul')::date)) AS enabled,
+       s.jira_site_url,
        COALESCE((SELECT json_agg(json_build_object('option_id', customer_option_id, 'name', customer_name, 'channel_id', channel_id)) FROM alert_route WHERE enabled), '[]'::json) AS routes,
        COALESCE((SELECT json_agg(to_char(holiday, 'YYYY-MM-DD')) FROM alert_holiday), '[]'::json) AS holidays
      FROM alert_setting s WHERE s.id = 1;
@@ -289,6 +293,8 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
 
   3. **Slack** → *Send a message*를 추가하고 이름을 `Slack - 알림 전송`으로 합니다. Credential `opsflow-followup-slack-bot`, **Send Message To** `Channel`, **Channel** *By ID*에 Expression `{{ $json.routes[0].channel_id }}`(이 확인용), **Message Type** `Simple Text Message`, 텍스트 `[OpsFlow] 알림 채널 연결 확인`, **Add option** → **Include Link to Workflow** 끄기.
   4. **Execute workflow** 후 저장합니다. 아직 Publish하지 않습니다.
+
+  쿼리의 `enabled`는 스위치가 켜져 있고 오늘(KST)이 `alert_holiday`에 없을 때만 `true`입니다. 그래서 등록한 휴일에는 5A.9의 If에서 실행이 멈춥니다.
 - **성공 시:** 등록한 채널에 n8n 꼬리말 없이 메시지가 올라옵니다.
 - **실패 시 확인:** `not_in_channel`: 봇을 초대하지 않았습니다. `channel_not_found`: 채널 ID가 틀렸습니다.
 
@@ -340,7 +346,7 @@ On a weekday at 09:00 KST each routed customer's channel gets one briefing listi
   4. `psql`에서 `UPDATE alert_setting SET enabled = true, updated_at = now();`
   5. **Publish**: **Version name** `v1.0.0 - 요청 쪽 후속 알림 최초 배포`, **Describe changes**에는 바뀐 노드를 한 줄로. 예: `예약·켜짐 확인·후보 검색·대상 계산·Slack 전송·기록 노드 구성`.
 - **성공 시:** Publish 타임라인에 `v1.0.0`이 보이고, 다음 평일 09:00 KST에 등록된 채널로 브리핑이 오며 **Executions**에 예약으로 시작한 실행이 남습니다.
-- **실패 시 확인:** 9시에 실행이 없으면 워크플로 시간대와 저장이 아닌 Publish 여부를 확인합니다. 실행은 됐는데 메시지가 없으면 `enabled`와 그 실행의 `If - 알림 켜짐` 출력을 확인합니다.
+- **실패 시 확인:** 9시에 실행이 없으면 워크플로 시간대와 저장이 아닌 Publish 여부를 확인합니다. 실행은 됐는데 메시지가 없으면 `enabled`와 그 실행의 `If - 알림 켜짐` 출력을 확인합니다. `alert_holiday`에 등록한 날에는 예약 실행과 수동 실행 모두 `enabled`가 `false`입니다.
 
 ### 완료 확인
 
