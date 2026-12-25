@@ -68,7 +68,8 @@ const caseBlocks = c => {
     : '진행 중';
   const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
-    para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` · ${state} · ${GRADE_LABEL[c.grade]}${why ? ` · 근거: ${why}` : ''}`)),
+    para(txt(c.issue_key, { href: link(c.issue_key) }), txt(` ${state} ${GRADE_LABEL[c.grade]}`)),
+    why ? para(txt(`근거: ${why}`)) : null,
     c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
   if (c.issue_state === 'resolved') {
