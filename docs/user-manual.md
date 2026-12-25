@@ -148,8 +148,8 @@ Within 5 minutes after a new issue is registered, `opsflow-bot` may leave one co
 | `<issue key> : [customer] title (state, grade)` | Link to that issue, its customer and title. Cases of your own customer come first. The lines under it are sub-bullets |
 | 해결됨 / 진행 중 (in brackets) | Whether that issue is resolved or still open |
 | 같은 문제 / 참고할 만함 (in brackets) | *Same problem* or *worth a look* |
-| 근거 | One sentence on why it is similar, for example `둘 다 Object Storage 버킷의 백업 설정 요청`. A case is shown only when the target and the work (what you are trying to do) match, or the error code is the same |
-| 원인, 조치 / 진행 상황 | How it was solved, or how far an open one has got |
+| 유사 판단 근거 | One sentence on why it was judged similar, for example `둘 다 Object Storage 버킷의 백업 설정 요청임`. A case is shown only when the target and the work (what you are trying to do) match, or the error code is the same |
+| 당시 원인, 당시 조치 / 진행 상황 | How it was solved, or how far an open one has got |
 | 먼저 확인할 점 | What to check first on the new issue |
 
 - **It is a hint, not an answer.** Open the linked issue before you follow it.
@@ -319,8 +319,8 @@ Jira 설명에는 요약이 먼저 나오고, 구분선 아래에 원문이 나�
 | `이슈 키 : [고객사] 제목 (상태, 등급)` | 그 이슈로 가는 링크, 고객사와 제목. 같은 고객사 사례가 먼저 나옵니다. 아래 항목은 하위 불릿입니다 |
 | 괄호 안 해결됨 / 진행 중 | 그 이슈가 해결됐는지, 아직 진행 중인지 |
 | 괄호 안 같은 문제 / 참고할 만함 | 같은 문제로 보이는지, 참고할 만한 정도인지 |
-| 근거 | 왜 비슷한지 한 문장. 예: `둘 다 Object Storage 버킷의 백업 설정 요청`. 대상과 작업 목적(하려는 일)이 같거나 오류 코드가 같을 때만 사례로 나옵니다 |
-| 원인, 조치 / 진행 상황 | 어떻게 해결했는지, 진행 중이면 어디까지 했는지 |
+| 유사 판단 근거 | 어떤 점이 같아 비슷하다고 판단했는지 한 문장. 예: `둘 다 Object Storage 버킷의 백업 설정 요청임`. 대상과 작업 목적(하려는 일)이 같거나 오류 코드가 같을 때만 사례로 나옵니다 |
+| 당시 원인, 당시 조치 / 진행 상황 | 어떻게 해결했는지, 진행 중이면 어디까지 했는지 |
 | 먼저 확인할 점 | 새 이슈에서 먼저 확인할 것 |
 
 - **참고용이지 정답이 아닙니다.** 따라 하기 전에 링크된 이슈를 직접 엽니다.

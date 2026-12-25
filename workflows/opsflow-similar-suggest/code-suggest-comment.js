@@ -68,19 +68,20 @@ const FOOT = para(txt('참고용 자동 댓글이에요. 원본 이슈를 확인
 
 const caseBlocks = c => {
   const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
-  const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const fields = c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
+  const why = c.reason || (fields ? `${fields}이(가) 같음` : '');
   const lines = [
     // 첫 줄: 이슈 키 : [고객사] 제목 (상태, 등급). 아래 하위 불릿은 비슷하다고 본 근거와 내용입니다.
     para(txt(c.issue_key, { href: link(c.issue_key) }),
       txt(`${c.title ? ` : ${c.customer_name ? `[${c.customer_name}] ` : ''}${c.title}` : ''} (${state}, ${GRADE_LABEL[c.grade]})`)),
-    why ? para(txt(`근거: ${why}`)) : null,
+    why ? para(txt(`유사 판단 근거: ${why}`)) : null,
     // 증상은 제목과 겹치는 일이 많아, 제목을 못 읽었을 때만 씁니다.
     !c.title && c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
   if (c.issue_state === 'resolved') {
     if (c.cause || c.action) {
-      if (c.cause) lines.push(para(txt(`원인: ${c.cause}`)));
-      if (c.action) lines.push(para(txt(`조치: ${c.action}`)));
+      if (c.cause) lines.push(para(txt(`당시 원인: ${c.cause}`)));
+      if (c.action) lines.push(para(txt(`당시 조치: ${c.action}`)));
     } else {
       lines.push(para(txt('기록된 원인·조치가 없어요. 원본 이슈를 확인해 주세요.')));
     }
