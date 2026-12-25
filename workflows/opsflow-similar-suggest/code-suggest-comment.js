@@ -64,28 +64,28 @@ const plainBlock = (b, depth) => {
 const plain = doc => doc.content.map(b => plainBlock(b, 0)).join('\n');
 
 const HEAD = txt('[OpsFlow AI 제안]', { strong: true });
-const FOOT = para(txt('OpsFlow가 자동으로 남긴 참고용 댓글이에요. 판단은 원본 이슈를 확인한 뒤 해 주세요.'));
+const FOOT = para(txt('참고용 자동 댓글이에요. 원본 이슈를 확인한 뒤 판단해 주세요.'));
 
 const caseBlocks = c => {
   const state = c.issue_state === 'resolved' ? '해결됨' : '진행 중';
   const why = c.reason || c.matched.map(m => FIELD_LABEL[m]).filter(Boolean).join(', ');
   const lines = [
-    // 첫 줄: 이슈 키 : [고객사] 제목
     // 첫 줄: 이슈 키 : [고객사] 제목 (상태, 등급). 아래 하위 불릿은 비슷하다고 본 근거와 내용입니다.
     para(txt(c.issue_key, { href: link(c.issue_key) }),
       txt(`${c.title ? ` : ${c.customer_name ? `[${c.customer_name}] ` : ''}${c.title}` : ''} (${state}, ${GRADE_LABEL[c.grade]})`)),
     why ? para(txt(`근거: ${why}`)) : null,
-    c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
+    // 증상은 제목과 겹치는 일이 많아, 제목을 못 읽었을 때만 씁니다.
+    !c.title && c.symptom ? para(txt(`증상: ${c.symptom}`)) : null,
   ];
   if (c.issue_state === 'resolved') {
     if (c.cause || c.action) {
-      if (c.cause) lines.push(para(txt(`당시 원인: ${c.cause}`)));
-      if (c.action) lines.push(para(txt(`당시 조치: ${c.action}`)));
+      if (c.cause) lines.push(para(txt(`원인: ${c.cause}`)));
+      if (c.action) lines.push(para(txt(`조치: ${c.action}`)));
     } else {
       lines.push(para(txt('기록된 원인·조치가 없어요. 원본 이슈를 확인해 주세요.')));
     }
   } else {
-    lines.push(para(txt(`지금까지 진행: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
+    lines.push(para(txt(`진행 상황: ${c.progress || '기록된 진행 내용이 아직 없어요.'}`)));
   }
   if (c.check_first) lines.push(para(txt(`먼저 확인할 점: ${c.check_first}`)));
   // 첫 줄(이슈 키, 상태, 등급) 아래 항목은 하위 목록으로 둡니다.
